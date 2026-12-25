@@ -22,6 +22,8 @@ import {
   parseUnlimitedFunnelParams,
   parseUnlimitedSubscription,
   unlimitedCancelledMessage,
+  closeRefusedTrial,
+  refusedTrialClosedMessage,
   renderUnlimitedOfferHtml,
   unlimitedCheckoutUnavailableReason,
   unlimitedAutoCheckoutDecision,
@@ -280,22 +282,52 @@ test('a refused trial that is still open says why and leads to the monthly plan'
 
 test('the cancel message only promises time that was paid for', () => {
   const sub = (u) => parseUnlimitedSubscription({ unlimited: { renewal_date_utc: '2027-01-21T08:02:06Z', ...u } });
-  const ended = sub({ active: false, subscription_status: 'canceled' });
-  const unstarted = unlimitedCancelledMessage(sub({ active: false, subscription_status: 'incomplete' }), ended);
-  assert.match(unstarted, /had not started and nothing was charged/);
-  const unpaid = unlimitedCancelledMessage(sub({ active: false, subscription_status: 'past_due' }), ended);
-  assert.match(unpaid, /has ended and there are no further charges/);
-  for (const m of [unstarted, unpaid]) assert.doesNotMatch(m, /keeps working|2027/);
-  const paid = unlimitedCancelledMessage(sub({ active: true, subscription_status: 'active' }), sub({ active: true, subscription_status: 'active', cancel_at_period_end: true }));
+  const ended = unlimitedCancelledMessage(sub({ active: false, subscription_status: 'canceled' }));
+  assert.equal(ended, 'Plan cancelled. There are no further charges.');
+  const paid = unlimitedCancelledMessage(sub({ active: true, subscription_status: 'active', cancel_at_period_end: true }));
   assert.match(paid, /keeps working until Jan 21, 2027/);
 });
 
-test('leaving a refused trial never cancels a plan that has started', () => {
-  const bal = readFileSync(new URL('../console/views/balance.js', import.meta.url), 'utf8');
-  const fn = bal.slice(bal.indexOf('const closeRefusedTrial ='), bal.indexOf('closeRefusedTrial()\n'));
-  // The fresh plan decides, before the cancel.
-  assert.ok(fn.indexOf('await getMyPlan()') < fn.indexOf('refusedTrialOpen) return plan'));
-  assert.ok(fn.indexOf('refusedTrialOpen) return plan') < fn.indexOf('cancelUnlimitedSubscription()'));
+test('after a cancel, Billing paints the answer before the message, and keeps its place', () => {
+  const src = read('console/views/balance.js');
+  const from = src.indexOf("closest('[data-unl-cancel]')");
+  const handler = src.slice(from, src.indexOf("closest('[data-unl-resume]')", from));
+  const order = ['loadPlan(getMyPlan)', 'offerPinned = true', 'paintPlan(res)', 'unlimitedCancelledMessage(after)', 'await refreshAll()'];
+  const at = order.map((step) => handler.indexOf(step));
+  assert.ok(at.every((n) => n > 0), String(at));
+  assert.deepEqual(at, [...at].sort((a, b) => a - b));
+});
+
+test('leaving a refused trial cancels only that payment', async () => {
+  const plan = (u) => ({ unlimited: { active: false, subscription_mode: 'trial', ...u } });
+  const refused = plan({ subscription_status: 'incomplete', trial_card_refused_utc: '2026-12-25T06:30:13Z' });
+  const ended = plan({ subscription_status: 'canceled' });
+  const run = async (plans, cancel) => {
+    const calls = [];
+    const result = closeRefusedTrial({
+      getPlan: async () => { calls.push('plan'); return plans.shift(); },
+      cancel: async () => { calls.push('cancel'); return cancel(); },
+    });
+    return { calls, result: await result.catch((err) => err) };
+  };
+  const gone = () => { throw Object.assign(new Error('gone'), { body: { error: { code: 'plan_not_found' } } }); };
+
+  assert.deepEqual(await run([refused], () => ended), { calls: ['plan', 'cancel'], result: ended });
+  // Started with another card since the page loaded: never cancelled.
+  const started = plan({ active: true, trial_active: true, subscription_status: 'trialing' });
+  assert.deepEqual(await run([started], () => ended), { calls: ['plan'], result: started });
+  // Ended by Stripe in the meantime, or an answer without the plan: ask again.
+  assert.deepEqual(await run([refused, ended], gone), { calls: ['plan', 'cancel', 'plan'], result: ended });
+  assert.deepEqual(await run([refused, ended], () => ({})), { calls: ['plan', 'cancel', 'plan'], result: ended });
+  // An unknown plan is an error, never "no plan".
+  assert.match((await run([{ unavailable: true }], () => ended)).result.message, /Could not load your plan/);
+  assert.match((await run([refused, { unavailable: true }], gone)).result.message, /Could not load your plan/);
+  assert.equal((await run([refused], () => { throw new Error('offline'); })).result.message, 'offline');
+
+  assert.equal(refusedTrialClosedMessage(parseUnlimitedSubscription(ended)), '');
+  assert.match(refusedTrialClosedMessage(parseUnlimitedSubscription(started)), /plan has changed/);
+  const off = plan({ active: true, trial_active: true, subscription_status: 'trialing', cancel_at_period_end: true });
+  assert.match(refusedTrialClosedMessage(parseUnlimitedSubscription(off)), /renewal is now off/);
 });
 
 test('offer card shows terms, the right CTA, and the balance option', () => {

@@ -88,6 +88,9 @@ import {
   parseUnlimitedFunnelParams,
   parseUnlimitedSubscription,
   unlimitedCancelledMessage,
+  closeRefusedTrial,
+  refusedTrialClosedMessage,
+  loadPlan,
   unlimitedAutoCheckoutDecision,
   unlimitedAutoCheckoutKind,
   renderUnlimitedOfferHtml,
@@ -2663,22 +2666,9 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     }
     const refusedBtn = e.target.closest('[data-unl-refused-monthly]');
     if (refusedBtn && !refusedBtn.disabled && !unlState.busy) {
-      // Ends the open payment of a refused trial, which blocks a new checkout. The
-      // buyer may have paid with another card in another tab since this page
-      // loaded, so ask again first and never cancel a plan that has started.
-      const closeRefusedTrial = async () => {
-        const plan = await getMyPlan();
-        if (plan?.unavailable) throw new Error('Could not load your plan. Try again.');
-        if (!parseUnlimitedSubscription(plan).refusedTrialOpen) return plan;
-        return cancelUnlimitedSubscription().catch((err) => {
-          // Stripe ended it in the meantime, which is what the buyer needs.
-          if (err?.body?.error?.code === 'plan_not_found') return getMyPlan();
-          throw err;
-        });
-      };
       setUnlimitedBusy(true);
       sayUnlimited('Getting the monthly plan ready…');
-      closeRefusedTrial()
+      closeRefusedTrial({ getPlan: getMyPlan, cancel: () => cancelUnlimitedSubscription() })
         .then(async (plan) => {
           if (closed) return;
           unlState.busy = false;
@@ -2690,7 +2680,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
           }
           // Paint the answer itself first: a failed refresh keeps the old card.
           paintPlan(plan);
-          sayUnlimited(now.hasSubscription ? 'Your plan has changed. See its latest status here.' : '');
+          sayUnlimited(refusedTrialClosedMessage(now));
           await refreshAll().catch(() => {});
         })
         .catch((err) => {
@@ -2702,21 +2692,30 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     }
     const cancelBtn = e.target.closest('[data-unl-cancel]');
     if (cancelBtn && !cancelBtn.disabled && !unlState.busy) {
-      const before = parseUnlimitedSubscription(lastPlan);
       setUnlimitedBusy(true);
       sayUnlimited('Cancelling renewal…');
       cancelUnlimitedSubscription()
+        // Without the plan in the answer, ask for it: the page still holds the
+        // plan from before the cancel.
+        .then((res) => (res?.unlimited ? res : loadPlan(getMyPlan)))
         .then(async (res) => {
           if (closed) return;
           unlState.busy = false;
           unlState.highlightCancel = false;
-          const after = parseUnlimitedSubscription(res?.unlimited ? res : lastPlan);
-          sayUnlimited(unlimitedCancelledMessage(before, after));
+          const after = parseUnlimitedSubscription(res);
+          // A plan that ended leaves the offer in its place, so the page does
+          // not jump and the message below stays visible.
+          if (!after.hasSubscription) unlState.offerPinned = true;
+          // Paint the answer itself first: a failed refresh keeps the old card.
+          paintPlan(res);
+          sayUnlimited(unlimitedCancelledMessage(after));
+          // The offer is taller than the card it replaced and pushes the message down.
+          if (!after.hasSubscription) el('unlimited-top-status')?.scrollIntoView?.({ block: 'nearest' });
           toast?.(after.hasSubscription ? 'Unlimited Plan renewal cancelled.' : 'Unlimited Plan cancelled.');
           try {
             await refreshAll();
           } catch {
-            if (!closed) toast?.('Renewal cancelled. Reload to see the latest plan details.');
+            if (!closed) toast?.('Cancelled. Reload to see the latest plan details.');
           }
         })
         .catch((err) => {

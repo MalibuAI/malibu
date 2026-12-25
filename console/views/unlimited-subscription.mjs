@@ -583,16 +583,47 @@ function renderRefusedTrialHtml(state) {
     </div>`;
 }
 
-/** What Console says after a cancel. before and after: parseUnlimitedSubscription(). */
-export function unlimitedCancelledMessage(before = {}, after = {}) {
+/** What Console says after a cancel. after: parseUnlimitedSubscription() of the answer. */
+export function unlimitedCancelledMessage(after = {}) {
   // An unpaid subscription ends at once: it has no paid time left to run.
-  if (!after.hasSubscription) {
-    return before.status === 'incomplete'
-      ? 'Plan cancelled. It had not started and nothing was charged.'
-      : 'Plan cancelled. It has ended and there are no further charges.';
-  }
+  if (!after.hasSubscription) return 'Plan cancelled. There are no further charges.';
   const endLabel = formatUtc(after.renewalIso);
   return `Renewal cancelled. No further charges; the plan keeps working until ${endLabel || 'the end of the paid period'}.`;
+}
+
+export async function loadPlan(getPlan) {
+  const plan = await getPlan();
+  if (!plan || plan.unavailable) throw new Error('Could not load your plan. Reload the page and try again.');
+  return plan;
+}
+
+/**
+ * Ends the open payment of a refused trial, which blocks a new checkout, and
+ * returns the plan after it. The buyer may have paid with another card since
+ * the page loaded, so ask again first and leave a plan that has started alone.
+ * A payment too new for the plan to show it keeps its time: the API checks
+ * Stripe and only turns the renewal off, which refusedTrialClosedMessage() says.
+ */
+export async function closeRefusedTrial({ getPlan, cancel }) {
+  const plan = await loadPlan(getPlan);
+  if (!parseUnlimitedSubscription(plan).refusedTrialOpen) return plan;
+  try {
+    const res = await cancel();
+    return res?.unlimited ? res : await loadPlan(getPlan);
+  } catch (err) {
+    // Stripe ended it in the meantime, which is what the buyer needs.
+    if (err?.body?.error?.code === 'plan_not_found') return loadPlan(getPlan);
+    throw err;
+  }
+}
+
+/** What Console says after closeRefusedTrial(). now: the parsed plan. */
+export function refusedTrialClosedMessage(now = {}) {
+  if (!now.hasSubscription) return '';
+  // Stripe already had a payment with another card that the plan did not show
+  // yet, so the cancel turned off the renewal of a plan that runs.
+  if (now.cancelAtPeriodEnd) return 'Your plan started with another card and its renewal is now off. You can turn it back on here.';
+  return 'Your plan has changed. See its latest status here.';
 }
 
 /**
