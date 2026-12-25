@@ -273,6 +273,7 @@ export function parseUnlimitedSubscription(planData, nowMs = Date.now()) {
   // A live subscription without a paid period: the payment failed (pastDue) or
   // is not in yet (Stripe can already report the subscription as active).
   const unpaid = hasSubscription && !trialActive && (pastDue ? !raw.active : raw.active === false);
+  const trialCardRefused = Boolean(raw.trial_card_refused_utc);
   const trialEligibleKnown = typeof raw.trial_eligible === 'boolean';
   const renewalIso = String(raw.renewal_date_utc || raw.paid_through_utc || raw.period_end_utc || '').trim();
   const resetIso = String(raw.daily_reset_utc || '').trim();
@@ -288,7 +289,10 @@ export function parseUnlimitedSubscription(planData, nowMs = Date.now()) {
     trialEndsIso: String(raw.trial_ends_utc || '').trim(),
     trialEligible: trialEligibleKnown ? raw.trial_eligible : null,
     // Set for an hour after Stripe refused a trial payment on a used card.
-    trialCardRefused: Boolean(raw.trial_card_refused_utc),
+    trialCardRefused,
+    // The refused payment's own subscription, which Stripe keeps open until its
+    // Checkout page ends. Nothing was charged and no plan started.
+    refusedTrialOpen: unpaid && trialCardRefused && mode === 'trial' && status === 'incomplete',
     cancelAtPeriodEnd: Boolean(raw.cancel_at_period_end),
     renewalIso,
     renewalPassed: Date.parse(renewalIso) <= nowMs,
@@ -556,12 +560,49 @@ function laneMeterHtml(sub) {
 }
 
 /**
+ * Card for a trial that Stripe refused because of a used card, while that
+ * payment is still open. The button closes it and shows the monthly offer,
+ * whose terms the buyer reads before paying.
+ */
+function renderRefusedTrialHtml(state) {
+  return `<div class="pass-unlimited-card unl-sub" data-unl-refused-trial>
+      <div class="pass-unlimited-top">
+        <div>
+          <div class="pass-unlimited-kicker">Flat-rate subscription · ${esc(unlimitedStandardModel().name)}</div>
+          <div class="pass-unlimited-title-row"><strong>${esc(UNLIMITED_FUNNEL_CONFIG.brand.planName)}</strong><span class="badge">Card declined</span></div>
+          <p class="pass-unlimited-sub unl-warn" role="status" data-unl-card-refused>${esc(UNLIMITED_TRIAL_CARD_REFUSED_MESSAGE)}</p>
+        </div>
+        <div class="pass-unlimited-action">
+          <div class="pass-unlimited-price">${money(PRICING.monthlyUsd)}<span> / month</span></div>
+        </div>
+      </div>
+      <div class="unl-sub-actions">
+        <button type="button" class="btn" data-unl-refused-monthly ${state.busy ? 'disabled' : ''}>Start monthly plan</button>
+      </div>
+      <p class="hint">The trial did not start and nothing was charged. You see the full terms before you pay.</p>
+    </div>`;
+}
+
+/** What Console says after a cancel. before and after: parseUnlimitedSubscription(). */
+export function unlimitedCancelledMessage(before = {}, after = {}) {
+  // An unpaid subscription ends at once: it has no paid time left to run.
+  if (!after.hasSubscription) {
+    return before.status === 'incomplete'
+      ? 'Plan cancelled. It had not started and nothing was charged.'
+      : 'Plan cancelled. It has ended and there are no further charges.';
+  }
+  const endLabel = formatUtc(after.renewalIso);
+  return `Renewal cancelled. No further charges; the plan keeps working until ${endLabel || 'the end of the paid period'}.`;
+}
+
+/**
  * The card for an account with a card subscription.
  * state: { sub, pendingSeats, busy, highlightCancel, features }
  */
 export function renderUnlimitedSubscriptionHtml(state = {}) {
   const sub = state.sub;
   if (!sub) return '';
+  if (sub.refusedTrialOpen) return renderRefusedTrialHtml(state);
   // An account can hold more seats than the funnel sells (portal or
   // backend grant). Never clamp below what it has, so no change is
   // suggested until the buyer moves the stepper.
@@ -843,6 +884,7 @@ export function unlimitedRailPill(planData, balanceText = '') {
   let status = 'Active';
   if (sub.pastDue) status = 'Payment failed';
   else if (sub.status === 'paused') status = 'Paused';
+  else if (sub.refusedTrialOpen) status = 'Card declined';
   else if (sub.unpaid) status = 'Payment pending';
   else if (sub.trialActive) status = 'Trial active';
   return {

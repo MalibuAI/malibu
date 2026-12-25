@@ -87,6 +87,7 @@ import {
   isSafeStripePortalUrl,
   parseUnlimitedFunnelParams,
   parseUnlimitedSubscription,
+  unlimitedCancelledMessage,
   unlimitedAutoCheckoutDecision,
   unlimitedAutoCheckoutKind,
   renderUnlimitedOfferHtml,
@@ -2660,8 +2661,48 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         });
       return true;
     }
+    const refusedBtn = e.target.closest('[data-unl-refused-monthly]');
+    if (refusedBtn && !refusedBtn.disabled && !unlState.busy) {
+      // Ends the open payment of a refused trial, which blocks a new checkout. The
+      // buyer may have paid with another card in another tab since this page
+      // loaded, so ask again first and never cancel a plan that has started.
+      const closeRefusedTrial = async () => {
+        const plan = await getMyPlan();
+        if (plan?.unavailable) throw new Error('Could not load your plan. Try again.');
+        if (!parseUnlimitedSubscription(plan).refusedTrialOpen) return plan;
+        return cancelUnlimitedSubscription().catch((err) => {
+          // Stripe ended it in the meantime, which is what the buyer needs.
+          if (err?.body?.error?.code === 'plan_not_found') return getMyPlan();
+          throw err;
+        });
+      };
+      setUnlimitedBusy(true);
+      sayUnlimited('Getting the monthly plan ready…');
+      closeRefusedTrial()
+        .then(async (plan) => {
+          if (closed) return;
+          unlState.busy = false;
+          const now = parseUnlimitedSubscription(plan);
+          if (!now.hasSubscription) {
+            unlState.kind = 'monthly';
+            // Keep the offer where the button was, at the top of the page.
+            unlState.offerPinned = true;
+          }
+          // Paint the answer itself first: a failed refresh keeps the old card.
+          paintPlan(plan);
+          sayUnlimited(now.hasSubscription ? 'Your plan has changed. See its latest status here.' : '');
+          await refreshAll().catch(() => {});
+        })
+        .catch((err) => {
+          if (closed) return;
+          sayUnlimited(formatUnlimitedSubscriptionError(err, 'Could not open the monthly plan. Try again.'), true);
+          setUnlimitedBusy(false);
+        });
+      return true;
+    }
     const cancelBtn = e.target.closest('[data-unl-cancel]');
     if (cancelBtn && !cancelBtn.disabled && !unlState.busy) {
+      const before = parseUnlimitedSubscription(lastPlan);
       setUnlimitedBusy(true);
       sayUnlimited('Cancelling renewal…');
       cancelUnlimitedSubscription()
@@ -2669,13 +2710,9 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
           if (closed) return;
           unlState.busy = false;
           unlState.highlightCancel = false;
-          const endIso = String(res?.unlimited?.renewal_date_utc || res?.renewal_date_utc || '')
-            || parseUnlimitedSubscription(lastPlan).renewalIso;
-          const endLabel = formatUtc(endIso);
-          sayUnlimited(endLabel
-            ? `Renewal cancelled. No further charges; the plan keeps working until ${endLabel}.`
-            : 'Renewal cancelled. No further charges; the plan keeps working until the end of the paid period.');
-          toast?.('Unlimited Plan renewal cancelled.');
+          const after = parseUnlimitedSubscription(res?.unlimited ? res : lastPlan);
+          sayUnlimited(unlimitedCancelledMessage(before, after));
+          toast?.(after.hasSubscription ? 'Unlimited Plan renewal cancelled.' : 'Unlimited Plan cancelled.');
           try {
             await refreshAll();
           } catch {

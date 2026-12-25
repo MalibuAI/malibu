@@ -21,6 +21,7 @@ import {
   isSafeStripePortalUrl,
   parseUnlimitedFunnelParams,
   parseUnlimitedSubscription,
+  unlimitedCancelledMessage,
   renderUnlimitedOfferHtml,
   unlimitedCheckoutUnavailableReason,
   unlimitedAutoCheckoutDecision,
@@ -248,6 +249,53 @@ test('the offer says why when Stripe refused a used trial card', () => {
   assert.doesNotMatch(renderUnlimitedOfferHtml({ ...offer, kind: 'trial', trialCardRefused: plain.trialCardRefused }), /data-unl-card-refused/);
   const bal = readFileSync(new URL('../console/views/balance.js', import.meta.url), 'utf8');
   assert.match(bal, /trialCardRefused: sub\.trialCardRefused,/);
+});
+
+test('a refused trial that is still open says why and leads to the monthly plan', () => {
+  const raw = { active: false, subscription_status: 'incomplete', subscription_mode: 'trial', trial_eligible: false, renewal_date_utc: '2026-12-26T06:30:06Z' };
+  const plan = (extra) => ({ unlimited: { ...raw, ...extra } });
+  const refusedPlan = plan({ trial_card_refused_utc: '2026-12-25T06:30:13Z' });
+  const refused = parseUnlimitedSubscription(refusedPlan);
+  assert.equal(refused.refusedTrialOpen, true);
+  const html = renderUnlimitedSubscriptionHtml({ sub: refused });
+  assert.match(html, /This card was already used for a trial\. You can start the monthly plan or top up\./);
+  assert.match(html, /data-unl-refused-monthly[^>]*>Start monthly plan</);
+  assert.match(html, /nothing was charged/);
+  assert.doesNotMatch(html, /Payment pending|has not started|data-unl-seat-step|data-unl-cancel|data-unl-portal|Dec 26, 2026/);
+  assert.match(renderUnlimitedSubscriptionHtml({ sub: refused, busy: true }), /data-unl-refused-monthly disabled/);
+  assert.equal(unlimitedRailPill(refusedPlan).sub, 'Card declined');
+
+  // Only the refused payment itself: not another unfinished payment, a trial
+  // that started with another card, or a failed renewal.
+  const refusedAt = { trial_card_refused_utc: '2026-12-25T06:30:13Z' };
+  for (const other of [
+    plan({}),
+    plan({ ...refusedAt, subscription_mode: 'monthly' }),
+    plan({ ...refusedAt, active: true, trial_active: true, subscription_status: 'trialing' }),
+    plan({ ...refusedAt, subscription_status: 'past_due' }),
+    plan({ ...refusedAt, subscription_status: 'canceled' }),
+  ]) assert.equal(parseUnlimitedSubscription(other).refusedTrialOpen, false);
+  assert.match(renderUnlimitedSubscriptionHtml({ sub: parseUnlimitedSubscription(plan({})) }), /Payment pending/);
+});
+
+test('the cancel message only promises time that was paid for', () => {
+  const sub = (u) => parseUnlimitedSubscription({ unlimited: { renewal_date_utc: '2027-01-21T08:02:06Z', ...u } });
+  const ended = sub({ active: false, subscription_status: 'canceled' });
+  const unstarted = unlimitedCancelledMessage(sub({ active: false, subscription_status: 'incomplete' }), ended);
+  assert.match(unstarted, /had not started and nothing was charged/);
+  const unpaid = unlimitedCancelledMessage(sub({ active: false, subscription_status: 'past_due' }), ended);
+  assert.match(unpaid, /has ended and there are no further charges/);
+  for (const m of [unstarted, unpaid]) assert.doesNotMatch(m, /keeps working|2027/);
+  const paid = unlimitedCancelledMessage(sub({ active: true, subscription_status: 'active' }), sub({ active: true, subscription_status: 'active', cancel_at_period_end: true }));
+  assert.match(paid, /keeps working until Jan 21, 2027/);
+});
+
+test('leaving a refused trial never cancels a plan that has started', () => {
+  const bal = readFileSync(new URL('../console/views/balance.js', import.meta.url), 'utf8');
+  const fn = bal.slice(bal.indexOf('const closeRefusedTrial ='), bal.indexOf('closeRefusedTrial()\n'));
+  // The fresh plan decides, before the cancel.
+  assert.ok(fn.indexOf('await getMyPlan()') < fn.indexOf('refusedTrialOpen) return plan'));
+  assert.ok(fn.indexOf('refusedTrialOpen) return plan') < fn.indexOf('cancelUnlimitedSubscription()'));
 });
 
 test('offer card shows terms, the right CTA, and the balance option', () => {
