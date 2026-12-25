@@ -157,7 +157,7 @@ export function mount(root, { openAccount, openSignIn, toast, navigate }) {
             </div>
             <div>
               <div class="balance-kv-lbl">Total Points</div>
-              <div class="balance-kv-val" style="color:#FFC629;">${escHtml(formatPoints(m.totalPoints))}</div>
+              <div class="balance-kv-val" style="color:var(--color-warning);">${escHtml(formatPoints(m.totalPoints))}</div>
             </div>
             <div>
               <div class="balance-kv-lbl">Uptime (24h / 7d)</div>

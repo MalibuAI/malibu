@@ -836,10 +836,10 @@ test('changing the key or signing out drops any bind ticket', async () => {
   assert.match(js, /e\.total_earned_usdc != null && Number\.isFinite\(Number\(e\.total_earned_usdc\)\)/);
 });
 
-test('Earn rail uses the square coral logo-mark inside .brand-mark-circle', async () => {
+test('Earn rail swaps official dark and light Malibu logo marks by theme', async () => {
   const js = await read('console/views/earn.js');
-  assert.match(js, /<span class="brand-mark-circle"><img src="\/logo-mark\.png" width="28" height="28" alt="" aria-hidden="true" \/><\/span>/);
-  assert.doesNotMatch(js, /brand-mark-circle[^>]*><img[^>]*logo-mark-white\.png/);
+  assert.match(js, /<img class="brand-mark-dark" src="\/logo-mark-white\.png" width="29" height="14" alt="" aria-hidden="true" \/>/);
+  assert.match(js, /<img class="brand-mark-light" src="\/logo-mark\.png" width="22" height="22" alt="" aria-hidden="true" \/>/);
 });
 
 // ---- Wallet-first seller sign-in (SPEC-056 R003) --------------------------

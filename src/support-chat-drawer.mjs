@@ -571,13 +571,20 @@ export function createSupportChatDrawer(options = {}) {
 
     const head = el(doc, 'div', 'support-drawer-head');
     const brand = el(doc, 'div', 'support-drawer-brand');
-    const logo = doc.createElement('img');
-    logo.className = 'support-drawer-logo';
-    logo.src = '/logo-mark-white.png';
-    logo.alt = '';
-    logo.width = 22;
-    logo.height = 22;
-    brand.appendChild(logo);
+    const logoDark = doc.createElement('img');
+    logoDark.className = 'support-drawer-logo brand-mark-dark';
+    logoDark.src = '/logo-mark-white.png';
+    logoDark.alt = '';
+    logoDark.width = 26;
+    logoDark.height = 13;
+    brand.appendChild(logoDark);
+    const logoLight = doc.createElement('img');
+    logoLight.className = 'support-drawer-logo brand-mark-light';
+    logoLight.src = '/logo-mark.png';
+    logoLight.alt = '';
+    logoLight.width = 22;
+    logoLight.height = 22;
+    brand.appendChild(logoLight);
 
     const tg = el(doc, 'div', 'support-drawer-title-group');
     tg.appendChild(el(doc, 'h2', 'support-drawer-title', 'Malibu Support'));

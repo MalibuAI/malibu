@@ -44,16 +44,16 @@ function renderSvgChart({ buckets, start, end, usedTimeseries }, windowKey, metr
       <svg class="usage-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Usage over time">
         <defs>
           <linearGradient id="malibuUsageFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#F76B57" stop-opacity="0.34"/>
-            <stop offset="100%" stop-color="#F76B57" stop-opacity="0.02"/>
+            <stop offset="0%" style="stop-color:var(--color-accent)" stop-opacity="0.30"/>
+            <stop offset="100%" style="stop-color:var(--color-accent)" stop-opacity="0.02"/>
           </linearGradient>
         </defs>
-        <line x1="${padX}" y1="${padY}" x2="${w - padX}" y2="${padY}" stroke="rgba(250,251,255,0.08)" stroke-dasharray="3 4"/>
-        <line x1="${padX}" y1="${(padY + plotH / 2).toFixed(1)}" x2="${w - padX}" y2="${(padY + plotH / 2).toFixed(1)}" stroke="rgba(250,251,255,0.06)" stroke-dasharray="3 4"/>
-        <line x1="${padX}" y1="${padY + plotH}" x2="${w - padX}" y2="${padY + plotH}" stroke="rgba(250,251,255,0.14)"/>
+        <line x1="${padX}" y1="${padY}" x2="${w - padX}" y2="${padY}" style="stroke:var(--color-line)" stroke-dasharray="3 4"/>
+        <line x1="${padX}" y1="${(padY + plotH / 2).toFixed(1)}" x2="${w - padX}" y2="${(padY + plotH / 2).toFixed(1)}" style="stroke:var(--color-line-soft)" stroke-dasharray="3 4"/>
+        <line x1="${padX}" y1="${padY + plotH}" x2="${w - padX}" y2="${padY + plotH}" style="stroke:var(--color-line-strong)"/>
         ${maxVal > 0 ? `<polygon points="${areaPts}" fill="url(#malibuUsageFill)"/>` : ''}
-        <polyline points="${linePts}" fill="none" stroke="${maxVal > 0 ? '#F76B57' : 'rgba(255,198,41,0.45)'}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-        <text x="${w - padX}" y="${padY - 2}" text-anchor="end" fill="rgba(250,251,255,0.45)" font-family="JetBrains Mono, monospace" font-size="9.5">${topTick}</text>
+        <polyline points="${linePts}" fill="none" style="stroke:${maxVal > 0 ? 'var(--color-accent)' : 'var(--color-line-strong)'}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+        <text x="${w - padX}" y="${padY - 2}" text-anchor="end" style="fill:var(--color-ink-3);font-family:var(--font-mono);" font-size="9.5">${topTick}</text>
       </svg>
       <div class="chart-axis-labels">
         <span>${formatAxisLabel(start, windowKey, { utcDays: usedTimeseries })}</span>

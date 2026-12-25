@@ -335,7 +335,7 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
         : `<button class="btn danger" type="button" data-revoke-locked="${esc(id)}" disabled aria-disabled="true" title="${esc(LOCKED_REASON)}">Revoke</button>`;
     return `
       <div class="key-box" data-key-id="${esc(id)}">
-        <div class="lbl" style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:rgba(255,251,242,0.45);margin-bottom:8px;">
+        <div class="lbl" style="font-family:var(--font-mono);font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:var(--color-ink-3);margin-bottom:8px;">
           ${esc(prefix)} · ${esc(status)}${date ? ` · ${esc(date)}` : ''}${isLocal ? ' · this device' : ''}${controls.hasSafetyControl ? ' · restricted' : ''}
         </div>
         <code>${esc(id)}</code>
@@ -383,7 +383,7 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
         : [];
       let html = `
         <div class="key-box">
-          <div class="lbl" style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:rgba(255,251,242,0.45);margin-bottom:8px;">Active on this device</div>
+          <div class="lbl" style="font-family:var(--font-mono);font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:var(--color-ink-3);margin-bottom:8px;">Active on this device</div>
           <div class="row" style="margin-top:0;">
             <code>${esc(maskKey(loadKey()))}</code>
             <button class="btn ghost" type="button" data-copy-device-key>Copy</button>
