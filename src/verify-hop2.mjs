@@ -183,12 +183,24 @@ function measurementsPinned(pins, mrtd, rtmr, policy) {
  *   checked at `nowMs`.
  */
 export async function verifyHop2Evidence(raw, expectedDigest, sources = {}, opts = {}) {
+  // Only these options are read; the pinned Intel and NVIDIA roots cannot be changed here.
+  return runHop2(raw, expectedDigest, sources, { nowMs: opts.nowMs, asOfEvidenceTime: opts.asOfEvidenceTime }, null);
+}
+
+/**
+ * Tests only: the same checks with synthetic Intel and NVIDIA roots
+ * (`trust` = { dcapVerify, intelRootDER, nrasRootKeysHex }) and optional
+ * reference `pins`. Only the verifier and tests may name this function
+ * (test/verify-hop2.test.mjs checks that).
+ */
+export async function verifyHop2EvidenceWithTrust(raw, expectedDigest, sources, opts, trust) {
+  if (!trust || typeof trust !== 'object') throw new TypeError('trust is required');
+  return runHop2(raw, expectedDigest, sources || {}, opts || {}, trust);
+}
+
+async function runHop2(raw, expectedDigest, sources, opts, testing) {
   const nowMs = Number.isFinite(opts.nowMs) ? opts.nowMs : Date.now();
-  const pins = opts.pins || HOP2_REFERENCE_PINS;
-  // Tests only: replaces the pinned Intel and NVIDIA roots with synthetic
-  // ones. Callers must never pass untrusted options; production callers pass
-  // fixed literals (test/verify-hop2.test.mjs checks that). Own property only.
-  const testing = Object.hasOwn(opts, 'trustForTesting') ? opts.trustForTesting : null;
+  const pins = (testing && opts.pins) || HOP2_REFERENCE_PINS;
   const dcapVerify = testing?.dcapVerify || verifyDCAPQuote;
   const nrasRoots = testing?.nrasRootKeysHex || NVIDIA_NRAS_ROOT_KEYS_HEX;
 

@@ -109,9 +109,8 @@ export function quoteTCBInputs(parsedQuote) {
 
 /** Which Intel PCK CA issued the PCK certificate (selects the PCK CRL). */
 export function pckCAKind(pckCA) {
-  const subject = String.fromCharCode(...pckCA.subject);
-  if (subject.includes('Intel SGX PCK Platform CA')) return 'platform';
-  if (subject.includes('Intel SGX PCK Processor CA')) return 'processor';
+  if (pckCA.subjectCN === 'Intel SGX PCK Platform CA') return 'platform';
+  if (pckCA.subjectCN === 'Intel SGX PCK Processor CA') return 'processor';
   return '';
 }
 
@@ -222,9 +221,8 @@ async function signedBody(body, member, chainPEM, root, rootCRL, nowMs, what) {
   } catch {
     signer = null;
   }
-  const subject = signer ? String.fromCharCode(...signer.subject) : '';
   const ok = signer
-    && subject.includes('Intel SGX TCB Signing')
+    && signer.subjectCN === 'Intel SGX TCB Signing'
     && signer.keyUsage !== null && allows(signer, KEY_USAGE.digitalSignature)
     && !signer.isCA
     && isValidAt(signer, nowMs)

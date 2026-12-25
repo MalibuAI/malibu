@@ -162,6 +162,9 @@ const OID_HEX = Object.freeze({
   keyUsage: '551d0f',
   commonName: '550403',
   sgxExtensions: '2a864886f84d010d01',
+  ecPublicKey: '2a8648ce3d0201',
+  prime256v1: '2a8648ce3d030107',
+  secp384r1: '2b81040022',
   rsaEncryption: '2a864886f70d010101',
   sha256WithRSA: '2a864886f70d01010b',
   sha384WithRSA: '2a864886f70d01010c',
@@ -222,10 +225,11 @@ export function parseCertificate(der) {
     notAfter: derTime(validity[1]),
     publicKey: derBits(spki[1]),
     spki: fields[5].raw,
-    keyAlgorithm: (() => {
+    ...(() => {
       const alg = derChildren(spki[0]);
       if (!alg[0] || alg[0].tag !== 0x06) bad('bad public key algorithm');
-      return toHex(alg[0].content);
+      // keyCurve: the namedCurve OID for EC keys, '' otherwise.
+      return { keyAlgorithm: toHex(alg[0].content), keyCurve: alg[1]?.tag === 0x06 ? toHex(alg[1].content) : '' };
     })(),
     signatureAlgorithm: sigAlgOf(top[1]),
     signature: derBits(top[2]),
@@ -345,6 +349,7 @@ export function crlIsCurrent(crl, nowMs, skewMs = CLOCK_SKEW_MS) {
 // ---- ECDSA ----
 
 const CURVES = { 65: ['P-256', 32], 97: ['P-384', 48] };
+const CURVE_OIDS = { 65: OID_HEX.prime256v1, 97: OID_HEX.secp384r1 };
 
 /** DER ECDSA-Sig-Value to raw r || s of `size` bytes each. */
 function ecdsaDerToRaw(sig, size) {
@@ -404,7 +409,11 @@ const MIN_RSA_SPKI_BYTES = 290; // a 2048-bit RSA SubjectPublicKeyInfo is 294 by
  */
 export async function verifyWithCertKey(issuer, signature, message, algorithmOID) {
   const rsaHash = RSA_HASHES[algorithmOID];
-  if (!rsaHash) return verifyECDSA(issuer.publicKey, signature, message, algorithmOID);
+  if (!rsaHash) {
+    // ECDSA: the issuer key must be an EC key whose named curve matches its point size.
+    if (issuer.keyAlgorithm !== OID_HEX.ecPublicKey || issuer.keyCurve !== CURVE_OIDS[issuer.publicKey?.length]) return false;
+    return verifyECDSA(issuer.publicKey, signature, message, algorithmOID);
+  }
   if (issuer.keyAlgorithm !== OID_HEX.rsaEncryption || issuer.spki.length < MIN_RSA_SPKI_BYTES) return false;
   try {
     const key = await globalThis.crypto.subtle.importKey('spki', issuer.spki, { name: 'RSASSA-PKCS1-v1_5', hash: rsaHash }, false, ['verify']);

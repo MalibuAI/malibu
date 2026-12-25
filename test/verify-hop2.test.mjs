@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import { verifyDCAPQuoteWithRoot, parseRoot } from '../src/tdx-dcap-core.mjs';
 import {
   verifyHop2Evidence,
+  verifyHop2EvidenceWithTrust,
   parseEvidenceDigest,
   parseEvidenceParam,
   verifyURLFor,
@@ -13,7 +14,7 @@ import {
 } from '../src/verify-hop2.mjs';
 import { rawTopLevelMember } from '../src/hop2-collateral.mjs';
 import { NVIDIA_NRAS_ROOT_KEYS_HEX } from '../src/hop2-nras.mjs';
-import { parseCertificate, parseCRL } from '../src/hop2-x509.mjs';
+import { parseCertificate, parseCRL, isSignedBy, OID } from '../src/hop2-x509.mjs';
 import {
   NOW, makeEvidence, makeIntel, makeNvidia, makeCollateral, keyPair, jwt, sha256, hex, b64, GPU_CLAIMS,
 } from './hop2-synthetic.mjs';
@@ -38,7 +39,7 @@ async function run(ev, { sources = {}, opts = {} } = {}) {
     collateral: async () => ev.collateral,
     ...sources,
   };
-  return verifyHop2Evidence(ev.raw, ev.digest, src, { nowMs: NOW, trustForTesting: trust(ev), ...opts });
+  return verifyHop2EvidenceWithTrust(ev.raw, ev.digest, src, { nowMs: NOW, ...opts }, trust(ev));
 }
 
 const evidence = (opts = {}) => makeEvidence({ intel, nvidia, ...opts });
@@ -148,7 +149,7 @@ test('digest is checked before parsing', async () => {
   const ev = await evidence();
   const tampered = Uint8Array.from(ev.raw);
   tampered[tampered.length - 2] ^= 1;
-  const r = await verifyHop2Evidence(tampered, ev.digest, {}, { nowMs: NOW, trustForTesting: trust(ev) });
+  const r = await verifyHop2EvidenceWithTrust(tampered, ev.digest, {}, { nowMs: NOW }, trust(ev));
   assertInvalid(r, 'evidence_digest', /does not match/);
   assertInvalid(await verifyHop2Evidence(ev.raw, ev.digest.toUpperCase(), {}, { nowMs: NOW }), 'evidence_digest');
   assertInvalid(await verifyHop2Evidence(new Uint8Array(0), ev.digest, {}, { nowMs: NOW }), 'evidence_digest');
@@ -284,7 +285,7 @@ test('NVIDIA chain and CRL rules', async () => {
   // Not anchored at the pinned key.
   const ev = await evidence();
   const foreign = { ...trust(ev), nrasRootKeysHex: [hex((await keyPair('P-384')).point)] };
-  const r = await verifyHop2Evidence(ev.raw, ev.digest, { jwks: ev.nvidia.jwks, nrasRootCRL: ev.nvidia.rootCRL, collateral: async () => ev.collateral }, { nowMs: NOW, trustForTesting: foreign });
+  const r = await verifyHop2EvidenceWithTrust(ev.raw, ev.digest, { jwks: ev.nvidia.jwks, nrasRootCRL: ev.nvidia.rootCRL, collateral: async () => ev.collateral }, { nowMs: NOW }, foreign);
   assertInvalid(r, 'nvidia_nras', /pinned NVIDIA root/);
   // A CRL from another root.
   const other = await makeNvidia();
@@ -388,17 +389,45 @@ test('certificate and CRL parsers read the synthetic profile', async () => {
 // Production wiring
 // ---------------------------------------------------------------------------
 
-test('trustForTesting is named only by the verifier and tests', () => {
+test('the test trust entry is named only by the verifier, and the public entry ignores trust options', async () => {
   const offenders = [];
   const walk = (rel) => {
     for (const e of fs.readdirSync(new URL(`../${rel}/`, import.meta.url), { withFileTypes: true })) {
       const p = `${rel}/${e.name}`;
-      if (e.isDirectory()) walk(p);
-      else if (/\.(mjs|js|html)$/.test(p) && p !== 'src/verify-hop2.mjs' && fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').includes('trustForTesting')) offenders.push(p);
+      if (e.isDirectory()) {
+        if (!['node_modules', 'dist', '.git', 'test'].includes(e.name)) walk(p);
+      } else if (/\.(mjs|js|cjs|html)$/.test(p) && p !== 'src/verify-hop2.mjs') {
+        const text = fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+        if (text.includes('verifyHop2EvidenceWithTrust') || text.includes('trustForTesting')) offenders.push(p);
+      }
     }
   };
-  for (const d of ['src', 'api', 'verify', 'console']) walk(d);
+  for (const d of ['src', 'api', 'verify', 'network', 'console', 'scripts', 'public']) {
+    if (fs.existsSync(new URL(`../${d}/`, import.meta.url))) walk(d);
+  }
   assert.deepEqual(offenders, []);
+  // Synthetic roots passed to the public entry are ignored: the quote fails against the pinned Intel root.
+  const ev = await evidence();
+  const r = await verifyHop2Evidence(ev.raw, ev.digest, {}, { nowMs: NOW, trustForTesting: trust(ev), trust: trust(ev), pins: {} });
+  assertInvalid(r, 'gpu_host_tdx_quote');
+});
+
+test('signature algorithm must match the issuer key type and curve', async () => {
+  const leaf = parseCertificate(intel.leafDER);
+  const ca = parseCertificate(intel.caDER);
+  assert.equal(await isSignedBy(leaf, ca), true);
+  assert.equal(ca.keyCurve, OID.prime256v1);
+  // An EC issuer with a P-256 point but another curve OID, or a non-EC key type.
+  assert.equal(await isSignedBy(leaf, { ...ca, keyCurve: OID.secp384r1 }), false);
+  assert.equal(await isSignedBy(leaf, { ...ca, keyAlgorithm: OID.rsaEncryption }), false);
+  // An EC issuer with an RSA signature OID.
+  assert.equal(await isSignedBy({ ...leaf, signatureAlgorithm: OID.sha256WithRSA }, ca), false);
+  // An RSA issuer with an ECDSA signature OID.
+  const nv = await makeNvidia({ rsaIntermediate: true });
+  const x5c = JSON.parse(new TextDecoder().decode(nv.jwks)).keys[0].x5c.map((c) => parseCertificate(Uint8Array.from(atob(c), (x) => x.charCodeAt(0))));
+  assert.equal(x5c[1].keyAlgorithm, OID.rsaEncryption);
+  assert.equal(await isSignedBy(x5c[0], x5c[1]), true);
+  assert.equal(await isSignedBy({ ...x5c[0], signatureAlgorithm: OID.ecdsaWithSHA384 }, x5c[1]), false);
 });
 
 test('jwt helper produces three segments', async () => {
