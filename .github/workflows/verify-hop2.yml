@@ -1,0 +1,50 @@
+name: Verify Hop 2
+
+# The Hop-2 (GPU host) evidence verifier for /verify: library, collateral
+# relay and page. Every test file must run and pass; none may be skipped.
+
+on:
+  pull_request:
+    paths:
+      - "src/hop2-*.mjs"
+      - "src/verify-hop2*.mjs"
+      - "src/tdx-dcap*.mjs"
+      - "api/tee-collateral.js"
+      - "test/verify-hop2*.test.mjs"
+      - "test/hop2-synthetic.mjs"
+      - "test/fixtures/hop2/**"
+      - ".github/workflows/verify-hop2.yml"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hop2:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Hop-2 tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(test/verify-hop2*.test.mjs)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::no Hop-2 test files found"
+            exit 1
+          fi
+          node --test --test-reporter=tap "${files[@]}" | tee "$RUNNER_TEMP/node-test.log"
+          # The final TAP summary: some passed; none failed, cancelled, skipped or todo.
+          tail -n 9 "$RUNNER_TEMP/node-test.log" > "$RUNNER_TEMP/node-summary.log"
+          for k in fail cancelled skipped todo; do
+            grep -Eq "^# $k 0$" "$RUNNER_TEMP/node-summary.log"
+          done
+          grep -Eq '^# pass [1-9][0-9]*$' "$RUNNER_TEMP/node-summary.log"

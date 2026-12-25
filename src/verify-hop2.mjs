@@ -1,45 +1,25 @@
 /**
- * Hop-2 (GPU model host) evidence verifier for malibu.tech/verify.
- *
- * Malibu's enclave (Hop 1) names, inside the encrypted reply stream, the
- * SHA-256 of a Hop-2 evidence bundle for the GPU machine that ran the model.
- * This module checks such a bundle in the browser with Web Crypto, with the
- * same rules as the Malibu app:
- *
- * 1. SHA-256(raw body) equals the expected digest, before anything is parsed.
- * 2. Envelope v1: policy hash, instance id, nonce, a validity window of at
- *    most 30 minutes, one Intel TDX quote, one overall and at least one
- *    per-GPU NVIDIA EAT token, and the bound GPU count.
- * 3. The GPU host's Intel TDX quote, verified by src/tdx-dcap.mjs (pinned
- *    Intel SGX Root CA; the Go-parity verifier, reused unchanged).
- * 4. REPORT_DATA binding: [32:64] = spki_sha256; [0:32] = the nonce
- *    commitment (legacy layout) or the workload commitment over the image
- *    digest, workload ids and raw GPU / NVSwitch evidence hashes (workload).
- * 5. NVIDIA NRAS EAT ES384 JWTs (src/hop2-nras.mjs).
- * 6. Intel TCB appraisal from Intel's signed collateral (src/hop2-collateral.mjs);
- *    any TCB status the server reports is ignored.
- *
- * What it proves, and no more: a genuine Intel TDX host and a genuine NVIDIA
- * confidential-computing GPU attestation. The container image digest is
- * reported by the GPU host, not independently measured, unless the host
- * measurements and the digest match pinned reference values (none are
- * pinned yet). The GPU tokens share the quote's nonce but are not yet bound
- * to the host hardware.
+ * Hop-2 (GPU model host) evidence verifier for malibu.tech/verify, in the
+ * browser with Web Crypto and the Malibu app's rules: the SHA-256 of the raw
+ * body (before parsing), envelope v1 (window of at most 30 minutes), the GPU
+ * host's Intel TDX quote (src/tdx-dcap.mjs, reused unchanged), the
+ * REPORT_DATA binding (legacy or workload layout), NVIDIA NRAS EAT tokens
+ * (src/hop2-nras.mjs) and Intel's TCB appraisal from signed collateral
+ * (src/hop2-collateral.mjs; any server-reported status is ignored).
+ * claimLines() says what a result proves, and no more.
  */
-import { verifyDCAPQuote, parseTDXQuote, INTEL_SGX_ROOT_CA_SHA256 } from './tdx-dcap.mjs';
+import { verifyDCAPQuote, parseTDXQuote, pinnedIntelRootDER } from './tdx-dcap.mjs';
 import { verifyNRAS, verifyNRASRootCRL, parseJWKS, NVIDIA_NRAS_ROOT_KEYS_HEX } from './hop2-nras.mjs';
 import { appraiseTCB, quoteTCBInputs, pckCAKind, TCBRejected, tcbStatusSummary } from './hop2-collateral.mjs';
 import { fromLowerHex, strictBase64, equalBytes, concatBytes, toHex, CLOCK_SKEW_MS } from './hop2-x509.mjs';
 
 export const MAX_EVIDENCE_BYTES = 1 << 20;
 export const MAX_EVIDENCE_TTL_MS = 30 * 60 * 1000;
-export const EVIDENCE_PATH_PREFIX = '/v1/ehbp/upstream-evidence/';
-export const VERIFY_PAGE_URL = 'https://malibu.tech/verify/';
 
 /** Hop-2 result statuses. */
 export const HOP2_STATUS = Object.freeze({
   VERIFIED: 'VERIFIED', // every check passed, including Intel's patch level
-  PARTIAL: 'PARTIAL', // every check passed, but Intel's patch level was not checked
+  PARTIAL: 'PARTIAL', // every other check passed; PCK revocation and Intel's patch level were not checked
   INCOMPLETE: 'INCOMPLETE', // a source needed for a check could not be fetched
   INVALID: 'INVALID', // a check failed
 });
@@ -54,57 +34,6 @@ export const HOP2_REFERENCE_PINS = Object.freeze({
   policy_sha256: Object.freeze([]),
   image_digests: Object.freeze([]),
 });
-
-// Intel SGX Root CA (DER); its SHA-256 must equal the fingerprint src/tdx-dcap.mjs pins.
-const INTEL_SGX_ROOT_CA_DER_B64 = 'MIICjzCCAjSgAwIBAgIUImUM1lqdNInzg7SVUr9QGzknBqwwCgYIKoZIzj0EAwIwaDEaMBgGA1UEAwwRSW50ZWwgU0dYIFJvb3QgQ0ExGjAYBgNVBAoMEUludGVsIENvcnBvcmF0aW9uMRQwEgYDVQQHDAtTYW50YSBDbGFyYTELMAkGA1UECAwCQ0ExCzAJBgNVBAYTAlVTMB4XDTE4MDUyMTEwNDUxMFoXDTQ5MTIzMTIzNTk1OVowaDEaMBgGA1UEAwwRSW50ZWwgU0dYIFJvb3QgQ0ExGjAYBgNVBAoMEUludGVsIENvcnBvcmF0aW9uMRQwEgYDVQQHDAtTYW50YSBDbGFyYTELMAkGA1UECAwCQ0ExCzAJBgNVBAYTAlVTMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEC6nEwMDIYZOj/iPWsCzaEKi71OiOSLRFhWGjbnBVJfVnkY4u3IjkDYYL0MxO4mqsyYjlBalTVYxFP2sJBK5zlKOBuzCBuDAfBgNVHSMEGDAWgBQiZQzWWp00ifODtJVSv1AbOScGrDBSBgNVHR8ESzBJMEegRaBDhkFodHRwczovL2NlcnRpZmljYXRlcy50cnVzdGVkc2VydmljZXMuaW50ZWwuY29tL0ludGVsU0dYUm9vdENBLmRlcjAdBgNVHQ4EFgQUImUM1lqdNInzg7SVUr9QGzknBqwwDgYDVR0PAQH/BAQDAgEGMBIGA1UdEwEB/wQIMAYBAf8CAQEwCgYIKoZIzj0EAwIDSQAwRgIhAOW/5QkR+S9CiSDcNoowLuPRLsWGf/Yi7GSX94BgwTwgAiEA4J0lrHoMs+Xo5o/sX6O9QWxHRAvZUGOdRQ7cvqRXaqI=';
-
-let intelRootPromise;
-async function pinnedIntelRootDER() {
-  if (!intelRootPromise) {
-    intelRootPromise = (async () => {
-      const der = strictBase64(INTEL_SGX_ROOT_CA_DER_B64);
-      const sum = toHex(new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', der)));
-      if (sum !== INTEL_SGX_ROOT_CA_SHA256) throw new Error('embedded Intel SGX Root CA fingerprint mismatch');
-      return der;
-    })();
-    intelRootPromise.catch(() => {
-      intelRootPromise = undefined;
-    });
-  }
-  return intelRootPromise;
-}
-
-const DIGEST_RE = /^sha256:([0-9a-f]{64})$/;
-
-/** `sha256:<64 lowercase hex>` to the 64 hex characters, else null. Nothing else is accepted. */
-export function parseEvidenceDigest(value) {
-  if (typeof value !== 'string') return null;
-  const m = DIGEST_RE.exec(value);
-  return m ? m[1] : null;
-}
-
-/**
- * Reads the deep link `?evidence=sha256:<hex>` (the format the Malibu app's
- * MalibuConfig.verifyURL emits). The parameter must appear exactly once;
- * returns { digest } , { error } , or {} when absent.
- */
-export function parseEvidenceParam(search) {
-  let params;
-  try {
-    params = new URLSearchParams(typeof search === 'string' ? search : '');
-  } catch {
-    return { error: 'The page address could not be read.' };
-  }
-  const values = params.getAll('evidence');
-  if (values.length === 0) return {};
-  if (values.length > 1) return { error: 'The link names more than one evidence digest.' };
-  const digest = parseEvidenceDigest(values[0]);
-  return digest ? { digest } : { error: 'The evidence digest in the link must be sha256: followed by 64 lowercase hex characters.' };
-}
-
-export function verifyURLFor(digestHex) {
-  return fromLowerHex(digestHex, 32) ? `${VERIFY_PAGE_URL}?evidence=sha256:${digestHex}` : null;
-}
 
 // ISO 8601 internet date-time, optionally with fractional seconds.
 const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
@@ -166,33 +95,19 @@ function measurementsPinned(pins, mrtd, rtmr, policy) {
 }
 
 /**
- * Verifies a Hop-2 evidence bundle.
- *
- * - `raw`: the body bytes exactly as fetched.
- * - `expectedDigest`: 64 lowercase hex.
- * - `sources.jwks`, `sources.nrasRootCRL`: bytes of NVIDIA's NRAS JWKS and
- *   root CRL (null when they could not be fetched).
- * - `sources.collateral(fmspc, ca)`: resolves to Intel collateral
- *   ({ tcbInfo, tcbInfoIssuerChain, qeIdentity, qeIdentityIssuerChain,
- *   pckCRL, rootCRL }) or null.
- * - `opts.nowMs`: the current time (revocation lists and Intel collateral
- *   must be current at it).
- * - `opts.asOfEvidenceTime`: check the evidence window, certificate validity
- *   and token times as of the evidence's own `verified_at` (a historical
- *   check of an expired bundle). Revocation and Intel collateral are still
- *   checked at `nowMs`.
+ * Verifies a Hop-2 evidence bundle: `raw` body bytes as fetched, the
+ * `expectedDigest` (64 lowercase hex), `sources` { jwks, nrasRootCRL } (bytes
+ * or null) and `collateral(fmspc, ca)` (Intel collateral or null). Revocation
+ * lists and Intel collateral must be current at `opts.nowMs`; with
+ * `opts.asOfEvidenceTime` the window, certificates and token times are
+ * checked as of the evidence's own verified_at (a historical check).
  */
 export async function verifyHop2Evidence(raw, expectedDigest, sources = {}, opts = {}) {
   // Only these options are read; the pinned Intel and NVIDIA roots cannot be changed here.
   return runHop2(raw, expectedDigest, sources, { nowMs: opts.nowMs, asOfEvidenceTime: opts.asOfEvidenceTime }, null);
 }
 
-/**
- * Tests only: the same checks with synthetic Intel and NVIDIA roots
- * (`trust` = { dcapVerify, intelRootDER, nrasRootKeysHex }) and optional
- * reference `pins`. Only the verifier and tests may name this function
- * (test/verify-hop2.test.mjs checks that).
- */
+/** Tests only (test/verify-hop2.test.mjs checks no other file names it): synthetic roots and `opts.pins`. */
 export async function verifyHop2EvidenceWithTrust(raw, expectedDigest, sources, opts, trust) {
   if (!trust || typeof trust !== 'object') throw new TypeError('trust is required');
   return runHop2(raw, expectedDigest, sources || {}, opts || {}, trust);
@@ -269,7 +184,7 @@ async function runHop2(raw, expectedDigest, sources, opts, testing) {
     result.expires_at = new Date(expiresAt).toISOString();
     const evalMs = opts.asOfEvidenceTime ? verifiedAt : nowMs;
     result.evaluated_at = new Date(evalMs).toISOString();
-    if (verifiedAt > evalMs + CLOCK_SKEW_MS) fail('evidence_window', 'evidence verified_at is in the future');
+    if (verifiedAt > nowMs + CLOCK_SKEW_MS) fail('evidence_window', 'evidence verified_at is in the future');
     if (evalMs > expiresAt + CLOCK_SKEW_MS) {
       result.expired = true;
       fail('evidence_window', `evidence expired at ${result.expires_at}; it can still be checked as of the time it was issued`);
@@ -338,17 +253,21 @@ async function runHop2(raw, expectedDigest, sources, opts, testing) {
     if (!sources.jwks || !sources.nrasRootCRL) {
       fail('nvidia_nras', 'NVIDIA’s signing keys or revocation list could not be fetched; the GPU attestation was not checked', 'unavailable');
     }
-    let jwks;
-    let rootCRL;
     let nras;
     try {
-      jwks = parseJWKS(sources.jwks);
-      rootCRL = await verifyNRASRootCRL(sources.nrasRootCRL, nowMs, nrasRoots);
       nras = await verifyNRAS({
         overallToken: overallTokens[0], gpuTokens, expectedNonceHex: nHex, expectedGPUCount: gpuCount,
-        jwks, nowMs: evalMs, rootKeysHex: nrasRoots, rootCRL,
+        jwks: parseJWKS(sources.jwks), nowMs: evalMs, rootKeysHex: nrasRoots,
+        rootCRL: await verifyNRASRootCRL(sources.nrasRootCRL, nowMs, nrasRoots),
       });
     } catch (err) {
+      // An unknown kid or an out-of-window root CRL may only mean a stale
+      // copy: incomplete, not invalid. `nvidia_stale` tells the caller to
+      // fetch fresh copies (bypassing caches) and check once more.
+      if (err?.stale) {
+        result.nvidia_stale = true;
+        fail('nvidia_nras', `NVIDIA’s current signing keys or revocation list could not confirm the GPU attestation: ${err.message}`, 'unavailable');
+      }
       fail('nvidia_nras', `NVIDIA GPU attestation failed: ${err?.message || err}`);
     }
     result.gpus = nras.gpus;
@@ -359,9 +278,18 @@ async function runHop2(raw, expectedDigest, sources, opts, testing) {
     result.image_digest_pinned = result.measurements_pinned && layout === 'workload'
       && pins.image_digests.map((s) => s.toLowerCase()).includes(String(b.image_digest).toLowerCase());
 
-    // 6. Intel TCB appraisal.
-    const inputs = quoteTCBInputs(parsedQuote);
-    const ca = pckCAKind(inputs.pckCA);
+    // 6. Intel TCB appraisal. Missing or untrusted collateral gives PARTIAL,
+    // where the Malibu iOS app fails the check: an intended divergence, since
+    // this page cannot fetch Intel's collateral without a relay that can
+    // withhold it. The claims then say plainly what was not checked.
+    let inputs = null;
+    let ca = '';
+    try {
+      inputs = quoteTCBInputs(parsedQuote);
+      ca = pckCAKind(inputs.pckCA);
+    } catch {
+      inputs = null; // a stricter reader refused the chain the quote verifier accepted
+    }
     let collateral = null;
     if (ca && typeof sources.collateral === 'function') {
       try {
@@ -371,7 +299,12 @@ async function runHop2(raw, expectedDigest, sources, opts, testing) {
       }
     }
     if (!collateral) {
-      result.tcb = { state: 'unavailable', detail: 'Intel’s collateral could not be fetched, so the GPU host’s patch level and revocation status were not checked in this browser.' };
+      result.tcb = {
+        state: 'unavailable',
+        detail: inputs
+          ? 'Intel’s collateral could not be fetched, so the GPU host’s PCK certificate revocation and patch level were not checked in this browser.'
+          : 'The GPU host’s PCK certificate could not be read for the Intel appraisal, so its revocation and patch level were not checked in this browser.',
+      };
       checks.push({ name: 'gpu_host_intel_tcb', passed: false, advisory: true, detail: result.tcb.detail });
       return finish(HOP2_STATUS.PARTIAL);
     }
@@ -402,7 +335,10 @@ export function claimLines(r) {
   if (r.status === HOP2_STATUS.INCOMPLETE) {
     return ['Not verified: a source this check needs could not be fetched. The GPU host checks that ran are listed below; nothing more is claimed.'];
   }
-  const lines = ['Genuine Intel TDX host and a genuine NVIDIA confidential-computing GPU attestation, in the evidence that matches this digest.'];
+  const appraised = r.tcb?.state === 'appraised';
+  const lines = [appraised
+    ? 'Genuine Intel TDX host and a genuine NVIDIA confidential-computing GPU attestation, in the evidence that matches this digest.'
+    : 'Intel TDX quote and NVIDIA GPU attestation verify in the evidence that matches this digest, but the GPU host’s PCK certificate revocation and Intel patch level were NOT checked, so a revoked or out-of-date host is not ruled out.'];
   if (r.measurements_pinned) lines.push('The GPU host runs software that matches a measurement Malibu pinned.');
   else lines.push('The GPU host’s software measurements are shown but not matched to published reference values.');
   if (r.layout === 'workload') {
@@ -413,10 +349,10 @@ export function claimLines(r) {
     lines.push('Legacy layout: the quote binds the hardware and the end-to-end key, not a container image digest.');
   }
   if (!r.gpus_bound_to_host) lines.push('The GPU attestation shares this check’s nonce but is not yet bound to the host hardware.');
-  if (r.tcb?.state === 'appraised') {
+  if (appraised) {
     if (r.tcb.status !== 'UpToDate') lines.push(r.tcb.detail);
   } else {
-    lines.push('Not fully verified: Intel’s patch level for the GPU host was not checked in this browser.');
+    lines.push('Not fully verified: Intel’s collateral was missing or untrusted, so PCK revocation and the patch level for the GPU host were not checked in this browser.');
   }
   if (r.as_of_evidence_time) {
     lines.push(`Historical check: signatures, certificates and token times were checked as of ${r.verified_at}; revocation lists and Intel collateral are current ones.`);

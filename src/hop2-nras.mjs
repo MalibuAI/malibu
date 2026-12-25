@@ -1,22 +1,10 @@
 /**
- * NVIDIA Remote Attestation Service (NRAS) EAT ES384 JWT verifier for the
- * browser (Web Crypto), with the same rules as the Malibu app.
- *
- * Verifies:
- * - the ES384 JWS signature with the P-384 leaf key of the JWKS `x5c` chain;
- * - the `x5c` chain: 2 to 4 distinct certificates, every link signed by the
- *   next (each issuer a CA), every certificate current, and the topmost one
- *   a CA signed by the pinned NVIDIA Attestation Service root key (a root
- *   certificate sent along must verify its own signature under that key);
- * - NVIDIA's root CRL (signed by the pinned key, current): the certificate
- *   the root issued must not be on it. Lower intermediates and the leaf are
- *   not checked against a CRL (NVIDIA rotates JWKS keys and tokens are short-lived);
- * - `iss`, `exp` / `nbf`, `iat` (required, at most 30 minutes old), `eat_nonce`;
- * - the overall token's `x-nvidia-overall-att-result` and the SHA-256
- *   `submods` digests of each per-GPU token;
- * - per-GPU claims: every `x-nvidia-gpu-*` boolean true (at least one),
- *   `measres` "success", `dbgstat` "disabled", `secboot` true, non-empty
- *   `hwmodel`, and no attestation warning.
+ * NVIDIA NRAS EAT ES384 JWT verifier (Web Crypto, the Malibu app's rules):
+ * the JWS signature under the JWKS x5c leaf, the x5c chain to the pinned
+ * NVIDIA root key with NVIDIA's root CRL, iss / exp / nbf / iat / eat_nonce,
+ * the overall result and per-GPU submods digests, and the per-GPU claims.
+ * Lower intermediates and the leaf have no CRL check (NVIDIA rotates JWKS
+ * keys and tokens are short-lived).
  */
 import {
   parseCertificate,
@@ -25,7 +13,10 @@ import {
   verifyECDSA,
   isSignedBy,
   isValidAt,
+  allows,
+  pathLenAllows,
   crlIsCurrent,
+  KEY_USAGE,
   equalBytes,
   fromLowerHex,
   strictBase64,
@@ -50,13 +41,15 @@ export const NVIDIA_NRAS_ROOT_KEYS_HEX = Object.freeze([
 ]);
 
 export class NRASError extends Error {
-  constructor(message) {
+  /** `stale`: the JWKS or root CRL may just be out of date (unknown kid, CRL outside its window), not forged. */
+  constructor(message, stale = false) {
     super(message);
     this.name = 'NRASError';
+    this.stale = stale;
   }
 }
-const fail = (msg) => {
-  throw new NRASError(msg);
+const fail = (msg, stale) => {
+  throw new NRASError(msg, stale);
 };
 
 const SUBMOD_DIGEST_ALGORITHMS = new Set(['SHA256', 'SHA-256']);
@@ -102,7 +95,7 @@ export async function verifyNRASRootCRL(bytes, nowMs, rootKeysHex = NVIDIA_NRAS_
   if (!(await rootVerifies(rootPoints(rootKeysHex), crl.signature, crl.tbs, crl.signatureAlgorithm))) {
     fail('NVIDIA root CRL is not signed by the pinned NVIDIA root');
   }
-  if (!crlIsCurrent(crl, nowMs)) fail('NVIDIA root CRL is expired or not yet valid');
+  if (!crlIsCurrent(crl, nowMs)) fail('NVIDIA root CRL is expired or not yet valid', true);
   return crl;
 }
 
@@ -131,13 +124,15 @@ export async function verifyAnchoredP384Key(chain, nowMs, rootKeysHex, rootCRL) 
   const issued = isRoot ? certs[certs.length - 2] : top;
   if (!equalBytes(rootCRL.issuer, issued.issuer)) fail('NVIDIA root CRL is for a different issuer');
   if (rootCRL.revokedSerials.has(issued.serial)) fail('NVIDIA revoked the NRAS intermediate certificate');
+  // The parent at i + 1 has i CA certificates below it (the leaf is not counted).
   for (let i = 0; i < certs.length - 1; i++) {
     const child = certs[i];
     const parent = certs[i + 1];
-    if (!isValidAt(child, nowMs) || !parent.isCA || !(await isSignedBy(child, parent))) {
+    if (!isValidAt(child, nowMs) || !parent.isCA || !pathLenAllows(parent, i) || !(await isSignedBy(child, parent))) {
       fail('NRAS signing certificate does not chain to the pinned NVIDIA root');
     }
   }
+  if (certs[0].isCA || !allows(certs[0], KEY_USAGE.digitalSignature)) fail('NRAS signing certificate is not an end-entity signing certificate');
   if (certs[0].publicKey.length !== 97 || certs[0].publicKey[0] !== 0x04) fail('NRAS signing certificate key is not a valid P-384 key');
   return certs[0].publicKey;
 }
@@ -164,7 +159,7 @@ export async function verifyES384JWT(token, jwks, nowMs, rootKeysHex, rootCRL) {
   const sig = base64UrlDecode(parts[2]);
   if (!sig || sig.length !== 96) fail('JWT ES384 signature must be 96 bytes');
   const chain = jwks.get(header.kid);
-  if (!chain) fail(`JWT signing key ${header.kid} not found in NRAS JWKS`);
+  if (!chain) fail(`JWT signing key ${header.kid} not found in NRAS JWKS`, true);
   const point = await verifyAnchoredP384Key(chain, nowMs, rootKeysHex, rootCRL);
   let ok = false;
   try {

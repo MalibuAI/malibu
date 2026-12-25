@@ -6,17 +6,15 @@ import { verifyDCAPQuoteWithRoot, parseRoot } from '../src/tdx-dcap-core.mjs';
 import {
   verifyHop2Evidence,
   verifyHop2EvidenceWithTrust,
-  parseEvidenceDigest,
-  parseEvidenceParam,
-  verifyURLFor,
   HOP2_STATUS,
   HOP2_REFERENCE_PINS,
 } from '../src/verify-hop2.mjs';
-import { rawTopLevelMember } from '../src/hop2-collateral.mjs';
+import { rawTopLevelMember, quoteTCBInputs, pckFieldsAgree } from '../src/hop2-collateral.mjs';
+import { parseTDXQuote, parsePCKCert, pinnedIntelRootDER, INTEL_SGX_ROOT_CA_SHA256 } from '../src/tdx-dcap.mjs';
 import { NVIDIA_NRAS_ROOT_KEYS_HEX } from '../src/hop2-nras.mjs';
 import { parseCertificate, parseCRL, isSignedBy, OID } from '../src/hop2-x509.mjs';
 import {
-  NOW, makeEvidence, makeIntel, makeNvidia, makeCollateral, keyPair, jwt, sha256, hex, b64, GPU_CLAIMS,
+  NOW, makeEvidence, makeIntel, makeNvidia, makeCollateral, makeCert, name, keyPair, sha256, hex, b64, PLATFORM,
 } from './hop2-synthetic.mjs';
 
 // One synthetic Intel and NVIDIA side for the whole file (key generation is the slow part).
@@ -52,33 +50,6 @@ function assertInvalid(r, check, re) {
   if (re) assert.match(f.detail, re);
 }
 
-// ---------------------------------------------------------------------------
-// Digest and deep link
-// ---------------------------------------------------------------------------
-
-test('evidence digests are exactly sha256:<64 lowercase hex>', () => {
-  const h = 'ab'.repeat(32);
-  assert.equal(parseEvidenceDigest(`sha256:${h}`), h);
-  for (const bad of [h, `sha256:${h.toUpperCase()}`, `SHA256:${h}`, `sha256:${h}0`, `sha256:${h.slice(2)}`, ` sha256:${h}`, `sha256:${h}\n`, `sha256:${'g'.repeat(64)}`, null, 42]) {
-    assert.equal(parseEvidenceDigest(bad), null, String(bad));
-  }
-});
-
-test('deep link ?evidence= is read once and strictly', () => {
-  const h = 'cd'.repeat(32);
-  assert.deepEqual(parseEvidenceParam(`?evidence=sha256:${h}`), { digest: h });
-  assert.deepEqual(parseEvidenceParam(`?evidence=sha256%3A${h}`), { digest: h });
-  assert.deepEqual(parseEvidenceParam(''), {});
-  assert.ok(parseEvidenceParam(`?evidence=sha256:${h}&evidence=sha256:${h}`).error);
-  assert.ok(parseEvidenceParam(`?evidence=${h}`).error);
-  assert.ok(parseEvidenceParam(`?evidence=sha256:${h.toUpperCase()}`).error);
-  assert.equal(verifyURLFor(h), `https://malibu.tech/verify/?evidence=sha256:${h}`);
-  assert.equal(verifyURLFor('xyz'), null);
-});
-
-// ---------------------------------------------------------------------------
-// Happy paths
-// ---------------------------------------------------------------------------
 
 test('legacy layout verifies, with honest claims', async () => {
   const ev = await evidence();
@@ -141,9 +112,6 @@ test('a server-reported tcb_status is ignored', async () => {
   assert.equal((await run(ev2)).status, HOP2_STATUS.INVALID);
 });
 
-// ---------------------------------------------------------------------------
-// Digest, size and envelope
-// ---------------------------------------------------------------------------
 
 test('digest is checked before parsing', async () => {
   const ev = await evidence();
@@ -186,11 +154,11 @@ test('evidence window: expired evidence fails now, and can be checked as of its 
   assert.match(hist.claims.join(' '), /Historical check/);
   assertInvalid(await run(await evidence({ ttl: 31 * 60 * 1000 })), 'evidence_window');
   assertInvalid(await run(await evidence({ verifiedAt: NOW + 10 * 60 * 1000 })), 'evidence_window', /future/);
+  // A historical check still refuses evidence from the future.
+  const future = await evidence({ verifiedAt: NOW + 10 * 60 * 1000, tokenIssuedAt: NOW + 9 * 60 * 1000 });
+  assertInvalid(await run(future, { opts: { asOfEvidenceTime: true } }), 'evidence_window', /future/);
 });
 
-// ---------------------------------------------------------------------------
-// GPU host quote and REPORT_DATA binding
-// ---------------------------------------------------------------------------
 
 test('a tampered or foreign-root quote fails', async () => {
   const ev = await evidence({
@@ -231,9 +199,6 @@ test('binding rules', async () => {
   for (const [opts, re] of cases) assertInvalid(await run(await evidence(opts)), 'report_data_binding', re);
 });
 
-// ---------------------------------------------------------------------------
-// NVIDIA NRAS
-// ---------------------------------------------------------------------------
 
 test('missing NVIDIA sources leave Hop 2 incomplete, never verified', async () => {
   const ev = await evidence();
@@ -262,11 +227,40 @@ test('NRAS token rules', async () => {
     [{ overallClaims: { 'x-nvidia-overall-att-result': 'true' } }, /overall NVIDIA attestation result/],
     [{ overallClaims: { submods: { 'GPU-0': ['DIGEST', ['SHA256', 'ab'.repeat(32)]] } } }, /submods/],
     [{ boundGPUCount: 2 }, /gpu_count 2/],
-    [{ gpuJwtOpts: { kid: 'unknown-kid' } }, /not found in NRAS JWKS/],
     [{ gpuJwtOpts: { key: otherKey } }, /signature verification failed/],
     [{ gpuJwtOpts: { alg: 'ES256' } }, /alg=ES384/],
   ];
   for (const [opts, re] of cases) assertInvalid(await run(await evidence(opts)), 'nvidia_nras', re);
+});
+
+test('an unknown kid or a stale root CRL leaves Hop 2 incomplete and flags NVIDIA sources stale', async () => {
+  const stale = await makeNvidia({ crlNextUpdate: NOW - 24 * 3600 * 1000 });
+  for (const ev of [await evidence({ gpuJwtOpts: { kid: 'unknown-kid' } }), await makeEvidence({ intel, nvidia: stale })]) {
+    const r = await run(ev);
+    assert.equal(r.status, HOP2_STATUS.INCOMPLETE, JSON.stringify(r.checks));
+    assert.equal(r.nvidia_stale, true);
+  }
+  const forged = await run(await evidence({ gpuJwtOpts: { key: await keyPair('P-384') } }));
+  assertInvalid(forged, 'nvidia_nras', /signature verification failed/);
+  assert.equal(forged.nvidia_stale, undefined);
+});
+
+test('NRAS leaf must be a signing end-entity, and pathLenConstraint holds', async () => {
+  for (const nv of [await makeNvidia({ leafCA: true }), await makeNvidia({ leafKU: 0x04 })]) {
+    assertInvalid(await run(await makeEvidence({ intel, nvidia: nv })), 'nvidia_nras', /end-entity/);
+  }
+  const ok = await makeNvidia({ intPathLen: 0, withRoot: true, rootPathLen: 1 });
+  assert.equal((await run(await makeEvidence({ intel, nvidia: ok }))).status, HOP2_STATUS.VERIFIED);
+  const tight = await makeNvidia({ withRoot: true, rootPathLen: 0 });
+  assertInvalid(await run(await makeEvidence({ intel, nvidia: tight })), 'nvidia_nras', /does not chain/);
+});
+
+test('certificate versions: extensions only in v3', async () => {
+  const k = await keyPair();
+  const base = { serial: '01', issuer: name('X'), subject: name('X'), notBefore: NOW - 1000, notAfter: NOW + 1000, point: k.point, signer: k };
+  assert.equal(parseCertificate(await makeCert(base)).version, 3);
+  const certs = [await makeCert({ ...base, version: 0 }), await makeCert({ ...base, version: 1 })];
+  for (const version of [0, 1]) assert.throws(() => parseCertificate(certs[version]), /certificate version/);
 });
 
 test('a GPU token replaced after the overall token fails the submods check', async () => {
@@ -304,18 +298,43 @@ test('the pinned NVIDIA root key is the app’s P-384 key', () => {
   assert.match(NVIDIA_NRAS_ROOT_KEYS_HEX[0], /^04[0-9a-f]{192}$/);
 });
 
-// ---------------------------------------------------------------------------
-// Intel TCB appraisal
-// ---------------------------------------------------------------------------
 
 test('no Intel collateral: every other check passes, but Hop 2 is only PARTIAL', async () => {
   const ev = await evidence({ collateral: null });
   const r = await run(ev, { sources: { collateral: async () => null } });
   assert.equal(r.status, HOP2_STATUS.PARTIAL);
   assert.equal(r.tcb.state, 'unavailable');
-  assert.match(r.claims.join(' '), /patch level for the GPU host was not checked/);
+  assert.match(r.claims[0], /PCK certificate revocation and Intel patch level were NOT checked/);
+  assert.doesNotMatch(r.claims[0], /^Genuine/);
+  assert.match(r.claims.join(' '), /PCK revocation and the patch level for the GPU host were not checked/);
   const thrown = await run(ev, { sources: { collateral: async () => { throw new Error('offline'); } } });
   assert.equal(thrown.status, HOP2_STATUS.PARTIAL);
+});
+
+test('a PCK certificate only the stricter reader refuses leaves Hop 2 PARTIAL, not INVALID', async () => {
+  const odd = await makeIntel({ platform: { ...PLATFORM, fmspc: null } });
+  const ev = await makeEvidence({ intel: odd, nvidia, collateral: null });
+  const oddRoot = await parseRoot(odd.rootDER);
+  const r = await verifyHop2EvidenceWithTrust(ev.raw, ev.digest, { jwks: nvidia.jwks, nrasRootCRL: nvidia.rootCRL, collateral: async () => assert.fail('not fetched') }, { nowMs: NOW }, {
+    ...trust(ev), dcapVerify: (raw, nowMs) => verifyDCAPQuoteWithRoot(raw, oddRoot, nowMs),
+  });
+  assert.equal(r.status, HOP2_STATUS.PARTIAL, JSON.stringify(r.checks));
+  assert.match(r.tcb.detail, /could not be read/);
+});
+
+test('both PCK parsers agree on the synthetic PCK leaf and CA', async () => {
+  const ev = await evidence();
+  const inputs = quoteTCBInputs(parseTDXQuote(ev.quote));
+  assert.equal(inputs.pck.fmspc, PLATFORM.fmspc);
+  for (const [ours, der] of [[inputs.pckLeaf, intel.leafDER], [inputs.pckCA, intel.caDER]]) {
+    assert.equal(pckFieldsAgree(ours, parsePCKCert(der)), true);
+  }
+  assert.equal(pckFieldsAgree(inputs.pckLeaf, parsePCKCert(intel.caDER)), false);
+});
+
+test('the Intel root comes from the Go-parity verifier, fingerprint-checked', async () => {
+  assert.equal(hex(await sha256(await pinnedIntelRootDER())), INTEL_SGX_ROOT_CA_SHA256);
+  assert.equal(parseCertificate(await pinnedIntelRootDER()).subjectCN, 'Intel SGX Root CA');
 });
 
 test('Intel statuses: refused and accepted', async () => {
@@ -377,17 +396,11 @@ test('rawTopLevelMember returns exact member bytes once', () => {
 });
 
 test('certificate and CRL parsers read the synthetic profile', async () => {
-  const leaf = parseCertificate(intel.leafDER);
-  assert.equal(leaf.serial, intel.leafSerial);
-  assert.equal(leaf.subjectCN, 'Intel SGX PCK Certificate');
-  assert.equal(leaf.isCA, false);
+  assert.equal(parseCertificate(intel.leafDER).serial, intel.leafSerial);
   const coll = await makeCollateral(intel, { revokeLeaf: true });
   assert.ok(parseCRL(coll.pckCRL).revokedSerials.has(intel.leafSerial));
 });
 
-// ---------------------------------------------------------------------------
-// Production wiring
-// ---------------------------------------------------------------------------
 
 test('the test trust entry is named only by the verifier, and the public entry ignores trust options', async () => {
   const offenders = [];
@@ -430,7 +443,3 @@ test('signature algorithm must match the issuer key type and curve', async () =>
   assert.equal(await isSignedBy({ ...x5c[0], signatureAlgorithm: OID.ecdsaWithSHA384 }, x5c[1]), false);
 });
 
-test('jwt helper produces three segments', async () => {
-  const t = await jwt(nvidia, { a: 1 });
-  assert.equal(t.split('.').length, 3);
-});

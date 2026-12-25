@@ -110,16 +110,17 @@ function keyUsageExt(bits) {
   return seq(oid(OIDS.keyUsage), tlv(0x01, new Uint8Array([0xff])), octet(bitstring(new Uint8Array([bits]), unused)));
 }
 
-const basicConstraintsExt = (ca) => seq(oid(OIDS.basicConstraints), tlv(0x01, new Uint8Array([0xff])), octet(ca ? seq(tlv(0x01, new Uint8Array([0xff]))) : seq()));
+const basicConstraintsExt = (ca, pathLen) => seq(oid(OIDS.basicConstraints), tlv(0x01, new Uint8Array([0xff])),
+  octet(ca ? seq(tlv(0x01, new Uint8Array([0xff])), ...(pathLen === undefined ? [] : [int(pathLen)])) : seq()));
 
 /** An X.509 v3 certificate. `signer` is the issuer key pair; `hash` picks ecdsa-with-SHA256/384. */
-export async function makeCert({ serial, issuer, subject, notBefore, notAfter, point, spkiDER, signer, hash = 'SHA-256', ca = false, ku, extraExts = [] }) {
+export async function makeCert({ serial, issuer, subject, notBefore, notAfter, point, spkiDER, signer, hash = 'SHA-256', ca = false, pathLen, ku, extraExts = [], version = 2 }) {
   const alg = signer.rsa ? seq(oid('2a864886f70d01010b'), tlv(0x05, new Uint8Array(0))) : seq(oid(hash === 'SHA-256' ? OIDS.ecdsaSHA256 : OIDS.ecdsaSHA384));
-  const exts = [basicConstraintsExt(ca)];
+  const exts = [basicConstraintsExt(ca, pathLen)];
   if (ku !== undefined) exts.push(keyUsageExt(ku));
   exts.push(...extraExts);
   const tbs = seq(
-    ctx(0, int(2)),
+    ctx(0, int(version)),
     intBytes(unhex(serial)),
     alg,
     issuer,
@@ -149,7 +150,7 @@ function sgxExtension({ fmspc, pceID, cpuSVN, pceSVN }) {
     seq(oid(`${OIDS.sgx}01`), octet(new Uint8Array(16).fill(0x5a))),
     seq(oid(`${OIDS.sgx}02`), seq(...comps)),
     seq(oid(`${OIDS.sgx}03`), octet(unhex(pceID))),
-    seq(oid(`${OIDS.sgx}04`), octet(unhex(fmspc))),
+    ...(fmspc ? [seq(oid(`${OIDS.sgx}04`), octet(unhex(fmspc)))] : []),
   );
   return seq(oid(OIDS.sgx), octet(value));
 }
@@ -267,13 +268,13 @@ export async function makeNvidia(opts = {}) {
   const o = 'Synthetic Test CA (not NVIDIA)';
   const rootName = name('Synthetic NRAS Root CA', o);
   const intName = name('Synthetic NRAS Intermediate', o);
-  const rootDER = await makeCert({ serial: '01', issuer: rootName, subject: rootName, notBefore: T0, notAfter: T0 + 10 * YEAR, point: rootKey.point, signer: rootKey, hash: 'SHA-384', ca: true, ku: KU.keyCertSign | KU.cRLSign });
-  const intDER = await makeCert({ serial: '7777', issuer: rootName, subject: intName, notBefore: T0, notAfter: T0 + 5 * YEAR, point: intKey.point, spkiDER: intKey.spki, signer: rootKey, hash: 'SHA-384', ca: true, ku: KU.keyCertSign | KU.cRLSign });
-  const leafDER = await makeCert({ serial: '8888', issuer: intName, subject: name('Synthetic NRAS Signing', o), notBefore: opts.leafNotBefore ?? T0, notAfter: opts.leafNotAfter ?? T0 + 2 * YEAR, point: leafKey.point, signer: intKey, hash: 'SHA-384', ku: KU.digitalSignature });
+  const rootDER = await makeCert({ serial: '01', issuer: rootName, subject: rootName, notBefore: T0, notAfter: T0 + 10 * YEAR, point: rootKey.point, signer: rootKey, hash: 'SHA-384', ca: true, pathLen: opts.rootPathLen, ku: KU.keyCertSign | KU.cRLSign });
+  const intDER = await makeCert({ serial: '7777', issuer: rootName, subject: intName, notBefore: T0, notAfter: T0 + 5 * YEAR, point: intKey.point, spkiDER: intKey.spki, signer: rootKey, hash: 'SHA-384', ca: true, pathLen: opts.intPathLen, ku: KU.keyCertSign | KU.cRLSign });
+  const leafDER = await makeCert({ serial: '8888', issuer: intName, subject: name('Synthetic NRAS Signing', o), notBefore: opts.leafNotBefore ?? T0, notAfter: opts.leafNotAfter ?? T0 + 2 * YEAR, point: leafKey.point, signer: intKey, hash: 'SHA-384', ca: Boolean(opts.leafCA), ku: opts.leafKU ?? KU.digitalSignature });
   const kid = 'synthetic-nras-kid';
   const x5c = opts.withRoot ? [leafDER, intDER, rootDER] : [leafDER, intDER];
   const jwks = enc.encode(JSON.stringify({ keys: [{ kty: 'EC', kid, crv: 'P-384', x5c: x5c.map(b64) }] }));
-  const rootCRL = await makeCRL({ issuer: rootName, thisUpdate: NOW - 5 * DAY, nextUpdate: NOW + 25 * DAY, revoked: opts.revokeIntermediate ? ['7777'] : ['1234'], signer: rootKey, hash: 'SHA-384' });
+  const rootCRL = await makeCRL({ issuer: rootName, thisUpdate: NOW - 5 * DAY, nextUpdate: opts.crlNextUpdate ?? NOW + 25 * DAY, revoked: opts.revokeIntermediate ? ['7777'] : ['1234'], signer: rootKey, hash: 'SHA-384' });
   return { rootKey, intKey, leafKey, kid, jwks, rootCRL, rootKeysHex: [hex(rootKey.point)] };
 }
 

@@ -1,12 +1,7 @@
 /**
- * Minimal strict DER, X.509 certificate and CRL reader for the Hop-2 GPU host
- * verifier (src/verify-hop2.mjs): Intel DCAP collateral (TCB Info signer,
- * PCK and root CRLs, the PCK SGX extension) and NVIDIA NRAS certificate
- * chains. Web Crypto only (ECDSA P-256 / P-384 with SHA-256 / SHA-384).
- *
- * The Intel quote itself is verified by src/tdx-dcap.mjs (Go-parity
- * contract); this module only reads certificates that verifier already
- * accepted, plus collateral the page checks itself.
+ * Minimal strict DER, X.509 and CRL reader for the Hop-2 verifier (Intel
+ * collateral, the PCK SGX extension, NVIDIA NRAS chains). The Intel quote
+ * itself is verified by src/tdx-dcap.mjs (Go-parity contract).
  */
 
 export class X509Error extends Error {
@@ -202,9 +197,13 @@ export function parseCertificate(der) {
   const top = derChildren(root);
   if (top.length !== 3 || top[0].tag !== 0x30 || top[1].tag !== 0x30 || top[2].tag !== 0x03) bad('not a certificate');
   let fields = derChildren(top[0]);
+  let version = 1;
   if (fields[0]?.tag === 0xa0) {
     const v = derChildren(fields[0]);
     if (v.length !== 1 || v[0].tag !== 0x02) bad('bad certificate version');
+    const n = derInt(v[0]);
+    if (n > 2) bad('bad certificate version');
+    version = n + 1;
     fields = fields.slice(1);
   }
   if (fields.length < 6) bad('certificate is missing fields');
@@ -233,12 +232,16 @@ export function parseCertificate(der) {
     })(),
     signatureAlgorithm: sigAlgOf(top[1]),
     signature: derBits(top[2]),
+    version,
     isCA: false,
+    pathLen: null, // basicConstraints pathLenConstraint, null when absent
     keyUsage: null,
     extensions: new Map(),
   };
   for (const field of fields.slice(6)) {
     if (![0x81, 0x82, 0xa3].includes(field.tag)) bad('unexpected certificate field');
+    // Unique IDs need v2 or v3, extensions v3 (RFC 5280 4.1).
+    if (version === 1 || (field.tag === 0xa3 && version !== 3)) bad('field not allowed in this certificate version');
     if (field.tag !== 0xa3) continue;
     const wrapped = derChildren(field);
     if (wrapped.length !== 1 || wrapped[0].tag !== 0x30) bad('bad certificate extensions');
@@ -259,8 +262,19 @@ export function parseCertificate(der) {
       if (id === OID_HEX.basicConstraints) {
         const bc = derParse(value);
         if (bc.tag !== 0x30) bad('bad basic constraints');
-        const first = derChildren(bc)[0];
-        cert.isCA = Boolean(first && first.tag === 0x01 && first.content.length === 1 && first.content[0] === 0xff);
+        const items = derChildren(bc);
+        let i = 0;
+        if (items[i]?.tag === 0x01) {
+          if (items[i].content.length !== 1) bad('bad basic constraints');
+          cert.isCA = items[i].content[0] === 0xff;
+          i++;
+        }
+        if (items[i]?.tag === 0x02) {
+          if (!cert.isCA) bad('pathLenConstraint on a non-CA certificate');
+          cert.pathLen = derInt(items[i]);
+          i++;
+        }
+        if (i !== items.length) bad('bad basic constraints');
       } else if (id === OID_HEX.keyUsage) {
         const ku = derParse(value);
         if (ku.tag !== 0x03 || ku.content.length < 2 || ku.content.length > 3 || ku.content[0] >= 8) bad('bad key usage');
@@ -421,6 +435,11 @@ export async function verifyWithCertKey(issuer, signature, message, algorithmOID
   } catch {
     return false;
   }
+}
+
+/** `ca` may have `below` CA certificates under it before the end-entity (RFC 5280 pathLenConstraint). */
+export function pathLenAllows(ca, below) {
+  return ca.pathLen === null || below <= ca.pathLen;
 }
 
 /** `cert` names `issuer` as its issuer, `issuer` may sign certificates, and the signature verifies. */

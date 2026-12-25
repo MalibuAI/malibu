@@ -1,17 +1,11 @@
 /**
- * Intel DCAP collateral appraisal for a DCAP-verified TDX quote, in the
- * browser: TCB Info, QE Identity, PCK CRL and Intel SGX Root CA CRL, each
- * checked to the pinned Intel SGX Root CA, with the same rules as the
- * Malibu app.
- *
- * Policy: UpToDate passes; SWHardeningNeeded, ConfigurationNeeded and
- * ConfigurationAndSWHardeningNeeded pass but are labelled; OutOfDate (any
- * variant), Revoked, an unknown status or no matching TCB level is refused.
- * Any status a server reports alongside the evidence is ignored.
- *
- * The transport is untrusted (collateral may come through a relay): every
- * piece is signature-checked here.
+ * Intel TCB appraisal of a DCAP-verified TDX quote from Intel's signed
+ * collateral (TCB Info, QE Identity, PCK and root CRLs), every piece checked
+ * here to the pinned Intel SGX Root CA, as the transport is untrusted.
+ * UpToDate passes; the three *Needed statuses pass, labelled; anything else
+ * is refused. A server-reported status is ignored.
  */
+import { parsePEMChain, parsePCKCert } from './tdx-dcap.mjs';
 import {
   parseCertificate,
   parseCRL,
@@ -24,6 +18,7 @@ import {
   KEY_USAGE,
   fromLowerHex,
   equalBytes,
+  OID,
   CLOCK_SKEW_MS,
 } from './hop2-x509.mjs';
 
@@ -84,10 +79,19 @@ const u32 = (b, o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 
  * extension, TEE_TCB_SVN, MRSIGNERSEAM, SEAMATTRIBUTES and the QE report.
  */
 export function quoteTCBInputs(parsedQuote) {
-  const ders = parsePEM(new TextDecoder().decode(parsedQuote.pckChainPEM));
+  // The chain is split and read by the Go-parity parser behind src/tdx-dcap.mjs
+  // (the one that verified it). That parser does not keep serial numbers, the
+  // SGX extension's contents or a general key, which the CRL checks below
+  // need, so src/hop2-x509.mjs reads the same DER too; both must agree on
+  // every field they share, or the appraisal is skipped.
+  const ders = parsePEMChain(parsedQuote.pckChainPEM);
   if (ders.length < 2) throw new TCBUnavailable('PCK chain is incomplete');
-  const pckLeaf = parseCertificate(ders[0]);
-  const pckCA = parseCertificate(ders[1]);
+  const [pckLeaf, pckCA] = [ders[0], ders[1]].map((der) => {
+    const ours = parseCertificate(der);
+    const core = parsePCKCert(der);
+    if (!pckFieldsAgree(ours, core)) throw new TCBUnavailable('PCK certificate parsers disagree');
+    return ours;
+  });
   const body = parsedQuote.tdBody;
   const qe = parsedQuote.qeReport;
   return {
@@ -105,6 +109,15 @@ export function quoteTCBInputs(parsedQuote) {
       isvSVN: u16(qe, QE_ISVSVN_OFFSET),
     },
   };
+}
+
+/** The fields src/hop2-x509.mjs and the Go-parity PCK parser both read are identical. */
+export function pckFieldsAgree(ours, core) {
+  return ours.subjectCN === core.subjectCN && ours.isCA === core.isCA
+    && equalBytes(ours.subject, core.subject) && equalBytes(ours.issuer, core.issuer)
+    && equalBytes(ours.tbs, core.tbs) && equalBytes(ours.publicKey, core.point)
+    && ours.notBefore === core.notBefore && ours.notAfter === core.notAfter
+    && ours.extensions.has(OID.sgxExtensions) === core.hasSGXExt;
 }
 
 /** Which Intel PCK CA issued the PCK certificate (selects the PCK CRL). */

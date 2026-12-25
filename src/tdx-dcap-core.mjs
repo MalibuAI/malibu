@@ -588,7 +588,7 @@ function strictBase64(s) {
  * separate blocks, BEGIN/END lines are exact, body lines hold only base64
  * characters, and the base64 is canonical and padded. Trailing NUL bytes are ignored.
  */
-function parsePEMChain(pemBytes) {
+export function parsePEMChain(pemBytes) {
   let end = pemBytes.length;
   while (end > 0 && pemBytes[end - 1] === 0) end--;
   const text = String.fromCharCode(...pemBytes.subarray(0, end));
