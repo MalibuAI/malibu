@@ -263,9 +263,11 @@ async function runHop2(raw, expectedDigest, sources, opts, testing) {
     } catch (err) {
       // An unknown kid or an out-of-window root CRL may only mean a stale
       // copy: incomplete, not invalid. `nvidia_stale` tells the caller to
-      // fetch fresh copies (bypassing caches) and check once more.
+      // fetch fresh copies (bypassing caches) and check once more;
+      // `nvidia_unknown_kid` says the signing key was not in the JWKS.
       if (err?.stale) {
         result.nvidia_stale = true;
+        if (err.stale === 'unknown_kid') result.nvidia_unknown_kid = true;
         fail('nvidia_nras', `NVIDIA’s current signing keys or revocation list could not confirm the GPU attestation: ${err.message}`, 'unavailable');
       }
       fail('nvidia_nras', `NVIDIA GPU attestation failed: ${err?.message || err}`);

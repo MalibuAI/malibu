@@ -41,7 +41,11 @@ export const NVIDIA_NRAS_ROOT_KEYS_HEX = Object.freeze([
 ]);
 
 export class NRASError extends Error {
-  /** `stale`: the JWKS or root CRL may just be out of date (unknown kid, CRL outside its window), not forged. */
+  /**
+   * `stale`: the JWKS or root CRL may just be out of date, not forged:
+   * 'unknown_kid' (the signing key is not in the JWKS) or 'crl_window' (the
+   * root CRL is outside its validity window); false otherwise.
+   */
   constructor(message, stale = false) {
     super(message);
     this.name = 'NRASError';
@@ -95,7 +99,7 @@ export async function verifyNRASRootCRL(bytes, nowMs, rootKeysHex = NVIDIA_NRAS_
   if (!(await rootVerifies(rootPoints(rootKeysHex), crl.signature, crl.tbs, crl.signatureAlgorithm))) {
     fail('NVIDIA root CRL is not signed by the pinned NVIDIA root');
   }
-  if (!crlIsCurrent(crl, nowMs)) fail('NVIDIA root CRL is expired or not yet valid', true);
+  if (!crlIsCurrent(crl, nowMs)) fail('NVIDIA root CRL is expired or not yet valid', 'crl_window');
   return crl;
 }
 
@@ -159,7 +163,7 @@ export async function verifyES384JWT(token, jwks, nowMs, rootKeysHex, rootCRL) {
   const sig = base64UrlDecode(parts[2]);
   if (!sig || sig.length !== 96) fail('JWT ES384 signature must be 96 bytes');
   const chain = jwks.get(header.kid);
-  if (!chain) fail(`JWT signing key ${header.kid} not found in NRAS JWKS`, true);
+  if (!chain) fail(`JWT signing key ${header.kid} not found in NRAS JWKS`, 'unknown_kid');
   const point = await verifyAnchoredP384Key(chain, nowMs, rootKeysHex, rootCRL);
   let ok = false;
   try {

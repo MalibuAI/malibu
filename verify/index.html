@@ -131,6 +131,52 @@
     <div id="live-checks-list"></div>
   </section>
 
+  <section class="verify-card" id="hop2" aria-labelledby="hop2-heading">
+    <div class="verify-card-head">
+      <div>
+        <h2 id="hop2-heading">Model machine evidence (Hop 2)</h2>
+        <div class="verify-meta">GPU host Intel TDX quote · NVIDIA NRAS attestation · Intel patch level</div>
+      </div>
+      <div class="verify-card-actions">
+        <span id="hop2-status-badge" class="verify-badge is-pending" role="status">WAITING FOR EVIDENCE</span>
+      </div>
+    </div>
+    <p id="hop2-summary" class="verify-summary">For each private reply, Malibu&rsquo;s enclave names the SHA-256 digest of an evidence bundle for the GPU machine that ran the model. Malibu apps link here with that digest. This card checks the bundle in your browser: the GPU host&rsquo;s Intel TDX quote, its binding to the end-to-end key, NVIDIA&rsquo;s GPU attestation tokens and Intel&rsquo;s patch level for the host.</p>
+    <form id="hop2-form" class="verify-form">
+      <label for="hop2-digest">Evidence digest</label>
+      <input id="hop2-digest" type="text" placeholder="sha256:&lt;64 lowercase hex&gt;" autocomplete="off" spellcheck="false" />
+      <!-- hop2-key:start -->
+      <label for="hop2-api-key">Malibu API key (the evidence endpoint needs one)</label>
+      <input id="hop2-api-key" type="password" autocomplete="off" spellcheck="false" />
+      <p class="verify-note">The key is sent only to api.malibu.tech, in an Authorization header. It stays in this tab&rsquo;s memory and is never stored or put in the address. To keep it out of the browser, download the evidence with the command below and choose the file instead.</p>
+      <!-- hop2-key:end -->
+      <label for="hop2-evidence-file">Or choose the downloaded evidence file</label>
+      <input id="hop2-evidence-file" type="file" accept="application/json,.json" />
+      <label for="hop2-evidence-text">Or paste the evidence JSON (must be the exact bytes served)</label>
+      <textarea id="hop2-evidence-text" rows="3" spellcheck="false" placeholder='{"v":1,"policy_sha256":"...","cpu":{...},"gpu":[...],"binding":{...}}'></textarea>
+      <label class="verify-check-label"><input id="hop2-as-of" type="checkbox" /> Check as of when the evidence was issued (for an expired bundle; revocation lists and Intel collateral are still current ones)</label>
+      <div class="verify-form-actions">
+        <button id="hop2-verify-btn" type="submit" class="verify-btn">Verify Hop 2</button>
+      </div>
+    </form>
+    <div class="verify-subhead">Download the evidence yourself</div>
+    <div class="verify-code-box">
+      <code id="hop2-curl-text">curl -sf -H "Authorization: Bearer $MALIBU_API_KEY" https://api.malibu.tech/v1/ehbp/upstream-evidence/sha256:&lt;64 hex&gt; -o malibu-evidence.json</code>
+      <button id="hop2-copy-curl-btn" type="button" class="verify-btn">Copy</button>
+    </div>
+    <details class="verify-details">
+      <summary>Paste a receipt summary from a Malibu app</summary>
+      <p class="verify-note">A <code>malibu.verifiable-receipt.v1</code> summary names the evidence digest. Only that evidence is verified; the receipt&rsquo;s other fields are claims by the device that wrote it, and are compared with the evidence after it verifies.</p>
+      <textarea id="hop2-receipt" rows="4" spellcheck="false" placeholder='{"schema":"malibu.verifiable-receipt.v1", ...}'></textarea>
+      <div class="verify-form-actions">
+        <button id="hop2-receipt-btn" type="button" class="verify-btn">Read receipt</button>
+      </div>
+      <div id="hop2-receipt-output" aria-live="polite"></div>
+    </details>
+    <p class="verify-note">Collateral from Intel and NVIDIA is relayed by malibu.tech/api/tee-collateral because those services do not allow browser requests; every signature in it is checked here against Intel&rsquo;s and NVIDIA&rsquo;s pinned root keys. The relay cannot forge a result, but it can withhold one: then the card says what was not checked.</p>
+    <div id="hop2-output" class="verify-manual-output" aria-live="polite"></div>
+  </section>
+
   <section class="verify-card" id="models" aria-labelledby="kbf-heading">
     <div class="verify-card-head">
       <div>
@@ -416,6 +462,7 @@ go run ./cmd/macprovider-verify tee --url https://api.malibu.tech --json</code><
 
 <script type="module" src="/src/nav.js"></script>
 <script type="module" src="/src/verify-page.mjs"></script>
+<script type="module" src="/src/verify-hop2-page.mjs"></script>
 <script type="module" src="/src/verify-models.mjs"></script>
 </body>
 </html>

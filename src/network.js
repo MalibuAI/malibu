@@ -2573,6 +2573,7 @@ function bindNetViewTabs() {
     verifyBooted = true;
     void import('./verify-page.mjs').catch(() => {});
     void import('./verify-models.mjs').catch(() => {});
+    void import('./verify-hop2-page.mjs').catch(() => {});
   };
   const normalizeView = (v) => (v === 'stats' || v === 'verify' ? v : 'leaderboard');
   const setView = (viewName, { updateUrl = true } = {}) => {

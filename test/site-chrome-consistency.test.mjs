@@ -219,15 +219,18 @@ test('network Verify tab stays synced with verify/index.html cards & pins, has u
   const extractCards = (html) =>
     (html.match(/<section class="verify-card"[\s\S]*?<\/section>/g) || [])
       .map((s) => s.replace(/\s+/g, ' ').trim());
-  const vCards = extractCards(verifyHtml);
-  const nCards = extractCards(networkHtml);
-  assert.equal(vCards.length, 8, 'Expected 8 verify-card sections in verify/index.html');
+  // The Hop-2 card's marked API-key block may differ between the pages
+  // (checked in test/verify-hop2-page.test.mjs).
+  const KEY_BLOCK = /<!-- hop2-key:start -->[\s\S]*?<!-- hop2-key:end -->/g;
+  const vCards = extractCards(verifyHtml.replace(KEY_BLOCK, ''));
+  const nCards = extractCards(networkHtml.replace(KEY_BLOCK, ''));
+  assert.equal(vCards.length, 9, 'Expected 9 verify-card sections in verify/index.html');
   assert.deepEqual(nCards, vCards, 'Verify cards in network/index.html drifted from verify/index.html');
 
   const netIds = [...networkHtml.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
   assert.equal(new Set(netIds).size, netIds.length, 'Duplicate id attributes found in network/index.html');
 
-  for (const mod of ['src/verify-page.mjs', 'src/verify-models.mjs']) {
+  for (const mod of ['src/verify-page.mjs', 'src/verify-models.mjs', 'src/verify-hop2-page.mjs']) {
     const src = readFileSync(resolve(ROOT, mod), 'utf8');
     assert.equal(src.includes('DOMContentLoaded'), false, `${mod} must not wait on DOMContentLoaded`);
     assert.equal(src.includes('verify-body'), false, `${mod} must not require verify-body class`);
