@@ -8,7 +8,7 @@ name: PR Reviewer
 # - hold posts an error status when no review runs for the head: pull requests from forks or bots (a maintainer reads
 #   the commit, then dispatches a review pinned to its SHA), a review request that did not succeed, or a head shared by
 #   several pull requests
-# - label keeps "reviewer: ready" in line with the pr-reviewer commit status (informational only; the status is the gate)
+# - label keeps "reviewer: ready" in line with the pr-reviewer commit status (both are advisory; neither blocks a merge)
 # Pull request code is never checked out or executed.
 #
 # The pr-reviewer commit status is the commit-bound result. Its description starts with "PR #<number>:" and it is
@@ -365,7 +365,7 @@ jobs:
             "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/compare/${base_sha}...${head_owner}:${RUN_HEAD_SHA}")"
           # skip_reason: oversize (refused or truncated by GitHub), hidden-unicode, or binary (a binary file that is not a
           # known media or font type, whose content the reviewer cannot see). Each fails the review without running the
-          # model; see the break-glass runbook in AGENTS.md. Diffs over the reviewer's own size budget are cut by
+          # model; the review is advisory, see AGENTS.md. Diffs over the reviewer's own size budget are cut by
           # scripts/ci/pr_review.py, which then withholds a clean verdict.
           skip_reason=""
           if [[ "$code" == 406 ]]; then
