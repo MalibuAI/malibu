@@ -244,7 +244,7 @@ test('a card pause names its end in local time and the crypto alternative', () =
   ]) {
     assert.equal(formatStripeError(err), `Too many card payments failed, so new card payments are paused. You can pay by card again after ${local}. Crypto top-ups still work.`);
   }
-  for (const bad of ['', 'after 2026-99-99 14:05 UTC']) {
+  for (const bad of ['', 'after 2026-99-99 14:05 UTC', 'Last failed at 2026-12-24 14:05 UTC']) {
     assert.match(formatStripeError({ code: 'card_payments_paused', message: bad }), /again within 24 hours\. Crypto/);
   }
 });

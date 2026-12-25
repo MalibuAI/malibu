@@ -428,11 +428,12 @@ export function isSafeStripeCheckoutUrl(rawUrl) {
 
 /**
  * Copy for `card_payments_paused`: too many card payments failed. The API message
- * carries the end of the pause in UTC; the buyer sees it in local time.
+ * names the end of the pause as `after YYYY-MM-DD HH:MM UTC` (SPEC-052-R008); the
+ * buyer sees it in local time. A pause never lasts longer than 24 hours.
  */
 export function cardPaymentsPausedCopy(err) {
   const raw = String(err?.body?.error?.message || err?.message || '');
-  const m = raw.match(/\b(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}) UTC\b/);
+  const m = raw.match(/\bafter (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}) UTC\b/);
   const until = m ? new Date(`${m[1]}T${m[2]}:00Z`) : null;
   const when = until && !Number.isNaN(until.getTime())
     ? `after ${until.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}`
