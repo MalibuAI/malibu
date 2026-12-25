@@ -853,11 +853,19 @@ export function renderMemberTiersProgressHtml(status, escFn = escapeBalanceHtml)
   if (status.isMax) {
     headline = `Top tier unlocked (${status.discountLabel} off live PAYG${status.activeUntilDate ? ` through ${status.activeUntilDate}` : ''}).`;
   } else if (status.nextTierObj && safeShortfallUsd > 0) {
-    const needLabel = formatUsd(safeShortfallUsd);
-    headline = status.tierObj
-      ? `${status.tierLabel} (${status.discountLabel} off${status.activeUntilDate ? ` through ${status.activeUntilDate}` : ''}). Deposit ${needLabel} more to reach ${status.nextTierLabel} (${status.nextTierObj.discountLabel} off).`
-      : `Deposit ${needLabel} within ${windowDays} days to unlock ${status.nextTierLabel} (${status.nextTierObj.discountLabel} off ${status.models.length} models).`;
-    actionHtml = `<button type="button" class="btn sm" data-member-deposit-usd="${escFn(safeShortfallUsd.toFixed(2))}" data-member-deposit-tier="${escFn(status.nextTierObj.id)}">Deposit ${escFn(needLabel)} for ${escFn(status.nextTierObj.shortName)}</button>`;
+    // Offer the next tier and the one after it, each with the exact amount left.
+    const followingTier = status.tiers[status.tiers.findIndex((t) => t.id === status.nextTierObj.id) + 1];
+    const offers = [{ tier: status.nextTierObj, usd: safeShortfallUsd }];
+    if (followingTier) offers.push({ tier: followingTier, usd: computeMemberTierDepositUsd(followingTier, status.deposits30dCredits) });
+    const amount = (usd) => formatUsd(usd, { minDecimals: Number.isInteger(usd) ? 0 : 2, maxDecimals: 2 });
+    const more = status.deposits30dUsd > 0 ? ' more' : '';
+    const [first, second] = offers;
+    const current = status.tierObj
+      ? `${status.tierLabel} (${status.discountLabel} off${status.activeUntilDate ? ` through ${status.activeUntilDate}` : ''}). `
+      : '';
+    headline = `${current}Deposit ${amount(first.usd)}${more} to get ${first.tier.discountLabel} off${second ? `, or ${amount(second.usd)}${more} to get ${second.tier.discountLabel} off` : ''} ${status.models.length} models for ${windowDays} days.`;
+    const buttons = offers.map(({ tier, usd }, i) => `<button type="button" class="btn ${i < offers.length - 1 ? 'ghost ' : ''}sm" data-member-deposit-usd="${escFn(usd.toFixed(2))}" data-member-deposit-tier="${escFn(tier.id)}">${escFn(tier.shortName)}: add ${escFn(amount(usd))}</button>`);
+    actionHtml = `<div class="member-progress-actions">${buttons.join('')}</div>`;
   } else {
     headline = `Deposits in the last ${windowDays} days automatically unlock ${rangeCopy} ${status.models.length} covered models.`;
   }
