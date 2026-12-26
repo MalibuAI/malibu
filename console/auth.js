@@ -229,3 +229,79 @@ export function startGitHubSignIn() {
 export function startGoogleSignIn() {
   startOAuthSignIn('google');
 }
+
+function emailOtpErrorMessage(status, data, fallback) {
+  const code = data?.error?.code || '';
+  switch (code) {
+    case 'invalid_email': return 'Enter a valid email address.';
+    case 'email_not_accepted': return 'Use a permanent email address.';
+    case 'email_auth_rate_limited': return 'Too many attempts. Wait a bit and try again.';
+    case 'email_send_failed': return 'Could not send the sign-in email. Try again.';
+    case 'email_auth_disabled': return 'Email sign-in is temporarily unavailable.';
+    case 'email_code_invalid': return 'That code is not right. Check your email and try again.';
+    case 'email_code_expired': return 'That code expired. Request a new one.';
+    case 'email_code_locked': return 'Too many wrong codes. Request a new one.';
+    case 'account_inactive': return 'This account is not active.';
+    case 'account_link_ambiguous': return 'Multiple accounts match this email. Sign in with your original method.';
+    case 'capacity_signup_closed': return 'New sign-ups are paused briefly. Existing accounts still work.';
+    case 'signup_rate_limited': return 'Too many sign-ups right now. Try again later.';
+    default:
+      if (status >= 400 && status < 500 && data?.error?.message) return String(data.error.message);
+      return fallback;
+  }
+}
+
+export async function startEmailOtpSignIn(email, { fetchImpl = globalThis.fetch, origin = OAUTH_ORIGIN } = {}) {
+  const normalized = String(email || '').trim().toLowerCase();
+  if (!normalized || !normalized.includes('@')) {
+    throw new Error('Enter a valid email address.');
+  }
+  const res = await fetchImpl(`${origin}/v1/auth/email/start`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: normalized }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.challenge_id) {
+    const err = new Error(emailOtpErrorMessage(res.status, data, 'Could not send sign-in code. Try again.'));
+    err.code = data?.error?.code || 'email_start_failed';
+    err.status = res.status;
+    throw err;
+  }
+  return {
+    challengeId: String(data.challenge_id),
+    expiresIn: Number(data.expires_in) || 600,
+    email: normalized,
+  };
+}
+
+export async function verifyEmailOtpSignIn(
+  { challengeId, email, code, ref = '', firstClickAt = '' },
+  { fetchImpl = globalThis.fetch, origin = OAUTH_ORIGIN } = {},
+) {
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const cleanCode = String(code || '').replace(/\D+/g, '');
+  if (!challengeId || !cleanEmail.includes('@') || cleanCode.length !== 6) {
+    throw new Error('Enter the 6-digit code from your email.');
+  }
+  const payload = {
+    challenge_id: String(challengeId),
+    email: cleanEmail,
+    code: cleanCode,
+  };
+  if (ref) payload.ref = String(ref);
+  if (firstClickAt) payload.first_click_at = String(firstClickAt);
+  const res = await fetchImpl(`${origin}/v1/auth/email/verify`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.api_key) {
+    const err = new Error(emailOtpErrorMessage(res.status, data, 'Could not verify code. Try again.'));
+    err.code = data?.error?.code || 'email_verify_failed';
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
