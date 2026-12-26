@@ -392,11 +392,8 @@ async function refresh() {
     if (popularHtml) setHtml('[data-live-popular-models]', popularHtml);
   }
   refreshEstimatorOptions(pricingCatalog);
-  window.dispatchEvent(new CustomEvent('malibu:models-updated', { detail: { items: pricingCatalog } }));
 
-  // Fallback snippet sync if home-router.mjs is not loaded
-  const snippetsEl = document.querySelector('[data-live-dev-snippets]');
-  if (snippetsEl && !document.querySelector('[data-playground]')) {
+  if (document.querySelector('[data-live-dev-snippets]')) {
     const modelId = snippetModelId(routability, routerStatsCache);
     setHtml('[data-live-dev-snippets]', renderSnippetPanels(modelId));
     setText('[data-live-dev-model-id]', modelId);
