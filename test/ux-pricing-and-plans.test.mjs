@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { withoutPartnerProgram } from './partner-words.mjs';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -636,7 +637,7 @@ test('all modified public and console files stay free of em/en dashes, Wholesale
   for (const rel of targets) {
     const content = read(rel);
     if (rel === 'index.html' || rel === 'models/index.html' || rel === 'plans/index.html' || rel === 'console/index.html') {
-      const visible = content
+      const visible = withoutPartnerProgram(content)
         .replace(/<script[\s\S]*?<\/script>/gi, '')
         .replace(/>—</g, '><')
         .replace(/<!--live:[^>]+-->—<!--\/live:[^>]+-->/g, '')

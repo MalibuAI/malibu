@@ -328,6 +328,7 @@ export function mountPartnerPortal(programPortalEl, me, { toast } = {}) {
     try {
       // One at a time: the API answers 429 beyond two open requests per account.
       const summary = await getAffiliateProgramSummary();
+      if (closed || seq !== refreshSeq) return;
       const statements = await getAffiliateProgramStatements();
       if (closed || seq !== refreshSeq) return;
       renderProgramPortal(summary, statements);
