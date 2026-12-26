@@ -503,31 +503,59 @@ export function deriveFlopTokS(model, capGflops) {
 }
 
 export function computeFlopUnifiedPoints({
+  capGflops = 0,
   vramGb = 0,
   estTokS = 0,
   model = '',
+  ready24h = 0,
   live7d = 0,
   settledGn = 0,
   settleRate = 1,
   activePoints = 0,
 } = {}) {
-  const ramBonus = vramGb >= 192 ? 60
-    : vramGb >= 96 ? 40
-    : vramGb >= 48 ? 25
-    : vramGb >= 24 ? 12
-    : vramGb >= 16 ? 6
-    : 0;
-  const speedBonus = Math.min(25, Math.max(0, Number(estTokS) || 0) * 0.5);
+  const isFinitePos = (v) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0;
+  };
+  const clamp01 = (v) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0);
+
+  const capVal = Number(capGflops);
+  let capBonus;
+  if (isFinitePos(capVal)) {
+    capBonus = Math.min(85, 45 * Math.log10(1 + capVal / 25000));
+  } else {
+    const rawVram = Number(vramGb);
+    const vramVal = Number.isFinite(rawVram) ? rawVram : 0;
+    const ramBonus = vramVal >= 192 ? 60
+      : vramVal >= 96 ? 40
+      : vramVal >= 48 ? 25
+      : vramVal >= 24 ? 12
+      : vramVal >= 16 ? 6
+      : 0;
+    const rawTokS = Number(estTokS);
+    const tokSVal = Number.isFinite(rawTokS) && rawTokS > 0 ? rawTokS : 0;
+    const speedBonus = Math.min(25, tokSVal * 0.5);
+    capBonus = ramBonus + speedBonus;
+  }
+
   const modelBonus = model && String(model).trim() ? 15 : 0;
-  const uptimeFrac = Math.max(0, Math.min(1, Number(live7d) || 0));
+  const rawLive7d = Number(live7d);
+  const live7dVal = Number.isFinite(rawLive7d) ? rawLive7d : 0;
+  const rawReady24h = Number(ready24h);
+  const uptimeFrac = isFinitePos(rawReady24h)
+    ? clamp01(0.5 * rawReady24h + 0.5 * live7dVal)
+    : clamp01(live7dVal);
   const uptimeBonus = Math.min(25, uptimeFrac * 25);
-  const readinessPts = Math.min(150, 25 + ramBonus + speedBonus + modelBonus + uptimeBonus);
+  const readinessPts = Math.min(150, 25 + capBonus + modelBonus + uptimeBonus);
 
   const rawRate = Number(settleRate);
   const effSettleRate = Number.isFinite(rawRate) && rawRate > 0 ? Math.min(1, rawRate) : 1;
-  const gnVal = Math.max(0, Number(settledGn) || 0);
-  const volumePts = gnVal > 0 ? Math.min(500, 12.0 * Math.sqrt(gnVal / 100000) * effSettleRate) : 0;
-  const activePts = Math.max(0, Number(activePoints) || 0);
+  const rawGn = Number(settledGn);
+  const volumePts = isFinitePos(rawGn)
+    ? Math.min(500, 80 * Math.log10(1 + rawGn / 1e6) * effSettleRate)
+    : 0;
+  const rawActive = Number(activePoints);
+  const activePts = Number.isFinite(rawActive) && rawActive > 0 ? rawActive : 0;
   return Math.round((readinessPts + volumePts + activePts) * 100) / 100;
 }
 
@@ -588,11 +616,13 @@ export function mergeUnifiedFlopMiners(genesisView, flopView) {
       ? toInt(m.estimatedTokens)
       : estimateFlopTokens(settledGn, m.model, gflopsPerToken);
     const rawPts = toNonNegNumber(m.totalPoints);
-    const unifiedPts = rawPts <= 5 && (settledGn > 0 || vramGb > 0 || estTokS > 0)
+    const unifiedPts = rawPts <= 5 && (settledGn > 0 || capGflops > 0 || vramGb > 0 || estTokS > 0)
       ? computeFlopUnifiedPoints({
+          capGflops,
           vramGb,
           estTokS,
           model: m.model,
+          ready24h: m.ready24h,
           live7d: m.live7d > 0 ? m.live7d : 1,
           settledGn,
           settleRate: m.settleRate ?? 1,

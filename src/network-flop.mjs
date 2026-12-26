@@ -576,9 +576,11 @@ export function normalizeFlopCatalogSnapshot(snapshot, { nowMs = Date.now() } = 
     const estimatedVramGb = deriveFlopVramGb(model, capGflops);
     const estimatedTokS = deriveFlopTokS(model, capGflops);
     const unifiedPoints = computeFlopUnifiedPoints({
+      capGflops,
       vramGb: estimatedVramGb,
       estTokS: estimatedTokS,
       model,
+      ready24h,
       live7d,
       settledGn: gn,
       settleRate,

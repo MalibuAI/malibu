@@ -5675,6 +5675,10 @@ body.has-news-banner .legal-hero {
   padding: 0 clamp(20px, 5vw, 80px) clamp(56px, 8vh, 96px);
 }
 
+.net-genesis-section {
+  padding-bottom: max(clamp(72px, 9vh, 112px), calc(132px + env(safe-area-inset-bottom, 0px)));
+}
+
 .net-genesis-head {
   display: flex;
   align-items: flex-end;
@@ -7429,10 +7433,16 @@ body.has-news-banner .legal-hero {
   flex-shrink: 0;
 }
 
+html:has(#genesis-leaderboard) {
+  scroll-padding-bottom: calc(140px + env(safe-area-inset-bottom, 0px));
+}
+
 .net-genesis-toolbar--revamp {
   flex-direction: column;
   align-items: stretch;
   gap: 12px;
+  padding-bottom: 4px;
+  scroll-margin-bottom: calc(140px + env(safe-area-inset-bottom, 0px));
 }
 
 .net-toolbar-top {
@@ -7461,6 +7471,7 @@ body.has-news-banner .legal-hero {
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
+  scroll-margin-bottom: calc(140px + env(safe-area-inset-bottom, 0px));
   transition: border-color 150ms var(--ease-ui), background-color 150ms var(--ease-ui), color 150ms var(--ease-ui);
 }
 
@@ -7523,11 +7534,12 @@ body.has-news-banner .legal-hero {
   gap: 12px;
   flex-wrap: wrap;
   margin-top: 14px;
-  padding: 12px 16px;
+  padding: 14px 20px;
   border-radius: 14px;
   border: 1px solid rgba(250, 251, 255, 0.08);
   background: #0D2B34;
   font-variant-numeric: tabular-nums;
+  scroll-margin-bottom: calc(140px + env(safe-area-inset-bottom, 0px));
 }
 
 .net-pagination[hidden] {
@@ -7548,6 +7560,7 @@ body.has-news-banner .legal-hero {
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
+  scroll-margin-bottom: calc(140px + env(safe-area-inset-bottom, 0px));
   transition: border-color 140ms var(--ease-ui), background-color 140ms var(--ease-ui);
 }
 
@@ -7677,7 +7690,23 @@ body.has-news-banner .legal-hero {
   }
 }
 
+@media (min-width: 1024px) and (max-width: 1620px) {
+  .net-toolbar-top {
+    padding-inline-end: clamp(0px, calc(188px - max(clamp(20px, 5vw, 80px), (100vw - 1240px) / 2)), 168px);
+  }
+}
+
 @media (max-width: 640px) {
+  .net-genesis-section {
+    padding-bottom: max(clamp(72px, 10vh, 104px), calc(96px + env(safe-area-inset-bottom, 0px)));
+  }
+  .net-source-pills {
+    padding-inline-end: calc(64px + env(safe-area-inset-right, 0px));
+  }
+  .net-pagination {
+    padding: 12px 14px 16px;
+    padding-inline-end: calc(68px + env(safe-area-inset-right, 0px));
+  }
   .net-cov-strip {
     grid-template-columns: 1fr;
   }

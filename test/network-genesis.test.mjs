@@ -356,7 +356,7 @@ test('mergeUnifiedFlopMiners merges unclaimed FLOP miners cleanly when backend l
   assert.equal(deriveFlopGflopsPerToken('qwen/qwen3-8b'), 17);
   assert.equal(deriveFlopGflopsPerToken('qwen/qwen3-32b-fp8'), 66);
   assert.equal(estimateFlopTokens(20360716, 'qwen/qwen3-8b'), 1197689);
-  assert.ok(computeFlopUnifiedPoints({ vramGb: 16, estTokS: 25.6, model: 'qwen/qwen3-14b', live7d: 0.99, settledGn: 82610000, settleRate: 0.98 }) > 300);
+  assert.ok(computeFlopUnifiedPoints({ vramGb: 16, estTokS: 25.6, model: 'qwen/qwen3-14b', live7d: 0.99, settledGn: 82610000, settleRate: 0.98 }) > 200);
 
   // Idempotent no-op if already merged
   const second = mergeUnifiedFlopMiners(unified, flopView);
@@ -472,4 +472,91 @@ test('paginateRows, filterNetworkRows, extractAvailableModels, and enrichGenesis
   assert.equal(enriched.nodes[0].operator, 'op-enriched');
   assert.equal(enriched.nodes[0].externalUnverified, true);
   assert.equal(enriched.nodes[0].activeBridge, true);
+});
+
+test('computeFlopUnifiedPoints applies smooth log scaling, continuous capacity bonus, ready24h blending, and non-finite guards', () => {
+  const base = {
+    model: 'qwen/qwen3-8b',
+    capGflops: 400_000,
+    ready24h: 0.9,
+    live7d: 0.9,
+    settleRate: 1.0,
+  };
+
+  // Volume differentiation at 3.6B, 15B, and 21.6B G_n (no 615.00 saturation tie).
+  const p36 = computeFlopUnifiedPoints({ ...base, settledGn: 3_600_000_000 });
+  const p150 = computeFlopUnifiedPoints({ ...base, settledGn: 15_000_000_000 });
+  const p216 = computeFlopUnifiedPoints({ ...base, settledGn: 21_600_000_000 });
+  assert.ok(p36 < p150 && p150 < p216, `expected strictly increasing points, got ${p36}, ${p150}, ${p216}`);
+  assert.notEqual(p36, 615);
+  assert.notEqual(p150, 615);
+  assert.notEqual(p216, 615);
+  assert.ok(p216 < 615, `expected log-scaled total below 615, got ${p216}`);
+
+  // Capacity differentiation at 400 TF/s, 660 TF/s, and 1,054 TF/s.
+  const c400 = computeFlopUnifiedPoints({ ...base, capGflops: 400_000, settledGn: 15_000_000_000 });
+  const c660 = computeFlopUnifiedPoints({ ...base, capGflops: 660_000, settledGn: 15_000_000_000 });
+  const c1054 = computeFlopUnifiedPoints({ ...base, capGflops: 1_054_000, settledGn: 15_000_000_000 });
+  assert.ok(c400 < c660 && c660 < c1054, `expected strictly increasing capacity bonus, got ${c400}, ${c660}, ${c1054}`);
+
+  // ready24h blends 50/50 with live7d when > 0; falls back to live7d when 0.
+  const noReady = computeFlopUnifiedPoints({ ...base, ready24h: 0, live7d: 0.6, settledGn: 0 });
+  const blended = computeFlopUnifiedPoints({ ...base, ready24h: 1.0, live7d: 0.6, settledGn: 0 });
+  assert.equal(Math.round((blended - noReady) * 100) / 100, 5);
+
+  // mergeUnifiedFlopMiners passes capGflops and ready24h through to computeFlopUnifiedPoints.
+  const genesisView = normalizeGenesisPayload(SAMPLE_PAYLOAD, { nowMs: Date.parse('2026-12-07T12:00:10Z') });
+  const flopView = normalizeFlopPayload({
+    generated_at: '2026-12-09T12:00:00Z',
+    stale_after: '2026-12-09T12:02:00Z',
+    miners: [
+      {
+        rank: 1,
+        ss58_address: '5FlopMergeA',
+        handle: 'flop-400',
+        model: 'qwen/qwen3-8b',
+        cap_gflops_per_sec: 400_000,
+        ready_24h: 0.9,
+        live_7d: 0.9,
+        settled_gn: 3_600_000_000,
+        settle_rate: 1.0,
+        total_points: 0,
+      },
+      {
+        rank: 2,
+        ss58_address: '5FlopMergeB',
+        handle: 'flop-1054',
+        model: 'qwen/qwen3-8b',
+        cap_gflops_per_sec: 1_054_000,
+        ready_24h: 0.9,
+        live_7d: 0.9,
+        settled_gn: 21_600_000_000,
+        settle_rate: 1.0,
+        total_points: 0,
+      },
+    ],
+  });
+  const merged = mergeUnifiedFlopMiners(genesisView, flopView);
+  const node400 = merged.nodes.find((n) => n.handle === 'flop-400');
+  const node1054 = merged.nodes.find((n) => n.handle === 'flop-1054');
+  assert.equal(node400.genesisPoints, p36);
+  assert.equal(
+    node1054.genesisPoints,
+    computeFlopUnifiedPoints({ ...base, capGflops: 1_054_000, settledGn: 21_600_000_000 }),
+  );
+
+  // Non-finite inputs must never produce NaN or Infinity.
+  const guarded = computeFlopUnifiedPoints({
+    model: 'qwen/qwen3-8b',
+    capGflops: Infinity,
+    vramGb: NaN,
+    estTokS: Infinity,
+    ready24h: NaN,
+    live7d: Infinity,
+    settledGn: Infinity,
+    settleRate: NaN,
+    activePoints: NaN,
+  });
+  assert.equal(Number.isFinite(guarded), true);
+  assert.equal(guarded, 40);
 });
