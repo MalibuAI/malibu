@@ -106,6 +106,7 @@ Every error code below MUST have an entry in `ERROR_COPY` (`console/views/earn-h
 | `seller_management_key_forbidden` | 403 Gateway auth | Auth | Yes |
 | `invalid_seller_key` | 401 Gateway auth (R003) | Auth | Yes |
 | `too_many_seller_keys` | 409 Gateway key mint (R003) | Auth | No |
+| `seller_account_deleted` | 403 Gateway key mint and offer create | Auth | No |
 | `invalid_wallet_address` | Client / 400 Gateway | Wallet & bind | No |
 | `wallet_not_found` | Client (`!window.ethereum`) | Wallet & bind | No |
 | `wallet_connect_failed` | Client wallet provider | Wallet & bind | No |
