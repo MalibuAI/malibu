@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { buildLimitsCards } from '../console/views/limits-helpers.mjs';
+import { parseUnlimitedSubscription } from '../console/views/unlimited-subscription.mjs';
 import { UNLIMITED_PLAN } from '../src/plans-data.mjs';
 
 test('unlimited-only $0 PAYG account (1 seat) shows Unlimited Plan and 5 streams', () => {
@@ -58,6 +59,24 @@ test('unlimited account without usage concurrency_limit falls back to concurrent
   assert.equal(cards.concurrencyHint, 'Unlimited Plan concurrent streams');
 });
 
+test('unlimited account with concurrency_limit equal to slots avoids contradictory PAYG hint', () => {
+  const usage = { quota: { daily_tokens_limit: 0, concurrency_limit: 5 } };
+  const myPlan = {
+    unlimited: {
+      active: true,
+      agents: 1,
+      max_concurrent_slots: 5,
+      model: UNLIMITED_PLAN.model,
+    },
+  };
+
+  const cards = buildLimitsCards(usage, myPlan);
+  assert.equal(cards.tierLabel, 'Unlimited Plan');
+  assert.equal(cards.tierHint, `1 seat · ${UNLIMITED_PLAN.modelName}`);
+  assert.equal(cards.concurrencyValue, '5');
+  assert.equal(cards.concurrencyHint, 'Unlimited Plan concurrent streams');
+});
+
 test('funded PAYG + unlimited account shows combined tier and both limits', () => {
   const usage = { quota: { daily_tokens_limit: 1_000_000, concurrency_limit: 1000 } };
   const myPlan = {
@@ -97,10 +116,30 @@ test('non-unlimited accounts preserve legacy free and PAYG display', () => {
   assert.equal(paygCards.concurrencyHint, 'Simultaneous active requests');
 });
 
-test('limits view fetches getMyPlan and delegates card copy to limits-helpers', async () => {
+test('limits view fetches exported getMyPlan and matches /v1/plans/me shape', async () => {
+  const apiSrc = await readFile(new URL('../console/api.js', import.meta.url), 'utf8');
+  assert.match(apiSrc, /export async function getMyPlan\(\)\s*\{[\s\S]*?\/v1\/plans\/me/);
+
   const limitsSrc = await readFile(new URL('../console/views/limits.js', import.meta.url), 'utf8');
+  assert.match(limitsSrc, /import\s*\{[\s\S]*\bgetMyPlan\b[\s\S]*\}\s*from\s*'\.\.\/api\.js'/);
   assert.match(limitsSrc, /getMyPlan\(\)\.catch\(\(\) => null\)/);
   assert.match(limitsSrc, /buildLimitsCards\(usage, myPlan\)/);
+
+  const samplePlan = {
+    unlimited: {
+      active: true,
+      agents: 2,
+      subscription_seats: 2,
+      max_concurrent_slots: 10,
+      model: UNLIMITED_PLAN.model,
+    },
+  };
+  const parsed = parseUnlimitedSubscription(samplePlan);
+  const cards = buildLimitsCards({ quota: { daily_tokens_limit: 1_000_000, concurrency_limit: 2 } }, samplePlan);
+  assert.equal(cards.unlimitedActive, parsed.active);
+  assert.equal(cards.seats, parsed.entitledSeats);
+  assert.equal(cards.unlimitedSlots, parsed.streams);
+
   const helpersSrc = await readFile(new URL('../console/views/limits-helpers.mjs', import.meta.url), 'utf8');
   const cleaned = helpersSrc.replace(/'—'/g, "''");
   assert.equal(/[—–]/.test(cleaned), false, 'limits-helpers.mjs must not contain prose em/en dashes');

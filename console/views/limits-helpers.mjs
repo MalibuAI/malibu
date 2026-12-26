@@ -52,7 +52,8 @@ export function buildLimitsCards(usage, myPlan) {
   const tierLabel = paygFunded ? 'Unlimited + PAYG' : 'Unlimited Plan';
   const tierHint = `${seatText} · ${modelName}${paygFunded ? ' + PAYG balance' : ''}`;
 
-  if (usageConcurrency == null || usageConcurrency < unlimitedSlots) {
+  if (!paygFunded) {
+    const showFreeTierHint = usageConcurrency != null && usageConcurrency < unlimitedSlots;
     return {
       unlimitedActive: true,
       seats,
@@ -60,7 +61,7 @@ export function buildLimitsCards(usage, myPlan) {
       tierLabel,
       tierHint,
       concurrencyValue: String(unlimitedSlots),
-      concurrencyHint: usageConcurrency != null
+      concurrencyHint: showFreeTierHint
         ? `Unlimited Plan (${usageConcurrency} on free-tier models)`
         : 'Unlimited Plan concurrent streams',
     };
