@@ -48,9 +48,9 @@ test('canonical public/news.json validates, includes Dec 19 updates, and stays s
 
   const pinned = feed.items.filter((i) => i.pinned_banner);
   assert.equal(pinned.length, 1);
-  assert.equal(pinned[0].cta_url, '/plans/');
-  assert.match(pinned[0].banner_text, /up to 12% off 11 popular models/);
-  assert.match(pinned[0].banner_text, /Member Tiers/);
+  assert.equal(pinned[0].id, 'unlimited-5-streams-per-seat-2026-12-26');
+  assert.equal(pinned[0].cta_url, '/unlimited/');
+  assert.match(pinned[0].banner_text, /5 concurrent streams per \$29 seat/);
   // The retired legacy Builder-rate banner must not come back.
   assert.equal(feed.items.some((i) => i.id === 'deepseek-v41-flash-plans-2026-12-09'), false);
   assert.equal(/\$0\.014/.test(JSON.stringify(feed)), false);
