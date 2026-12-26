@@ -330,6 +330,17 @@ export function renderFrontierSvg(
     + `</svg>`;
 }
 
+function safeHref(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '/models/';
+  if (s.startsWith('/') && !s.startsWith('//')) return s;
+  try {
+    const u = new URL(s);
+    if (u.protocol === 'https:') return u.toString();
+  } catch {}
+  return '/models/';
+}
+
 /**
  * Convert catalog items into chart points using live/DOM rates and optional telemetry.
  */
@@ -395,6 +406,7 @@ export function mountFrontierPanel(container, {
   };
 
   let shellRendered = false;
+  let restoringFocus = false;
 
   function ensureShell() {
     if (shellRendered) return;
@@ -462,6 +474,10 @@ export function mountFrontierPanel(container, {
   function renderChartAndInspector(restoreFocusId = '') {
     ensureShell();
     const canvas = container.querySelector('[data-fr-canvas]');
+    const focusedPointId = !restoreFocusId && canvas?.contains(document.activeElement)
+      ? (document.activeElement?.dataset?.frontierId || '')
+      : '';
+    const effectiveFocusId = restoreFocusId || focusedPointId;
     const inspector = container.querySelector('[data-fr-inspector]');
     const floorOut = container.querySelector('[data-fr-floor-out]');
     const selectorEl = container.querySelector('[data-fr-selector]');
@@ -524,11 +540,14 @@ export function mountFrontierPanel(container, {
         cap: state.cap,
         selectedId: active?.id || '',
       });
-      if (restoreFocusId) {
+      if (effectiveFocusId) {
         const match = [...canvas.querySelectorAll('[data-frontier-id]')].find(
-          (el) => el.dataset.frontierId === restoreFocusId,
+          (el) => el.dataset.frontierId === effectiveFocusId,
         );
-        match?.focus?.();
+        if (match?.focus) {
+          restoringFocus = true;
+          try { match.focus(); } finally { restoringFocus = false; }
+        }
       }
     }
 
@@ -556,7 +575,7 @@ export function mountFrontierPanel(container, {
         </div>
         <div class="fr-inspector-actions">
           <button type="button" class="fr-action-btn" data-fr-copy-id="${escapeHtml(active.id)}">Copy ID</button>
-          <a class="fr-action-btn" href="${escapeHtml(active.href)}">Specs</a>
+          <a class="fr-action-btn" href="${escapeHtml(safeHref(active.href))}">Specs</a>
           <a class="fr-action-btn fr-action-btn--primary" href="${escapeHtml(consoleHref)}">Open in console</a>
         </div>
       `;
@@ -641,6 +660,7 @@ export function mountFrontierPanel(container, {
   }
 
   function onFocusIn(e) {
+    if (restoringFocus) return;
     const pt = e.target.closest?.('[data-frontier-id]');
     if (!pt) return;
     const nextId = pt.dataset.frontierId || '';

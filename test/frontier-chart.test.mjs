@@ -6,11 +6,12 @@ import { AA_INTELLIGENCE_SCORES, lookupFrontierScore } from '../src/frontier-ben
 import {
   blendedPricePer1M,
   buildAutoSelector,
+  buildFrontierPoints,
   computeParetoFrontier,
   evaluateFrontierSelection,
   renderFrontierSvg,
 } from '../src/frontier-chart.mjs';
-import { canonicalCatalogId } from '../src/models-data.mjs';
+import { canonicalCatalogId, renderPricingTable } from '../src/models-data.mjs';
 
 const ROOT = new URL('../', import.meta.url).pathname;
 const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
@@ -121,4 +122,49 @@ test('public /models/ and /console/models wire Table | Frontier toggle cleanly',
   assert.match(consoleModels, /data-console-view="frontier"/);
   assert.match(consoleModels, /mountFrontierPanel/);
   assert.doesNotMatch(consoleCss, /#(?:143a45|0c3a45|0a2f38|103a45)/i);
+});
+
+test('renderPricingTable emits every data attribute consumed by the public Frontier view', () => {
+  const html = renderPricingTable(
+    { models: [] },
+    {
+      usd_per_million_credits: 1,
+      rows: {
+        'claude-sonnet-5.5': { prompt_rate_per_mtok: 1500000, completion_rate_per_mtok: 7500000 },
+        'z-ai/glm-5.4': { prompt_rate_per_mtok: 200000, completion_rate_per_mtok: 800000 },
+      },
+    },
+    {
+      models: [
+        { id: 'claude-sonnet-5.5', name: 'Claude Sonnet 5.5', modality: 'text', available: true },
+        { id: 'z-ai/glm-5.4', name: 'GLM 5.4', modality: 'text', available: true },
+      ],
+    },
+  );
+  for (const attr of [
+    'data-model-slug=',
+    'data-model-name=',
+    'data-model-href=',
+    'data-modality=',
+    'data-live=',
+    'data-price-in-num=',
+    'data-price-out-num=',
+  ]) {
+    assert.ok(html.includes(attr), `renderPricingTable missing ${attr}`);
+  }
+  const rows = [...html.matchAll(/<tr\b([^>]*)>/g)].map((m) => m[1]);
+  const parsed = rows.map((attrs) => {
+    const get = (name) => (attrs.match(new RegExp(`${name}="([^"]*)"`)) || [])[1] || '';
+    return {
+      id: get('data-model-slug'),
+      name: get('data-model-name'),
+      href: get('data-model-href'),
+      modality: get('data-modality'),
+      status: get('data-live') === 'true' ? 'live' : 'off',
+      inRate: Number(get('data-price-in-num')),
+      outRate: Number(get('data-price-out-num')),
+    };
+  });
+  const { frontier } = buildFrontierPoints(parsed, { canonicalize: canonicalCatalogId });
+  assert.ok(frontier.length >= 2, `expected >= 2 frontier points from renderPricingTable, got ${frontier.length}`);
 });
