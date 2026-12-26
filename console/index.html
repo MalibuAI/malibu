@@ -530,7 +530,7 @@
         <form data-email-otp-verify-form hidden>
           <p data-email-otp-sent-to></p>
           <label for="email-otp-code">6-digit code</label>
-          <input id="email-otp-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" data-email-otp-code required />
+          <input id="email-otp-code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="123456" data-email-otp-code required />
           <div class="actions">
             <button class="btn primary" type="submit" data-email-otp-verify>Verify and sign in</button>
           </div>
@@ -1619,7 +1619,13 @@
       return;
     }
     if (gen !== emailOtpReqGen) return;
-    saveKey(res.api_key);
+    try {
+      saveKey(res.api_key);
+    } catch {
+      setEmailOtpStatus('Signed in, but this browser blocked saving your key. Check storage settings and try again.', true);
+      setEmailOtpBusy(false);
+      return;
+    }
     emailOtpPanelEl?.setAttribute('hidden', '');
     resetEmailOtpPanel();
     try {

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { readStoredReferral } from '../src/referral-attribution.mjs';
 
 const authSource = fs.readFileSync(fileURLToPath(new URL('../console/auth.js', import.meta.url)), 'utf8');
 const { startEmailOtpSignIn, verifyEmailOtpSignIn } = await import(
@@ -80,4 +81,17 @@ test('console/index.html wires Email OTP controls, referral code, and separated 
   const saveIdx = html.indexOf('saveKey(res.api_key);');
   const catchIdx = html.indexOf("setEmailOtpStatus(err?.message || 'Invalid verification code.', true);");
   assert.ok(catchIdx > 0 && saveIdx > catchIdx, 'saveKey must run outside the verify network catch block');
+});
+
+test('readStoredReferral returns code and firstClickAt fields consumed by Email OTP', () => {
+  const rec = readStoredReferral({
+    storage: {
+      getItem: () => JSON.stringify({ code: 'partner1', firstClickAt: '2026-12-20T00:00:00Z', landingPath: '/' }),
+      removeItem: () => {},
+    },
+    cookieStr: '',
+    nowMs: Date.parse('2026-12-26T00:00:00Z'),
+  });
+  assert.equal(rec.code, 'partner1');
+  assert.equal(rec.firstClickAt, '2026-12-20T00:00:00Z');
 });

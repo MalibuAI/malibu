@@ -246,7 +246,6 @@ function emailOtpErrorMessage(status, data, fallback) {
     case 'capacity_signup_closed': return 'New sign-ups are paused briefly. Existing accounts still work.';
     case 'signup_rate_limited': return 'Too many sign-ups right now. Try again later.';
     default:
-      if (status >= 400 && status < 500 && data?.error?.message) return String(data.error.message);
       return fallback;
   }
 }
