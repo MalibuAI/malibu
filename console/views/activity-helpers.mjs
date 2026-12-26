@@ -2,7 +2,7 @@
  * Pure filtering, status classification, summary, CSV export, and per-model
  * aggregation helpers for Console Activity (/v1/activity Request Inspector).
  */
-import { SUGGESTED_TOPUP_BENEFIT, SUGGESTED_TOPUP_HREF, SUGGESTED_TOPUP_LABEL, SUGGESTED_TOPUP_USD } from '../topup-suggestion.mjs';
+import { SUGGESTED_TOPUP_HREF, SUGGESTED_TOPUP_LABEL, SUGGESTED_TOPUP_USD, suggestedTopupBenefitHtml } from '../topup-suggestion.mjs';
 
 function escapeText(value) {
   return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
@@ -462,7 +462,7 @@ export function renderBalance402CalloutHtml(count402 = 0) {
     <div class="activity-402-callout" data-activity-402-callout role="status">
       <div class="activity-402-copy">
         <strong>${escapeText(prefix)}</strong>
-        <span>Add $${SUGGESTED_TOPUP_USD} to get ${SUGGESTED_TOPUP_BENEFIT}</span>
+        <span>Add $${SUGGESTED_TOPUP_USD} to get ${suggestedTopupBenefitHtml()}</span>
       </div>
       <div class="activity-402-actions">
         <a class="btn sm" href="${SUGGESTED_TOPUP_HREF}">${SUGGESTED_TOPUP_LABEL} →</a>

@@ -4,7 +4,7 @@
  */
 import { UNLIMITED_FUNNEL_CONFIG, currentUnlimitedFeatures, unlimitedStandardModel } from '../../src/unlimited-config.mjs';
 import { hasActiveWholesalePass } from '../plans-banner.mjs';
-import { SUGGESTED_TOPUP_BENEFIT, SUGGESTED_TOPUP_HREF, SUGGESTED_TOPUP_LABEL, SUGGESTED_TOPUP_USD } from '../topup-suggestion.mjs';
+import { SUGGESTED_TOPUP_HREF, SUGGESTED_TOPUP_LABEL, SUGGESTED_TOPUP_USD, suggestedTopupBenefitHtml } from '../topup-suggestion.mjs';
 import { hasUnpaidUnlimited, isUnlimitedPurchaseOffer, unlimitedOfferState } from './unlimited-subscription.mjs';
 
 export const LOW_BALANCE_THRESHOLD_USD = 2;
@@ -78,7 +78,6 @@ export function renderUpgradePromptHtml(state, { surface = 'home', esc = escapeT
   const lead = unlimitedOn
     ? `Add credits for any model, or get ${unlimitedStandardModel(features).name} for a flat $${priceUsd}/month with no monthly token cap.`
     : 'Add credits for any model.';
-  const body = `${lead} $${SUGGESTED_TOPUP_USD} unlocks ${SUGGESTED_TOPUP_BENEFIT}`;
 
   const unlimitedCta = unlimitedOn
     ? `<a class="btn sm" href="${UPGRADE_UNLIMITED_HREF}" data-upgrade-unlimited-link>Get Unlimited, $${priceUsd}/mo</a>
@@ -96,7 +95,7 @@ export function renderUpgradePromptHtml(state, { surface = 'home', esc = escapeT
     <div class="upgrade-callout" data-upgrade-prompt data-upgrade-reason="${esc(state.reason)}" role="region" aria-label="Plan upgrade prompt">
       <div class="upgrade-callout-copy">
         <strong>${esc(headline)}</strong>
-        <p>${esc(body)}</p>
+        <p>${esc(lead)} $${SUGGESTED_TOPUP_USD} gets you ${suggestedTopupBenefitHtml()}</p>
       </div>
       <div class="upgrade-callout-actions">${unlimitedCta}${actions}</div>
     </div>`;

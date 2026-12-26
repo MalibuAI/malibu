@@ -5,7 +5,7 @@
  * live /v1/models catalog. Static AGENT_SNIPPETS always use placeholders.
  */
 import { UNLIMITED_PLAN } from '../src/plans-data.mjs';
-import { SUGGESTED_TOPUP_BENEFIT, SUGGESTED_TOPUP_HREF, SUGGESTED_TOPUP_LABEL, SUGGESTED_TOPUP_USD } from './topup-suggestion.mjs';
+import { SUGGESTED_TOPUP_HREF, SUGGESTED_TOPUP_LABEL, SUGGESTED_TOPUP_USD, suggestedTopupBenefitHtml } from './topup-suggestion.mjs';
 
 export const PLANS_PAGE_HREF = '/plans/';
 
@@ -279,7 +279,7 @@ export function renderInsufficientBalanceCtaHtml({ model = '', modelId = '', unl
   const modelLabel = model ? ` for <code>${escapeHtmlText(model)}</code>` : '';
   return `<div class="upgrade-402-box" data-upgrade-402 role="status">
   <div class="upgrade-402-title">Paid routed model requires credits${modelLabel}</div>
-  <p class="upgrade-402-copy">${planFirst ? `The Unlimited Plan covers this model for $${UNLIMITED_PLAN.priceUsd} a month. Or add` : 'Add'} $${SUGGESTED_TOPUP_USD} to get ${SUGGESTED_TOPUP_BENEFIT}</p>
+  <p class="upgrade-402-copy">${planFirst ? `The Unlimited Plan covers this model for $${UNLIMITED_PLAN.priceUsd} a month. Or add` : 'Add'} $${SUGGESTED_TOPUP_USD} to get ${suggestedTopupBenefitHtml({ modelId })}</p>
   <div class="upgrade-402-actions">
     ${planFirst ? `<a class="btn upgrade-402-cta" href="${UNLIMITED_PAGE_HREF}" data-upgrade-402-unlimited-link>See Unlimited →</a>` : ''}<a class="btn ${planFirst ? 'ghost' : 'upgrade-402-cta'}" href="${SUGGESTED_TOPUP_HREF}" data-upgrade-402-link>${SUGGESTED_TOPUP_LABEL} →</a>
     <a class="btn ghost" href="${PLANS_PAGE_HREF}">See pricing</a>
@@ -314,8 +314,8 @@ export function renderQuotaExhaustedCtaHtml({
   const quotaLead = offer
     ? `The Unlimited Plan covers ${UNLIMITED_PLAN.modelName} for $${UNLIMITED_PLAN.priceUsd} a month. `
     : (switchToPlan ? `Your Unlimited Plan covers ${UNLIMITED_PLAN.modelName}. Switch to it to keep going. ` : '');
-  const copy = msg || (isFreeQuota ? `Your account may also be prepaid-only. ${quotaLead}${quotaLead ? 'For other models, add' : 'Add'} $${SUGGESTED_TOPUP_USD} to unlock ${SUGGESTED_TOPUP_BENEFIT}` : 'Wait a moment to retry, or inspect your balance and account capacity in Pricing & Billing.');
-  return `<div class="upgrade-402-box" data-quota-429 role="status"><div class="upgrade-402-title">${escapeHtmlText(title)}</div><p class="upgrade-402-copy">${escapeHtmlText(copy)}</p><div class="upgrade-402-actions">${offer ? `<a class="btn upgrade-402-cta" href="${UNLIMITED_PAGE_HREF}" data-quota-unlimited-link>See Unlimited →</a>` : ''}${switchToPlan ? `<button type="button" class="btn upgrade-402-cta" data-quota-switch-plan>Switch to ${escapeHtmlText(UNLIMITED_PLAN.modelName)}</button>` : ''}<a class="btn ${offer || switchToPlan ? 'ghost' : 'upgrade-402-cta'}" href="${BALANCE_PAGE_HREF}" data-quota-balance-link>Add credits in Billing →</a><a class="btn ghost" href="${SUGGESTED_TOPUP_HREF}" data-quota-topup-link>${SUGGESTED_TOPUP_LABEL}</a><a class="btn ghost" href="${PLANS_PAGE_HREF}" data-quota-plans-link>See pricing</a></div></div>`;
+  const copyHtml = msg ? escapeHtmlText(msg) : (isFreeQuota ? `${escapeHtmlText(`Your account may also be prepaid-only. ${quotaLead}${quotaLead ? 'For other models, add' : 'Add'} $${SUGGESTED_TOPUP_USD} to get`)} ${suggestedTopupBenefitHtml({ excludeModel: offer ? UNLIMITED_PLAN.model : '' })}` : 'Wait a moment to retry, or inspect your balance and account capacity in Pricing & Billing.');
+  return `<div class="upgrade-402-box" data-quota-429 role="status"><div class="upgrade-402-title">${escapeHtmlText(title)}</div><p class="upgrade-402-copy">${copyHtml}</p><div class="upgrade-402-actions">${offer ? `<a class="btn upgrade-402-cta" href="${UNLIMITED_PAGE_HREF}" data-quota-unlimited-link>See Unlimited →</a>` : ''}${switchToPlan ? `<button type="button" class="btn upgrade-402-cta" data-quota-switch-plan>Switch to ${escapeHtmlText(UNLIMITED_PLAN.modelName)}</button>` : ''}<a class="btn ${offer || switchToPlan ? 'ghost' : 'upgrade-402-cta'}" href="${BALANCE_PAGE_HREF}" data-quota-balance-link>Add credits in Billing →</a><a class="btn ghost" href="${SUGGESTED_TOPUP_HREF}" data-quota-topup-link>${SUGGESTED_TOPUP_LABEL}</a><a class="btn ghost" href="${PLANS_PAGE_HREF}" data-quota-plans-link>See pricing</a></div></div>`;
 }
 
 export function renderRoutedBillingCtaHtml({
@@ -476,7 +476,7 @@ export function mountAgentSnippetsPanel(
         </div>
         <div data-quickstart-pool-slot>${poolHtml}</div>
         <div class="keys-tabs" role="tablist" aria-label="Agent config snippets">${tabsHtml}</div>
-        <p class="hint" data-snippet-note style="margin:10px 0 8px;">${esc(noteText)}${activeTier === 'paid' ? ` <a class="linkish" href="${SUGGESTED_TOPUP_HREF}">${SUGGESTED_TOPUP_LABEL}</a> and get ${SUGGESTED_TOPUP_BENEFIT}` : ''}${activeTier === 'unlimited' ? ` <a class="linkish" href="${UNLIMITED_PAGE_HREF}">See Unlimited</a>.` : ''}</p>
+        <p class="hint" data-snippet-note style="margin:10px 0 8px;">${esc(noteText)}${activeTier === 'paid' ? ` <a class="linkish" href="${SUGGESTED_TOPUP_HREF}">${SUGGESTED_TOPUP_LABEL}</a> and get ${suggestedTopupBenefitHtml()}` : ''}${activeTier === 'unlimited' ? ` <a class="linkish" href="${UNLIMITED_PAGE_HREF}">See Unlimited</a>.` : ''}</p>
         <pre class="code-pre" data-snippet-code></pre>
         <div class="row" style="margin-top:10px;align-items:center;gap:12px;">
           <button class="btn ghost" type="button" data-copy-snippet="${esc(active.id)}">Copy snippet</button>
