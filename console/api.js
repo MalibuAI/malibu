@@ -178,7 +178,13 @@ export async function listModels() {
   if (!loadKey() && !loadDemoToken() && demoMintPromise) await demoMintPromise.catch(() => null);
   const headers = { Accept: 'application/json', ...authHeaders() };
   return sharedFetch(`models ${sessionCacheKey(headers.Authorization || headers['X-Demo-Token'] || '')}`, async () => {
-    const r = await fetch(`${BASE}/v1/models`, { headers });
+    let r = await fetch(`${BASE}/v1/models`, { headers });
+    // A demo session can expire, or stop working when another tab starts one.
+    // Load the public list instead of a new session: tabs share one session
+    // cookie, so each new session would break the other tab's.
+    if (r.status === 401 && headers['X-Demo-Token']) {
+      r = await fetch(`${BASE}/v1/models`, { headers: { Accept: 'application/json' } });
+    }
     const j = await readJSON(r);
     if (!r.ok) throwGatewayError(r, j, 'Could not load models.');
     return j;
