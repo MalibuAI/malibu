@@ -38,7 +38,6 @@ import {
   LIST_NAME as DENYLIST_NAME,
   SIG_NAME as DENYLIST_SIG_NAME,
   publicKeyFromHex as denyListPublicKeyFromHex,
-  readCurrent as readCurrentDenyList,
 } from './sign-enclave-denylist.mjs';
 
 /** The release-manifest public key the Malibu app pins (raw 32 bytes, hex). */
@@ -196,9 +195,10 @@ function isPlainObject(v) {
 /** Opens a regular file without following symlinks, checks size bound, and reads it. */
 function readRegularFileBounded(filePath, maxBytes, errCode, label) {
   const noFollow = fs.constants.O_NOFOLLOW ?? 0;
+  const nonBlock = fs.constants.O_NONBLOCK ?? 0;
   let fd;
   try {
-    fd = fs.openSync(filePath, fs.constants.O_RDONLY | noFollow);
+    fd = fs.openSync(filePath, fs.constants.O_RDONLY | noFollow | nonBlock);
     const st = fs.fstatSync(fd);
     if (!st.isFile()) throw new SignError(errCode, `${label} must be a regular file`);
     if (st.size > maxBytes) throw new SignError(errCode, `${label} exceeds maximum allowed size`);
@@ -325,13 +325,45 @@ export function serializeList(list) {
   })}\n`, 'utf8');
 }
 
-function lstatOrNull(p) {
+function lstatOrNull(p, errCode = EXIT.CURRENT) {
   try {
     return fs.lstatSync(p);
   } catch (err) {
     if (err && err.code === 'ENOENT') return null;
-    throw new SignError(EXIT.CURRENT, 'could not inspect current manifest path');
+    throw new SignError(errCode, 'could not inspect file path');
   }
+}
+
+/**
+ * Strictly reads and verifies the companion deny list in `dir` without
+ * following symlinks or loading oversized files. Returns null only when
+ * neither file exists.
+ */
+export function readDenyListStrict(dir, publicKey) {
+  const listPath = path.join(dir, DENYLIST_NAME);
+  const sigPath = path.join(dir, DENYLIST_SIG_NAME);
+  const listStat = lstatOrNull(listPath, EXIT.CURRENT);
+  const sigStat = lstatOrNull(sigPath, EXIT.CURRENT);
+  if (!listStat && !sigStat) return null;
+  if (!listStat || !sigStat) throw new SignError(EXIT.CURRENT, 'deny list or its signature is missing');
+  if (!listStat.isFile() || !sigStat.isFile()) throw new SignError(EXIT.CURRENT, 'deny list and signature must be regular files');
+  const bytes = readRegularFileBounded(listPath, MAX_LIST_BYTES, EXIT.CURRENT, 'deny list');
+  const sig = readRegularFileBounded(sigPath, 64, EXIT.CURRENT, 'deny list signature');
+  if (sig.length !== 64) throw new SignError(EXIT.CURRENT, 'deny list signature must be 64 bytes');
+  if (!crypto.verify(null, bytes, publicKey, sig)) {
+    throw new SignError(EXIT.CURRENT, 'deny list signature does not verify under the pinned key');
+  }
+  let parsed;
+  try {
+    parsed = parseJsonStrict(bytes.toString('utf8'));
+  } catch (err) {
+    throw new SignError(EXIT.CURRENT, `deny list is malformed: ${err.message}`);
+  }
+  if (!isPlainObject(parsed) || !Array.isArray(parsed.revoked)
+      || !parsed.revoked.every((h) => typeof h === 'string' && HASH_RE.test(h))) {
+    throw new SignError(EXIT.CURRENT, 'deny list is malformed');
+  }
+  return parsed;
 }
 
 /**
@@ -470,12 +502,12 @@ export function writeBoth(dir, bytes, sig, { rename = fs.renameSync } = {}) {
   const listPath = path.join(dir, LIST_NAME);
   const sigPath = path.join(dir, SIG_NAME);
   let oldList = null;
-  const listStat = lstatOrNull(listPath);
+  const listStat = lstatOrNull(listPath, EXIT.WRITE);
   if (listStat) {
     if (!listStat.isFile()) throw new SignError(EXIT.WRITE, 'existing manifest path is not a regular file');
     oldList = readRegularFileBounded(listPath, MAX_LIST_BYTES, EXIT.WRITE, 'existing manifest');
   }
-  const sigStat = lstatOrNull(sigPath);
+  const sigStat = lstatOrNull(sigPath, EXIT.WRITE);
   if (sigStat && !sigStat.isFile()) {
     throw new SignError(EXIT.WRITE, 'existing signature path is not a regular file');
   }
@@ -558,8 +590,7 @@ export function main(argv, { now = new Date(), log = console.log, error = consol
     const publicKey = publicKeyFromHex(PINNED_PUBLIC_KEY_HEX);
     const privateKey = loadPrivateKey(args.key, PINNED_PUBLIC_KEY_HEX);
     const current = readCurrent(args.out, publicKey);
-    const hasDeny = lstatOrNull(path.join(args.out, DENYLIST_NAME)) || lstatOrNull(path.join(args.out, DENYLIST_SIG_NAME));
-    const denyList = hasDeny ? readCurrentDenyList(args.out, denyListPublicKeyFromHex(DENYLIST_PUBLIC_KEY_HEX)) : null;
+    const denyList = readDenyListStrict(args.out, denyListPublicKeyFromHex(DENYLIST_PUBLIC_KEY_HEX));
     const releases = args.releasesFile ? readReleasesFile(args.releasesFile) : undefined;
     const { list, bytes, sig } = signNext({
       current,

@@ -4,16 +4,18 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import {
   PINNED_PUBLIC_KEY_HEX, LIST_NAME, SIG_NAME, SCHEMA_VERSION, EXIT, SignError,
-  publicKeyFromHex, parseJsonStrict, readCurrent, readReleasesFile, signNext,
+  publicKeyFromHex, parseJsonStrict, readCurrent, readDenyListStrict, readReleasesFile, signNext,
   writeBoth, serializeList, validateList, parseArgs, loadPrivateKey, main,
 } from '../scripts/sign-enclave-releases.mjs';
 import {
   PINNED_PUBLIC_KEY_HEX as DENYLIST_PUBLIC_KEY_HEX,
+  LIST_NAME as DENYLIST_NAME,
+  SIG_NAME as DENYLIST_SIG_NAME,
   publicKeyFromHex as denyListPublicKeyFromHex,
-  readCurrent as readCurrentDenyList,
 } from '../scripts/sign-enclave-denylist.mjs';
 
 const WELL_KNOWN = new URL('../public/.well-known/', import.meta.url);
@@ -54,7 +56,7 @@ test('committed release manifest is signed, canonical, and disjoint from the den
   assert.ok(bytes.length <= 1 << 20);
   assert.equal(list.releases.filter((r) => r.role === 'current').length, 1);
 
-  const deny = readCurrentDenyList(WELL_KNOWN.pathname, denyListPublicKeyFromHex(DENYLIST_PUBLIC_KEY_HEX));
+  const deny = readDenyListStrict(fileURLToPath(WELL_KNOWN), denyListPublicKeyFromHex(DENYLIST_PUBLIC_KEY_HEX));
   const revoked = new Set(deny.revoked.map((h) => h.toLowerCase()));
   for (const r of list.releases) {
     assert.ok(!revoked.has(r.compose_hash), `release ${r.compose_hash} is revoked`);
@@ -265,4 +267,25 @@ test('parseArgs, loadPrivateKey, and CLI error handling leak nothing secret', ()
   assert.equal(main(['--key', keyPath, '--out', dir], sink), EXIT.KEY);
   assert.ok(!logs.join('\n').includes('PRIVATE KEY'));
   assert.deepEqual(fs.readdirSync(dir), ['k.pem']);
+});
+
+test('readDenyListStrict rejects dangling symlinks, missing counterpart, and bad signatures with EXIT.CURRENT', () => {
+  const k = testKey();
+  const dir = tmp();
+  assert.equal(readDenyListStrict(dir, k.publicKey), null);
+
+  fs.symlinkSync(path.join(dir, 'missing'), path.join(dir, DENYLIST_NAME));
+  assert.throws(() => readDenyListStrict(dir, k.publicKey), (e) => e instanceof SignError && e.code === EXIT.CURRENT);
+  fs.unlinkSync(path.join(dir, DENYLIST_NAME));
+
+  const bytes = Buffer.from('{"version":2,"issued_at":"2026-12-26T00:00:00Z","revoked":[]}\n', 'utf8');
+  fs.writeFileSync(path.join(dir, DENYLIST_NAME), bytes);
+  assert.throws(() => readDenyListStrict(dir, k.publicKey), (e) => e instanceof SignError && e.code === EXIT.CURRENT);
+
+  fs.writeFileSync(path.join(dir, DENYLIST_SIG_NAME), Buffer.alloc(64));
+  assert.throws(() => readDenyListStrict(dir, k.publicKey), (e) => e instanceof SignError && e.code === EXIT.CURRENT);
+
+  const goodSig = crypto.sign(null, bytes, k.privateKey);
+  fs.writeFileSync(path.join(dir, DENYLIST_SIG_NAME), goodSig);
+  assert.deepEqual(readDenyListStrict(dir, k.publicKey).revoked, []);
 });
