@@ -79,6 +79,7 @@ test('consolidated views light up their group row and keep their own view id', (
     team: 'account',
     affiliates: 'account',
     referrals: 'account',
+    partner: 'account',
     flop: 'account',
   };
   for (const [view, group] of Object.entries(expected)) {
@@ -90,7 +91,7 @@ test('consolidated views light up their group row and keep their own view id', (
     assert.equal(railTarget(view), view);
   }
   assert.equal(railTarget(null), 'chat');
-  assert.deepEqual(GROUPS.account.tabs.map(([id]) => id), ['settings', 'affiliates', 'flop', 'team']);
+  assert.deepEqual(GROUPS.account.tabs.map(([id]) => id), ['settings', 'affiliates', 'partner', 'flop', 'team']);
 });
 
 test('every grouped tab is a registered view and every legacy deep link still forwards', async () => {
@@ -103,7 +104,7 @@ test('every grouped tab is a registered view and every legacy deep link still fo
     }
   }
   assert.match(workspace, /if \(viewParam && \(VIEWS\[viewParam\] \|\| GROUPS\[viewParam\]\)\) open\(viewParam\);/);
-  for (const route of ['balance', 'images', 'videos', 'limits', 'agent-docs', 'team', 'settings', 'affiliates', 'flop', 'earn', 'activity', 'keys', 'models']) {
+  for (const route of ['balance', 'images', 'videos', 'limits', 'agent-docs', 'team', 'settings', 'affiliates', 'partner', 'flop', 'earn', 'activity', 'keys', 'models']) {
     const stub = await read(`console/${route}/index.html`);
     assert.match(stub, new RegExp(`params\\.set\\('view', '${route}'\\)`), `/console/${route}/ forward`);
   }

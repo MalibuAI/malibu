@@ -2,6 +2,7 @@ import * as dashboard from './views/dashboard.js';
 import * as models from './views/models.js';
 import * as balance from './views/balance.js';
 import * as affiliates from './views/affiliates.js';
+import * as partner from './views/partner.js';
 import * as keys from './views/keys.js';
 import * as activity from './views/activity.js';
 import * as limits from './views/limits.js';
@@ -14,7 +15,7 @@ import * as images from './views/images.js';
 import * as videos from './views/videos.js';
 import * as connect from './views/connect.js';
 import * as tickets from './views/tickets.js';
-import { GROUPS, groupOf, railTarget } from './workspace-groups.mjs';
+import { GROUPS, groupOf, railTarget, visibleTabs } from './workspace-groups.mjs';
 
 const VIEWS = {
   dashboard,
@@ -24,6 +25,7 @@ const VIEWS = {
   balance,
   affiliates,
   referrals: affiliates,
+  partner,
   keys,
   activity,
   limits,
@@ -85,7 +87,7 @@ export function createWorkspace({
     }
     const current = viewId === 'referrals' ? 'affiliates' : viewId;
     workspaceTabsEl.setAttribute('aria-label', GROUPS[groupId].title);
-    workspaceTabsEl.innerHTML = GROUPS[groupId].tabs.map(([id, label]) => {
+    workspaceTabsEl.innerHTML = visibleTabs(groupId, current).map(([id, label]) => {
       const on = id === current;
       return `<button type="button" class="ws-tab${on ? ' active' : ''}" data-ws-tab="${esc(id)}"${on ? ' aria-current="page"' : ''}>${esc(label)}</button>`;
     }).join('');
