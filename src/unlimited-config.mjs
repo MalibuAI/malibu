@@ -36,7 +36,7 @@ export const UNLIMITED_FUNNEL_CONFIG = Object.freeze({
     monthlyUsd: UNLIMITED_SEAT_PRICE_USD,
     annualUsd: UNLIMITED_SEAT_PRICE_USD * 10,
     annualMonthsFree: 2,
-    maxSeats: 2,
+    maxSeats: UNLIMITED_PLAN.maxSeats,
     proMonthlyUsd: 99,
     proKimiMonthlyAllowanceUsd: 300,
     proKimiDailyCapUsd: 50,
