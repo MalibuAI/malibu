@@ -1451,12 +1451,19 @@ function syncModelDropdown(nodes) {
   cachedModelOptionsKey = key;
 
   const prevValue = selectedModelFilter;
-  const options = ['<option value="all">All models</option>'];
+  const frag = document.createDocumentFragment();
+  const allOpt = document.createElement('option');
+  allOpt.value = 'all';
+  allOpt.textContent = 'All models';
+  frag.appendChild(allOpt);
   for (const m of models) {
+    const opt = document.createElement('option');
+    opt.value = m.value;
     const label = cleanModelLabel(m.value) || m.value;
-    options.push(`<option value="${escHtml(m.value)}">${escHtml(label)} (${m.count})</option>`);
+    opt.textContent = `${label} (${m.count})`;
+    frag.appendChild(opt);
   }
-  select.innerHTML = options.join('');
+  select.replaceChildren(frag);
   if (prevValue !== 'all' && models.some((m) => m.value.toLowerCase() === prevValue.toLowerCase())) {
     const match = models.find((m) => m.value.toLowerCase() === prevValue.toLowerCase());
     select.value = match.value;
@@ -2150,10 +2157,14 @@ function paintGenesisLeaderboard(view) {
       genesisEls.standbyWrap.hidden = false;
       const expanded = genesisEls.standbyToggle.getAttribute('aria-expanded') === 'true';
       const visibleStandby = standbyRows.slice(0, PAGE_SIZE);
-      const extraNote = standbyRows.length > PAGE_SIZE ? ` (first ${PAGE_SIZE})` : '';
+      const isCapped = standbyRows.length > PAGE_SIZE;
       genesisEls.standbyToggle.textContent = expanded
-        ? `Hide ${standbyRows.length.toLocaleString('en-US')} offline standby nodes`
-        : `Show ${standbyRows.length.toLocaleString('en-US')} offline standby nodes${extraNote}`;
+        ? (isCapped
+          ? `Hide offline standby nodes (showing first ${PAGE_SIZE} of ${standbyRows.length.toLocaleString('en-US')}; search to find others)`
+          : `Hide ${standbyRows.length.toLocaleString('en-US')} offline standby nodes`)
+        : (isCapped
+          ? `Show offline standby nodes (first ${PAGE_SIZE} of ${standbyRows.length.toLocaleString('en-US')})`
+          : `Show ${standbyRows.length.toLocaleString('en-US')} offline standby nodes`);
       genesisEls.standbyTbody.innerHTML = visibleStandby
         .map((n, i) => renderGenesisRowHtml(n, activeRows.length + i + 1, view.sprint, matchedHandle === n.handle, !isFilteredView))
         .join('');
@@ -2607,6 +2618,24 @@ function openClaimLookupModal() {
   claimModalEls.lookupInput?.focus();
 }
 
+function normalizeFlopModalMiner(m) {
+  if (!m) return null;
+  return {
+    ss58Address: m.ss58Address || '',
+    ss58Short: m.ss58Short || shortenSs58(m.ss58Address),
+    handle: m.handle || '',
+    displayHandle: m.displayHandle || '',
+    xHandle: m.xHandle || '',
+    model: m.model || m.warmModel || '',
+    gpuTier: m.gpuTier || 'FLOP GPU',
+    capGflops: m.capGflops || 0,
+    ready24h: m.ready24h ?? 1,
+    totalPoints: m.totalPoints ?? 0,
+    claimStatus: m.claimStatus || 'unclaimed',
+    activeTier: m.activeTier || '',
+  };
+}
+
 function submitClaimLookup() {
   const addr = (claimModalEls.lookupInput?.value || '').trim();
   if (!addr || addr.length < 35 || addr.length > 60 || !/^[1-9A-HJ-NP-Za-km-z]+$/.test(addr)) {
@@ -2622,7 +2651,7 @@ function submitClaimLookup() {
   const flopMiners = Array.isArray(latestFlopView?.miners) ? latestFlopView.miners : [];
   const flopIdx = flopMiners.findIndex((m) => m.ss58Address === addr);
   if (flopIdx !== -1) {
-    openClaimModal(flopMiners[flopIdx], flopMiners[flopIdx].rank || flopIdx + 1);
+    openClaimModal(normalizeFlopModalMiner(flopMiners[flopIdx]), flopMiners[flopIdx].rank || flopIdx + 1);
     return;
   }
   setModalStatus(
@@ -2650,6 +2679,9 @@ function openClaimModal(miner, rank) {
 
 function closeClaimModal() {
   if (claimModalEls.backdrop) claimModalEls.backdrop.hidden = true;
+  if (claimModalEls.lookupStep) claimModalEls.lookupStep.hidden = true;
+  if (claimModalEls.target) claimModalEls.target.hidden = false;
+  setModalStatus(claimModalEls.lookupStatus, '');
 }
 
 async function loadOptOutChallenge() {

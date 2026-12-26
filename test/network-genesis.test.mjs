@@ -436,6 +436,17 @@ test('paginateRows, filterNetworkRows, extractAvailableModels, and enrichGenesis
   assert.equal(pLast.items.length, 3);
   assert.equal(pLast.hasNext, false);
 
+  // Verify podium offset (startIdx = 3) arithmetic and clamping after filtering
+  const tablePool = rows.slice(3);
+  const pOffsetLast = paginateRows(tablePool, { page: 42, pageSize: 50 });
+  assert.equal(pOffsetLast.totalPages, 42);
+  assert.equal(3 + pOffsetLast.startIndex + 1, 2054);
+  assert.equal(3 + pOffsetLast.endIndex, 2103);
+  const filteredShrink = paginateRows(filterNetworkRows(rows, { source: 'malibu' }), { page: 5, pageSize: 50 });
+  assert.equal(filteredShrink.page, 1);
+  assert.equal(filteredShrink.totalPages, 1);
+  assert.equal(filteredShrink.items.length, 10);
+
   assert.equal(filterNetworkRows(rows, { source: 'malibu' }).length, 10);
   assert.equal(filterNetworkRows(rows, { source: 'flop' }).length, 2093);
   assert.equal(filterNetworkRows(rows, { source: 'active_bridge' }).length, 10);
