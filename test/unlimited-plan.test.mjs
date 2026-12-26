@@ -459,22 +459,25 @@ test('no retired 2-stream Unlimited concurrency copy on active surfaces', () => 
   // generated from public/news.json, so all of them are skipped.
   const historical = /(?:^|\/)(?:news|whats-new|announcements)\.json$|news-fallback\.mjs$/;
   const staleRe = /\b2 concurrent (?!agents\b)|\b2 (?:parallel|coding-agent) streams|\b2 streams?\b|\b2 Concurrent Streams\b|\$14\.50|3rd (?:in-flight|concurrent) request|third concurrent Unlimited request/;
+  // Every page and doc in the repo, including /terms/ and root pages; tests,
+  // scripts, internal docs and build output are not public copy.
+  const skip = new Set(['node_modules', 'dist', '.git', 'test', 'scripts', 'docs-internal']);
   const walk = (dir) => {
     const out = [];
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      if (entry.name === 'node_modules' || entry.name === 'dist') continue;
+      if (skip.has(entry.name)) continue;
       const full = join(dir, entry.name);
       if (entry.isDirectory()) out.push(...walk(full));
       else if (/\.(?:js|mjs|html|mdx|md|json|txt)$/.test(entry.name)) out.push(full);
     }
     return out;
   };
-  for (const root of ['console', 'src', 'plans', 'unlimited', 'docs', 'vs', 'content', 'public']) {
-    for (const file of walk(join(process.cwd(), root))) {
-      if (historical.test(file.replaceAll('\\', '/'))) continue;
-      const content = readFileSync(file, 'utf8');
-      const hit = content.match(staleRe);
-      assert.equal(hit, null, `${file} still advertises 2-stream Unlimited concurrency: ${hit?.[0]}`);
-    }
+  const files = walk(process.cwd());
+  assert.ok(files.some((f) => f.endsWith(join('terms', 'index.html'))), 'guard must cover /terms/');
+  for (const file of files) {
+    if (historical.test(file.replaceAll('\\', '/'))) continue;
+    const content = readFileSync(file, 'utf8');
+    const hit = content.match(staleRe);
+    assert.equal(hit, null, `${file} still advertises 2-stream Unlimited concurrency: ${hit?.[0]}`);
   }
 });
