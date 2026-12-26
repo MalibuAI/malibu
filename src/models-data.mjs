@@ -1314,7 +1314,7 @@ export function buildPricingCatalog({ routability, routerStats, rateCard, liveMo
       capabilities: ['chat'],
       price,
       summary: isTee
-        ? 'Hardware-isolated confidential compute route on the Malibu TEE router.'
+        ? 'Hardware-isolated confidential compute route on the Malibu TEE router. Requires an RFC 9458 EHBP client (plain HTTPS returns 400 ehbp_required).'
         : (source === 'router'
           ? 'Routed model with published per-token pricing on the Malibu AI router.'
           : 'Listed open-weight MLX model with published per-token pricing on Apple Silicon nodes.'),
@@ -1387,12 +1387,15 @@ export function escapeHtml(value) {
 
 function statusPill(item) {
   if (item.source === 'router') {
+    const tipAttr = item.tee
+      ? ' title="Requires an RFC 9458 EHBP client (npx @malibu-ai/sdk proxy, @malibu-ai/sdk, or the Malibu iOS App). Plain HTTPS returns 400 ehbp_required."'
+      : '';
     if (item.status === 'live') {
       const label = item.tee ? 'Live · NVIDIA TEE' : 'Live · Router';
-      return `<span class="model-status" data-status="live">${escapeHtml(label)}</span>`;
+      return `<span class="model-status" data-status="live"${tipAttr}>${escapeHtml(label)}</span>`;
     }
     const label = item.tee ? 'TEE Router · Listed' : 'Malibu Router · Listed';
-    return `<span class="model-status" data-status="off">${escapeHtml(label)}</span>`;
+    return `<span class="model-status" data-status="off"${tipAttr}>${escapeHtml(label)}</span>`;
   }
   if (item.status === 'live') {
     const who = item.servingProviders === 1 ? '1 Mac' : `${item.servingProviders} Macs`;
@@ -1415,7 +1418,8 @@ function routeBadgesHtml(item) {
   if (item.source === 'apple_silicon') {
     parts.push('<span class="route-pill route-pill--mac">Apple Silicon</span>');
   } else if (item.tee) {
-    parts.push('<span class="route-pill route-pill--tee">NVIDIA TEE</span>');
+    parts.push('<span class="route-pill route-pill--tee" title="Hardware-attested Intel TDX and NVIDIA TEE route">NVIDIA TEE</span>');
+    parts.push('<span class="route-pill route-pill--ehbp" title="Requires an RFC 9458 EHBP client (npx @malibu-ai/sdk proxy, @malibu-ai/sdk, or the Malibu iOS App). Plain HTTPS returns 400 ehbp_required.">EHBP required</span>');
   } else {
     parts.push('<span class="route-pill route-pill--router">Malibu Router</span>');
   }
@@ -1558,7 +1562,7 @@ function factRows(item) {
 }
 
 function teeShieldSvg() {
-  return '<span class="pricing-tee-shield" title="NVIDIA TEE attested" aria-label="NVIDIA TEE attested">'
+  return '<span class="pricing-tee-shield" title="NVIDIA TEE attested. EHBP required: use npx @malibu-ai/sdk proxy, @malibu-ai/sdk, or the Malibu iOS App. Plain HTTPS returns 400 ehbp_required." aria-label="NVIDIA TEE attested">'
     + '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
     + '<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/><polyline points="9 12 11 14 15 10"/>'
     + '</svg></span>';
@@ -1652,6 +1656,9 @@ function renderPricingRow(item, opts = {}) {
       ? '<span class="pricing-catalog-dot" aria-hidden="true"></span>'
       : (item.status === 'busy' ? '<span class="pricing-busy-dot" title="Slots busy" aria-label="Slots busy"></span>' : ''));
   const shield = item.tee ? teeShieldSvg() : '';
+  const ehbpBadge = item.tee
+    ? '<span class="pricing-ehbp-pill" title="Requires an RFC 9458 EHBP client (npx @malibu-ai/sdk proxy, @malibu-ai/sdk, or the Malibu iOS App). Plain HTTPS returns 400 ehbp_required.">EHBP required</span>'
+    : '';
   const freeBadge = item.freeAccess
     ? `<span class="pricing-free-pill" title="${escapeHtml(`${item.freeAccess.tierLabel} · ${item.freeAccess.dailyLimit} reqs/day`)}">FREE</span>`
     : '';
@@ -1708,7 +1715,7 @@ function renderPricingRow(item, opts = {}) {
     // One "*" by the name marks every price in the row (input, output, cached);
     // the wrapper keeps it on the name's last line.
     + `<span class="pricing-model-name"><a class="pricing-row-link" href="${escapeHtml(pageHref)}">${escapeHtml(item.name)}</a>${memberPriceMarkHtml(item.price)}</span>`
-    + `${liveDot}${shield}${freeBadge}`
+    + `${liveDot}${shield}${ehbpBadge}${freeBadge}`
     + `</div>`
     + `<button type="button" class="pricing-id-copy" data-copy-id="${escapeHtml(item.id)}" aria-label="Copy model ID ${escapeHtml(item.id)}" title="Click to copy model ID">`
     + `<code class="pricing-id-code">${escapeHtml(item.id)}</code>${copyIconSvg()}<span class="pricing-copied-tag" aria-hidden="true">Copied</span>`
@@ -1780,9 +1787,9 @@ export function renderModelCards(routability, rateCard, routerStats = null, live
   return items.map((item, idx) => {
     const consoleHref = consoleTryHref(item);
     const isTextModel = (item.modality || 'text') === 'text';
-    const privacyText = item.source === 'router'
+    const privacyHtml = item.source === 'router'
       ? (item.tee
-        ? 'Hardware-isolated NVIDIA TEE enclave'
+        ? 'Hardware-isolated NVIDIA TEE enclave. Requires an RFC 9458 EHBP client (<a href="/docs/cli/malibu-proxy">npx @malibu-ai/sdk proxy</a>, <code>@malibu-ai/sdk</code>, or the Malibu iOS App); plain HTTPS returns <code>400 ehbp_required</code>.'
         : 'Routed endpoint (check Privacy Policy)')
       : 'Local Mac app stays local; network Macs see plaintext';
 
@@ -1830,7 +1837,7 @@ export function renderModelCards(routability, rateCard, routerStats = null, live
       + `<div class="model-id-bar"><code>${escapeHtml(item.id)}</code>`
       + `<button type="button" class="copy-id-btn" data-copy-id="${escapeHtml(item.id)}" aria-label="Copy model ID ${escapeHtml(item.id)}">${copyIconSvg()}<span class="copy-label">Copy model ID</span></button></div>`
       + '<dl>'
-      + `<dt>Privacy</dt><dd>${escapeHtml(privacyText)}</dd>`
+      + `<dt>Privacy</dt><dd>${privacyHtml}</dd>`
       + (item.source === 'apple_silicon' && item.minRamGb != null
         ? `<dt>Mac fit</dt><dd>${escapeHtml(macFitLabel(item.minRamGb))} (floor ${escapeHtml(item.minRamGb)} GB)</dd>`
         : `<dt>Route pool</dt><dd>${escapeHtml(item.tee ? 'NVIDIA TEE confidential compute' : 'Malibu AI Router')} · ${escapeHtml(item.modality)}</dd>`)
