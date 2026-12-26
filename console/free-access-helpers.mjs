@@ -1,0 +1,241 @@
+/**
+ * Shared pure ESM helpers for Daily FREE Models (`-free` routes exposed via
+ * GET /v1/models with `free_access` metadata and HTTP 429 paid alternatives).
+ * Dependency-free so browser views and Node tests can import cleanly.
+ */
+
+export const DAILY_FREE_RESET_TEXT = '00:00 UTC';
+
+export const FREE_ACCESS_TIERS = Object.freeze([
+  Object.freeze({
+    id: 'test_drive',
+    label: 'Test Drive',
+    dailyLimit: 25,
+    requires: 'verified_account',
+    requirement: 'Verified GitHub or Google signup (no card)',
+  }),
+  Object.freeze({
+    id: 'entry_paid',
+    label: 'Entry Paid',
+    dailyLimit: 100,
+    requires: 'active_paid_subscription_or_deposit',
+    requirement: '$5+ deposit, Starter Plan, or Builder Plan',
+  }),
+  Object.freeze({
+    id: 'pro_plus',
+    label: 'Pro & Up',
+    dailyLimit: 250,
+    requires: 'pro_max_or_unlimited_subscription',
+    requirement: 'Pro Plan, Max Plan, or Unlimited Plan',
+  }),
+]);
+
+export const FREE_ACCESS_TIER_MAP = Object.freeze(
+  Object.fromEntries(FREE_ACCESS_TIERS.map((t) => [t.id, t])),
+);
+
+const TIER_BY_REQUIRES = Object.freeze(
+  Object.fromEntries(FREE_ACCESS_TIERS.map((t) => [t.requires, t])),
+);
+
+function escapeHtmlText(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    '\'': '&#39;',
+  }[ch]));
+}
+
+export function getFreeAccessTier(minTier) {
+  const key = String(minTier || '').trim().toLowerCase();
+  return FREE_ACCESS_TIER_MAP[key] || null;
+}
+
+/**
+ * Parses `free_access` metadata from a GET /v1/models entry.
+ * Returns null when `free_access` is absent, malformed, or uses an unknown tier.
+ */
+export function parseFreeAccess(entry) {
+  const raw = entry?.free_access;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const minTier = String(raw.min_tier || '').trim().toLowerCase();
+  const rawRequires = String(raw.requires || '').trim().toLowerCase();
+  const tier = getFreeAccessTier(minTier) || TIER_BY_REQUIRES[rawRequires] || null;
+  if (!tier) return null;
+  const paidAlternative = typeof raw.paid_alternative === 'string'
+    ? raw.paid_alternative.trim()
+    : '';
+  return {
+    minTier: tier.id,
+    tierLabel: tier.label,
+    dailyLimit: tier.dailyLimit,
+    requires: rawRequires || tier.requires,
+    requirement: tier.requirement,
+    paidAlternative,
+  };
+}
+
+export function isFreeAccessModel(item) {
+  if (!item || typeof item !== 'object') return false;
+  if (item.freeAccess && typeof item.freeAccess === 'object') return true;
+  return parseFreeAccess(item) !== null;
+}
+
+/**
+ * Returns active Daily FREE Models from a GET /v1/models payload (`{ data }`
+ * or raw array). Unavailable entries and non-`free_access` rows are omitted.
+ */
+export function listActiveFreeAccessModels(modelsResp, { displayName = null } = {}) {
+  const list = Array.isArray(modelsResp?.data)
+    ? modelsResp.data
+    : (Array.isArray(modelsResp) ? modelsResp : []);
+  const out = [];
+  const seen = new Set();
+  for (const entry of list) {
+    if (!entry || typeof entry !== 'object') continue;
+    if (entry.available === false) continue;
+    const id = String(entry.id || '').trim();
+    if (!id) continue;
+    const lower = id.toLowerCase();
+    if (seen.has(lower)) continue;
+    const freeAccess = parseFreeAccess(entry);
+    if (!freeAccess) continue;
+    seen.add(lower);
+    const label = typeof displayName === 'function'
+      ? String(displayName(id) || id)
+      : String(entry.name || id);
+    out.push({ id, name: label, freeAccess });
+  }
+  const tierOrder = { test_drive: 0, entry_paid: 1, pro_plus: 2 };
+  out.sort((a, b) => (
+    (tierOrder[a.freeAccess.minTier] ?? 9) - (tierOrder[b.freeAccess.minTier] ?? 9)
+    || a.id.localeCompare(b.id)
+  ));
+  return out;
+}
+
+function readHeaderValue(headers, targetName) {
+  if (!headers) return '';
+  const target = targetName.toLowerCase();
+  if (typeof headers.get === 'function') {
+    const val = headers.get(targetName) ?? headers.get(target);
+    return typeof val === 'string' ? val.trim() : '';
+  }
+  if (typeof headers === 'object') {
+    for (const [k, v] of Object.entries(headers)) {
+      if (k.toLowerCase() === target && typeof v === 'string') return v.trim();
+    }
+  }
+  return '';
+}
+
+function readPaidAltFromBody(body) {
+  if (!body) return '';
+  if (typeof body === 'object') {
+    if (typeof body.paid_alternative === 'string' && body.paid_alternative.trim()) {
+      return body.paid_alternative.trim();
+    }
+    if (typeof body.error?.paid_alternative === 'string' && body.error.paid_alternative.trim()) {
+      return body.error.paid_alternative.trim();
+    }
+    return '';
+  }
+  if (typeof body === 'string') {
+    try {
+      const match = body.match(/\{[\s\S]*\}/);
+      if (!match) return '';
+      return readPaidAltFromBody(JSON.parse(match[0]));
+    } catch {
+      return '';
+    }
+  }
+  return '';
+}
+
+/**
+ * Extracts a paid model slug from a 429 error response or thrown Error object.
+ * Checks `X-Malibu-Paid-Alternative` first, then `paid_alternative` in the
+ * JSON body (`body.paid_alternative` or `body.error.paid_alternative`).
+ */
+export function extractPaidAlternative(errOrResponse, bodyText = '') {
+  if (!errOrResponse && !bodyText) return '';
+  if (errOrResponse && typeof errOrResponse === 'object') {
+    if (typeof errOrResponse.paidAlternative === 'string' && errOrResponse.paidAlternative.trim()) {
+      return errOrResponse.paidAlternative.trim();
+    }
+    const headerVal = readHeaderValue(errOrResponse.headers, 'X-Malibu-Paid-Alternative');
+    if (headerVal) return headerVal;
+    const fromBodyObj = readPaidAltFromBody(errOrResponse.body);
+    if (fromBodyObj) return fromBodyObj;
+    const fromMsg = readPaidAltFromBody(errOrResponse.message);
+    if (fromMsg) return fromMsg;
+  }
+  return readPaidAltFromBody(bodyText);
+}
+
+/**
+ * Renders the Console Daily FREE Models panel shared between Dashboard and
+ * Limits views. Degrades cleanly when /v1/models returns 0 `free_access` rows.
+ */
+export function renderDailyFreeModelsPanelHtml({
+  models = [],
+  esc = escapeHtmlText,
+  showCta = true,
+  ctaHref = '',
+  ctaGo = 'balance',
+} = {}) {
+  const activeModels = Array.isArray(models) ? models : [];
+  const tiersHtml = FREE_ACCESS_TIERS.map((tier) => `
+    <div class="free-tier-card" data-free-tier-card="${esc(tier.id)}">
+      <div class="free-tier-card-top">
+        <span class="free-tier-label">${esc(tier.label)}</span>
+        <span class="free-tier-limit">${tier.dailyLimit} reqs/day</span>
+      </div>
+      <div class="free-tier-req">${esc(tier.requirement)}</div>
+    </div>`).join('');
+
+  const listHtml = activeModels.length
+    ? `<div class="free-models-list" role="list" aria-label="Active Daily FREE Models">
+        ${activeModels.map((item) => {
+          const fa = item.freeAccess;
+          const altHtml = fa?.paidAlternative
+            ? `<span class="free-model-alt">Paid option: <code>${esc(fa.paidAlternative)}</code></span>`
+            : '';
+          return `<div class="free-model-row" role="listitem">
+            <div class="free-model-main">
+              <div class="free-model-top">
+                <span class="badge-free">FREE</span>
+                <span class="free-tier-pill">${esc(fa?.tierLabel || 'Free')} · ${fa?.dailyLimit ?? ''} reqs/day</span>
+                <strong>${esc(item.name || item.id)}</strong>
+              </div>
+              <div class="free-model-meta">
+                <code>${esc(item.id)}</code>
+                ${altHtml}
+              </div>
+            </div>
+            <button type="button" class="btn ghost free-copy-btn" data-copy-free-id="${esc(item.id)}" aria-label="Copy model ID ${esc(item.id)}">Copy ID</button>
+          </div>`;
+        }).join('')}
+      </div>`
+    : `<p class="hint free-models-empty" data-free-models-empty>Active <code>-free</code> model IDs appear here automatically once enabled in <code>GET /v1/models</code>. Check your tier allowances above in the meantime.</p>`;
+
+  const ctaHtml = showCta
+    ? (ctaHref
+      ? `<a class="btn ghost free-models-cta" href="${esc(ctaHref)}">Upgrade / Add $5+</a>`
+      : `<button class="btn ghost free-models-cta" type="button" data-go="${esc(ctaGo)}">Upgrade / Add $5+</button>`)
+    : '';
+
+  return `<section class="panel free-models-panel" data-daily-free-panel aria-label="Daily FREE Models">
+    <div class="free-models-head">
+      <div>
+        <h2>Daily FREE Models</h2>
+        <p class="hint" style="margin:2px 0 0;">Rotating <code>-free</code> routes with daily request caps resetting at <strong>${DAILY_FREE_RESET_TEXT}</strong>. Reaching a cap returns HTTP <code>429</code> and never bills your credit balance.</p>
+      </div>
+      ${ctaHtml}
+    </div>
+    <div class="free-tier-grid">${tiersHtml}</div>
+    ${listHtml}
+  </section>`;
+}

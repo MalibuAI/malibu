@@ -1,12 +1,14 @@
 import {
-  getUsage, authMode, saveKey, isInvalidLocalCredential,
+  getUsage, listModels, authMode, saveKey, isInvalidLocalCredential,
   formatTokenCount, quotaPct, loadSettings,
 } from '../api.js';
 import { invalidLocalKeyRecovery, clearFailedRecovery } from '../credential-state.mjs';
+import { listActiveFreeAccessModels, renderDailyFreeModelsPanelHtml } from '../free-access-helpers.mjs';
+import { modelDisplayName } from '../../j/network-routability.mjs';
 
 export const title = 'Limits';
 
-export function mount(root, { navigate, esc, openSignIn, openAccount, onAuthChanged }) {
+export function mount(root, { navigate, esc, toast, openSignIn, openAccount, onAuthChanged }) {
   root.innerHTML = `
     <div class="home-top-bar">
       <p class="sub">Account rate limits, daily free quota, soft spend alerts, and Pay-As-You-Go headroom.</p>
@@ -23,6 +25,8 @@ export function mount(root, { navigate, esc, openSignIn, openAccount, onAuthChan
     const settings = loadSettings();
 
     if (authMode() !== 'key') {
+      const modelsResp = await listModels().catch(() => null);
+      const freeModels = listActiveFreeAccessModels(modelsResp, { displayName: modelDisplayName });
       el.className = '';
       el.innerHTML = `
         <div class="grid">
@@ -30,6 +34,7 @@ export function mount(root, { navigate, esc, openSignIn, openAccount, onAuthChan
           <div class="card"><div class="lbl">Eligible free tier</div><div class="val">1M/day</div><div class="hint">Google, GitHub, active wallets, or $1+ deposit on GLM 5.3 Flash Uncensored</div></div>
           <div class="card"><div class="lbl">Paid balance</div><div class="val">Pay-As-You-Go</div><div class="hint">No daily cap while funded by Card, Base USDC, or Tron USDT</div></div>
         </div>
+        ${renderDailyFreeModelsPanelHtml({ models: freeModels, esc })}
         <div class="panel">
           <h2>Sign in to inspect your account rate limits</h2>
           <p class="hint">Authenticated accounts see exact concurrency, per-second request rate, and daily free quota reset time.</p>
@@ -42,7 +47,11 @@ export function mount(root, { navigate, esc, openSignIn, openAccount, onAuthChan
     }
 
     try {
-      const usage = await getUsage('today');
+      const [usage, modelsResp] = await Promise.all([
+        getUsage('today'),
+        listModels().catch(() => null),
+      ]);
+      const freeModels = listActiveFreeAccessModels(modelsResp, { displayName: modelDisplayName });
       const q = usage?.quota || {};
       const limit = Number(q.daily_tokens_limit) || 0;
       const used = Number(q.daily_tokens_used) || 0;
@@ -63,15 +72,16 @@ export function mount(root, { navigate, esc, openSignIn, openAccount, onAuthChan
           <div class="card"><div class="lbl">Soft spend alert</div><div class="val">${settings.softSpendLimitUsd ? `$${Number(settings.softSpendLimitUsd).toFixed(2)}` : 'Off'}</div><div class="hint"><button type="button" class="linkish" data-go="settings">Configure in Settings</button></div></div>
         </div>
         <div class="panel">
-          <h2>Daily Free Quota (GLM 5.3 Flash Uncensored)</h2>
+          <h2>Daily Free Quota (1M/day · GLM 5.3 Flash Uncensored)</h2>
           ${limit > 0 ? `
-            <p class="hint" style="margin:0;">Free daily tokens apply to GLM 5.3 Flash Uncensored (subject to live slots) and reset at <strong>${esc(resetsAt)}</strong>.</p>
+            <p class="hint" style="margin:0;">Free daily tokens apply to GLM 5.3 Flash Uncensored (subject to live slots) alongside Daily FREE Models, and reset at <strong>${esc(resetsAt)}</strong>.</p>
             <div class="bar-track"><div class="bar-fill ${pct >= 80 ? 'warn' : ''}" style="width:${pct.toFixed(1)}%"></div></div>
             <div class="hint">${formatTokenCount(used + reserved)} used (${formatTokenCount(reserved)} reserved) · ${formatTokenCount(remaining)} of ${formatTokenCount(limit)} left (${pct.toFixed(0)}%)</div>
           ` : `
             <p class="hint" style="margin:0;">Your current API key is a pay-as-you-go ledger with <code>daily_tokens_limit = 0</code>. Sign in or add funds (Card, Base USDC, or Tron USDT) to route paid inference.</p>
           `}
         </div>
+        ${renderDailyFreeModelsPanelHtml({ models: freeModels, esc })}
         <div class="panel">
           <h2>Need higher limits?</h2>
           <p class="hint" style="margin:0;">Fund your balance by Card (Stripe), USDC on Base (x402), or USDT on Tron (TRC-20) for overflow beyond free pool tokens.</p>
@@ -99,6 +109,16 @@ export function mount(root, { navigate, esc, openSignIn, openAccount, onAuthChan
   const onClick = (e) => {
     if (e.target.closest('[data-signin]')) {
       (openSignIn || openAccount)?.();
+      return;
+    }
+    const copyFreeBtn = e.target.closest('[data-copy-free-id]');
+    if (copyFreeBtn) {
+      e.preventDefault();
+      const id = copyFreeBtn.dataset.copyFreeId;
+      navigator.clipboard?.writeText(id).then(
+        () => toast?.(`Copied ${id}`),
+        () => toast?.('Could not copy model ID', 'error'),
+      );
       return;
     }
     const go = e.target.closest('[data-go]');

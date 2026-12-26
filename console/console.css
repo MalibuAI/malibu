@@ -4033,3 +4033,167 @@ dialog.key-once .key-once-status { min-height: 20px; margin: 8px 0; }
 dialog.key-once .key-once-check { display: flex; align-items: center; gap: 10px; margin: 0; padding: 8px 0; font-family: inherit; font-size: 14px; letter-spacing: normal; text-transform: none; color: var(--color-ink); cursor: pointer; }
 dialog.key-once .key-once-check input { width: 18px; height: 18px; margin: 0; padding: 0; flex: none; accent-color: var(--color-accent); }
 dialog.key-once .key-once-foot { margin: 16px 0 0; }
+
+/* Daily FREE Models (uses shared --color-free tokens) */
+.free-models-panel {
+  border-color: var(--color-free-line);
+  background: linear-gradient(var(--color-free-wash), var(--color-free-wash)), var(--color-surface);
+}
+.free-models-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.free-models-head h2 {
+  margin: 0;
+}
+.free-models-cta {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.free-tier-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.free-tier-card {
+  padding: 12px 14px;
+  border-radius: var(--radius-control);
+  background: var(--color-inset);
+  border: 1px solid var(--color-line);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.free-tier-card-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.free-tier-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.free-tier-limit {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-free);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.free-tier-req {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--color-ink-2);
+}
+.free-models-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.free-model-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  background: var(--color-inset);
+  border: 1px solid var(--color-free-line);
+  min-width: 0;
+}
+.free-model-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.free-model-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--color-ink);
+}
+.free-model-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 11.5px;
+  color: var(--color-ink-3);
+}
+.free-model-meta code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-ink-2);
+  overflow-wrap: break-word;
+}
+.free-model-alt code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.badge-free {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: var(--radius-badge);
+  background: var(--color-free-tint);
+  border: 1px solid var(--color-free-line);
+  color: var(--color-free);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.free-tier-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--color-chip);
+  border: 1px solid var(--color-line);
+  color: var(--color-ink-2);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.free-copy-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.free-models-empty {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  background: var(--color-inset);
+  border: 1px solid var(--color-line);
+  font-size: 12.5px;
+}
+.upgrade-402-box--free {
+  border-color: var(--color-free-line);
+  background: linear-gradient(var(--color-free-wash), var(--color-free-wash)), var(--color-surface);
+}
+@media (max-width: 720px) {
+  .free-tier-grid {
+    grid-template-columns: 1fr;
+  }
+  .free-model-row {
+    flex-wrap: wrap;
+  }
+}

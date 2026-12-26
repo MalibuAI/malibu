@@ -590,6 +590,7 @@
   import { mountPastDueBanner } from './plans-banner.mjs';
   import { isSafeStripePortalUrl, unlimitedChatState, unlimitedRailOffer, unlimitedRailPill, unlimitedReturnUrl } from './views/unlimited-subscription.mjs';
   import { extractLiveCapabilities, mediaModelKind, renderChatCapabilityBadgesHtml, summarizeFreePoolStatus } from './catalog-helpers.mjs';
+  import { extractPaidAlternative } from './free-access-helpers.mjs';
   import { UNLIMITED_PLAN } from '../src/plans-data.mjs';
   import { FREE_QUICKSTART_MODEL, renderInsufficientBalanceCtaHtml, renderQuotaExhaustedCtaHtml, renderRoutedBillingCtaHtml } from './keys-snippets.mjs';
   import { SUGGESTED_TOPUP_LABEL, SUGGESTED_TOPUP_USD } from './topup-suggestion.mjs';
@@ -858,6 +859,18 @@
       return { kind: 'quota', signedIn: false, code, msg: 'Guest quota used. Sign in with Google, GitHub, or an active wallet to keep going.' };
     }
     if (status === 429) {
+      const paidAlternative = extractPaidAlternative(e);
+      if (paidAlternative) {
+        const altLabel = modelDisplayName(paidAlternative);
+        return {
+          kind: 'quota',
+          signedIn: authMode() === 'key' || Boolean(readWalletAuthSession()),
+          code,
+          paidAlternative,
+          paidAlternativeLabel: altLabel,
+          msg: `Daily free limit reached. Your balance was not charged; resets at 00:00 UTC or switch to ${altLabel}.`,
+        };
+      }
       const isSignedIn = authMode() === 'key' || Boolean(readWalletAuthSession());
       if (isSignedIn) {
         const isFreeQuota = code === 'quota_exhausted' || code === 'provisional_quota_exceeded';
@@ -2349,7 +2362,35 @@
       const { kind, msg } = errInfo;
       textEl.innerHTML = '';
       if (kind === 'quota') {
-        if (errInfo.signedIn || authMode() === 'key' || Boolean(readWalletAuthSession())) {
+        if (errInfo.paidAlternative) {
+          textEl.innerHTML = renderQuotaExhaustedCtaHtml({
+            code: errInfo.code,
+            paidAlternative: errInfo.paidAlternative,
+            paidAlternativeLabel: errInfo.paidAlternativeLabel,
+          });
+          textEl.querySelector('[data-quota-switch-paid]')?.addEventListener('click', (ev) => {
+            const targetId = ev.currentTarget?.dataset?.paidModel || errInfo.paidAlternative;
+            const targetCanon = canonicalCatalogId(targetId);
+            const opt = [...(modelEl?.options || [])].find((o) => !o.disabled && (o.value === targetId || canonicalCatalogId(o.value) === targetCanon));
+            if (opt) {
+              modelEl.value = opt.value;
+            } else if (modelEl) {
+              const added = document.createElement('option');
+              added.value = targetId;
+              added.textContent = errInfo.paidAlternativeLabel || targetId;
+              modelEl.appendChild(added);
+              modelEl.value = targetId;
+            }
+            updateModelPrice();
+            syncVisionUi();
+            updatePoolSlotsDisplay();
+            toast(`Switched to ${errInfo.paidAlternativeLabel || targetId}.`);
+          });
+          textEl.querySelector('[data-quota-balance-link]')?.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            openBalanceWorkspace();
+          });
+        } else if (errInfo.signedIn || authMode() === 'key' || Boolean(readWalletAuthSession())) {
           const planOpt = findPlanChatModelOption();
           const isFreeQuota = errInfo.code === 'quota_exhausted' || errInfo.code === 'provisional_quota_exceeded';
           textEl.innerHTML = renderQuotaExhaustedCtaHtml({

@@ -291,8 +291,21 @@ export function renderInsufficientBalanceCtaHtml({ model = '', modelId = '', unl
  * `unlimited` is unlimitedChatState(): 'offer' may sell the plan, 'covered'
  * points a subscriber at the model the plan covers, '' says nothing about it.
  */
-export function renderQuotaExhaustedCtaHtml({ msg = '', code = '', unlimited = '', showPlanSwitch = false } = {}) {
+export function renderQuotaExhaustedCtaHtml({
+  msg = '',
+  code = '',
+  unlimited = '',
+  showPlanSwitch = false,
+  paidAlternative = '',
+  paidAlternativeLabel = '',
+} = {}) {
   if (code === 'insufficient_balance') return renderInsufficientBalanceCtaHtml();
+  const cleanPaidAlt = String(paidAlternative || '').trim();
+  if (cleanPaidAlt) {
+    const altLabel = String(paidAlternativeLabel || cleanPaidAlt).trim() || cleanPaidAlt;
+    const altCopy = msg || `Your daily free request limit was reached and your balance was not charged. Requests reset at 00:00 UTC, or switch to ${altLabel} (${cleanPaidAlt}) to continue right away.`;
+    return `<div class="upgrade-402-box upgrade-402-box--free" data-quota-429 data-paid-alt-429 role="status"><div class="upgrade-402-title">Daily free limit reached</div><p class="upgrade-402-copy">${escapeHtmlText(altCopy)}</p><div class="upgrade-402-actions"><button type="button" class="btn upgrade-402-cta" data-quota-switch-paid data-paid-model="${escapeHtmlText(cleanPaidAlt)}">Switch to ${escapeHtmlText(altLabel)}</button><a class="btn ghost" href="${BALANCE_PAGE_HREF}" data-quota-balance-link>Add credits in Billing →</a><a class="btn ghost" href="${PLANS_PAGE_HREF}" data-quota-plans-link>See pricing</a></div></div>`;
+  }
   const isRate = code === 'account_concurrency_exceeded' || code === 'account_request_rate_exceeded';
   const isFreeQuota = code === 'quota_exhausted' || code === 'provisional_quota_exceeded';
   const title = isFreeQuota ? 'Daily 1M free quota reached' : (isRate ? 'Free-tier concurrency or rate limit reached' : 'Rate or capacity limit reached');

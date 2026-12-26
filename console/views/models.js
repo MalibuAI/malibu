@@ -152,6 +152,7 @@ export function mount(root, { navigate, esc, toast }) {
       </div>
       <div class="c-models-filter-bar" role="group" aria-label="Filter models">
         <button type="button" class="c-filter-pill" data-dir-filter="all" aria-pressed="true">All <span data-dir-count="all">0</span></button>
+        <button type="button" class="c-filter-pill" data-dir-filter="free" aria-pressed="false">Free <span data-dir-count="free">0</span></button>
         <button type="button" class="c-filter-pill" data-dir-filter="discounted" aria-pressed="false">Discounted <span data-dir-count="discounted">0</span></button>
         <button type="button" class="c-filter-pill" data-dir-filter="uncensored" aria-pressed="false">Uncensored <span data-dir-count="uncensored">0</span></button>
         <button type="button" class="c-filter-pill" data-dir-filter="tee" aria-pressed="false">TEE Attested <span data-dir-count="tee">0</span></button>
@@ -185,6 +186,7 @@ export function mount(root, { navigate, esc, toast }) {
   function updateCounts(items, cmpMap) {
     const counts = {
       all: 0,
+      free: 0,
       discounted: 0,
       uncensored: 0,
       tee: 0,
@@ -196,6 +198,7 @@ export function mount(root, { navigate, esc, toast }) {
     };
     for (const it of items) {
       counts.all += 1;
+      if (it.freeAccess || it.source === 'apple_silicon') counts.free += 1;
       const cmp = cmpMap.get(it);
       if (cmp && cmp.discountPct > 0) counts.discounted += 1;
       if (it.kind === 'uncensored') counts.uncensored += 1;
@@ -308,6 +311,16 @@ export function mount(root, { navigate, esc, toast }) {
                 : '');
             const shield = item.tee ? teeShieldSvg() : '';
             const specsTitle = modelSpecsTitle(item);
+            const freeAccess = item.freeAccess || null;
+            const freeBadgesHtml = freeAccess
+              ? `<span class="badge-free">FREE</span><span class="free-tier-pill">${esc(freeAccess.tierLabel)} · ${freeAccess.dailyLimit}/day</span>`
+              : '';
+            const paidAltHref = freeAccess?.paidAlternative
+              ? modelPageHref({ id: freeAccess.paidAlternative, modality: item.modality || 'text' })
+              : '';
+            const paidAltHtml = freeAccess?.paidAlternative
+              ? `<div class="free-model-meta"><span class="free-model-alt">Paid: <a class="linkish" href="${esc(paidAltHref)}">${esc(freeAccess.paidAlternative)}</a></span></div>`
+              : '';
             return `<tr class="c-model-row pricing-row" data-model-href="${esc(pageHref)}">
               <td class="pricing-cell-model" data-label="Model">
                 <div class="pricing-model-cell-flex">
@@ -315,11 +328,12 @@ export function mount(root, { navigate, esc, toast }) {
                   <div class="pricing-model-stack">
                     <div class="pricing-model-top">
                       <span class="pricing-model-name"><a class="pricing-row-link" href="${esc(pageHref)}"${specsTitle ? ` title="${esc(specsTitle)}"` : ''}>${esc(item.name)}</a>${memberPriceMarkHtml(item.price)}</span>
-                      ${liveDot}${shield}
+                      ${liveDot}${shield}${freeBadgesHtml}
                     </div>
                     <button type="button" class="pricing-id-copy" data-copy-id="${esc(item.id)}" aria-label="Copy model ID ${esc(item.id)}" title="Click to copy model ID">
                       <code class="pricing-id-code">${esc(item.id)}</code>${copyIconSvg()}<span class="pricing-copied-tag" aria-hidden="true">Copied</span>
                     </button>
+                    ${paidAltHtml}
                     ${renderTelemetryStrip(item, modelStats, 'pricing-telemetry')}
                   </div>
                 </div>

@@ -25,6 +25,7 @@ import {
   normalizeReasoningEfforts,
   positiveIntOrNull,
 } from '../console/catalog-helpers.mjs';
+import { parseFreeAccess } from '../console/free-access-helpers.mjs';
 
 export { compareModelsByDemand, compareModelsUncensoredFirst };
 
@@ -949,6 +950,7 @@ export function enrichPublicCatalogWithLiveModels(items, liveModels) {
       maxOutputTokens: caps.maxOutputTokens || item.maxOutputTokens || null,
       vision: caps.vision || item.vision === true,
       liveCaps: caps,
+      freeAccess: parseFreeAccess(entry) || item.freeAccess || null,
     };
   });
 }
@@ -1331,6 +1333,7 @@ export function buildPricingCatalog({ routability, routerStats, rateCard, liveMo
 
 export function unifiedModelMatchesFilter(item, filter = 'all', query = '', liveOnly = false) {
   if (liveOnly && item.status === 'off') return false;
+  if (filter === 'free' && !(item.freeAccess || item.source === 'apple_silicon')) return false;
   if (filter === 'discounted' && !(resolvePriceComparison(item.id, item.price, canonicalCatalogId).discountPct > 0)) return false;
   if (filter === 'uncensored' && item.kind !== 'uncensored') return false;
   if (filter === 'tee' && !item.tee) return false;
@@ -1349,6 +1352,7 @@ export function unifiedModelMatchesFilter(item, filter = 'all', query = '', live
     item.kind,
     item.modality,
     item.tee ? 'tee nvidia confidential' : '',
+    item.freeAccess ? `free daily free ${item.freeAccess.tierLabel || ''}` : '',
     item.source === 'apple_silicon' ? 'apple silicon mac mlx' : 'malibu router',
     item.provenance?.weights || '',
     item.provenance?.mlx || '',
@@ -1445,6 +1449,7 @@ function itemSearchBlob(item) {
     item.kind,
     item.modality,
     item.tee ? 'tee nvidia confidential' : '',
+    item.freeAccess ? `free daily free ${item.freeAccess.tierLabel || ''}` : '',
     item.source === 'apple_silicon' ? 'apple silicon mac mlx' : 'malibu router',
     lc?.vision || item.vision ? 'vision image input multimodal' : '',
     lc?.tools ? 'tools function calling' : '',
@@ -1647,6 +1652,9 @@ function renderPricingRow(item, opts = {}) {
       ? '<span class="pricing-catalog-dot" aria-hidden="true"></span>'
       : (item.status === 'busy' ? '<span class="pricing-busy-dot" title="Slots busy" aria-label="Slots busy"></span>' : ''));
   const shield = item.tee ? teeShieldSvg() : '';
+  const freeBadge = item.freeAccess
+    ? `<span class="pricing-free-pill" title="${escapeHtml(`${item.freeAccess.tierLabel} · ${item.freeAccess.dailyLimit} reqs/day`)}">FREE</span>`
+    : '';
 
   const mod = item.modality || 'text';
   const capabilitiesCell = includeCapabilities ? renderPublicCapabilityBadgesHtml(item) : '';
@@ -1672,6 +1680,8 @@ function renderPricingRow(item, opts = {}) {
     + ` data-source="${escapeHtml(item.source)}"`
     + ` data-kind="${escapeHtml(item.kind)}"`
     + ` data-tee="${item.tee ? 'true' : 'false'}"`
+    + ` data-free="${item.freeAccess || item.source === 'apple_silicon' ? 'true' : 'false'}"`
+    + (item.freeAccess?.minTier ? ` data-free-tier="${escapeHtml(item.freeAccess.minTier)}"` : '')
     + ` data-modality="${escapeHtml(item.modality)}"`
     + ` data-live="${item.status !== 'off' ? 'true' : 'false'}"`
     + ` data-ram="${item.minRamGb ?? 99999}"`
@@ -1698,7 +1708,7 @@ function renderPricingRow(item, opts = {}) {
     // One "*" by the name marks every price in the row (input, output, cached);
     // the wrapper keeps it on the name's last line.
     + `<span class="pricing-model-name"><a class="pricing-row-link" href="${escapeHtml(pageHref)}">${escapeHtml(item.name)}</a>${memberPriceMarkHtml(item.price)}</span>`
-    + `${liveDot}${shield}`
+    + `${liveDot}${shield}${freeBadge}`
     + `</div>`
     + `<button type="button" class="pricing-id-copy" data-copy-id="${escapeHtml(item.id)}" aria-label="Copy model ID ${escapeHtml(item.id)}" title="Click to copy model ID">`
     + `<code class="pricing-id-code">${escapeHtml(item.id)}</code>${copyIconSvg()}<span class="pricing-copied-tag" aria-hidden="true">Copied</span>`

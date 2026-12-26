@@ -74,6 +74,7 @@ function applyHomeFilter() {
 }
 
 function itemMatchesDirectoryState(el) {
+  if (modelsState.filter === 'free' && el.dataset.free !== 'true') return false;
   if (modelsState.filter === 'discounted' && !(Number(el.dataset.discount) > 0)) return false;
   if (modelsState.filter === 'uncensored' && el.dataset.kind !== 'uncensored') return false;
   if (modelsState.filter === 'tee' && el.dataset.tee !== 'true') return false;
@@ -136,6 +137,7 @@ function applyModelsDirectoryFilters() {
   // Update live filter badge counts
   const counts = {
     all: 0,
+    free: 0,
     discounted: 0,
     uncensored: 0,
     tee: 0,
@@ -150,6 +152,7 @@ function applyModelsDirectoryFilters() {
     const isLive = el.dataset.live === 'true';
     if (isLive) liveCount += 1;
     counts.all += 1;
+    if (el.dataset.free === 'true') counts.free += 1;
     if (Number(el.dataset.discount) > 0) counts.discounted += 1;
     if (el.dataset.kind === 'uncensored') counts.uncensored += 1;
     if (el.dataset.tee === 'true') counts.tee += 1;
