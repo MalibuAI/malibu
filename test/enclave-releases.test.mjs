@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import {
   PINNED_PUBLIC_KEY_HEX, LIST_NAME, SIG_NAME, SCHEMA_VERSION, EXIT, SignError,
   publicKeyFromHex, parseJsonStrict, readCurrent, readDenyListStrict, readReleasesFile, signNext,
-  writeBoth, serializeList, validateList, parseArgs, loadPrivateKey, main,
+  writeBoth, serializeList, validateList, parseArgs, loadPrivateKey, main, addRelease, DEFAULT_MAX_RELEASES,
 } from '../scripts/sign-enclave-releases.mjs';
 import {
   PINNED_PUBLIC_KEY_HEX as DENYLIST_PUBLIC_KEY_HEX,
@@ -245,6 +245,7 @@ test('writeBoth rolls back only listPath on second rename failure and reports ro
 test('parseArgs, loadPrivateKey, and CLI error handling leak nothing secret', () => {
   assert.deepEqual(parseArgs(['--key', 'a.pem', '--out', 'dir', '--releases', 'r.json']), {
     key: 'a.pem', out: 'dir', releasesFile: 'r.json', help: false,
+    addRelease: false, composeHash: '', confinementHashes: [], commit: '', imageDigests: [], maxReleases: DEFAULT_MAX_RELEASES,
   });
   assert.throws(() => parseArgs(['--key', 'a.pem', '--key', 'b.pem']), (e) => e.code === EXIT.USAGE);
   assert.throws(() => parseArgs(['--key', '']), (e) => e.code === EXIT.USAGE);
@@ -288,4 +289,117 @@ test('readDenyListStrict rejects dangling symlinks, missing counterpart, and bad
   const goodSig = crypto.sign(null, bytes, k.privateKey);
   fs.writeFileSync(path.join(dir, DENYLIST_SIG_NAME), goodSig);
   assert.deepEqual(readDenyListStrict(dir, k.publicKey).revoked, []);
+});
+
+const H = (c) => c.repeat(64);
+const C = (c) => c.repeat(40);
+
+function writeSigned(dir, k, releases, { version = 5, issuedAt = '2026-12-26T12:00:00Z' } = {}) {
+  const list = validateList({ schema_version: 1, version, issued_at: issuedAt, releases });
+  const bytes = serializeList(list);
+  fs.writeFileSync(path.join(dir, LIST_NAME), bytes);
+  fs.writeFileSync(path.join(dir, SIG_NAME), crypto.sign(null, bytes, k.privateKey));
+  return list;
+}
+
+test('addRelease puts the new entry first as current and demotes the old current', () => {
+  const k = testKey();
+  const dir = tmp();
+  const current = writeSigned(dir, k, [
+    { compose_hash: H('a'), role: 'current', malibu_core_commit: C('1'), confinement_hashes: [H('b')] },
+    { compose_hash: H('c'), role: 'previous', malibu_core_commit: C('2'), confinement_hashes: [H('b')] },
+    { compose_hash: H('d'), role: 'next', malibu_core_commit: C('3'), confinement_hashes: [H('b')] },
+  ]);
+  const releases = addRelease(current, {
+    compose_hash: H('E'), malibu_core_commit: C('4'), confinement_hashes: [H('f'), H('b'), H('f')],
+  });
+  assert.deepEqual(releases.map((r) => [r.compose_hash, r.role]), [
+    [H('e'), 'current'], [H('a'), 'previous'], [H('c'), 'previous'], [H('d'), 'next'],
+  ]);
+  assert.deepEqual(releases[0].confinement_hashes, [H('b'), H('f')]);
+  // The input manifest is not mutated.
+  assert.equal(current.releases[0].role, 'current');
+});
+
+test('addRelease promotes an already listed compose_hash and keeps its confinement hashes', () => {
+  const k = testKey();
+  const current = writeSigned(tmp(), k, [
+    { compose_hash: H('a'), role: 'current', malibu_core_commit: C('1'), confinement_hashes: [H('b')] },
+    { compose_hash: H('c'), role: 'previous', malibu_core_commit: C('2'), confinement_hashes: [H('b')], image_digests: [`img@sha256:${H('9')}`] },
+  ]);
+  const releases = addRelease(current, { compose_hash: H('c'), malibu_core_commit: C('2'), confinement_hashes: [H('d')] });
+  assert.deepEqual(releases.map((r) => [r.compose_hash, r.role]), [[H('c'), 'current'], [H('a'), 'previous']]);
+  assert.deepEqual(releases[0].confinement_hashes, [H('b'), H('d')]);
+  assert.deepEqual(releases[0].image_digests, [`img@sha256:${H('9')}`]);
+});
+
+test('addRelease drops the oldest previous entries beyond maxReleases, never current or next', () => {
+  const k = testKey();
+  const current = writeSigned(tmp(), k, [
+    { compose_hash: H('1'), role: 'current', malibu_core_commit: C('1'), confinement_hashes: [H('b')] },
+    { compose_hash: H('2'), role: 'previous', malibu_core_commit: C('2'), confinement_hashes: [H('b')] },
+    { compose_hash: H('3'), role: 'next', malibu_core_commit: C('3'), confinement_hashes: [H('b')] },
+    { compose_hash: H('4'), role: 'previous', malibu_core_commit: C('4'), confinement_hashes: [H('b')] },
+  ]);
+  const releases = addRelease(current, { compose_hash: H('5'), malibu_core_commit: C('5'), confinement_hashes: [H('b')] }, { maxReleases: 3 });
+  assert.deepEqual(releases.map((r) => [r.compose_hash, r.role]), [[H('5'), 'current'], [H('1'), 'previous'], [H('3'), 'next']]);
+  assert.throws(() => addRelease(current, { compose_hash: H('5'), malibu_core_commit: C('5'), confinement_hashes: [H('b')] }, { maxReleases: 1 }),
+    (e) => e.code === EXIT.USAGE);
+  assert.throws(() => addRelease(null, { compose_hash: H('5'), malibu_core_commit: C('5'), confinement_hashes: [H('b')] }),
+    (e) => e.code === EXIT.CURRENT);
+  for (const bad of [
+    { compose_hash: H('0'), malibu_core_commit: C('5'), confinement_hashes: [H('b')] },
+    { compose_hash: 'zz', malibu_core_commit: C('5'), confinement_hashes: [H('b')] },
+    { compose_hash: H('5'), malibu_core_commit: 'abc', confinement_hashes: [H('b')] },
+    { compose_hash: H('5'), malibu_core_commit: C('5'), confinement_hashes: [] },
+  ]) {
+    assert.throws(() => addRelease(current, bad), (e) => e.code === EXIT.USAGE);
+  }
+});
+
+test('parseArgs --add-release requires its fields and refuses mixing with --releases', () => {
+  const args = parseArgs(['--key', 'k.pem', '--add-release', '--compose-hash', H('a'), '--commit', C('1'),
+    '--confinement-hash', H('b'), '--confinement-hash', H('c'), '--max-releases', '8']);
+  assert.equal(args.addRelease, true);
+  assert.deepEqual(args.confinementHashes, [H('b'), H('c')]);
+  assert.equal(args.maxReleases, 8);
+  const usage = (argv) => assert.throws(() => parseArgs(argv), (e) => e.code === EXIT.USAGE);
+  usage(['--key', 'k.pem', '--add-release', '--compose-hash', H('a'), '--commit', C('1')]);
+  usage(['--key', 'k.pem', '--add-release', '--confinement-hash', H('b'), '--commit', C('1')]);
+  usage(['--key', 'k.pem', '--add-release', '--compose-hash', H('a'), '--confinement-hash', H('b')]);
+  usage(['--key', 'k.pem', '--compose-hash', H('a'), '--commit', C('1'), '--confinement-hash', H('b')]);
+  usage(['--key', 'k.pem', '--add-release', '--releases', 'r.json', '--compose-hash', H('a'), '--commit', C('1'), '--confinement-hash', H('b')]);
+  usage(['--key', 'k.pem', '--add-release', '--add-release']);
+  usage(['--key', 'k.pem', '--add-release', '--compose-hash', H('a'), '--commit', C('1'), '--confinement-hash', H('b'), '--max-releases', 'x']);
+});
+
+test('main --add-release writes a correctly signed, monotonic manifest v(N+1) with a test key', () => {
+  const k = testKey();
+  const dir = tmp();
+  const keyPath = path.join(dir, 'k.pem');
+  fs.writeFileSync(keyPath, k.privateKey.export({ format: 'pem', type: 'pkcs8' }), { mode: 0o600 });
+  writeSigned(dir, k, [
+    { compose_hash: H('a'), role: 'current', malibu_core_commit: C('1'), confinement_hashes: [H('b')] },
+  ], { version: 7 });
+  const logs = [];
+  const sink = { log: (m) => logs.push(m), error: (m) => logs.push(m), pinnedHex: k.hex, now: new Date('2026-12-27T08:00:00.123Z') };
+  const argv = ['--key', keyPath, '--out', dir, '--add-release', '--compose-hash', H('e'), '--commit', C('4'), '--confinement-hash', H('b')];
+  assert.equal(main(argv, sink), EXIT.OK, logs.join('\n'));
+  const next = readCurrent(dir, k.publicKey);
+  assert.equal(next.version, 8);
+  assert.equal(next.issued_at, '2026-12-27T08:00:00Z');
+  assert.deepEqual(next.releases.map((r) => [r.compose_hash, r.role]), [[H('e'), 'current'], [H('a'), 'previous']]);
+  assert.ok(!logs.join('\n').includes('PRIVATE KEY'));
+
+  // Running again for the same release still bumps the version (monotonic).
+  assert.equal(main(argv, { ...sink, now: new Date('2026-12-27T08:00:01Z') }), EXIT.OK);
+  assert.equal(readCurrent(dir, k.publicKey).version, 9);
+  // A clock behind the current issued_at is refused.
+  assert.equal(main(argv, { ...sink, now: new Date('2026-12-01T00:00:00Z') }), EXIT.USAGE);
+  // With no current manifest, --add-release refuses.
+  const empty = tmp();
+  assert.equal(main(['--key', keyPath, '--out', empty, '--add-release', '--compose-hash', H('e'), '--commit', C('4'), '--confinement-hash', H('b')], sink), EXIT.CURRENT);
+  assert.deepEqual(fs.readdirSync(empty), []);
+  // The real CLI path (no pinnedHex) refuses the test key.
+  assert.equal(main(argv, { log: () => {}, error: () => {} }), EXIT.KEY);
 });

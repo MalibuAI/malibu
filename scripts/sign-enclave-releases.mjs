@@ -19,6 +19,17 @@
  *
  * Usage (non-interactive):
  *   node scripts/sign-enclave-releases.mjs --key <private-key.pem> [--out <dir>] [--releases <file.json>]
+ *   node scripts/sign-enclave-releases.mjs --key <private-key.pem> [--out <dir>] --add-release \
+ *     --compose-hash <64 hex> --confinement-hash <64 hex> [--confinement-hash ...] \
+ *     --commit <40 hex> [--image-digest <image>@sha256:<64 hex> ...] [--max-releases <n>]
+ *
+ * `--add-release` builds the next manifest from the current one (which must
+ * exist and verify): the new release becomes `current`, the old `current`
+ * becomes `previous`, `next` entries stay, and the oldest `previous` entries
+ * are dropped once the list holds more than `--max-releases` (default
+ * DEFAULT_MAX_RELEASES). A compose_hash that is already listed is promoted to
+ * `current`, keeping the union of its confinement hashes. Used by the deploy
+ * tooling in malibu-core (scripts/ops/gateway-roll.sh --mode manifest-publish).
  *
  * Exit codes:
  *   0  signed and written
@@ -50,6 +61,8 @@ const MAX_LIST_BYTES = 1 << 20;
 const MAX_KEY_BYTES = 16 * 1024;
 const SPKI_ED25519_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
 const ALLOWED_ROLES = new Set(['current', 'previous', 'next']);
+export const DEFAULT_MAX_RELEASES = 16;
+const MAX_RELEASES_LIMIT = 256;
 
 export const EXIT = Object.freeze({ OK: 0, USAGE: 2, KEY: 3, CURRENT: 4, VERIFY: 5, WRITE: 6 });
 
@@ -447,6 +460,48 @@ export function assertNotRevoked(releases, revokedHashes) {
   }
 }
 
+/**
+ * Returns the release list of the next manifest with `entry` as `current`.
+ * Pure: `current` is the verified current manifest. The old `current` becomes
+ * `previous`; an existing entry with the same compose_hash is replaced (its
+ * confinement hashes are kept in the union); `next` entries are kept; then the
+ * oldest `previous` entries are dropped while more than `maxReleases` remain.
+ */
+export function addRelease(current, entry, { maxReleases = DEFAULT_MAX_RELEASES } = {}) {
+  if (!current) {
+    throw new SignError(EXIT.CURRENT, '--add-release needs an existing, verified current manifest in --out');
+  }
+  if (!Number.isSafeInteger(maxReleases) || maxReleases < 2 || maxReleases > MAX_RELEASES_LIMIT) {
+    throw new SignError(EXIT.USAGE, `--max-releases must be an integer between 2 and ${MAX_RELEASES_LIMIT}`);
+  }
+  let fresh;
+  try {
+    fresh = validateRelease({ ...entry, role: 'current' });
+  } catch (err) {
+    throw new SignError(EXIT.USAGE, err.message);
+  }
+  const existing = current.releases.find((r) => r.compose_hash === fresh.compose_hash);
+  if (existing) {
+    fresh.confinement_hashes = [...new Set([...existing.confinement_hashes, ...fresh.confinement_hashes])].sort();
+    if (fresh.image_digests === undefined && existing.image_digests !== undefined) {
+      fresh.image_digests = [...existing.image_digests];
+    }
+  }
+  const rest = current.releases
+    .filter((r) => r.compose_hash !== fresh.compose_hash)
+    .map((r) => ({ ...r, role: r.role === 'current' ? 'previous' : r.role }));
+  const releases = [fresh, ...rest];
+  while (releases.length > maxReleases) {
+    let idx = -1;
+    for (let i = releases.length - 1; i > 0; i--) {
+      if (releases[i].role === 'previous') { idx = i; break; }
+    }
+    if (idx < 0) throw new SignError(EXIT.USAGE, 'too many "next" releases to fit --max-releases');
+    releases.splice(idx, 1);
+  }
+  return releases;
+}
+
 /** Builds and signs the next manifest; verifies the signature before returning. */
 export function signNext({ current, releases, revoked = [], privateKey, publicKey, now = new Date() }) {
   const baseVersion = current ? current.version : BUNDLED_VERSION;
@@ -550,7 +605,10 @@ export function writeBoth(dir, bytes, sig, { rename = fs.renameSync } = {}) {
 }
 
 export function parseArgs(argv) {
-  const out = { key: '', out: 'public/.well-known', releasesFile: '', help: false };
+  const out = {
+    key: '', out: 'public/.well-known', releasesFile: '', help: false,
+    addRelease: false, composeHash: '', confinementHashes: [], commit: '', imageDigests: [], maxReleases: DEFAULT_MAX_RELEASES,
+  };
   const seen = new Set();
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -563,35 +621,79 @@ export function parseArgs(argv) {
       out.help = true;
       continue;
     }
-    if (a === '--key' || a === '--out' || a === '--releases') {
+    if (a === '--add-release') {
+      if (seen.has(a)) throw new SignError(EXIT.USAGE, `duplicate argument ${a}`);
+      seen.add(a);
+      out.addRelease = true;
+      continue;
+    }
+    if (a === '--confinement-hash') {
+      out.confinementHashes.push(val());
+      continue;
+    }
+    if (a === '--image-digest') {
+      out.imageDigests.push(val());
+      continue;
+    }
+    if (a === '--key' || a === '--out' || a === '--releases' || a === '--compose-hash' || a === '--commit' || a === '--max-releases') {
       if (seen.has(a)) throw new SignError(EXIT.USAGE, `duplicate argument ${a}`);
       seen.add(a);
       if (a === '--key') out.key = val();
       else if (a === '--out') out.out = val();
-      else out.releasesFile = val();
+      else if (a === '--releases') out.releasesFile = val();
+      else if (a === '--compose-hash') out.composeHash = val();
+      else if (a === '--commit') out.commit = val();
+      else {
+        const v = val();
+        if (!/^[0-9]{1,4}$/.test(v)) throw new SignError(EXIT.USAGE, '--max-releases must be an integer');
+        out.maxReleases = Number(v);
+      }
       continue;
     }
     throw new SignError(EXIT.USAGE, 'unknown argument');
   }
-  if (!out.help && !out.key) throw new SignError(EXIT.USAGE, '--key <private-key.pem> is required');
+  if (out.help) return out;
+  if (!out.key) throw new SignError(EXIT.USAGE, '--key <private-key.pem> is required');
+  const releaseFlags = out.composeHash || out.commit || out.confinementHashes.length || out.imageDigests.length || seen.has('--max-releases');
+  if (out.addRelease) {
+    if (out.releasesFile) throw new SignError(EXIT.USAGE, '--add-release and --releases cannot be combined');
+    if (!out.composeHash || !out.commit || out.confinementHashes.length === 0) {
+      throw new SignError(EXIT.USAGE, '--add-release needs --compose-hash, --commit and at least one --confinement-hash');
+    }
+  } else if (releaseFlags) {
+    throw new SignError(EXIT.USAGE, '--compose-hash, --commit, --confinement-hash, --image-digest and --max-releases need --add-release');
+  }
   return out;
 }
 
 const USAGE = 'usage: node scripts/sign-enclave-releases.mjs --key <private-key.pem> [--out <dir>] [--releases <file.json>]\n'
+  + '       node scripts/sign-enclave-releases.mjs --key <private-key.pem> [--out <dir>] --add-release --compose-hash <hex>\n'
+  + '         --confinement-hash <hex> [--confinement-hash <hex> ...] --commit <40 hex> [--image-digest <ref> ...] [--max-releases <n>]\n'
   + 'exit codes: 0 ok, 2 usage, 3 key, 4 current manifest or deny list, 5 signature check, 6 write';
 
-export function main(argv, { now = new Date(), log = console.log, error = console.error } = {}) {
+// `pinnedHex` exists for tests only; the CLI entry point never passes it.
+export function main(argv, { now = new Date(), log = console.log, error = console.error, pinnedHex = PINNED_PUBLIC_KEY_HEX } = {}) {
   try {
     const args = parseArgs(argv);
     if (args.help) {
       log(USAGE);
       return EXIT.OK;
     }
-    const publicKey = publicKeyFromHex(PINNED_PUBLIC_KEY_HEX);
-    const privateKey = loadPrivateKey(args.key, PINNED_PUBLIC_KEY_HEX);
+    const publicKey = publicKeyFromHex(pinnedHex);
+    const privateKey = loadPrivateKey(args.key, pinnedHex);
     const current = readCurrent(args.out, publicKey);
     const denyList = readDenyListStrict(args.out, denyListPublicKeyFromHex(DENYLIST_PUBLIC_KEY_HEX));
-    const releases = args.releasesFile ? readReleasesFile(args.releasesFile) : undefined;
+    let releases = args.releasesFile ? readReleasesFile(args.releasesFile) : undefined;
+    if (args.addRelease) {
+      const entry = {
+        compose_hash: args.composeHash,
+        role: 'current',
+        malibu_core_commit: args.commit,
+        confinement_hashes: args.confinementHashes,
+      };
+      if (args.imageDigests.length > 0) entry.image_digests = args.imageDigests;
+      releases = addRelease(current, entry, { maxReleases: args.maxReleases });
+    }
     const { list, bytes, sig } = signNext({
       current,
       releases,
@@ -602,6 +704,7 @@ export function main(argv, { now = new Date(), log = console.log, error = consol
     });
     writeBoth(args.out, bytes, sig);
     log(`signed ${LIST_NAME}: version ${list.version}, issued_at ${list.issued_at}, ${list.releases.length} releases`);
+    if (args.addRelease) log(`current release: compose_hash ${list.releases[0].compose_hash}`);
     return EXIT.OK;
   } catch (err) {
     const code = err instanceof SignError ? err.code : EXIT.WRITE;
