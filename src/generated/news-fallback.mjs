@@ -13,7 +13,7 @@ export const DEFAULT_NEWS_FEED = Object.freeze({
       "cta_label": "See Unlimited",
       "cta_url": "/unlimited/",
       "banner_text": "Malibu Unlimited Plan: 5 concurrent streams per $29 seat, up to 25 with 5 seats",
-      "pinned_banner": false,
+      "pinned_banner": true,
       "surfaces": [
         "web_banner",
         "console",
@@ -30,7 +30,7 @@ export const DEFAULT_NEWS_FEED = Object.freeze({
       "cta_label": "See Pricing",
       "cta_url": "/plans/",
       "banner_text": "Member Tiers: deposit $9+ in 30 days for up to 12% off 11 popular models. No subscription, credits never expire",
-      "pinned_banner": true,
+      "pinned_banner": false,
       "surfaces": [
         "web_banner",
         "console",

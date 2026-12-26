@@ -2,16 +2,16 @@
   "updated_at": "2026-12-26",
   "items": [
     {
-      "id": "plans-up-to-12-off-2026-12-21",
-      "badge": "PRICING",
-      "text": "Member Tiers: deposit $9+ in 30 days for up to 12% off 11 popular models. No subscription, credits never expire",
-      "href": "/plans/"
-    },
-    {
       "id": "unlimited-5-streams-per-seat-2026-12-26",
       "badge": "UPGRADE",
       "text": "Malibu Unlimited Plan: 5 concurrent streams per $29 seat, up to 25 with 5 seats",
       "href": "/unlimited/"
+    },
+    {
+      "id": "plans-up-to-12-off-2026-12-21",
+      "badge": "PRICING",
+      "text": "Member Tiers: deposit $9+ in 30 days for up to 12% off 11 popular models. No subscription, credits never expire",
+      "href": "/plans/"
     },
     {
       "id": "support-chat-tickets-2026-12-19",
