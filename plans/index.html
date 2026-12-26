@@ -115,10 +115,33 @@
     <div class="plans-container">
       <div class="plans-hero-head">
         <div class="plans-hero-label">Pricing · Member Tiers</div>
-        <h1 class="plans-hero-h1">Up to 12% off automatically. Credits never expire.</h1>
+        <h1 id="value-head" class="plans-hero-h1" aria-live="polite"><!--live:member-value-head-->$19 here buys $63 of DeepSeek tokens*<!--/live:member-value-head--></h1>
         <p class="plans-hero-sub">
-          Paid deposits over the last <span id="member-window-days">30</span> days unlock member discounts across <span id="member-model-count">11</span> coding, uncensored, and frontier models. Nothing extra to buy, and every dollar stays in your credit balance forever. Want one flat price instead? See the <a href="/unlimited/" style="color:var(--malibu-gold);text-decoration:underline;text-underline-offset:3px;">Unlimited Plan</a>.
+          Top up and use it whenever you like. Credits never expire. Paid deposits over the last <span id="member-window-days">30</span> days unlock member rates on <span id="member-model-count">11</span> coding, uncensored, and frontier models. Want one flat price instead? See the <a href="/unlimited/" style="color:var(--malibu-gold);text-decoration:underline;text-underline-offset:3px;">Unlimited Plan</a>.
         </p>
+      </div>
+
+      <div id="calculator" class="plans-value-controls">
+        <div>
+          <span class="plans-field-label">Model</span>
+          <div id="value-models" class="plans-pill-group" role="group" aria-label="Model">
+            <!--live:member-value-models--><button type="button" data-value-model="deepseek/deepseek-v4.1-flash-1214" data-payg="0.099,0.395,0.002" aria-pressed="true">DeepSeek V4.1 Flash 1214</button>
+            <button type="button" data-value-model="deepseek/deepseek-v4.1-flash-1214-uncensored" data-payg="0.14,0.48,0.024" aria-pressed="false">DeepSeek V4.1 Flash 1214 Uncensored</button>
+            <button type="button" data-value-model="z-ai/glm-5.3" data-payg="0.55,2.15,0.09" aria-pressed="false">GLM 5.3</button>
+            <button type="button" data-value-model="zai-org/glm-5.3-uncensored" data-payg="1.29,2.69,0.2" aria-pressed="false">GLM 5.3 Uncensored</button>
+            <button type="button" data-value-model="gpt-6.2-astra" data-payg="3.89,19.49,0.29" aria-pressed="false">GPT-6.2 Astra</button>
+            <button type="button" data-value-model="gpt-6-astra" data-payg="4.19,20.95,0.42" aria-pressed="false">GPT-6 Astra</button>
+            <button type="button" data-value-model="gpt-6.2-sol" data-payg="1.15,2.69,0.1" aria-pressed="false">GPT-6.2 Sol</button>
+            <button type="button" data-value-model="gpt-6.1-sol" data-payg="1.09,3.79,0.1" aria-pressed="false">GPT-6.1 Sol</button><!--/live:member-value-models-->
+          </div>
+        </div>
+        <div>
+          <span class="plans-field-label">How you use it</span>
+          <div id="value-workloads" class="plans-pill-group" role="group" aria-label="How you use it">
+            <!--live:member-value-workloads--><button type="button" data-value-workload="agent" aria-pressed="true">Coding agent</button>
+            <button type="button" data-value-workload="coding" aria-pressed="false">Chat, no cache</button><!--/live:member-value-workloads-->
+          </div>
+        </div>
       </div>
 
       <div id="tiers" class="plans-tier-grid" aria-label="Member Tiers">
@@ -130,16 +153,19 @@
               <h2 class="plans-tier-name">Starter</h2>
             </div>
             <p class="plans-icp">Weekend builds and light daily traffic.</p>
-            <div class="plans-equation">
-              <div class="plans-eq-col">
-                <span class="plans-eq-label">30-day deposits</span>
-                <div class="plans-eq-val"><span data-tier-deposit="starter">$9</span></div>
+            <div class="plans-value" data-tier-value="starter">
+              <!--live:member-value-starter--><p class="plans-value-pay">$9 gets you</p>
+              <p class="plans-value-tokens"><span>602M</span> <span class="plans-value-unit">tokens</span></p>
+              <p class="plans-value-worth">Would cost <strong>$29</strong> at DeepSeek's peak price*</p>
+              <div class="plans-value-bar plans-value-bar--ours">
+                <div><span>Malibu Starter</span><span>602M</span></div>
+                <div class="plans-value-track"><div style="width:100.0%"></div></div>
               </div>
-              <div class="plans-eq-col">
-                <span class="plans-eq-label">Member rate</span>
-                <div class="plans-eq-val plans-eq-val--accent" data-tier-discount="starter">5% off</div>
-                <span class="plans-eq-sub">11 covered models</span>
+              <div class="plans-value-bar">
+                <div><span>DeepSeek direct*</span><span>189M</span></div>
+                <div class="plans-value-track"><div style="width:31.3%"></div></div>
               </div>
+              <p class="plans-value-rate"><span>5% off</span> member rate included · 11 covered models</p><!--/live:member-value-starter-->
             </div>
             <div class="plans-forever">
               <span class="plans-forever-icon" aria-hidden="true">&infin;</span>
@@ -211,16 +237,19 @@
               <span class="plans-popular-tag">Most popular</span>
             </div>
             <p class="plans-icp">Daily coding agents and active shipping.</p>
-            <div class="plans-equation">
-              <div class="plans-eq-col">
-                <span class="plans-eq-label">30-day deposits</span>
-                <div class="plans-eq-val"><span data-tier-deposit="builder">$19</span></div>
+            <div class="plans-value" data-tier-value="builder">
+              <!--live:member-value-builder--><p class="plans-value-pay">$19 gets you</p>
+              <p class="plans-value-tokens"><span>1.31B</span> <span class="plans-value-unit">tokens</span></p>
+              <p class="plans-value-worth">Would cost <strong>$63</strong> at DeepSeek's peak price*</p>
+              <div class="plans-value-bar plans-value-bar--ours">
+                <div><span>Malibu Builder</span><span>1.31B</span></div>
+                <div class="plans-value-track"><div style="width:100.0%"></div></div>
               </div>
-              <div class="plans-eq-col">
-                <span class="plans-eq-label">Member rate</span>
-                <div class="plans-eq-val plans-eq-val--accent" data-tier-discount="builder">8% off</div>
-                <span class="plans-eq-sub">11 covered models</span>
+              <div class="plans-value-bar">
+                <div><span>DeepSeek direct*</span><span>398M</span></div>
+                <div class="plans-value-track"><div style="width:30.3%"></div></div>
               </div>
+              <p class="plans-value-rate"><span>8% off</span> member rate included · 11 covered models</p><!--/live:member-value-builder-->
             </div>
             <div class="plans-forever">
               <span class="plans-forever-icon" aria-hidden="true">&infin;</span>
@@ -291,16 +320,19 @@
               <h2 class="plans-tier-name">Pro</h2>
             </div>
             <p class="plans-icp">Production apps and team workflows.</p>
-            <div class="plans-equation">
-              <div class="plans-eq-col">
-                <span class="plans-eq-label">30-day deposits</span>
-                <div class="plans-eq-val"><span data-tier-deposit="pro">$49</span></div>
+            <div class="plans-value" data-tier-value="pro">
+              <!--live:member-value-pro--><p class="plans-value-pay">$49 gets you</p>
+              <p class="plans-value-tokens"><span>3.46B</span> <span class="plans-value-unit">tokens</span></p>
+              <p class="plans-value-worth">Would cost <strong>$165</strong> at DeepSeek's peak price*</p>
+              <div class="plans-value-bar plans-value-bar--ours">
+                <div><span>Malibu Pro</span><span>3.46B</span></div>
+                <div class="plans-value-track"><div style="width:100.0%"></div></div>
               </div>
-              <div class="plans-eq-col">
-                <span class="plans-eq-label">Member rate</span>
-                <div class="plans-eq-val plans-eq-val--accent" data-tier-discount="pro">10% off</div>
-                <span class="plans-eq-sub">11 covered models</span>
+              <div class="plans-value-bar">
+                <div><span>DeepSeek direct*</span><span>1.03B</span></div>
+                <div class="plans-value-track"><div style="width:29.7%"></div></div>
               </div>
+              <p class="plans-value-rate"><span>10% off</span> member rate included · 11 covered models</p><!--/live:member-value-pro-->
             </div>
             <div class="plans-forever">
               <span class="plans-forever-icon" aria-hidden="true">&infin;</span>
@@ -371,16 +403,19 @@
               <h2 class="plans-tier-name">Max</h2>
             </div>
             <p class="plans-icp">24/7 swarms and high-volume fleets.</p>
-            <div class="plans-equation">
-              <div class="plans-eq-col">
-                <span class="plans-eq-label">30-day deposits</span>
-                <div class="plans-eq-val"><span data-tier-deposit="max">$149</span></div>
+            <div class="plans-value" data-tier-value="max">
+              <!--live:member-value-max--><p class="plans-value-pay">$149 gets you</p>
+              <p class="plans-value-tokens"><span>10.8B</span> <span class="plans-value-unit">tokens</span></p>
+              <p class="plans-value-worth">Would cost <strong>$513</strong> at DeepSeek's peak price*</p>
+              <div class="plans-value-bar plans-value-bar--ours">
+                <div><span>Malibu Max</span><span>10.8B</span></div>
+                <div class="plans-value-track"><div style="width:100.0%"></div></div>
               </div>
-              <div class="plans-eq-col">
-                <span class="plans-eq-label">Member rate</span>
-                <div class="plans-eq-val plans-eq-val--accent" data-tier-discount="max">12% off</div>
-                <span class="plans-eq-sub">11 covered models</span>
+              <div class="plans-value-bar">
+                <div><span>DeepSeek direct*</span><span>3.12B</span></div>
+                <div class="plans-value-track"><div style="width:29.0%"></div></div>
               </div>
+              <p class="plans-value-rate"><span>12% off</span> member rate included · 11 covered models</p><!--/live:member-value-max-->
             </div>
             <div class="plans-forever">
               <span class="plans-forever-icon" aria-hidden="true">&infin;</span>
@@ -444,6 +479,8 @@
         </article>
       </div>
 
+      <p id="value-note" class="plans-value-note"><!--live:member-value-note--><span>*</span> <span>DeepSeek's peak price applies 01:00 to 04:00 and 06:00 to 10:00 UTC, Monday to Friday, except Chinese public holidays.</span> <span>At other times its price is half, so the tokens you get for $19 would cost $31 there.</span> <span>Estimate for 95% cached input, 2% new input, 3% output. Your own mix changes the total.</span> <span>Official prices checked December 26, 2026.</span> <a href="https://api-docs.deepseek.com/quick_start/pricing" target="_blank" rel="noopener noreferrer">DeepSeek price list</a><!--/live:member-value-note--></p>
+
       <div class="plans-included-bar" aria-label="Not covered by member rates">
         <div class="plans-included-copy">
           <span class="plans-included-kicker">Not covered by member rates</span>
@@ -470,109 +507,6 @@
       <p class="plans-grid-footnote">
         Members never pay more than live pay-as-you-go rates. Legacy deposit-plan subscribers keep the lower of their legacy fixed rate and their member rate per token class until expiry. <strong>Daily FREE Models included:</strong> 100 reqs/day on Starter Plan and Builder Plan, and 250 reqs/day on Pro Plan, Max Plan, and Unlimited Plan (resets daily at UTC midnight, never bills your balance). <a href="/docs/getting-started/daily-free-models" class="plans-footnote-link">Daily FREE Models docs</a>.
       </p>
-    </div>
-  </section>
-
-  <!-- SECTION 2: SPLIT INTERACTIVE SAVINGS CALCULATOR -->
-  <section id="calculator" class="plans-section" aria-labelledby="calc-heading">
-    <div class="plans-container">
-      <div class="plans-section-head">
-        <div class="plans-section-label">Member Savings Calculator</div>
-        <h2 id="calc-heading" class="plans-h2">Compare live PAYG vs member rate</h2>
-        <p class="plans-lead">Pick a deposit tier, workload mix, and covered model to see the extra tokens your deposit buys.</p>
-      </div>
-
-      <div class="plans-calc-shell">
-        <div class="plans-calc-controls">
-          <div>
-            <span class="plans-field-label">1. Select Tier (30-day deposits)</span>
-            <div class="plans-pill-group" role="group" aria-label="Select Member Tier">
-              <button type="button" data-calc-tier="starter" aria-pressed="false">$9 · Starter (5%)</button>
-              <button type="button" data-calc-tier="builder" aria-pressed="true">$19 · Builder (8%)</button>
-              <button type="button" data-calc-tier="pro" aria-pressed="false">$49 · Pro (10%)</button>
-              <button type="button" data-calc-tier="max" aria-pressed="false">$149 · Max (12%)</button>
-            </div>
-          </div>
-
-          <div>
-            <span class="plans-field-label">2. Select Workload Mix</span>
-            <div class="plans-pill-group" role="group" aria-label="Select workload mix">
-              <button type="button" data-calc-workload="agent" aria-pressed="false">Coding Agent (95% cached)</button>
-              <button type="button" data-calc-workload="coding" aria-pressed="true">9:1 Coding, no cache (90/10)</button>
-              <button type="button" data-calc-workload="standard" aria-pressed="false">3:1 Standard (75/25)</button>
-            </div>
-          </div>
-
-          <div>
-            <label for="calc-model-select" class="plans-field-label">3. Select Covered Model (11 total)</label>
-            <select id="calc-model-select" class="plans-model-select">
-              <!--live:member-calc-options--><option value="deepseek/deepseek-v4.1-flash-1214-uncensored">DeepSeek V4.1 Flash 1214 Uncensored ($0.140 / $0.480)</option>
-              <option value="deepseek/deepseek-v4.1-flash-1214">DeepSeek V4.1 Flash 1214 ($0.099 / $0.395)</option>
-              <option value="z-ai/glm-5.3">GLM 5.3 ($0.550 / $2.150)</option>
-              <option value="qwen-4-35b-a3b-uncensored">Qwen 4 35B Uncensored ($0.120 / $0.720)</option>
-              <option value="zai-org/glm-5.3-uncensored">GLM 5.3 Uncensored ($1.290 / $2.690)</option>
-              <option value="gpt-6.2-astra">GPT-6.2 Astra ($3.890 / $19.49)</option>
-              <option value="x-ai/grok-4.7">Grok 4.7 ($2.490 / $7.490)</option>
-              <option value="deepseek/deepseek-v4-pro-0813">DeepSeek V4 Pro 0813 ($1.200 / $2.450)</option>
-              <option value="gpt-6.2-sol">GPT-6.2 Sol ($1.150 / $2.690)</option>
-              <option value="gpt-6.1-sol">GPT-6.1 Sol ($1.090 / $3.790)</option>
-              <option value="gpt-6-astra">GPT-6 Astra ($4.190 / $20.95)</option><!--/live:member-calc-options-->
-            </select>
-          </div>
-        </div>
-
-        <div class="plans-calc-ledger" aria-live="polite">
-          <div class="plans-calc-top">
-            <span class="plans-calc-kicker">Token output for same deposit</span>
-            <span id="calc-multiplier" class="plans-ratio-pill">8% off live PAYG</span>
-          </div>
-
-          <div id="calc-equiv" class="plans-calc-equiv">$20.65 of tokens for $19</div>
-
-          <div class="plans-compare-stack">
-            <div class="plans-compare-row plans-compare-row--malibu">
-              <div class="plans-compare-head">
-                <span>Member rate</span>
-                <strong id="calc-member-tokens">161M tokens</strong>
-              </div>
-              <div class="plans-bar-track">
-                <div id="calc-bar-member" class="plans-bar-fill plans-bar-fill--malibu" style="width: 100.0%;"></div>
-              </div>
-              <div id="calc-member-meta" class="plans-compare-meta">Builder (8% off) · $0.118 / 1M blended</div>
-            </div>
-
-            <div class="plans-compare-row">
-              <div class="plans-compare-head">
-                <span>Standard Malibu PAYG</span>
-                <strong id="calc-payg-tokens">148M tokens</strong>
-              </div>
-              <div class="plans-bar-track">
-                <div id="calc-bar-payg" class="plans-bar-fill plans-bar-fill--boundless" style="width: 92.0%;"></div>
-              </div>
-              <div id="calc-payg-meta" class="plans-compare-meta">Standard PAYG · $0.129 / 1M blended</div>
-            </div>
-          </div>
-
-          <dl class="plans-ledger-rows">
-            <div>
-              <dt>Credit balance kept</dt>
-              <dd id="calc-credit-budget">$19 non-expiring universal credits</dd>
-            </div>
-            <div>
-              <dt>Bonus token value</dt>
-              <dd id="calc-extra-tokens">+12.8M extra tokens (+$1.65 value)</dd>
-            </div>
-          </dl>
-
-          <p id="calc-mix-footnote" class="plans-calc-footnote">
-            90% prompt / 10% completion, no cache hits on DeepSeek V4.1 Flash 1214 (deepseek/deepseek-v4.1-flash-1214). Published PAYG rate $0.099 / $0.395 per 1M. 100% of deposit stays spendable forever.
-          </p>
-
-          <a id="calc-activate-cta" href="/console/balance/?plan=builder" class="home-btn home-btn-primary plans-calc-cta">
-            Deposit $19 (Builder) →
-          </a>
-        </div>
-      </div>
     </div>
   </section>
 

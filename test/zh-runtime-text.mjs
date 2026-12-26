@@ -1,7 +1,6 @@
 /** English text that page scripts write after load, for test/zh-pages.test.mjs. */
 import { readFileSync } from 'node:fs';
 
-import { WORKLOAD_PRESETS } from '../src/plans-data.mjs';
 import { classifyTryError, formatTryMetrics } from '../src/uncensored-try-helpers.mjs';
 import { CTA_LABELS, flagCopy, standardSummary } from '../src/unlimited-copy.mjs';
 
@@ -45,7 +44,6 @@ export const RUNTIME_TEXT = [
   ...tryMetrics.map((line) => `No visible reply returned (${line}).`),
   ...tryStatus,
   'Live PAYG',
-  ...Object.values(WORKLOAD_PRESETS).flatMap((w) => ['Live', 'Published'].map((source) => `${w.mixText} on GLM 5.3 (z-ai/glm-5.3). ${source} PAYG rate $1 / $2 per 1M. 100% of deposit stays spendable forever.`)),
   ...Object.values(CTA_LABELS).flatMap((label) => [label.full, label.short]),
   ...flags.flatMap((f) => [
     ...['hero-micro', 'pricing-intro', 'closing', 'sticky', 'std-summary'].map((key) => flagCopy(key, f)),
