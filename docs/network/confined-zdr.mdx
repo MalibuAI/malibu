@@ -23,6 +23,8 @@ EHBP encrypts HTTP request and streaming/non-streaming response bodies using **R
 - **Attestation bundle:** `GET /v1/ehbp/attestation` (`application/json`) returning `key_id`, `ohttp_keys_sha256`, `report_data_hex`, `confinement_hash`, `binary_zdr_proof_sha256`, `boundary`, `ram_only_key`, `attested`, `quote` and `event_log`
 - **Channel binding:** 64-byte Intel TDX `report_data` commits to `SHA256(ohttp-keys)` in bytes `[0:32]` and `SHA256(confinement_profile)` in bytes `[32:64]`
 
+`-tee` models require client-sealed RFC 9458 EHBP; plain HTTPS requests return `400 ehbp_required`. Use [CLI: `malibu-proxy`](/cli/malibu-proxy) (`npx @malibu-ai/sdk proxy`), `@malibu-ai/sdk`, or the Malibu iOS App.
+
 ## 2. Inside the Intel TDX VM
 
 - **Memory encryption:** Intel TDX encrypts the VM's memory; the host cannot read it.
@@ -67,6 +69,7 @@ The model checks the design, not the Go source. The binary ZDR gate above, code 
 
 - [Verify Malibu's TEE](https://malibu.tech/verify/)
 - [CLI: `malibu-verify`](https://malibu.tech/docs/cli/malibu-verify)
+- [CLI: `malibu-proxy`](/cli/malibu-proxy)
 - [Router & TEE](/network/router-and-tee)
 - [Security](/network/security)
 - [Status](/status)

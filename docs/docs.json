@@ -124,6 +124,7 @@
           "network/trust-disclosure",
           "network/threat-model",
           "cli/malibu-verify",
+          "cli/malibu-proxy",
           "network/overview",
           "network/discovery-and-routing",
           "network/metering-and-billing",

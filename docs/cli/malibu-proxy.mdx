@@ -1,0 +1,116 @@
+---
+title: "CLI: malibu-proxy"
+description: "Run a local 127.0.0.1 RFC 9458 EHBP proxy (npx @malibu-ai/sdk proxy) so plain OpenAI and Anthropic tools can call -tee models with client-verified Intel TDX attestation."
+---
+
+`-tee` models require client-sealed RFC 9458 EHBP encryption. Plain HTTPS requests sent straight to `https://api.malibu.tech/v1` with a `-tee` model return `400 ehbp_required`.
+
+With Node.js 20 or later, run the local loopback proxy included in `@malibu-ai/sdk`:
+
+```bash
+export MALIBU_API_KEY="mp_your_api_key_here"
+npx @malibu-ai/sdk proxy
+```
+
+It listens on `http://127.0.0.1:8473`, verifies the Intel TDX quote and key binding for each `-tee` model itself, and seals every request body with RFC 9458 EHBP before it leaves your machine. Requests are never sent unsealed: a model without a verified TEE route is refused locally (`400 model_not_attested`).
+
+## Flags
+
+Run `npx @malibu-ai/sdk proxy --help` for the built-in usage summary.
+
+| Flag | Default | Description |
+| :--- | :--- | :--- |
+| `--port <n>` | `8473` | Loopback port to bind (range `1` to `65535`) |
+| `--host <addr>` | `127.0.0.1` | Loopback bind address: `127.0.0.1` or `::1` (`localhost` normalizes to `127.0.0.1`). Any non-loopback address is refused |
+| `--url <origin>` | `MALIBU_BASE_URL` or `https://api.malibu.tech` | Malibu gateway origin (alias `--base-url`) |
+| `--hardware-only` | `false` | Check the TDX quote and key binding only, without pinning Malibu's app identity (image + app-id + KMS) |
+| `--timeout-ms <ms>` | `10000` | Key and attestation discovery timeout in milliseconds (range `1000` to `600000`) |
+| `--quiet` | `false` | Disable the one-line request log on stderr |
+| `-h`, `--help` | — | Show help text and exit |
+
+## API key resolution
+
+The proxy checks credentials in this order:
+
+1. `MALIBU_API_KEY` in the proxy's environment.
+2. `$XDG_CONFIG_HOME/malibu/api_key` (default `~/.config/malibu/api_key`). On non-Windows systems, the proxy warns on stderr if the file is readable by other users (`chmod 600 ~/.config/malibu/api_key`).
+3. With neither set, the proxy forwards only a Malibu key (`mp_...`) sent by the local client in `Authorization` or `x-api-key`. Any other credential is refused locally (`401 missing_malibu_key`) and never leaves your machine.
+
+When the proxy already has a Malibu key configured, you can pass any placeholder string as the tool's API key.
+
+## Supported endpoints and security checks
+
+- `POST /v1/chat/completions`: OpenAI-compatible chat completions, streaming and non-streaming.
+- `POST /v1/messages`: Converted locally to `/v1/chat/completions` before sealing, then converted back after decrypting (streaming included).
+- `POST /v1/messages/count_tokens`: Estimated locally so prompts never leave your machine for a token count.
+- `GET /v1/models`: Relayed only after the default TEE route verifies; redirects are refused.
+- `GET /healthz`: Returns local status (`ok`, `gateway`, and attestation identity mode).
+
+By default, the proxy pins Malibu's app identity (`image + app-id + KMS`), which survives releases. Pass `--hardware-only` to check only the TDX quote and key binding.
+
+The proxy accepts loopback bindings only, rejects requests carrying browser `Origin` or `Sec-Fetch-Site` headers, checks the `Host` header against its loopback port to block DNS rebinding, enforces a 32 MiB request body cap, and adds an `X-Malibu-Proxy` header to every response. Request logs include only method, route, model, status, and duration (never prompts, bodies, or keys).
+
+## Using with OpenAI-compatible tools
+
+Start `npx @malibu-ai/sdk proxy` in one terminal, then point your tool at `http://127.0.0.1:8473/v1` with a `-tee` model such as `deepseek-v4.1-flash-1214-uncensored-tee`.
+
+### Hermes Agent
+
+```bash
+MALIBU_BASE_URL=http://127.0.0.1:8473/v1 hermes --provider malibu
+```
+
+Select `deepseek-v4.1-flash-1214-uncensored-tee` as the model. See [Using Malibu with Hermes Agent](/integrations/hermes).
+
+### Cursor
+
+In **Cursor Settings -> Models**, enable **Override OpenAI Base URL** and set it to `http://127.0.0.1:8473/v1`. Enter any placeholder API key (when the proxy has `MALIBU_API_KEY` or `~/.config/malibu/api_key` configured) or your `mp_...` key, and add `deepseek-v4.1-flash-1214-uncensored-tee` as a custom model. See [Using Malibu with Cursor](/integrations/cursor).
+
+### OpenCode
+
+Point `options.baseURL` at the local proxy in `opencode.json`:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "malibu-tee": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Malibu TEE (EHBP proxy)",
+      "options": { "baseURL": "http://127.0.0.1:8473/v1", "apiKey": "unused" },
+      "models": {
+        "deepseek-v4.1-flash-1214-uncensored-tee": { "name": "DeepSeek V4.1 Flash 1214 Uncensored TEE" }
+      }
+    }
+  },
+  "model": "malibu-tee/deepseek-v4.1-flash-1214-uncensored-tee"
+}
+```
+
+See [Using Malibu with OpenCode](/integrations/opencode).
+
+## Using with Claude Code
+
+Set `ANTHROPIC_BASE_URL` to the proxy origin (without `/v1`) and point every model slot at a `-tee` model:
+
+```bash
+ANTHROPIC_BASE_URL=http://127.0.0.1:8473 ANTHROPIC_AUTH_TOKEN=unused \
+ANTHROPIC_MODEL=deepseek-v4.1-flash-1214-uncensored-tee \
+ANTHROPIC_SMALL_FAST_MODEL=deepseek-v4.1-flash-1214-uncensored-tee \
+ANTHROPIC_DEFAULT_HAIKU_MODEL=deepseek-v4.1-flash-1214-uncensored-tee \
+ANTHROPIC_DEFAULT_SONNET_MODEL=deepseek-v4.1-flash-1214-uncensored-tee \
+ANTHROPIC_DEFAULT_OPUS_MODEL=deepseek-v4.1-flash-1214-uncensored-tee \
+claude
+```
+
+See [Using Malibu with Claude Code](/integrations/claude-code).
+
+## Other EHBP clients
+
+If you do not want a local proxy process, call `-tee` models directly from `@malibu-ai/sdk` in Node.js/TypeScript or use the Malibu iOS App. Both seal requests with RFC 9458 EHBP client-side.
+
+## Related
+
+- [CLI: `malibu-verify`](/cli/malibu-verify)
+- [Confined ZDR & EHBP](/network/confined-zdr)
+- [Verify Malibu's TEE](https://malibu.tech/verify/)
