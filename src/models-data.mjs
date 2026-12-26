@@ -193,6 +193,16 @@ export const MEDIA_MODEL_CATALOG = Object.freeze([
   { id: 'kling-3', name: 'Kling 3', modality: 'video', summary: 'Video generation from a text prompt.' },
   { id: 'wan-3', name: 'Wan 3', modality: 'video', summary: 'Video generation from a text prompt.' },
   { id: 'seedance-2.5', name: 'Seedance 2.5', modality: 'video', summary: 'Video generation from a text prompt.' },
+  { id: 'seedance-2.0', name: 'Seedance 2.0', modality: 'video', summary: 'Video generation from a text prompt.' },
+  { id: 'seedance-2.0-fast', name: 'Seedance 2.0 Fast', modality: 'video', summary: 'Video generation from a text prompt.' },
+  { id: 'minimax-h3', name: 'MiniMax H3', modality: 'video', summary: 'Video generation from a text prompt.' },
+  { id: 'wan-3-prime', name: 'Wan 3 Prime', modality: 'video', summary: 'Video generation from a text prompt.' },
+  { id: 'seedance-2.5-flash', name: 'Seedance 2.5 Flash', modality: 'video', summary: 'Video generation from a text prompt.' },
+  { id: 'veo-3.1-fast', name: 'Veo 3.1 Fast', modality: 'video', summary: 'Video generation from a text prompt.' },
+  { id: 'gemini-omni-flash-1.1', name: 'Gemini Omni Flash 1.1', modality: 'video', summary: 'Video generation from a text prompt.' },
+  { id: 'happyhorse-1.1', name: 'HappyHorse 1.1', modality: 'video', summary: 'Video generation from a text prompt.' },
+  { id: 'ltx-2.5-pro', name: 'LTX 2.5 Pro', modality: 'video', summary: 'Video generation from a text prompt.' },
+  { id: 'happywan-prime', name: 'HappyWan Prime', modality: 'video', summary: 'Video generation from a text prompt.' },
 ]);
 
 const BY_SERVE_ID = new Map();

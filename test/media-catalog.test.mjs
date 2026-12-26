@@ -54,9 +54,41 @@ const LIVE = {
   ],
 };
 
-test('MEDIA_MODEL_CATALOG names the five media studio models', () => {
-  assert.deepEqual(MEDIA_MODEL_CATALOG.map((m) => m.id), ['gpt-image-2', 'gpt-image-2-edit', 'kling-3', 'wan-3', 'seedance-2.5']);
-  assert.deepEqual(MEDIA_MODEL_CATALOG.map((m) => m.modality), ['image', 'image', 'video', 'video', 'video']);
+test('MEDIA_MODEL_CATALOG names the fifteen media studio models', () => {
+  assert.deepEqual(MEDIA_MODEL_CATALOG.map((m) => m.id), [
+    'gpt-image-2',
+    'gpt-image-2-edit',
+    'kling-3',
+    'wan-3',
+    'seedance-2.5',
+    'seedance-2.0',
+    'seedance-2.0-fast',
+    'minimax-h3',
+    'wan-3-prime',
+    'seedance-2.5-flash',
+    'veo-3.1-fast',
+    'gemini-omni-flash-1.1',
+    'happyhorse-1.1',
+    'ltx-2.5-pro',
+    'happywan-prime',
+  ]);
+  assert.deepEqual(MEDIA_MODEL_CATALOG.map((m) => m.modality), [
+    'image',
+    'image',
+    'video',
+    'video',
+    'video',
+    'video',
+    'video',
+    'video',
+    'video',
+    'video',
+    'video',
+    'video',
+    'video',
+    'video',
+    'video',
+  ]);
 });
 
 test('media prices come from GET /v1/models pricing', () => {
