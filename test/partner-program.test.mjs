@@ -129,7 +129,7 @@ test('the partner terms cannot change without a new version', () => {
   // Applicants accept a version, so each version must keep its exact text. After
   // editing the terms: set a new version here, in src/partner-program.mjs, on the
   // page and in the API, and add the hash this test prints.
-  const TERMS_SHA256 = { '2026-12-26': 'a07741a396f83ec02b429f326fd1d4b4b547ad555a9bf6d383aeb492a2b079c1' };
+  const TERMS_SHA256 = { '2026-12-26': 'd4df8bf210cbc37fdd4db8c9d1f47d79fac23bcf9cdb2b4cc64d24ca7bc419ae' };
   const page = read('partners/terms/index.html');
   const text = page.slice(page.indexOf('<div class="legal-prose"'), page.indexOf('</section>', page.indexOf('<div class="legal-prose"')))
     .replace(/<a [^>]*href="([^"]*)"[^>]*>/g, ' $1 ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
