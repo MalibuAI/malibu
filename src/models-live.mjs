@@ -4,6 +4,7 @@ import { bindCopyButtons, bindRowNavigation } from './pricing-row-actions.mjs';
 import {
   buildEstimatorModels,
   buildPricingCatalog,
+  canonicalCatalogId,
   computeEstimatorCost,
   renderAgentTokenCostBar,
   renderHomeModelRows,
@@ -13,6 +14,7 @@ import {
   renderSnippetPanels,
   snippetModelId,
 } from './models-data.mjs';
+import { mountFrontierPanel } from './frontier-chart.mjs';
 import { applyTelemetry, fetchModelStats, telemetryStripRenderer } from './models-stats.mjs';
 import { loadDisplayRateCard, memberDisplayNoteText } from './member-display-prices.mjs';
 import { isFallbackRateCard } from './rate-card-source.mjs';
@@ -45,7 +47,9 @@ let modelsState = {
   filter: 'all',
   query: '',
   sort: 'default',
+  view: 'table',
 };
+let frontierPanel = null;
 
 let estimatorState = {
   modelId: '',
@@ -125,6 +129,49 @@ function sortDirectoryElements(container, list) {
   for (const el of sorted) container.appendChild(el);
 }
 
+function readVisibleFrontierItems() {
+  const rows = [...document.querySelectorAll('[data-live-pricing-rows] .pricing-row')];
+  return rows
+    .filter((row) => !row.hidden)
+    .map((row) => {
+      const inRate = Number(row.dataset.priceInNum);
+      const outRate = Number(row.dataset.priceOutNum);
+      return {
+        id: row.dataset.modelSlug || '',
+        name: row.dataset.modelName || row.dataset.modelSlug || '',
+        href: row.dataset.modelHref || '/models/',
+        modality: row.dataset.modality || 'text',
+        status: row.dataset.live === 'true' ? 'live' : 'off',
+        inRate: Number.isFinite(inRate) ? inRate : NaN,
+        outRate: Number.isFinite(outRate) ? outRate : NaN,
+      };
+    });
+}
+
+function syncModelsViewDisplay(visibleCount) {
+  const tableWrap = document.querySelector('[data-models-table-view]');
+  const frontierWrap = document.querySelector('[data-models-frontier-view]');
+  const sortSelect = document.querySelector('[data-model-sort]');
+  const emptyEl = document.querySelector('[data-models-empty]');
+  const isFrontier = modelsState.view === 'frontier';
+
+  document.querySelectorAll('[data-models-mode]').forEach((btn) => {
+    btn.setAttribute('aria-pressed', btn.dataset.modelsMode === modelsState.view ? 'true' : 'false');
+  });
+  if (sortSelect) sortSelect.hidden = isFrontier;
+  if (tableWrap) tableWrap.hidden = isFrontier || visibleCount === 0;
+  if (emptyEl) emptyEl.hidden = isFrontier || visibleCount > 0;
+  if (frontierWrap) {
+    frontierWrap.hidden = !isFrontier;
+    if (isFrontier && frontierPanel) {
+      frontierPanel.update({
+        items: readVisibleFrontierItems(),
+        telemetry: modelStatsCache,
+      });
+    }
+  }
+}
+
 function applyModelsDirectoryFilters() {
   const tableBody = document.querySelector('[data-live-pricing-rows]');
   const cardGrid = document.querySelector('[data-live-model-cards]');
@@ -202,15 +249,11 @@ function applyModelsDirectoryFilters() {
     : `Showing ${visibleCount} of ${totalCount} models`;
   setText('[data-models-count]', countText);
 
-  if (tableWrap) {
-    tableWrap.hidden = visibleCount === 0;
-  }
   if (cardGrid) {
     cardGrid.hidden = true;
   }
 
-  const emptyEl = document.querySelector('[data-models-empty]');
-  if (emptyEl) emptyEl.hidden = visibleCount > 0;
+  syncModelsViewDisplay(visibleCount);
 }
 
 function fmtRate(rate) {
@@ -336,6 +379,9 @@ async function refreshTelemetry() {
   const stats = await fetchModelStats();
   if (stats) modelStatsCache = stats;
   applyTelemetry(document, modelStatsCache);
+  if (modelsState.view === 'frontier' && frontierPanel) {
+    frontierPanel.update({ items: readVisibleFrontierItems(), telemetry: modelStatsCache });
+  }
 }
 
 async function refresh() {
@@ -414,6 +460,8 @@ function bindHomeFilters() {
 
 function bindModelsDirectoryControls() {
   const filterBtns = [...document.querySelectorAll('[data-dir-filter]')];
+  const viewBtns = [...document.querySelectorAll('[data-models-mode]')];
+  const frontierWrap = document.querySelector('[data-models-frontier-view]');
   const searchInput = document.querySelector('[data-model-search]');
   const clearBtn = document.querySelector('[data-search-clear]');
   const sortSelect = document.querySelector('[data-model-sort]');
@@ -421,12 +469,44 @@ function bindModelsDirectoryControls() {
 
   if (!document.querySelector('[data-live-pricing-rows]') && !document.querySelector('[data-live-model-cards]')) return;
 
-  // Read URL query filter (?filter=tee or ?pool=tee)
+  // Read URL query filter (?filter=tee or ?pool=tee) and view (?view=frontier)
   const params = new URLSearchParams(window.location.search);
   const initialFilter = params.get('filter') || params.get('pool');
   if (initialFilter && filterBtns.some((b) => b.dataset.dirFilter === initialFilter)) {
     modelsState.filter = initialFilter;
   }
+  if (params.get('view') === 'frontier' && frontierWrap) {
+    modelsState.view = 'frontier';
+  }
+
+  function resetAllFilters() {
+    modelsState = { ...modelsState, filter: 'all', query: '', sort: 'default' };
+    if (searchInput) searchInput.value = '';
+    if (sortSelect) sortSelect.value = 'default';
+    syncButtons();
+    applyModelsDirectoryFilters();
+  }
+
+  if (frontierWrap && !frontierPanel) {
+    frontierPanel = mountFrontierPanel(frontierWrap, {
+      canonicalize: canonicalCatalogId,
+      onResetFilters: resetAllFilters,
+      onShowTable: () => {
+        modelsState.view = 'table';
+        syncButtons();
+        applyModelsDirectoryFilters();
+      },
+      variant: 'public',
+    });
+  }
+
+  viewBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      modelsState.view = btn.dataset.modelsMode === 'frontier' ? 'frontier' : 'table';
+      syncButtons();
+      applyModelsDirectoryFilters();
+    });
+  });
 
   function syncButtons() {
     filterBtns.forEach((b) => {
@@ -466,13 +546,7 @@ function bindModelsDirectoryControls() {
     applyModelsDirectoryFilters();
   });
 
-  resetBtn?.addEventListener('click', () => {
-    modelsState = { filter: 'all', query: '', sort: 'default' };
-    if (searchInput) searchInput.value = '';
-    if (sortSelect) sortSelect.value = 'default';
-    syncButtons();
-    applyModelsDirectoryFilters();
-  });
+  resetBtn?.addEventListener('click', resetAllFilters);
 
   // Keyboard "/" shortcut focuses search on desktop
   document.addEventListener('keydown', (e) => {

@@ -21,6 +21,7 @@ import {
 } from '../../src/models-data.mjs';
 import { resolvePriceComparison } from '../../src/pricing-benchmarks.mjs';
 import { applyTelemetry, fetchModelStats, renderTelemetryStrip } from '../../src/models-stats.mjs';
+import { mountFrontierPanel } from '../../src/frontier-chart.mjs';
 
 export const title = 'Models';
 
@@ -54,10 +55,12 @@ function copyIconSvg() {
 export function mount(root, { navigate, esc, toast }) {
   let activeFilter = 'all';
   let activeSort = 'default';
+  let activeView = 'table';
   let searchQuery = '';
   let liveItems = [];
   let loaded = false;
   let modelStats = null;
+  let frontierPanel = null;
   let disposed = false;
   // The note under the table that explains the "*" on member prices.
   let memberNote = '';
@@ -139,6 +142,10 @@ export function mount(root, { navigate, esc, toast }) {
           <button type="button" class="c-models-search-clear" data-search-clear hidden aria-label="Clear search">Clear</button>
         </div>
         <div class="c-models-controls-right">
+          <div class="c-view-toggle" role="group" aria-label="Models display view">
+            <button type="button" class="c-view-btn" data-console-view="table" aria-pressed="true">Table</button>
+            <button type="button" class="c-view-btn" data-console-view="frontier" aria-pressed="false">Frontier</button>
+          </div>
           <label for="c-model-sort" class="sr-only">Sort models</label>
           <select id="c-model-sort" class="c-models-sort-select" data-model-sort>
             <option value="default">Sort: Most used</option>
@@ -173,10 +180,24 @@ export function mount(root, { navigate, esc, toast }) {
   const clearBtn = root.querySelector('[data-search-clear]');
   const sortEl = root.querySelector('[data-model-sort]');
   const filterBtns = [...root.querySelectorAll('[data-dir-filter]')];
+  const viewBtns = [...root.querySelectorAll('[data-console-view]')];
+
+  function disposeFrontier() {
+    if (frontierPanel) {
+      frontierPanel.dispose();
+      frontierPanel = null;
+    }
+  }
 
   function syncControls() {
     for (const btn of filterBtns) {
       btn.setAttribute('aria-pressed', btn.dataset.dirFilter === activeFilter ? 'true' : 'false');
+    }
+    for (const btn of viewBtns) {
+      btn.setAttribute('aria-pressed', btn.dataset.consoleView === activeView ? 'true' : 'false');
+    }
+    if (sortEl) {
+      sortEl.hidden = activeView === 'frontier';
     }
     if (clearBtn) {
       clearBtn.hidden = !searchQuery;
@@ -270,6 +291,50 @@ export function mount(root, { navigate, esc, toast }) {
         return 0;
       });
     }
+
+    if (activeView === 'frontier') {
+      el.className = 'c-frontier-wrap';
+      if (!frontierPanel) {
+        frontierPanel = mountFrontierPanel(el, {
+          canonicalize: canonicalCatalogId,
+          onResetFilters: () => {
+            activeFilter = 'all';
+            activeSort = 'default';
+            searchQuery = '';
+            if (searchEl) searchEl.value = '';
+            if (sortEl) sortEl.value = 'default';
+            syncControls();
+            if (loaded) draw();
+          },
+          onShowTable: () => {
+            activeView = 'table';
+            disposeFrontier();
+            syncControls();
+            if (loaded) draw();
+          },
+          onCopy: (text) => toast?.(`Copied ${text}`),
+          variant: 'console',
+        });
+      }
+      frontierPanel.update({
+        items: filtered.map((it) => ({
+          id: it.id,
+          name: it.name,
+          href: modelPageHref(it),
+          modality: it.modality || 'text',
+          status: it.status,
+          price: it.price,
+        })),
+        telemetry: modelStats,
+      });
+      if (noteEl) {
+        noteEl.textContent = '';
+        noteEl.hidden = true;
+      }
+      return;
+    }
+
+    disposeFrontier();
 
     if (!filtered.length) {
       el.className = 'c-models-empty';
@@ -380,7 +445,10 @@ export function mount(root, { navigate, esc, toast }) {
       fetchModelStats().then((stats) => {
         if (disposed || !stats) return;
         modelStats = stats;
-        if (loaded) applyTelemetry(el, modelStats);
+        if (loaded) {
+          if (activeView === 'frontier' && frontierPanel) frontierPanel.update({ telemetry: modelStats });
+          else applyTelemetry(el, modelStats);
+        }
       });
       let modelsFetchErr = null;
       const [routability, routerStats, rateCard, status, modelsResp] = await Promise.all([
@@ -499,6 +567,18 @@ export function mount(root, { navigate, esc, toast }) {
       load();
       return;
     }
+    const viewBtn = e.target.closest('[data-console-view]');
+    if (viewBtn) {
+      e.preventDefault();
+      const nextView = viewBtn.dataset.consoleView === 'frontier' ? 'frontier' : 'table';
+      if (nextView !== activeView) {
+        activeView = nextView;
+        if (activeView === 'table') disposeFrontier();
+        syncControls();
+        if (loaded) draw();
+      }
+      return;
+    }
     const filterBtn = e.target.closest('[data-dir-filter]');
     if (filterBtn) {
       e.preventDefault();
@@ -572,6 +652,7 @@ export function mount(root, { navigate, esc, toast }) {
 
   return () => {
     disposed = true;
+    disposeFrontier();
     searchEl.removeEventListener('input', onSearch);
     sortEl?.removeEventListener('change', onSort);
     document.removeEventListener('keydown', onKeydown);

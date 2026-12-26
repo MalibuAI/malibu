@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import test from 'node:test';
+import { AA_INTELLIGENCE_SCORES, lookupFrontierScore } from '../src/frontier-benchmarks.mjs';
+import {
+  blendedPricePer1M,
+  buildAutoSelector,
+  computeParetoFrontier,
+  evaluateFrontierSelection,
+  renderFrontierSvg,
+} from '../src/frontier-chart.mjs';
+import { canonicalCatalogId } from '../src/models-data.mjs';
+
+const ROOT = new URL('../', import.meta.url).pathname;
+const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
+
+test('lookupFrontierScore matches all 12 calibrated models and isolates variants', () => {
+  assert.equal(Object.keys(AA_INTELLIGENCE_SCORES).length, 12);
+  assert.equal(lookupFrontierScore('claude-fable-5.2', canonicalCatalogId), 62);
+  assert.equal(lookupFrontierScore('anthropic/claude-sonnet-5.5', canonicalCatalogId), 52);
+  assert.equal(lookupFrontierScore('z-ai/glm-5.4', canonicalCatalogId), 37);
+  assert.equal(lookupFrontierScore('deepseek/deepseek-v4.1-flash-1214', canonicalCatalogId), 40);
+  assert.equal(lookupFrontierScore('qwen4-35b-a3b', canonicalCatalogId), 24);
+  // Variant isolation: never leak stock scores onto -tee, -uncensored, or -free SKUs
+  assert.equal(lookupFrontierScore('deepseek-v4.1-flash-1214-tee', canonicalCatalogId), null);
+  assert.equal(lookupFrontierScore('deepseek-v4.1-flash-1214-uncensored', canonicalCatalogId), null);
+  assert.equal(lookupFrontierScore('deepseek-v4.1-flash-1214-free', canonicalCatalogId), null);
+  assert.equal(lookupFrontierScore('glm-5.3-flash-uncensored', canonicalCatalogId), null);
+  assert.equal(lookupFrontierScore('qwen4-35b-a3b-uncensored', canonicalCatalogId), null);
+  assert.equal(lookupFrontierScore('unknown/model', canonicalCatalogId), null);
+});
+
+test('blendedPricePer1M computes 3:1 input/output blend and rejects invalid values', () => {
+  assert.equal(blendedPricePer1M(1, 5), 2);
+  assert.equal(blendedPricePer1M(0.2, 1.0), 0.4);
+  assert.ok(Number.isNaN(blendedPricePer1M(0, 1)));
+  assert.ok(Number.isNaN(blendedPricePer1M(1, -2)));
+  assert.ok(Number.isNaN(blendedPricePer1M(NaN, 1)));
+});
+
+test('computeParetoFrontier returns strictly increasing undominated frontier', () => {
+  assert.deepEqual(computeParetoFrontier([]), { points: [], frontier: [] });
+  const single = computeParetoFrontier([{ id: 'a', name: 'A', x: 1, y: 50 }]);
+  assert.equal(single.frontier.length, 1);
+  assert.equal(single.points[0].isPareto, true);
+
+  const res = computeParetoFrontier([
+    { id: 'cheap-low', name: 'Cheap', x: 0.2, y: 30 },
+    { id: 'mid-dom', name: 'Dominated', x: 1.0, y: 40 },
+    { id: 'mid-top', name: 'Mid Top', x: 0.8, y: 52 },
+    { id: 'expensive-low', name: 'Exp Low', x: 4.0, y: 50 },
+    { id: 'top', name: 'Top', x: 5.0, y: 62 },
+    { id: 'bad', name: 'Bad', x: 0, y: 99 },
+  ]);
+  assert.deepEqual(res.frontier.map((p) => p.id), ['cheap-low', 'mid-top', 'top']);
+  assert.equal(res.points.find((p) => p.id === 'mid-dom').isPareto, false);
+  assert.equal(res.points.find((p) => p.id === 'expensive-low').isPareto, false);
+});
+
+test('buildAutoSelector produces valid Layer 2 selector strings', () => {
+  assert.equal(buildAutoSelector({ floor: 45, objective: 'balanced' }), 'aa:45:balanced');
+  assert.equal(buildAutoSelector({ floor: 50, cap: 1.5, objective: 'cheapest' }), 'aa:50:1.5:cheapest');
+  assert.equal(buildAutoSelector({ floor: 10, cap: '', objective: 'bogus' }), 'aa:20:balanced');
+  assert.equal(buildAutoSelector({ floor: 99, cap: 2.5, objective: 'fastest' }), 'aa:65:2.5:fastest');
+});
+
+test('evaluateFrontierSelection handles cheapest, balanced, fastest, and empty matches', () => {
+  const { points } = computeParetoFrontier([
+    { id: 'a', name: 'A', x: 0.3, y: 40, tps: 50 },
+    { id: 'b', name: 'B', x: 1.0, y: 52, tps: 120 },
+    { id: 'c', name: 'C', x: 4.0, y: 62, tps: 80 },
+  ]);
+
+  const cheap = evaluateFrontierSelection(points, { floor: 45, objective: 'cheapest' });
+  assert.equal(cheap.eligibleCount, 2);
+  assert.equal(cheap.recommended.id, 'b');
+
+  const fast = evaluateFrontierSelection(points, { floor: 45, objective: 'fastest' });
+  assert.equal(fast.recommended.id, 'b');
+
+  const fastNoTps = evaluateFrontierSelection(
+    points.map((p) => ({ ...p, tps: null })),
+    { floor: 45, objective: 'fastest' },
+  );
+  assert.ok(fastNoTps.recommended);
+
+  const empty = evaluateFrontierSelection(points, { floor: 65, cap: 0.5, objective: 'balanced' });
+  assert.equal(empty.eligibleCount, 0);
+  assert.equal(empty.recommended, null);
+});
+
+test('renderFrontierSvg renders accessible SVG, escapes XSS, and avoids retired teal hexes', () => {
+  const { points, frontier } = computeParetoFrontier([
+    { id: 'm<1>', name: 'Model <script>alert(1)</script>', x: 0.5, y: 45, isEligible: true, isRecommended: true },
+    { id: 'm2', name: 'Model Two', x: 2.0, y: 59, isEligible: true },
+  ]);
+  const svg = renderFrontierSvg({ points, frontier, floor: 45, cap: 2.5, selectedId: 'm<1>' });
+  assert.match(svg, /<svg class="fr-svg"/);
+  assert.match(svg, /role="button" tabindex="0"/);
+  assert.match(svg, /<polyline class="fr-frontier-line"/);
+  assert.match(svg, /Floor: AA 45/);
+  assert.match(svg, /Cap: \$2\.50/);
+  assert.doesNotMatch(svg, /<script>/);
+  assert.match(svg, /&lt;script&gt;/);
+  assert.equal(/#(?:143a45|0c3a45|0a2f38|103a45)/i.test(svg), false);
+});
+
+test('public /models/ and /console/models wire Table | Frontier toggle cleanly', () => {
+  const modelsHtml = read('models/index.html');
+  const modelsLive = read('src/models-live.mjs');
+  const consoleModels = read('console/views/models.js');
+  const consoleCss = read('console/console.css');
+
+  assert.match(modelsHtml, /data-models-mode="table"/);
+  assert.match(modelsHtml, /data-models-mode="frontier"/);
+  assert.match(modelsHtml, /data-models-frontier-view/);
+  assert.match(modelsLive, /mountFrontierPanel/);
+
+  assert.match(consoleModels, /data-console-view="table"/);
+  assert.match(consoleModels, /data-console-view="frontier"/);
+  assert.match(consoleModels, /mountFrontierPanel/);
+  assert.doesNotMatch(consoleCss, /#(?:143a45|0c3a45|0a2f38|103a45)/i);
+});

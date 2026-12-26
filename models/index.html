@@ -153,6 +153,10 @@
           <button type="button" class="models-search-clear" data-search-clear hidden aria-label="Clear search">Clear</button>
         </div>
         <div class="models-controls-right">
+          <div class="models-view-toggle" role="group" aria-label="Models display view">
+            <button type="button" class="models-view-btn" data-models-mode="table" aria-pressed="true">Table</button>
+            <button type="button" class="models-view-btn" data-models-mode="frontier" aria-pressed="false">Frontier</button>
+          </div>
           <label for="model-sort" class="sr-only">Sort models</label>
           <select id="model-sort" class="models-sort-select" data-model-sort>
             <option value="default">Sort: Most used</option>
@@ -193,6 +197,7 @@
         <tbody data-live-pricing-rows aria-live="polite"><!--live:pricing-rows--><!--/live:pricing-rows--></tbody>
       </table>
     </div>
+    <div class="frontier-panel-wrap" data-models-frontier-view hidden></div>
     <p class="pricing-member-note" data-member-price-note><!--live:member-price-note--><!--/live:member-price-note--></p>
     <p class="pricing-member-note">DeepSeek savings compare against its off-peak, uncached API price.</p>
 
