@@ -18,8 +18,6 @@ const PATTERNS = [
   [/^Copy model ID (.+)$/, '复制模型 ID $1'],
   [/^View (.+) details$/, '查看 $1 详情'],
   [/^Code (.+) will be checked at monthly or annual checkout \(not the (\$\{\d+\}) trial\)\.$/, '优惠码 $1 将在月付或年付结账时验证（不适用于 $2 试用）。'],
-  [/^(.+?) on (.+ \(.+\))\. (Live|Published) PAYG rate (.+) per (\{\d+\}M)\. (\{\d+\}%) of deposit stays spendable forever\.$/,
-    (_, mix, model, source, rate, unit, kept, dict) => `${dict[mix] ?? mix}，模型：${model}。${source === 'Live' ? '实时' : '公布的'}按量付费价为每 ${unit} ${rate}。充值金额的 ${kept} 永久可用。`],
   // Demo chat result line: any of first-token time, token count and speed.
   [/^(No visible reply returned \()?((?:First token \{\d+\}m?s|\{\d+\} (?:output )?tokens|\{\d+\} tok\/s)(?: \| (?:\{\d+\} (?:output )?tokens|\{\d+\} tok\/s))*)(?:\)\.)?$/, (_, empty, stats) => {
     const zh = stats.replace(/First token (\{\d+\}m?s)/, '首个 Token $1').replace(/(\{\d+\}) output tokens/, '输出 $1 Token').replace(/(\{\d+\}) tokens/, '$1 Token');
@@ -32,7 +30,6 @@ const KEEP = [
   /^[a-z][\w.\-/]*[\-/{][\w.\-/{}]*$/,
   /^(?:POST )?(?:https?:)?\/[\w./:{}-]+$/,
   /^(?:\[0\] )?(?:DeepSeek|GLM|GPT|Gemini|Qwen|Kimi|Claude|MiMo|Grok|Kling|MiniMax|Nano|Seedance|Wan|Llama|Astra|Sol|Starter|Builder|Pro|Max|OpenAI|Anthropic|Google|Meta|NVIDIA|Unlimited)(?:[ \-]?(?:(?:[VKHA]?\{\d+\}B?|Flash|Pro|Max|Uncensored|Fast|TEE|Neon|Fable|Sonnet|Opus|Highspeed|Astra|Sol|Argon|Carbon|Image|Edit|Banana|Prime|Instruct|Code|GPT|Claude|Gemini|Llama|adaptive|Adaptive|\+|\/|·)|\([^A-Za-z]*\)))*$/,
-  /^\$\{\d+\} · (?:Starter|Builder|Pro|Max) \(\{\d+\}%\)$/,
   /^(?:Malibu(?: ?\[0\]| Unlimited| Unlimited Pro| Router)?|malibu\.tech\/\S+|@malibuonbase|Telegram|Trustpilot|GitHub|Instagram|Threads|Cursor|VS Code|IntelliJ IDEA|Windsurf|Zed|PyCharm|Visual Studio|Xcode|Android Studio|Neovim|Codex|OpenCode|Cline|Roo Code|Pi|Hermes|Account MCP|N|English|Unlimited Standard|UTC)$/,
 ];
 const NUMBER = /\d+(?:[.,]\d+)*/g;

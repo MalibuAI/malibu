@@ -277,8 +277,8 @@ export function blendedRatePerMillion(rates, workload) {
   if (cachedPct <= 0) {
     return workload.promptPct * prompt + workload.completionPct * completion;
   }
-  const cachedRate = Number(rates?.cached);
-  if (!Number.isFinite(cachedRate) || cachedRate <= 0) return Number.NaN;
+  const cachedRate = Number(rates?.cached ?? NaN);
+  if (!Number.isFinite(cachedRate) || cachedRate < 0) return Number.NaN;
   const effectiveCached = Math.min(cachedRate, prompt);
   return cachedPct * effectiveCached
     + (workload.promptPct - cachedPct) * prompt
