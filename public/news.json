@@ -1,7 +1,24 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-21",
+  "updated_at": "2026-12-26",
   "items": [
+    {
+      "id": "unlimited-5-streams-per-seat-2026-12-26",
+      "date": "2026-12-26",
+      "title": "Unlimited Plan now runs 5 concurrent streams per seat",
+      "summary": "Run more parallel subagents at the same price: every $29 Unlimited seat now includes 5 concurrent DeepSeek V4.1 Flash 1214 streams, up to 25 with 5 seats. No monthly token cap.",
+      "badge": "UPGRADE",
+      "cta_label": "See Unlimited",
+      "cta_url": "/unlimited/",
+      "banner_text": "Malibu Unlimited Plan: 5 concurrent streams per $29 seat, up to 25 with 5 seats",
+      "pinned_banner": false,
+      "surfaces": [
+        "web_banner",
+        "console",
+        "macos_app"
+      ],
+      "price_pill": "5 streams / seat"
+    },
     {
       "id": "plans-up-to-12-off-2026-12-21",
       "date": "2026-12-21",

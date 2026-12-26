@@ -123,10 +123,11 @@ function initTimeline() {
       setState(stateWin, 'idle', '');
     }
 
+    const streams = `${UNLIMITED_FUNNEL_CONFIG.pricing.concurrentStreamsPerSeat} streams`;
     if (t >= dayStart && t < dayEnd) {
-      setState(stateUs, seg && !seg.on ? 'still running (2 streams)' : 'running (2 streams)', 'is-on');
+      setState(stateUs, seg && !seg.on ? `still running (${streams})` : `running (${streams})`, 'is-on');
     } else {
-      setState(stateUs, 'ready (2 streams)', '');
+      setState(stateUs, `ready (${streams})`, '');
     }
 
     rafId = window.requestAnimationFrame(frame);

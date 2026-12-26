@@ -40,7 +40,7 @@ export const UNLIMITED_FUNNEL_CONFIG = Object.freeze({
     proMonthlyUsd: 99,
     proKimiMonthlyAllowanceUsd: 300,
     proKimiDailyCapUsd: 50,
-    concurrentStreamsPerSeat: 2,
+    concurrentStreamsPerSeat: UNLIMITED_PLAN.maxConcurrentSlots,
     otherProviderStreamsPer25: 1,
     apiEquivalentPerSeatUsd: 300,
     fairUseUnitsPerPeriod: UNLIMITED_PLAN.fairUseUnitsPerPeriod,

@@ -2,6 +2,17 @@
   "schema_version": 1,
   "items": [
     {
+      "id": "unlimited-5-streams-per-seat-2026-12-26",
+      "kind": "feature",
+      "date": "2026-12-26",
+      "title": "Unlimited Plan now runs 5 concurrent streams per seat",
+      "summary": "Run more parallel subagents at the same price: every $29 Unlimited seat now includes 5 concurrent DeepSeek V4.1 Flash 1214 streams, up to 25 with 5 seats. No monthly token cap.",
+      "badge": "UPGRADE",
+      "pill": "5 streams / seat",
+      "cta": "See Unlimited",
+      "href": "/unlimited/"
+    },
+    {
       "id": "plans-up-to-12-off-2026-12-21",
       "kind": "feature",
       "date": "2026-12-21",

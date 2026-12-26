@@ -11,7 +11,7 @@ export const PLANS_BANNER_STARTER_CTA_LABEL = 'Starter ($9)';
 export const PLANS_BANNER_CTA_LABEL = 'Builder ($19) →';
 export const PLANS_BANNER_SECONDARY_LABEL = 'See pricing';
 export const PAST_DUE_BANNER_COPY =
-  'Your Unlimited Plan payment failed. Update your card to keep your 2 concurrent streams active.';
+  'Your Unlimited Plan payment failed. Update your card to keep your concurrent streams active.';
 export const PAST_DUE_BANNER_CTA_LABEL = 'Update card to keep Unlimited active →';
 export const PAST_DUE_FALLBACK_HREF = '/console/balance/?plan=unlimited';
 
