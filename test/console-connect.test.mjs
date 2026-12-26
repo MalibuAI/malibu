@@ -92,6 +92,6 @@ test('/console/connect is built, routed, and calls the gateway directly', async 
   const view = await read('console/views/connect.js');
   assert.doesNotMatch(view.match(/render\(\);\n  return \(\) =>/)?.[0] ?? '', /lookup\(/);
   assert.match(view, /addEventListener\('submit', onSubmit\)/);
-  assert.match(view, /malibu-iphone/);
-  assert.match(view, /malibu-signin:\/\/done/);
+  assert.match(view, /decision === 'approve' && state\.request\?\.client_name === 'malibu-iphone' && isIOS && alive[\s\S]*?malibu-signin:\/\/done/);
+  assert.match(view, /if \(returnTimer\) clearTimeout\(returnTimer\)/);
 });
