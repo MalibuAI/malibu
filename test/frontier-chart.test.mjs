@@ -167,4 +167,10 @@ test('renderPricingTable emits every data attribute consumed by the public Front
   });
   const { frontier } = buildFrontierPoints(parsed, { canonicalize: canonicalCatalogId });
   assert.ok(frontier.length >= 2, `expected >= 2 frontier points from renderPricingTable, got ${frontier.length}`);
+
+  const withTee = buildFrontierPoints([
+    { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash', modality: 'text', status: 'live', inRate: 0.1, outRate: 0.4 },
+    { id: 'deepseek-v4.1-flash-1214-tee', name: 'DeepSeek V4.1 Flash TEE', modality: 'text', status: 'live', inRate: 0.5, outRate: 2.0 },
+  ], { canonicalize: canonicalCatalogId });
+  assert.deepEqual(withTee.points.map((p) => p.id), ['deepseek/deepseek-v4.1-flash-1214']);
 });

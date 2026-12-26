@@ -1,7 +1,7 @@
 // Pure zero-dependency Pareto Frontier chart and auto-routing selector preview.
 // Shared across public /models/ and /console/models using CSS custom properties.
 import { escapeHtml, modelPageHref } from './models-data.mjs';
-import { FRONTIER_BENCHMARK_SOURCE, lookupFrontierScore } from './frontier-benchmarks.mjs';
+import { FRONTIER_BENCHMARK_SOURCE, FRONTIER_UPDATED_AT, lookupFrontierScore } from './frontier-benchmarks.mjs';
 import { formatTelemetry, telemetryFor } from './models-stats.mjs';
 
 export const FRONTIER_MIN_FLOOR = 20;
@@ -465,7 +465,7 @@ export function mountFrontierPanel(container, {
             <span class="fr-legend-item"><span class="fr-swatch fr-swatch--eligible"></span>Matches selector</span>
             <span class="fr-legend-item"><span class="fr-swatch fr-swatch--rec"></span>Recommended</span>
           </div>
-          <p class="fr-footnote">Scores: ${escapeHtml(FRONTIER_BENCHMARK_SOURCE)} (Dec 26, 2026). Blended price uses a 3:1 input/output ratio. Only calibrated models are plotted; switch to Table for the full catalog.</p>
+          <p class="fr-footnote">Scores: ${escapeHtml(FRONTIER_BENCHMARK_SOURCE)} (${escapeHtml(FRONTIER_UPDATED_AT)}). Blended price uses a 3:1 input/output ratio. Only calibrated models are plotted; switch to Table for the full catalog.</p>
         </div>
       </div>
     `;

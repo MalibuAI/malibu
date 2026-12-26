@@ -317,14 +317,19 @@ export function mount(root, { navigate, esc, toast }) {
         });
       }
       frontierPanel.update({
-        items: filtered.map((it) => ({
-          id: it.id,
-          name: it.name,
-          href: modelPageHref(it),
-          modality: it.modality || 'text',
-          status: it.status,
-          price: it.price,
-        })),
+        items: filtered.map((it) => {
+          const inRate = parseUsdNum(it.price?.prompt);
+          const outRate = parseUsdNum(it.price?.completion);
+          return {
+            id: it.id,
+            name: it.name,
+            href: modelPageHref(it),
+            modality: it.modality || 'text',
+            status: it.status,
+            inRate: Number.isFinite(inRate) ? inRate : NaN,
+            outRate: Number.isFinite(outRate) ? outRate : NaN,
+          };
+        }),
         telemetry: modelStats,
       });
       if (noteEl) {
