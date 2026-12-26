@@ -39,6 +39,7 @@ const PUBLIC_PAGES = [
 
 // Pages with the standard nav and footer but their own hero: nav and footer checked, hero imagery not.
 const OWN_HERO_PAGES = [
+  'ambassadors/index.html',
   'uncensored/shell/index.html',
 ];
 
