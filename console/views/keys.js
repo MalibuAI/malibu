@@ -451,7 +451,8 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
             resultEl.appendChild(msgSpan);
             if (outcome.showPlansLink) {
               const ctaWrap = document.createElement('div');
-              ctaWrap.innerHTML = renderInsufficientBalanceCtaHtml({ model: res?.model || CANONICAL_SNIPPET_MODELS.smokeTest });
+              const testedModel = res?.model || CANONICAL_SNIPPET_MODELS.smokeTest;
+              ctaWrap.innerHTML = renderInsufficientBalanceCtaHtml({ model: testedModel, modelId: testedModel });
               resultEl.appendChild(ctaWrap);
             }
           }

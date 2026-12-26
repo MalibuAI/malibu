@@ -91,7 +91,7 @@ test('sanitizeKeyErrorText redacts raw keys and 402 CTA opens the suggested top-
 
   const cta = renderInsufficientBalanceCtaHtml({ model: 'openai/gpt-6.2-astra' });
   assert.ok(cta.includes(`href="${SUGGESTED_TOPUP_HREF}" data-upgrade-402-link>Add $25 →</a>`));
-  assert.ok(cta.includes('Add $25 to get <span data-topup-benefit="">8% off member models for 30 days. Credits never expire.</span>'));
+  assert.ok(cta.includes('Add $25 to get <span data-topup-benefit="" data-topup-exclude="">8% off member models for 30 days. Credits never expire.</span>'));
   assert.doesNotMatch(cta, /\$9|\$19/);
   assert.equal(/[—–]/.test(cta), false);
   assert.equal(/Wholesale Pass/i.test(cta), false);

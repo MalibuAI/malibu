@@ -279,7 +279,7 @@ export function renderInsufficientBalanceCtaHtml({ model = '', modelId = '', unl
   const modelLabel = model ? ` for <code>${escapeHtmlText(model)}</code>` : '';
   return `<div class="upgrade-402-box" data-upgrade-402 role="status">
   <div class="upgrade-402-title">Paid routed model requires credits${modelLabel}</div>
-  <p class="upgrade-402-copy">${planFirst ? `The Unlimited Plan covers this model for $${UNLIMITED_PLAN.priceUsd} a month. Or add` : 'Add'} $${SUGGESTED_TOPUP_USD} to get ${suggestedTopupBenefitHtml(modelId)}</p>
+  <p class="upgrade-402-copy">${planFirst ? `The Unlimited Plan covers this model for $${UNLIMITED_PLAN.priceUsd} a month. Or add` : 'Add'} $${SUGGESTED_TOPUP_USD} to get ${suggestedTopupBenefitHtml({ modelId })}</p>
   <div class="upgrade-402-actions">
     ${planFirst ? `<a class="btn upgrade-402-cta" href="${UNLIMITED_PAGE_HREF}" data-upgrade-402-unlimited-link>See Unlimited →</a>` : ''}<a class="btn ${planFirst ? 'ghost' : 'upgrade-402-cta'}" href="${SUGGESTED_TOPUP_HREF}" data-upgrade-402-link>${SUGGESTED_TOPUP_LABEL} →</a>
     <a class="btn ghost" href="${PLANS_PAGE_HREF}">See pricing</a>
@@ -314,7 +314,7 @@ export function renderQuotaExhaustedCtaHtml({
   const quotaLead = offer
     ? `The Unlimited Plan covers ${UNLIMITED_PLAN.modelName} for $${UNLIMITED_PLAN.priceUsd} a month. `
     : (switchToPlan ? `Your Unlimited Plan covers ${UNLIMITED_PLAN.modelName}. Switch to it to keep going. ` : '');
-  const copyHtml = msg ? escapeHtmlText(msg) : (isFreeQuota ? `${escapeHtmlText(`Your account may also be prepaid-only. ${quotaLead}${quotaLead ? 'For other models, add' : 'Add'} $${SUGGESTED_TOPUP_USD} to get`)} ${suggestedTopupBenefitHtml()}` : 'Wait a moment to retry, or inspect your balance and account capacity in Pricing & Billing.');
+  const copyHtml = msg ? escapeHtmlText(msg) : (isFreeQuota ? `${escapeHtmlText(`Your account may also be prepaid-only. ${quotaLead}${quotaLead ? 'For other models, add' : 'Add'} $${SUGGESTED_TOPUP_USD} to get`)} ${suggestedTopupBenefitHtml({ excludeModel: offer ? UNLIMITED_PLAN.model : '' })}` : 'Wait a moment to retry, or inspect your balance and account capacity in Pricing & Billing.');
   return `<div class="upgrade-402-box" data-quota-429 role="status"><div class="upgrade-402-title">${escapeHtmlText(title)}</div><p class="upgrade-402-copy">${copyHtml}</p><div class="upgrade-402-actions">${offer ? `<a class="btn upgrade-402-cta" href="${UNLIMITED_PAGE_HREF}" data-quota-unlimited-link>See Unlimited →</a>` : ''}${switchToPlan ? `<button type="button" class="btn upgrade-402-cta" data-quota-switch-plan>Switch to ${escapeHtmlText(UNLIMITED_PLAN.modelName)}</button>` : ''}<a class="btn ${offer || switchToPlan ? 'ghost' : 'upgrade-402-cta'}" href="${BALANCE_PAGE_HREF}" data-quota-balance-link>Add credits in Billing →</a><a class="btn ghost" href="${SUGGESTED_TOPUP_HREF}" data-quota-topup-link>${SUGGESTED_TOPUP_LABEL}</a><a class="btn ghost" href="${PLANS_PAGE_HREF}" data-quota-plans-link>See pricing</a></div></div>`;
 }
 

@@ -238,9 +238,12 @@ export function topupValue({ model, workloadId, tiers, windowDays }, amountUsd, 
   const scale = amountUsd / res.budgetUsd;
   const worth = wholeUsd(officialValue(model, workloadId, tierId, tiers) * scale);
   const note = [
-    `* Estimate for ${VALUE_WORKLOADS.find((w) => w.id === workloadId).mix}, at the ${res.discountLabel} off member rate for ${windowDays} days.`,
+    `* Estimate for ${VALUE_WORKLOADS.find((w) => w.id === workloadId).mix}. Your own mix changes the total.`,
+    `Uses the ${res.discountLabel} off member rate, which lasts ${windowDays} days. After that, credits bill at the standard rate.`,
     official.offPeak ? `${official.maker}'s off-peak price is half.` : '',
+    official.maker === 'OpenAI' ? 'OpenAI standard price for requests up to 272K input tokens.' : '',
     official.regular ? `Compared with the regular ${official.regular}.` : '',
+    `Official prices checked ${OFFICIAL_PRICES_CHECKED}.`,
   ].filter(Boolean).join(' ');
   return {
     text: `about ${formatCompactTokens(res.memberTokens * scale)} ${model.name} tokens, worth ${worth} at ${official.maker}'s ${official.offPeak ? 'peak ' : ''}price.* Credits never expire.`,

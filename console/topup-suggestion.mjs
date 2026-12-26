@@ -1,17 +1,11 @@
 /**
  * The one top-up amount Console prompts suggest. The amount stays editable on
  * the balance page, down to the live card minimum.
+ *
+ * api.js loads this file through keys-snippets.mjs, also on public pages, so it
+ * must not import pricing or view code. That part is in topup-value.mjs.
  */
-import {
-  DEFAULT_MEMBER_TIERS_CATALOG,
-  MEMBER_TIERS,
-  MEMBER_TIER_WINDOW_DAYS,
-  normalizeMemberTiersCatalog,
-} from '../src/plans-data.mjs';
-import { canonicalCatalogId } from '../src/models-data.mjs';
-import { defaultWorkload, topupValue } from '../src/tier-value.mjs';
-import { liveTierValue, parseUnlimitedPlanSummary } from './views/balance-helpers.mjs';
-import { parseUnlimitedSubscription, unlimitedBillingContext } from './views/unlimited-subscription.mjs';
+import { MEMBER_TIERS, MEMBER_TIER_WINDOW_DAYS } from '../src/plans-data.mjs';
 
 export const SUGGESTED_TOPUP_USD = 25;
 export const SUGGESTED_TOPUP_HREF = `/console/balance/?topup=${SUGGESTED_TOPUP_USD}`;
@@ -22,43 +16,30 @@ export const SUGGESTED_TOPUP_TIER = MEMBER_TIERS.filter((t) => t.priceUsd <= SUG
 export const SUGGESTED_TOPUP_BENEFIT =
   `${SUGGESTED_TOPUP_TIER.discountLabel} off member models for ${MEMBER_TIER_WINDOW_DAYS} days. Credits never expire.`;
 
-let context = { rateCard: null, signedIn: false, plan: null };
+let valueFor = () => null;
+
+const escapeText = (value) => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
+function benefitInnerHtml(modelId, excludeModel) {
+  const value = valueFor({ modelId, excludeModel });
+  if (!value) return escapeText(SUGGESTED_TOPUP_BENEFIT);
+  return `${escapeText(value.text)}<small class="topup-note">${escapeText(value.note)}</small>`;
+}
 
 /**
- * What the suggested amount buys: tokens next to the maker's own price once
- * live prices are in, the discount until then. A signed-in account also waits
- * for its plan, because Unlimited already covers one of the models. `modelId`
- * is the model the prompt is about, used when it has a price comparison.
+ * What the suggested amount buys, or the discount while that is not known.
+ * `modelId` is the model the prompt is about; `excludeModel` is one the prompt
+ * already offers another way.
  */
-export function suggestedTopupBenefit({ rateCard, signedIn, plan } = context, modelId = '') {
-  const discountOnly = { text: SUGGESTED_TOPUP_BENEFIT, note: '' };
-  if (!rateCard || (signedIn && !plan)) return discountOnly;
-  const unlimited = parseUnlimitedPlanSummary(plan);
-  const { running } = unlimitedBillingContext({ sub: parseUnlimitedSubscription(plan), legacy: unlimited });
-  const value = liveTierValue(
-    normalizeMemberTiersCatalog(DEFAULT_MEMBER_TIERS_CATALOG), rateCard, null, running ? unlimited.model : '',
-  );
-  const asked = modelId && value?.choices.find((m) => canonicalCatalogId(m.apiId) === canonicalCatalogId(modelId));
-  const shown = asked ? { ...value, model: asked, workloadId: defaultWorkload(asked, value.tiers) } : value;
-  return (shown && topupValue(shown, SUGGESTED_TOPUP_USD, SUGGESTED_TOPUP_TIER.id)) || discountOnly;
+export function suggestedTopupBenefitHtml({ modelId = '', excludeModel = '' } = {}) {
+  return `<span data-topup-benefit="${escapeText(modelId)}" data-topup-exclude="${escapeText(excludeModel)}">${benefitInnerHtml(modelId, excludeModel)}</span>`;
 }
 
-const escapeText = (value) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-
-function benefitInnerHtml(modelId) {
-  const { text, note } = suggestedTopupBenefit(context, modelId);
-  return `${escapeText(text)}${note ? `<small class="topup-note">${escapeText(note)}</small>` : ''}`;
-}
-
-export function suggestedTopupBenefitHtml(modelId = '') {
-  return `<span data-topup-benefit="${escapeText(modelId)}">${benefitInnerHtml(modelId)}</span>`;
-}
-
-/** The Console shell passes live prices and the account's plan; prompts already on screen follow. */
-export function setTopupContext(patch) {
-  context = { ...context, ...patch };
+/** Sets how the value is worked out, and updates the prompts already on screen. */
+export function setTopupValue(fn) {
+  valueFor = fn;
   for (const node of document.querySelectorAll('[data-topup-benefit]')) {
-    const html = benefitInnerHtml(node.dataset.topupBenefit);
+    const html = benefitInnerHtml(node.dataset.topupBenefit, node.dataset.topupExclude);
     if (node.innerHTML !== html) node.innerHTML = html;
   }
 }

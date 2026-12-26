@@ -265,7 +265,7 @@ test('Console Activity filters errors/402 cleanly, aggregates per-model spend/to
 
   const callout402 = renderBalance402CalloutHtml(1);
   assert.ok(callout402.includes('<a class="btn sm" href="/console/balance/?topup=25">Add $25 →</a>'));
-  assert.ok(callout402.includes('Add $25 to get <span data-topup-benefit="">8% off member models for 30 days. Credits never expire.</span>'));
+  assert.ok(callout402.includes('Add $25 to get <span data-topup-benefit="" data-topup-exclude="">8% off member models for 30 days. Credits never expire.</span>'));
   assert.doesNotMatch(callout402, /\$9|\$19/);
   assert.equal(/[—–]/.test(callout402), false);
   assert.equal(/Wholesale Pass/i.test(callout402), false);
@@ -296,7 +296,7 @@ test('Console Home and Billing contextual Malibu Plans upgrade prompt triggers o
   const homeHtml = renderUpgradePromptHtml(both, { surface: 'home' });
   assert.ok(homeHtml.includes('<a class="btn ghost sm" href="/console/balance/?topup=25" data-upgrade-topup-link>Add $25 →</a>'));
   assert.doesNotMatch(homeHtml, /\$9|\$19/);
-  assert.ok(homeHtml.includes('Add credits for any model, or get DeepSeek V4.1 Flash 1214 for a flat $29/month with no monthly token cap. $25 gets you <span data-topup-benefit="">8% off member models for 30 days. Credits never expire.</span>'));
+  assert.ok(homeHtml.includes('Add credits for any model, or get DeepSeek V4.1 Flash 1214 for a flat $29/month with no monthly token cap. $25 gets you <span data-topup-benefit="" data-topup-exclude="">8% off member models for 30 days. Credits never expire.</span>'));
   assert.match(homeHtml, /<a class="btn sm" href="\/console\/balance\/\?plan=unlimited&billing=monthly&src=console-low-balance" data-upgrade-unlimited-link>Get Unlimited, \$29\/mo<\/a>/);
   assert.equal(homeHtml.match(/class="btn sm"/g).length, 1, 'one primary button');
   assert.equal(/[—–]/.test(homeHtml), false);
@@ -317,7 +317,7 @@ test('Console Home and Billing contextual Malibu Plans upgrade prompt triggers o
 
   // Card subscriptions off: deposits only, as before.
   const depositHtml = renderUpgradePromptHtml(both, { surface: 'home', features: { cardSubscriptionEnabled: false } });
-  assert.ok(depositHtml.includes('<p>Add credits for any model. $25 gets you <span data-topup-benefit="">8% off member models for 30 days. Credits never expire.</span></p>'));
+  assert.ok(depositHtml.includes('<p>Add credits for any model. $25 gets you <span data-topup-benefit="" data-topup-exclude="">8% off member models for 30 days. Credits never expire.</span></p>'));
   assert.match(depositHtml, /<a class="btn sm" href="\/console\/balance\/\?topup=25"/);
   assert.doesNotMatch(depositHtml, /Unlimited/);
   assert.equal(/[—–]/.test(billingHtml), false);
