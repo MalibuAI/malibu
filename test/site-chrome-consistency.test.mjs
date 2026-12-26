@@ -65,6 +65,7 @@ const EXPECTED_FOOTER_HREFS = [
   '/host/',
   '/network/',
   '/affiliate/',
+  '/ambassadors/',
   'https://malibu.tech/docs',
   'https://malibu.tech/docs/network/router-and-tee',
   'https://malibu.tech/docs/litepaper',
@@ -120,8 +121,9 @@ test('all public HTML pages share canonical 6-link floating pill nav and Pacific
   }
 });
 
-// Remove this test on purpose when the page opens to everyone.
-test('/ambassadors/ stays noindex and out of the sitemap while it is shared by link only', () => {
+// The footer links to the page, but search engines are asked not to list it yet.
+// Remove this test on purpose when the page opens to search.
+test('/ambassadors/ stays noindex and out of the sitemap until it opens to search', () => {
   const html = readFileSync(resolve(ROOT, 'ambassadors/index.html'), 'utf8');
   assert.match(html, /<meta name="robots" content="noindex,follow" \/>/);
   assert.ok(!CORE_ROUTES.includes('/ambassadors/'));
