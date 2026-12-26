@@ -1,10 +1,11 @@
 import {
-  getUsage, listModels, authMode, saveKey, isInvalidLocalCredential,
+  getUsage, getMyPlan, listModels, authMode, saveKey, isInvalidLocalCredential,
   formatTokenCount, quotaPct, loadSettings,
 } from '../api.js';
 import { invalidLocalKeyRecovery, clearFailedRecovery } from '../credential-state.mjs';
 import { listActiveFreeAccessModels, renderDailyFreeModelsPanelHtml } from '../free-access-helpers.mjs';
 import { modelDisplayName } from '../../j/network-routability.mjs';
+import { buildLimitsCards } from './limits-helpers.mjs';
 
 export const title = 'Limits';
 
@@ -47,8 +48,9 @@ export function mount(root, { navigate, esc, toast, openSignIn, openAccount, onA
     }
 
     try {
-      const [usage, modelsResp] = await Promise.all([
+      const [usage, myPlan, modelsResp] = await Promise.all([
         getUsage('today'),
+        getMyPlan().catch(() => null),
         listModels().catch(() => null),
       ]);
       const freeModels = listActiveFreeAccessModels(modelsResp, { displayName: modelDisplayName });
@@ -58,16 +60,15 @@ export function mount(root, { navigate, esc, toast, openSignIn, openAccount, onA
       const reserved = Number(q.daily_tokens_reserved) || 0;
       const remaining = Math.max(0, limit - used - reserved);
       const pct = limit > 0 ? quotaPct(usage) : 0;
-      const concurrency = q.concurrency_limit ?? '—';
       const rps = q.request_rate_per_second ?? '—';
-      const tierLabel = limit > 0 ? 'Free + PAYG' : 'Pay-As-You-Go';
+      const cards = buildLimitsCards(usage, myPlan);
       const resetsAt = q.resets_at ? new Date(q.resets_at).toLocaleString() : '00:00 UTC';
 
       el.className = '';
       el.innerHTML = `
         <div class="grid">
-          <div class="card"><div class="lbl">Account tier</div><div class="val" style="font-size:22px;">${esc(tierLabel)}</div><div class="hint">${limit > 0 ? '1M free daily tokens + Pay-As-You-Go overflow' : 'Pay-as-you-go balance'}</div></div>
-          <div class="card"><div class="lbl">Concurrency limit</div><div class="val">${esc(String(concurrency))}</div><div class="hint">Simultaneous active requests</div></div>
+          <div class="card"><div class="lbl">Account tier</div><div class="val" style="font-size:22px;">${esc(cards.tierLabel)}</div><div class="hint">${esc(cards.tierHint)}</div></div>
+          <div class="card"><div class="lbl">Concurrency limit</div><div class="val">${esc(cards.concurrencyValue)}</div><div class="hint">${esc(cards.concurrencyHint)}</div></div>
           <div class="card"><div class="lbl">Request rate</div><div class="val">${esc(String(rps))}${rps !== '—' ? ' req/s' : ''}</div><div class="hint">Gateway burst rate</div></div>
           <div class="card"><div class="lbl">Soft spend alert</div><div class="val">${settings.softSpendLimitUsd ? `$${Number(settings.softSpendLimitUsd).toFixed(2)}` : 'Off'}</div><div class="hint"><button type="button" class="linkish" data-go="settings">Configure in Settings</button></div></div>
         </div>
