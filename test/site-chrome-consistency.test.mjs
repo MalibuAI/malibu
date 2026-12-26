@@ -41,6 +41,7 @@ const PUBLIC_PAGES = [
 // Pages with the standard nav and footer but their own hero: nav and footer checked, hero imagery not.
 const OWN_HERO_PAGES = [
   'ambassadors/index.html',
+  'partners/index.html',
   'uncensored/shell/index.html',
 ];
 
@@ -213,7 +214,7 @@ test('affiliate copy has zero stale Wholesale Pass references and all console st
 
   const views = [
     'activity', 'affiliates', 'agent-docs', 'balance', 'chat',
-    'dashboard', 'keys', 'limits', 'models', 'settings', 'team',
+    'dashboard', 'keys', 'limits', 'models', 'partner', 'settings', 'team',
   ];
   for (const view of views) {
     const stub = readFileSync(resolve(ROOT, 'console', view, 'index.html'), 'utf8');

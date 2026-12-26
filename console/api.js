@@ -754,6 +754,28 @@ export async function getAffiliateProgramMe() {
   return j;
 }
 
+/** The account's program applications and whether new ones are open. */
+export async function getPartnerProgram() {
+  const r = await fetch(`${BASE}/v1/affiliate/program/application`, {
+    headers: { Accept: 'application/json', ...authHeaders() },
+  });
+  if (r.status === 404) return { open: false, terms_version: '', applications: [] };
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not load your program status.');
+  return j;
+}
+
+export async function submitPartnerApplication(application) {
+  const r = await fetch(`${BASE}/v1/affiliate/program/application`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify(application),
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not send your application.');
+  return j;
+}
+
 export async function getAffiliateProgramSummary() {
   const r = await fetch(`${BASE}/v1/affiliate/program/summary`, {
     headers: { Accept: 'application/json', ...authHeaders() },

@@ -1,0 +1,102 @@
+/* /partners/ */
+.ptn-wrap {
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding-inline: clamp(20px, 4vw, 40px);
+}
+
+.ptn-body h1,
+.ptn-body h2,
+.ptn-body h3 { margin: 0; font-weight: 600; text-wrap: balance; }
+.ptn-body h2 { font-size: clamp(30px, 3.6vw, 44px); line-height: 1.08; letter-spacing: -0.03em; }
+.ptn-body h3 { font-size: 21px; line-height: 1.25; letter-spacing: -0.015em; }
+:where(.ptn-body main) p,
+:where(.ptn-body main) li,
+:where(.ptn-body main) dd { margin: 0; font-size: 17px; line-height: 1.55; color: var(--ice-white-82); }
+.ptn-body main p a,
+.ptn-body main dd a { color: var(--ice-white); text-decoration: underline; }
+
+.ptn-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding-block: clamp(150px, 20vh, 220px) clamp(150px, 20vh, 210px);
+}
+.ptn-hero-photo { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; }
+.ptn-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(180deg, rgba(20, 58, 69, 0) 45%, var(--ocean-night) 100%),
+    linear-gradient(90deg, rgba(8, 26, 34, 0.82) 0%, rgba(8, 26, 34, 0.5) 60%, rgba(8, 26, 34, 0.2) 100%);
+}
+.ptn-hero h1 { max-width: 12em; font-size: clamp(40px, 5.8vw, 76px); line-height: 1; letter-spacing: -0.04em; }
+.ptn-hero p { max-width: 30em; margin-top: 22px; font-size: clamp(18px, 1.6vw, 21px); color: var(--ice-white); }
+
+/* The two paths rise over the photo: choosing one is the point of the page. */
+.ptn-paths {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(16px, 2vw, 24px);
+  margin-top: -110px;
+}
+.ptn-paths article {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: clamp(24px, 3vw, 40px);
+  border-radius: 24px;
+  background: var(--ocean-night-deep);
+}
+.ptn-paths article:first-child { background: var(--ice-white); color: var(--ink-blue); }
+.ptn-paths article:first-child p,
+.ptn-paths article:first-child li { color: rgba(16, 29, 41, 0.82); }
+.ptn-paths article:first-child .ptn-how strong { color: var(--ink-blue); }
+.ptn-paths .ptn-for { margin-top: 10px; }
+.ptn-paths ul { margin: 22px 0; padding-left: 20px; }
+.ptn-paths li + li { margin-top: 8px; }
+.ptn-paths li::marker { color: var(--sunset-coral); }
+.ptn-how { margin-block: auto 24px; }
+.ptn-how strong { color: var(--ice-white); }
+.ptn-paths .home-btn { min-height: 48px; padding-inline: 24px; font-size: 16px; }
+
+.ptn-section { padding-block: clamp(64px, 8vw, 110px); }
+.ptn-section + .ptn-section { padding-top: 0; }
+
+.ptn-band { margin-top: clamp(64px, 8vw, 110px); padding-block: clamp(64px, 8vw, 110px); background: var(--ocean-night-deep); }
+.ptn-split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(32px, 6vw, 90px); }
+.ptn-split > div > p { margin-top: 18px; }
+
+.ptn-table { width: 100%; border-collapse: collapse; font-size: 18px; font-variant-numeric: tabular-nums; }
+.ptn-table th { padding-bottom: 10px; text-align: left; font-size: 15px; font-weight: 500; color: var(--ice-white-72); }
+.ptn-table td { padding-block: 13px; border-top: 1px solid var(--ice-white-12); }
+.ptn-table th:last-child,
+.ptn-table td:last-child { text-align: right; }
+.ptn-volume { margin-top: 28px; padding: 24px; border-radius: 18px; background: var(--ocean-night); }
+.ptn-volume p { margin-top: 10px; font-size: 15.5px; }
+
+.ptn-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; margin: 40px 0 0; padding: 0; list-style: none; counter-reset: step; }
+.ptn-steps li { counter-increment: step; }
+.ptn-steps li::before { content: counter(step); display: block; margin-bottom: 12px; font-size: 22px; font-weight: 600; color: var(--malibu-gold); font-variant-numeric: tabular-nums; }
+.ptn-steps p { margin-top: 8px; }
+
+.ptn-questions dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px clamp(32px, 6vw, 80px); margin: 36px 0 0; }
+.ptn-questions dt { font-size: 19px; font-weight: 600; line-height: 1.3; }
+.ptn-questions dd { margin-top: 6px; }
+.ptn-contact { margin-top: 40px; }
+
+@media (max-width: 900px) {
+  .ptn-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ptn-split { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 720px) {
+  .ptn-paths,
+  .ptn-questions dl { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  .ptn-steps { grid-template-columns: minmax(0, 1fr); }
+}

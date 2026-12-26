@@ -18,6 +18,8 @@ const PRESERVED_RETURN_PARAMS = [
   'billing', 'payment', 'seats', 'src', 'action', 'checkout', 'go',
   // Device Auth onboarding hint: /console/connect/?code=...&intent=unlimited
   'intent',
+  // Partner page: /console/partner/?apply=resell|unlimited
+  'apply',
   // Referral, partner, and promo attribution preserved across sign-in
   'ref', 'partner', 'promo',
 ];
@@ -54,6 +56,7 @@ const RETURN_PARAM_RULES = {
   checkout: (v) => (v === 'success' || v === 'cancel' ? v : ''),
   go: (v) => (v === 'checkout' ? v : ''),
   intent: (v) => (v === 'payg' || v === 'plans' || v === 'unlimited' ? v : ''),
+  apply: (v) => (v === 'resell' || v === 'unlimited' ? v : ''),
   ref: (v) => (/^[a-z0-9][a-z0-9_-]{1,30}[a-z0-9]$/.test(v) && !v.includes('--') && !v.includes('__') && !RESERVED_REF_SLUGS.has(v) ? v : ''),
   partner: (v) => (/^[a-z0-9][a-z0-9._-]{1,47}$/.test(v) ? v : ''),
   promo: (v) => (/^[a-z0-9][a-z0-9._-]{1,47}$/.test(v) ? v : ''),

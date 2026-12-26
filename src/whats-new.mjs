@@ -22,7 +22,7 @@ export const SNAPSHOT_STORAGE_KEY = 'malibu.console.whats-new.catalog.v1';
 
 const CONSOLE_VIEWS = new Set([
   'dashboard', 'models', 'chat', 'keys', 'activity', 'limits',
-  'balance', 'affiliates', 'team', 'settings', 'agent-docs',
+  'balance', 'affiliates', 'partner', 'team', 'settings', 'agent-docs',
 ]);
 
 const FEATURE_MARK = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 1.4 L8.05 5.15 L11.8 6.2 L8.05 7.25 L7 11 L5.95 7.25 L2.2 6.2 L5.95 5.15 Z"/></svg>';
