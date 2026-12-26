@@ -1,3 +1,5 @@
 # Signed bytes: never convert line endings.
 public/.well-known/malibu-enclave-denylist.json -text
 public/.well-known/malibu-enclave-denylist.json.sig binary
+public/.well-known/malibu-enclave-releases.json -text
+public/.well-known/malibu-enclave-releases.json.sig binary

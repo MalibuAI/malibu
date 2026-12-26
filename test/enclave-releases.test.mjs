@@ -6,10 +6,15 @@ import os from 'node:os';
 import path from 'node:path';
 
 import {
-  PINNED_PUBLIC_KEY_HEX, LIST_NAME, SIG_NAME, EXIT, SignError,
-  publicKeyFromHex, readCurrent, signNext, writeBoth, serializeList, validateList, main,
+  PINNED_PUBLIC_KEY_HEX, LIST_NAME, SIG_NAME, SCHEMA_VERSION, EXIT, SignError,
+  publicKeyFromHex, parseJsonStrict, readCurrent, readReleasesFile, signNext,
+  writeBoth, serializeList, validateList, parseArgs, loadPrivateKey, main,
 } from '../scripts/sign-enclave-releases.mjs';
-import { PINNED_PUBLIC_KEY_HEX as DENYLIST_PUBLIC_KEY_HEX } from '../scripts/sign-enclave-denylist.mjs';
+import {
+  PINNED_PUBLIC_KEY_HEX as DENYLIST_PUBLIC_KEY_HEX,
+  publicKeyFromHex as denyListPublicKeyFromHex,
+  readCurrent as readCurrentDenyList,
+} from '../scripts/sign-enclave-denylist.mjs';
 
 const WELL_KNOWN = new URL('../public/.well-known/', import.meta.url);
 
@@ -27,23 +32,44 @@ const SAMPLE_RELEASE = {
   confinement_hashes: ['bb'.repeat(32)],
 };
 
-test('the committed release manifest is signed by the pinned key in canonical format', () => {
+const SECOND_RELEASE = {
+  compose_hash: 'cc'.repeat(32),
+  role: 'previous',
+  malibu_core_commit: '22'.repeat(20),
+  confinement_hashes: ['bb'.repeat(32)],
+};
+
+test('committed release manifest is signed, canonical, and disjoint from the deny list', () => {
   const bytes = fs.readFileSync(new URL(LIST_NAME, WELL_KNOWN));
   const sig = fs.readFileSync(new URL(SIG_NAME, WELL_KNOWN));
   assert.equal(sig.length, 64, 'raw 64-byte Ed25519 signature');
   assert.ok(crypto.verify(null, bytes, publicKeyFromHex(PINNED_PUBLIC_KEY_HEX), sig));
-  const list = JSON.parse(bytes.toString('utf8'));
-  assert.deepEqual(Object.keys(list), ['version', 'issued_at', 'releases']);
+  const list = parseJsonStrict(bytes.toString('utf8'));
+  assert.deepEqual(Object.keys(list), ['schema_version', 'version', 'issued_at', 'releases']);
+  assert.equal(list.schema_version, SCHEMA_VERSION);
   assert.ok(list.version >= 2, 'above the app bundled version 1');
   assert.match(list.issued_at, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
-  assert.deepEqual(validateList(list), list);
-  assert.ok(bytes.length < 1 << 20);
-  assert.ok(list.releases.some((r) => r.role === 'current'));
+  const validated = validateList(list);
+  assert.equal(Buffer.compare(bytes, serializeList(validated)), 0);
+  assert.ok(bytes.length <= 1 << 20);
+  assert.equal(list.releases.filter((r) => r.role === 'current').length, 1);
+
+  const deny = readCurrentDenyList(WELL_KNOWN.pathname, denyListPublicKeyFromHex(DENYLIST_PUBLIC_KEY_HEX));
+  const revoked = new Set(deny.revoked.map((h) => h.toLowerCase()));
+  for (const r of list.releases) {
+    assert.ok(!revoked.has(r.compose_hash), `release ${r.compose_hash} is revoked`);
+  }
 });
 
-test('the release manifest signing key is distinct from the deny-list key', () => {
+test('release manifest signing key is distinct from the deny-list key', () => {
   assert.equal(PINNED_PUBLIC_KEY_HEX, '966402915431ac02a93f58a7ad8020b4820e293a473006412c7a06ae307a8e60');
   assert.notEqual(PINNED_PUBLIC_KEY_HEX, DENYLIST_PUBLIC_KEY_HEX);
+});
+
+test('gitattributes protects both signed release manifest files', () => {
+  const attrs = fs.readFileSync(new URL('../.gitattributes', import.meta.url), 'utf8');
+  assert.match(attrs, /^public\/\.well-known\/malibu-enclave-releases\.json\s+-text$/m);
+  assert.match(attrs, /^public\/\.well-known\/malibu-enclave-releases\.json\.sig\s+binary$/m);
 });
 
 test('vercel serves both manifest files without rewrites or redirects', () => {
@@ -53,8 +79,8 @@ test('vercel serves both manifest files without rewrites or redirects', () => {
     .filter((r) => !(r.has || []).some((c) => c.type === 'host' && c.value !== 'malibu.tech'));
   for (const r of apexRules) {
     assert.ok(!paths.includes(r.source), `${r.source} is redirected or rewritten`);
-    assert.ok(!/^\/(\(\.\*\)|:[a-zA-Z]+\*)/.test(r.source), `catch-all ${r.source} would catch the release manifest`);
-    if (r.source.startsWith('/.well-known/')) assert.ok(!/[:(*]/.test(r.source), `pattern ${r.source} under /.well-known`);
+    assert.ok(!/^\/(\(\.\*\)|\(\.\+\)|:[a-zA-Z]+[*+])/.test(r.source), `catch-all ${r.source}`);
+    if (r.source.startsWith('/.well-known/')) assert.ok(!/[:(*+]/.test(r.source), `pattern ${r.source}`);
   }
   const headersFor = (name) => cfg.headers.find((h) => h.source === `/.well-known/${name}`)?.headers || [];
   for (const [name, type] of [[LIST_NAME, 'application/json'], [SIG_NAME, 'application/octet-stream']]) {
@@ -64,28 +90,89 @@ test('vercel serves both manifest files without rewrites or redirects', () => {
   }
 });
 
-test('monotonic version bump and carry-forward when releases omitted', () => {
+test('monotonic version bump, carry-forward, and backdated clock rejection', () => {
   const k = testKey();
-  const now = new Date(Date.UTC(2026, 11, 26, 2, 0, 0, 456));
-  const first = signNext({ current: null, releases: [SAMPLE_RELEASE], privateKey: k.privateKey, publicKey: k.publicKey, now });
+  const t1 = new Date(Date.UTC(2026, 11, 26, 2, 0, 0, 456));
+  const first = signNext({ current: null, releases: [SAMPLE_RELEASE, SECOND_RELEASE], privateKey: k.privateKey, publicKey: k.publicKey, now: t1 });
+  assert.equal(first.list.schema_version, SCHEMA_VERSION);
   assert.equal(first.list.version, 2);
   assert.equal(first.list.issued_at, '2026-12-26T02:00:00Z');
   assert.ok(crypto.verify(null, first.bytes, k.publicKey, first.sig));
-  const second = signNext({ current: first.list, privateKey: k.privateKey, publicKey: k.publicKey, now });
+
+  const second = signNext({ current: first.list, privateKey: k.privateKey, publicKey: k.publicKey, now: t1 });
   assert.equal(second.list.version, 3);
   assert.deepEqual(second.list.releases, first.list.releases);
+
+  const earlier = new Date(Date.UTC(2026, 11, 25, 0, 0, 0));
+  assert.throws(() => signNext({ current: first.list, privateKey: k.privateKey, publicKey: k.publicKey, now: earlier }),
+    (e) => e instanceof SignError && e.code === EXIT.USAGE);
+  assert.throws(() => signNext({ current: null, privateKey: k.privateKey, publicKey: k.publicKey, now: t1 }),
+    (e) => e instanceof SignError && e.code === EXIT.USAGE);
+  assert.throws(() => signNext({
+    current: null, releases: [SAMPLE_RELEASE], revoked: [SAMPLE_RELEASE.compose_hash],
+    privateKey: k.privateKey, publicKey: k.publicKey, now: t1,
+  }), (e) => e instanceof SignError && e.code === EXIT.USAGE);
 });
 
-test('validation rejects empty releases, empty confinement_hashes, duplicate compose_hash, bad commit, extra keys', () => {
-  const base = { version: 2, issued_at: '2026-12-26T02:00:00Z', releases: [SAMPLE_RELEASE] };
+test('validation rejects bad schema, roles, dates, duplicates, zero hashes, and extra keys', () => {
+  const base = { schema_version: 1, version: 2, issued_at: '2026-12-26T02:00:00Z', releases: [SAMPLE_RELEASE] };
+  assert.throws(() => validateList({ ...base, schema_version: 2 }));
+  assert.throws(() => validateList({ ...base, version: 0 }));
+  assert.throws(() => validateList({ ...base, version: Number.MAX_SAFE_INTEGER + 1 }));
+  assert.throws(() => validateList({ ...base, issued_at: '2026-02-30T00:00:00Z' }));
+  assert.throws(() => validateList({ ...base, issued_at: '2026-12-26T02:00:00.000Z' }));
   assert.throws(() => validateList({ ...base, releases: [] }));
   assert.throws(() => validateList({ ...base, extra: true }));
   assert.throws(() => validateList({ ...base, releases: [{ ...SAMPLE_RELEASE, extra: 1 }] }));
   assert.throws(() => validateList({ ...base, releases: [{ ...SAMPLE_RELEASE, confinement_hashes: [] }] }));
+  assert.throws(() => validateList({ ...base, releases: [{ ...SAMPLE_RELEASE, confinement_hashes: ['0'.repeat(64)] }] }));
+  assert.throws(() => validateList({ ...base, releases: [{ ...SAMPLE_RELEASE, compose_hash: '0'.repeat(64) }] }));
+  assert.throws(() => validateList({ ...base, releases: [{ ...SAMPLE_RELEASE, malibu_core_commit: '0'.repeat(40) }] }));
   assert.throws(() => validateList({ ...base, releases: [{ ...SAMPLE_RELEASE, malibu_core_commit: 'short' }] }));
-  assert.throws(() => validateList({ ...base, releases: [{ ...SAMPLE_RELEASE, compose_hash: 'zz'.repeat(32) }] }));
-  assert.throws(() => validateList({ ...base, releases: [{ ...SAMPLE_RELEASE, role: 'Bad Role!' }] }));
-  assert.throws(() => validateList({ ...base, releases: [SAMPLE_RELEASE, { ...SAMPLE_RELEASE, compose_hash: SAMPLE_RELEASE.compose_hash.toUpperCase() }] }));
+  assert.throws(() => validateList({ ...base, releases: [{ ...SAMPLE_RELEASE, role: 'curret' }] }));
+  assert.throws(() => validateList({ ...base, releases: [{ ...SAMPLE_RELEASE, role: ' current ' }] }));
+  assert.throws(() => validateList({ ...base, releases: [SECOND_RELEASE] })); // zero current
+  assert.throws(() => validateList({ ...base, releases: [SAMPLE_RELEASE, { ...SECOND_RELEASE, role: 'current' }] })); // two current
+  assert.throws(() => validateList({ ...base, releases: [SAMPLE_RELEASE, { ...SAMPLE_RELEASE, role: 'previous', compose_hash: SAMPLE_RELEASE.compose_hash.toUpperCase() }] }));
+  assert.throws(() => validateList({ ...base, releases: [{ ...SAMPLE_RELEASE, image_digests: ['bad'] }] }));
+  assert.deepEqual(
+    validateList({
+      ...base,
+      releases: [{
+        ...SAMPLE_RELEASE,
+        compose_hash: SAMPLE_RELEASE.compose_hash.toUpperCase(),
+        confinement_hashes: ['dd'.repeat(32), 'BB'.repeat(32), 'bb'.repeat(32)],
+        image_digests: [`ghcr.io/malibuai/gw@sha256:${'ee'.repeat(32)}`],
+      }],
+    }).releases[0].confinement_hashes,
+    ['bb'.repeat(32), 'dd'.repeat(32)],
+  );
+});
+
+test('strict JSON parser rejects duplicate keys and BOM', () => {
+  assert.throws(() => parseJsonStrict('{"a":1,"a":2}'), /duplicate JSON key/);
+  assert.throws(() => parseJsonStrict('[{"compose_hash":"x","compose_hash":"y"}]'), /duplicate JSON key/);
+  assert.throws(() => parseJsonStrict('\uFEFF{"a":1}'), /BOM/);
+  assert.deepEqual(parseJsonStrict('{"a":1,"b":{"c":"d"}}'), { a: 1, b: { c: 'd' } });
+});
+
+test('readReleasesFile accepts valid array or releases object and rejects duplicates/extras', () => {
+  const dir = tmp();
+  const arrFile = path.join(dir, 'arr.json');
+  fs.writeFileSync(arrFile, JSON.stringify([SAMPLE_RELEASE]));
+  assert.deepEqual(readReleasesFile(arrFile), [SAMPLE_RELEASE]);
+
+  const objFile = path.join(dir, 'obj.json');
+  fs.writeFileSync(objFile, JSON.stringify({ releases: [SAMPLE_RELEASE] }));
+  assert.deepEqual(readReleasesFile(objFile), [SAMPLE_RELEASE]);
+
+  const extraFile = path.join(dir, 'extra.json');
+  fs.writeFileSync(extraFile, JSON.stringify({ releases: [SAMPLE_RELEASE], version: 9 }));
+  assert.throws(() => readReleasesFile(extraFile), (e) => e.code === EXIT.USAGE);
+
+  const dupFile = path.join(dir, 'dup.json');
+  fs.writeFileSync(dupFile, '[{"compose_hash":"a","compose_hash":"b"}]');
+  assert.throws(() => readReleasesFile(dupFile), (e) => e.code === EXIT.USAGE);
 });
 
 test('signing with a mismatched key fails verification', () => {
@@ -95,39 +182,81 @@ test('signing with a mismatched key fails verification', () => {
     (e) => e instanceof SignError && e.code === EXIT.VERIFY);
 });
 
-test('round trip through files and tamper detection', () => {
+test('round trip, tamper detection, wrong sig length, missing partner, and symlink rejection', () => {
   const k = testKey();
   const dir = tmp();
   const first = signNext({ current: null, releases: [SAMPLE_RELEASE], privateKey: k.privateKey, publicKey: k.publicKey });
   writeBoth(dir, first.bytes, first.sig);
   assert.deepEqual(readCurrent(dir, k.publicKey), first.list);
+
+  // Tampered manifest bytes
   fs.writeFileSync(path.join(dir, LIST_NAME), serializeList({ ...first.list, version: 9 }));
   assert.throws(() => readCurrent(dir, k.publicKey), (e) => e.code === EXIT.CURRENT);
+
+  // Wrong signature length
+  fs.writeFileSync(path.join(dir, LIST_NAME), first.bytes);
+  fs.writeFileSync(path.join(dir, SIG_NAME), Buffer.alloc(63));
+  assert.throws(() => readCurrent(dir, k.publicKey), (e) => e.code === EXIT.CURRENT);
+
+  // Missing signature / missing list
   fs.rmSync(path.join(dir, SIG_NAME));
   assert.throws(() => readCurrent(dir, k.publicKey), (e) => e.code === EXIT.CURRENT);
+  fs.writeFileSync(path.join(dir, SIG_NAME), first.sig);
+  fs.rmSync(path.join(dir, LIST_NAME));
+  assert.throws(() => readCurrent(dir, k.publicKey), (e) => e.code === EXIT.CURRENT);
+
+  // Dangling symlink must NOT silently look like empty dir
+  fs.symlinkSync(path.join(dir, 'nonexistent'), path.join(dir, LIST_NAME));
+  assert.throws(() => readCurrent(dir, k.publicKey), (e) => e.code === EXIT.CURRENT);
+
   assert.equal(readCurrent(tmp(), k.publicKey), null);
 });
 
-test('failed write leaves previous files intact', () => {
+test('writeBoth rolls back only listPath on second rename failure and reports rollback failure', () => {
   const k = testKey();
   const dir = tmp();
   const first = signNext({ current: null, releases: [SAMPLE_RELEASE], privateKey: k.privateKey, publicKey: k.publicKey });
   writeBoth(dir, first.bytes, first.sig);
-  fs.mkdirSync(path.join(dir, `${SIG_NAME}.tmp-${process.pid}`));
   const next = signNext({ current: first.list, privateKey: k.privateKey, publicKey: k.publicKey });
-  assert.throws(() => writeBoth(dir, next.bytes, next.sig), (e) => e.code === EXIT.WRITE);
+
+  let calls = 0;
+  const failSecondRename = (src, dst) => {
+    calls++;
+    if (calls === 2) throw new Error('simulated failure on sig swap');
+    return fs.renameSync(src, dst);
+  };
+  assert.throws(() => writeBoth(dir, next.bytes, next.sig, { rename: failSecondRename }),
+    (e) => e.code === EXIT.WRITE && /previous files left in place/.test(e.message));
   assert.deepEqual(fs.readFileSync(path.join(dir, LIST_NAME)), first.bytes);
   assert.deepEqual(fs.readFileSync(path.join(dir, SIG_NAME)), first.sig);
+
+  let failCalls = 0;
+  const failSecondAndRollback = (src, dst) => {
+    failCalls++;
+    if (failCalls === 2 || failCalls === 3) throw new Error('simulated rollback failure');
+    return fs.renameSync(src, dst);
+  };
+  assert.throws(() => writeBoth(dir, next.bytes, next.sig, { rename: failSecondAndRollback }),
+    (e) => e.code === EXIT.WRITE && /rollback of the manifest also failed/.test(e.message));
 });
 
-test('CLI errors exit with documented codes and print nothing secret', () => {
+test('parseArgs, loadPrivateKey, and CLI error handling leak nothing secret', () => {
+  assert.deepEqual(parseArgs(['--key', 'a.pem', '--out', 'dir', '--releases', 'r.json']), {
+    key: 'a.pem', out: 'dir', releasesFile: 'r.json', help: false,
+  });
+  assert.throws(() => parseArgs(['--key', 'a.pem', '--key', 'b.pem']), (e) => e.code === EXIT.USAGE);
+  assert.throws(() => parseArgs(['--key', '']), (e) => e.code === EXIT.USAGE);
+
   const logs = [];
   const sink = { log: (m) => logs.push(m), error: (m) => logs.push(m) };
   assert.equal(main([], sink), EXIT.USAGE);
   assert.equal(main(['--key'], sink), EXIT.USAGE);
-  assert.equal(main(['--bogus'], sink), EXIT.USAGE);
+  assert.equal(main(['--super-secret-arg'], sink), EXIT.USAGE);
+  assert.ok(!logs.join('\n').includes('super-secret-arg'));
   assert.equal(main(['--help'], sink), EXIT.OK);
+
   const dir = tmp();
+  assert.throws(() => loadPrivateKey(path.join(dir, 'missing.pem'), PINNED_PUBLIC_KEY_HEX), (e) => e.code === EXIT.KEY);
   const keyPath = path.join(dir, 'k.pem');
   const k = testKey();
   fs.writeFileSync(keyPath, k.privateKey.export({ format: 'pem', type: 'pkcs8' }));
@@ -135,4 +264,5 @@ test('CLI errors exit with documented codes and print nothing secret', () => {
   fs.writeFileSync(keyPath, 'not a key');
   assert.equal(main(['--key', keyPath, '--out', dir], sink), EXIT.KEY);
   assert.ok(!logs.join('\n').includes('PRIVATE KEY'));
+  assert.deepEqual(fs.readdirSync(dir), ['k.pem']);
 });
