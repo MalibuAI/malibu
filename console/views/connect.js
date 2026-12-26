@@ -133,6 +133,9 @@ export function mount(root, { navigate, esc, openSignIn, openAccount }) {
   function renderDone() {
     const name = esc(state.request?.client_name || 'The app');
     if (state.decision === 'approve') {
+      const returnIos = state.request?.client_name === 'malibu-iphone'
+        ? '<a class="btn" href="malibu-signin://done" data-return-ios>Return to Malibu app</a>'
+        : '';
       el.innerHTML = `
         <section class="panel connect-panel">
           <h2>Connected</h2>
@@ -140,6 +143,7 @@ export function mount(root, { navigate, esc, openSignIn, openAccount }) {
           <p class="connect-lede">Its key is listed in API keys under the name “${name}”. Revoke it there to disconnect the app.</p>
           <div data-connect-cta>${renderCtaBox(state.cta)}</div>
           <div class="row" style="margin-top:14px;">
+            ${returnIos}
             <button class="btn ghost" type="button" data-go="keys">Open API keys</button>
           </div>
         </section>`;
@@ -217,6 +221,9 @@ export function mount(root, { navigate, esc, openSignIn, openAccount }) {
     try {
       await decideDeviceAuthorization(state.request.user_code, decision);
       state = { step: 'done', decision, request: state.request, cta: null };
+      if (decision === 'approve' && state.request?.client_name === 'malibu-iphone' && alive) {
+        setTimeout(() => { if (alive) location.href = 'malibu-signin://done'; }, 250);
+      }
       if (decision === 'approve' && alive) {
         const reqRef = state.request;
         getMyPlan()
