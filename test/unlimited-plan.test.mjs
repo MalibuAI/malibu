@@ -460,8 +460,9 @@ test('no retired 2-stream Unlimited concurrency copy on active surfaces', () => 
   const historical = /(?:^|\/)(?:news|whats-new|announcements)\.json$|news-fallback\.mjs$/;
   const staleRe = /\b2 concurrent (?!agents\b)|\b2 (?:parallel|coding-agent) streams|\b2 streams?\b|\b2 Concurrent Streams\b|\$14\.50|3rd (?:in-flight|concurrent) request|third concurrent Unlimited request/;
   // Every page and doc in the repo, including /terms/ and root pages; tests,
-  // scripts, internal docs and build output are not public copy.
-  const skip = new Set(['node_modules', 'dist', '.git', 'test', 'scripts', 'docs-internal']);
+  // scripts, internal docs and build output are not public copy, and dated
+  // blog posts, like dated news items, keep the wording they shipped with.
+  const skip = new Set(['node_modules', 'dist', '.git', 'test', 'scripts', 'docs-internal', 'blog']);
   const walk = (dir) => {
     const out = [];
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
