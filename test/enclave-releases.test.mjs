@@ -333,7 +333,7 @@ test('addRelease promotes an already listed compose_hash and keeps its confineme
   assert.deepEqual(releases[0].image_digests, [`img@sha256:${H('9')}`]);
 });
 
-test('addRelease drops the oldest previous entries beyond maxReleases, never current or next', () => {
+test('addRelease drops the last previous entries beyond maxReleases, never the new, old current or next', () => {
   const k = testKey();
   const current = writeSigned(tmp(), k, [
     { compose_hash: H('1'), role: 'current', malibu_core_commit: C('1'), confinement_hashes: [H('b')] },
@@ -355,6 +355,32 @@ test('addRelease drops the oldest previous entries beyond maxReleases, never cur
   ]) {
     assert.throws(() => addRelease(current, bad), (e) => e.code === EXIT.USAGE);
   }
+});
+
+test('addRelease keeps the old current even when it is listed last', () => {
+  const k = testKey();
+  const current = writeSigned(tmp(), k, [
+    { compose_hash: H('1'), role: 'previous', malibu_core_commit: C('1'), confinement_hashes: [H('b')] },
+    { compose_hash: H('2'), role: 'previous', malibu_core_commit: C('2'), confinement_hashes: [H('b')] },
+    { compose_hash: H('3'), role: 'current', malibu_core_commit: C('3'), confinement_hashes: [H('b')] },
+  ]);
+  const releases = addRelease(current, { compose_hash: H('9'), malibu_core_commit: C('9'), confinement_hashes: [H('b')] }, { maxReleases: 3 });
+  assert.deepEqual(releases.map((r) => [r.compose_hash, r.role]), [[H('9'), 'current'], [H('3'), 'previous'], [H('1'), 'previous']]);
+});
+
+test('addRelease drops revoked entries; a revoked new entry is still refused when signing', () => {
+  const k = testKey();
+  const current = writeSigned(tmp(), k, [
+    { compose_hash: H('1'), role: 'current', malibu_core_commit: C('1'), confinement_hashes: [H('b')] },
+    { compose_hash: H('2'), role: 'previous', malibu_core_commit: C('2'), confinement_hashes: [H('b')] },
+  ]);
+  const releases = addRelease(current, { compose_hash: H('5'), malibu_core_commit: C('5'), confinement_hashes: [H('b')] }, { revoked: [H('2').toUpperCase()] });
+  assert.deepEqual(releases.map((r) => r.compose_hash), [H('5'), H('1')]);
+  const signed = signNext({ current, releases, revoked: [H('2')], privateKey: k.privateKey, publicKey: k.publicKey, now: new Date('2026-12-27T00:00:00Z') });
+  assert.equal(signed.list.version, current.version + 1);
+  const bad = addRelease(current, { compose_hash: H('2'), malibu_core_commit: C('2'), confinement_hashes: [H('b')] }, { revoked: [H('2')] });
+  assert.throws(() => signNext({ current, releases: bad, revoked: [H('2')], privateKey: k.privateKey, publicKey: k.publicKey, now: new Date('2026-12-27T00:00:00Z') }),
+    (e) => e.code === EXIT.USAGE && /revoked/.test(e.message));
 });
 
 test('parseArgs --add-release requires its fields and refuses mixing with --releases', () => {

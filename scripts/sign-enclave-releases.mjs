@@ -24,11 +24,12 @@
  *     --commit <40 hex> [--image-digest <image>@sha256:<64 hex> ...] [--max-releases <n>]
  *
  * `--add-release` builds the next manifest from the current one (which must
- * exist and verify): the new release becomes `current`, the old `current`
- * becomes `previous`, `next` entries stay, and the oldest `previous` entries
- * are dropped once the list holds more than `--max-releases` (default
- * DEFAULT_MAX_RELEASES). A compose_hash that is already listed is promoted to
- * `current`, keeping the union of its confinement hashes. Used by the deploy
+ * exist and verify): the new release becomes `current` (first), the old
+ * `current` becomes `previous` (second, never dropped), `next` entries stay,
+ * entries revoked in the deny list are dropped, and the last `previous`
+ * entries are dropped once the list holds more than `--max-releases`
+ * (default DEFAULT_MAX_RELEASES). A compose_hash that is already listed is
+ * promoted to `current`, keeping the union of its confinement hashes. Used by the deploy
  * tooling in malibu-core (scripts/ops/gateway-roll.sh --mode manifest-publish).
  *
  * Exit codes:
@@ -462,12 +463,15 @@ export function assertNotRevoked(releases, revokedHashes) {
 
 /**
  * Returns the release list of the next manifest with `entry` as `current`.
- * Pure: `current` is the verified current manifest. The old `current` becomes
- * `previous`; an existing entry with the same compose_hash is replaced (its
- * confinement hashes are kept in the union); `next` entries are kept; then the
- * oldest `previous` entries are dropped while more than `maxReleases` remain.
+ * Pure: `current` is the verified current manifest. Order: the new entry, then
+ * the old `current` demoted to `previous` (it still serves until the switch,
+ * so it is never dropped), then the other entries in their order. An existing
+ * entry with the same compose_hash is replaced (its confinement hashes are
+ * kept in the union). Entries revoked in the deny list are dropped (a revoked
+ * new entry is still refused by signNext). Then the last `previous` entries
+ * after those two are dropped while more than `maxReleases` remain.
  */
-export function addRelease(current, entry, { maxReleases = DEFAULT_MAX_RELEASES } = {}) {
+export function addRelease(current, entry, { maxReleases = DEFAULT_MAX_RELEASES, revoked = [] } = {}) {
   if (!current) {
     throw new SignError(EXIT.CURRENT, '--add-release needs an existing, verified current manifest in --out');
   }
@@ -480,6 +484,7 @@ export function addRelease(current, entry, { maxReleases = DEFAULT_MAX_RELEASES 
   } catch (err) {
     throw new SignError(EXIT.USAGE, err.message);
   }
+  const revokedSet = new Set((revoked || []).map((h) => String(h).toLowerCase()));
   const existing = current.releases.find((r) => r.compose_hash === fresh.compose_hash);
   if (existing) {
     fresh.confinement_hashes = [...new Set([...existing.confinement_hashes, ...fresh.confinement_hashes])].sort();
@@ -487,13 +492,17 @@ export function addRelease(current, entry, { maxReleases = DEFAULT_MAX_RELEASES 
       fresh.image_digests = [...existing.image_digests];
     }
   }
-  const rest = current.releases
-    .filter((r) => r.compose_hash !== fresh.compose_hash)
-    .map((r) => ({ ...r, role: r.role === 'current' ? 'previous' : r.role }));
-  const releases = [fresh, ...rest];
+  const kept = current.releases.filter((r) => r.compose_hash !== fresh.compose_hash && !revokedSet.has(r.compose_hash));
+  const oldCurrent = kept.find((r) => r.role === 'current');
+  const releases = [fresh];
+  if (oldCurrent) releases.push({ ...oldCurrent, role: 'previous' });
+  for (const r of kept) {
+    if (r !== oldCurrent) releases.push({ ...r });
+  }
+  const protectedCount = oldCurrent ? 2 : 1;
   while (releases.length > maxReleases) {
     let idx = -1;
-    for (let i = releases.length - 1; i > 0; i--) {
+    for (let i = releases.length - 1; i >= protectedCount; i--) {
       if (releases[i].role === 'previous') { idx = i; break; }
     }
     if (idx < 0) throw new SignError(EXIT.USAGE, 'too many "next" releases to fit --max-releases');
@@ -692,7 +701,10 @@ export function main(argv, { now = new Date(), log = console.log, error = consol
         confinement_hashes: args.confinementHashes,
       };
       if (args.imageDigests.length > 0) entry.image_digests = args.imageDigests;
-      releases = addRelease(current, entry, { maxReleases: args.maxReleases });
+      const revoked = denyList ? denyList.revoked : [];
+      releases = addRelease(current, entry, { maxReleases: args.maxReleases, revoked });
+      const dropped = current.releases.filter((r) => !releases.some((x) => x.compose_hash === r.compose_hash));
+      for (const r of dropped) log(`dropped release ${r.compose_hash} (${r.role})`);
     }
     const { list, bytes, sig } = signNext({
       current,
