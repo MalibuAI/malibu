@@ -152,13 +152,6 @@ export async function ensureDemoToken({ force = false } = {}) {
   return demoMintPromise;
 }
 
-/** Drops a demo token the gateway refused, unless a newer one is already stored. */
-function dropDemoToken(refused) {
-  if (loadDemoToken() !== refused) return;
-  demoMintPromise = null;
-  saveDemoToken('');
-}
-
 export async function getStatus() {
   const r = await fetch(`${BASE}/v1/status`, { headers: { Accept: 'application/json' } });
   if (!r.ok) throw new Error(`status ${r.status}`);
@@ -186,13 +179,11 @@ export async function listModels() {
   const headers = { Accept: 'application/json', ...authHeaders() };
   return sharedFetch(`models ${sessionCacheKey(headers.Authorization || headers['X-Demo-Token'] || '')}`, async () => {
     let r = await fetch(`${BASE}/v1/models`, { headers });
-    const refused = headers['X-Demo-Token'];
-    if (r.status === 401 && refused) {
-      // A demo session expires while its tab stays open. Start a new one; if
-      // that fails, the public list still loads without a session.
-      dropDemoToken(refused);
-      await ensureDemoToken().catch(() => null);
-      r = await fetch(`${BASE}/v1/models`, { headers: { Accept: 'application/json', ...authHeaders() } });
+    // A demo session can expire, or stop working when another tab starts one.
+    // Load the public list instead of a new session: tabs share one session
+    // cookie, so each new session would break the other tab's.
+    if (r.status === 401 && headers['X-Demo-Token']) {
+      r = await fetch(`${BASE}/v1/models`, { headers: { Accept: 'application/json' } });
     }
     const j = await readJSON(r);
     if (!r.ok) throwGatewayError(r, j, 'Could not load models.');

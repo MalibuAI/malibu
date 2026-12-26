@@ -42,39 +42,32 @@ async function withGateway(handler, run) {
   }
 }
 
-test('an expired demo session is replaced once and the model list loads', async () => {
-  await withGateway((path, session) => {
-    if (path === '/auth/demo-session') return reply(200, { demo_token: 'new-1' });
-    return session === 'new-1' ? reply(200, catalog) : refused();
-  }, async (calls) => {
-    saveDemoToken('old-1');
-    const lists = await Promise.all([listModels(), listModels()]);
-    assert.deepEqual(lists, [catalog, catalog]);
-    assert.equal(loadDemoToken(), 'new-1');
-    assert.deepEqual(calls, ['/v1/models old-1', '/auth/demo-session', '/v1/models new-1']);
+test('a refused demo session falls back to the public list and starts no new session', async () => {
+  await withGateway((path, session) => (session ? refused() : reply(200, catalog)), async (calls) => {
+    saveDemoToken('old');
+    assert.deepEqual(await Promise.all([listModels(), listModels()]), [catalog, catalog]);
+    assert.deepEqual(calls, ['/v1/models old', '/v1/models']);
+    assert.equal(loadDemoToken(), 'old');
   });
 });
 
-test('the public list loads when no new demo session can be created', async () => {
-  await withGateway((path, session) => {
-    if (path === '/auth/demo-session') return reply(429, { error: { message: 'slow down' } });
-    return session ? refused() : reply(200, catalog);
-  }, async (calls) => {
-    saveDemoToken('old-2');
+test('a working demo session is used as it is', async () => {
+  await withGateway(() => reply(200, catalog), async (calls) => {
+    saveDemoToken('good');
     assert.deepEqual(await listModels(), catalog);
-    assert.deepEqual(calls, ['/v1/models old-2', '/auth/demo-session', '/v1/models']);
+    assert.deepEqual(calls, ['/v1/models good']);
   });
 });
 
-test('a refused new session is not retried again', async () => {
-  await withGateway((path) => (path === '/auth/demo-session' ? reply(200, { demo_token: 'new-3' }) : refused()), async (calls) => {
-    saveDemoToken('old-3');
+test('a failing public list is reported after one retry', async () => {
+  await withGateway(refused, async (calls) => {
+    saveDemoToken('old-2');
     await assert.rejects(listModels(), (err) => err.status === 401);
-    assert.equal(calls.length, 3);
+    assert.equal(calls.length, 2);
   });
 });
 
-test('a refused API key is left alone', async () => {
+test('a refused API key is not retried without the key', async () => {
   await withGateway(refused, async (calls) => {
     saveKey('mp_test_only_key');
     await assert.rejects(listModels(), (err) => err.status === 401);
