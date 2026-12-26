@@ -45,6 +45,7 @@ const OWN_HERO_PAGES = [
   'uncensored/shell/index.html',
 ];
 
+const DISCORD_URL = 'https://malibu.tech/discord';
 const TELEGRAM_URL = 'https://t.me/+r3xhuwhFO-00Yjdk';
 const TRUSTPILOT_URL = 'https://www.trustpilot.com/review/malibu.tech';
 
@@ -73,6 +74,7 @@ const EXPECTED_FOOTER_HREFS = [
   '/blog/',
   '/vs/',
   'https://x.com/malibuonbase',
+  DISCORD_URL,
   TELEGRAM_URL,
   TRUSTPILOT_URL,
   'https://github.com/MalibuAI/malibu',
@@ -189,6 +191,17 @@ test('docs/docs.json aligns dark default, nav links w/ Plans+Network, Get API ke
   assert.equal(docsJson.footer?.socials?.instagram, 'https://www.instagram.com/askmalibu/');
   assert.equal(docsJson.footer?.socials?.threads, 'https://www.threads.com/@askmalibu');
   assert.equal(docsJson.footer?.socials?.telegram, TELEGRAM_URL);
+  assert.equal(docsJson.footer?.socials?.discord, DISCORD_URL);
+});
+
+test('/discord temporarily redirects to the Discord invite, with and without a trailing slash', () => {
+  const { redirects } = JSON.parse(readFileSync(resolve(ROOT, 'vercel.json'), 'utf8'));
+  const rules = redirects.filter((r) => r.source === '/discord' || r.source === '/discord/');
+  assert.deepEqual(rules.map((r) => r.source), ['/discord', '/discord/']);
+  for (const rule of rules) {
+    assert.match(rule.destination, /^https:\/\/discord\.gg\/[A-Za-z0-9]+$/);
+    assert.equal(rule.permanent, false);
+  }
 });
 
 test('all 20 public HTML pages share standardized fonts, favicons, theme-color, skip-link, and coastal hero imagery', () => {
