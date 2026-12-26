@@ -93,12 +93,21 @@ export function normalizeFlopMiner(raw, idx = 0) {
   const model = typeof (raw.model ?? raw.primary_model ?? raw.warm_model) === 'string'
     ? (raw.model ?? raw.primary_model ?? raw.warm_model).trim()
     : '';
+  const operator = typeof (raw.operator ?? raw.operator_name ?? raw.operator_id ?? raw.operator_handle) === 'string'
+    ? (raw.operator ?? raw.operator_name ?? raw.operator_id ?? raw.operator_handle).trim()
+    : '';
   const passivePoints = toNonNegNumber(raw.passive_points ?? raw.passivePoints);
   const activePoints = toNonNegNumber(raw.active_points ?? raw.activePoints);
   const rawTotal = raw.total_points ?? raw.totalPoints;
   const totalPoints = rawTotal !== undefined && rawTotal !== null && rawTotal !== ''
     ? toNonNegNumber(rawTotal)
     : toNonNegNumber(passivePoints + activePoints);
+  const activeTier = normalizeActiveTier(raw.active_tier ?? raw.activeTier);
+  const externalUnverified = Boolean(raw.external_unverified ?? raw.externalUnverified);
+  const rawActiveBridge = raw.active_bridge ?? raw.activeBridge ?? raw.bridge_active ?? raw.bridgeActive ?? raw.routed;
+  const activeBridge = rawActiveBridge !== undefined
+    ? Boolean(rawActiveBridge)
+    : (activePoints > 0 || activeTier === '5x' || activeTier === '10x');
 
   return {
     rank: toInt(raw.rank) || idx + 1,
@@ -107,6 +116,7 @@ export function normalizeFlopMiner(raw, idx = 0) {
     handle,
     displayHandle,
     xHandle,
+    operator,
     model,
     capGflops: toNonNegNumber(raw.cap_gflops_per_sec ?? raw.cap_gflops ?? raw.capGflops),
     settledCount: toInt(raw.settled_count ?? raw.settledCount),
@@ -123,8 +133,10 @@ export function normalizeFlopMiner(raw, idx = 0) {
     passivePoints,
     activePoints,
     totalPoints,
-    activeTier: normalizeActiveTier(raw.active_tier ?? raw.activeTier),
+    activeTier,
     activeMultiplier: toInt(raw.active_multiplier ?? raw.activeMultiplier),
+    externalUnverified,
+    activeBridge,
     rankDelta24h: toNullableSignedInt(raw.rank_delta_24h ?? raw.rankDelta24h),
     online: raw.online !== undefined ? Boolean(raw.online) : true,
   };
@@ -234,6 +246,90 @@ function normalizeFlopRace(rawRace, minersByAddr, minersByHandle) {
   return { days, lines };
 }
 
+export function normalizeFlopSources(rawSources) {
+  if (!Array.isArray(rawSources)) return [];
+  return rawSources
+    .filter((s) => s && typeof s === 'object' && typeof s.name === 'string' && s.name.trim())
+    .map((s) => ({
+      name: s.name.trim(),
+      ok: Boolean(s.ok),
+      count: toInt(s.count),
+      updatedAt: typeof (s.updated_at ?? s.updatedAt) === 'string' ? (s.updated_at ?? s.updatedAt).trim() : '',
+      error: typeof s.error === 'string' ? s.error.trim() : '',
+      fallback: Boolean(s.fallback),
+    }));
+}
+
+export function deriveFlopCoverage(flopView, genesisView = null) {
+  const gSum = genesisView?.summary || null;
+  if (flopView && flopView.status === 'success') {
+    const sum = flopView.summary || {};
+    const miners = Array.isArray(flopView.miners) ? flopView.miners : [];
+    const sources = Array.isArray(flopView.sources) ? flopView.sources : [];
+    const minerSources = sources.filter((s) => s.name !== 'flopmesh_network_map');
+    const sybilMapSource = sources.find((s) => s.name === 'flopmesh_network_map') || null;
+    const externalUnverifiedCount = miners.filter((m) => m.externalUnverified).length;
+    const activeBridgeFallback = miners.filter((m) => m.activeBridge || m.activePoints > 0).length;
+    const totalIndexed = flopView.totalIndexed ?? sum.totalIndexed ?? sum.indexedMiners ?? miners.length;
+    const sybilFiltered = flopView.sybilFiltered ?? sum.sybilExcludedCount ?? sum.washExcludedMiners ?? 0;
+    const eligibleCount = flopView.eligibleCount ?? sum.eligibleMiners ?? miners.length;
+    const activeBridgeCount = flopView.activeBridgeCount !== undefined
+      ? flopView.activeBridgeCount
+      : (sum.activeBridgeCount !== undefined ? sum.activeBridgeCount : activeBridgeFallback);
+    return {
+      available: true,
+      hasV2Fields: Boolean(flopView.hasV2Coverage),
+      sources,
+      minerSources,
+      sybilMapOperatorsExcluded: sybilMapSource ? sybilMapSource.count : 0,
+      totalIndexed,
+      sybilFiltered,
+      eligibleCount,
+      activeBridgeCount,
+      externalUnverifiedCount,
+      claimedMiners: sum.claimedMiners ?? miners.filter((m) => m.claimStatus === 'claimed').length,
+      methodologyVersion: flopView.methodology?.version || (flopView.hasV2Coverage ? 'flop-pioneer-v2' : 'flop-pioneer-v1'),
+      freshness: flopView.freshness || 'fresh',
+    };
+  }
+  if (gSum && (gSum.flopNodes > 0 || (gSum.eligibleNodesTotal ?? 0) > 0)) {
+    const flopNodes = Array.isArray(genesisView?.nodes)
+      ? genesisView.nodes.filter((n) => n.hardwareClass === 'flop' || n.source === 'flop')
+      : [];
+    const flopCount = gSum.flopNodes || flopNodes.length;
+    return {
+      available: flopCount > 0,
+      hasV2Fields: false,
+      sources: [],
+      minerSources: [],
+      sybilMapOperatorsExcluded: 0,
+      totalIndexed: flopCount,
+      sybilFiltered: 0,
+      eligibleCount: flopCount,
+      activeBridgeCount: flopNodes.filter((n) => n.activeBridge || n.claimStatus === 'claimed').length,
+      externalUnverifiedCount: flopNodes.filter((n) => n.externalUnverified).length,
+      claimedMiners: gSum.flopClaimedNodes || 0,
+      methodologyVersion: 'flop-pioneer-v1',
+      freshness: genesisView?.freshness || 'fresh',
+    };
+  }
+  return {
+    available: false,
+    hasV2Fields: false,
+    sources: [],
+    minerSources: [],
+    sybilMapOperatorsExcluded: 0,
+    totalIndexed: 0,
+    sybilFiltered: 0,
+    eligibleCount: 0,
+    activeBridgeCount: 0,
+    externalUnverifiedCount: 0,
+    claimedMiners: 0,
+    methodologyVersion: '',
+    freshness: 'idle',
+  };
+}
+
 export function normalizeFlopPayload(payload, { nowMs = Date.now() } = {}) {
   if (!payload || typeof payload !== 'object' || !Array.isArray(payload.miners)) {
     return null;
@@ -255,6 +351,31 @@ export function normalizeFlopPayload(payload, { nowMs = Date.now() } = {}) {
   const rawSummary = payload.summary && typeof payload.summary === 'object' ? payload.summary : {};
   const claimedCount = miners.filter((m) => m.claimStatus === 'claimed').length;
   const unclaimedCount = miners.filter((m) => m.claimStatus === 'unclaimed').length;
+  const sources = normalizeFlopSources(payload.sources);
+
+  const rawTotalIndexed = payload.total_indexed ?? payload.totalIndexed ?? rawSummary.total_indexed ?? rawSummary.totalIndexed;
+  const rawSybilFiltered = payload.sybil_filtered ?? payload.sybilFiltered ?? rawSummary.sybil_excluded_count ?? rawSummary.sybilExcludedCount;
+  const rawEligibleCount = payload.eligible_count ?? payload.eligibleCount ?? rawSummary.eligible_count ?? rawSummary.eligibleCount;
+  const rawActiveBridgeCount = payload.active_bridge_count ?? payload.activeBridgeCount ?? rawSummary.active_bridge_count ?? rawSummary.activeBridgeCount;
+
+  const hasV2Coverage = Boolean(
+    sources.length > 0
+    || rawTotalIndexed !== undefined
+    || rawSybilFiltered !== undefined
+    || rawEligibleCount !== undefined
+    || rawActiveBridgeCount !== undefined
+    || miners.some((m) => m.externalUnverified),
+  );
+
+  const indexedMiners = toInt(rawTotalIndexed ?? rawSummary.indexed_miners ?? rawSummary.indexedMiners) || miners.length;
+  const washExcludedMiners = toInt(rawSummary.wash_excluded_miners ?? rawSummary.washExcludedMiners);
+  const sybilExcludedCount = rawSybilFiltered !== undefined ? toInt(rawSybilFiltered) : washExcludedMiners;
+  const eligibleMiners = rawEligibleCount !== undefined
+    ? toInt(rawEligibleCount)
+    : (toInt(rawSummary.eligible_miners ?? rawSummary.eligibleMiners) || miners.length);
+  const activeBridgeCount = rawActiveBridgeCount !== undefined
+    ? toInt(rawActiveBridgeCount)
+    : miners.filter((m) => m.activeBridge || m.activePoints > 0).length;
 
   const rawSeason = rawSummary.season ?? payload.season;
   const season = rawSeason !== undefined && rawSeason !== null && String(rawSeason).trim() !== ''
@@ -262,15 +383,18 @@ export function normalizeFlopPayload(payload, { nowMs = Date.now() } = {}) {
     : 'Pioneer Season 1';
 
   const summary = {
-    indexedMiners: toInt(rawSummary.indexed_miners ?? rawSummary.indexedMiners) || miners.length,
-    eligibleMiners: toInt(rawSummary.eligible_miners ?? rawSummary.eligibleMiners) || miners.length,
+    indexedMiners,
+    totalIndexed: indexedMiners,
+    eligibleMiners,
     claimedMiners: (rawSummary.claimed_miners ?? rawSummary.claimedMiners) !== undefined
       ? toInt(rawSummary.claimed_miners ?? rawSummary.claimedMiners)
       : claimedCount,
     unclaimedMiners: (rawSummary.unclaimed_miners ?? rawSummary.unclaimedMiners) !== undefined
       ? toInt(rawSummary.unclaimed_miners ?? rawSummary.unclaimedMiners)
       : unclaimedCount,
-    washExcludedMiners: toInt(rawSummary.wash_excluded_miners ?? rawSummary.washExcludedMiners),
+    washExcludedMiners,
+    sybilExcludedCount,
+    activeBridgeCount,
     dailyPassiveBudget: toNonNegNumber(rawSummary.daily_passive_budget ?? rawSummary.dailyPassiveBudget),
     totalPassivePoints: toNonNegNumber(rawSummary.total_passive_points ?? rawSummary.totalPassivePoints),
     totalActivePoints: toNonNegNumber(rawSummary.total_active_points ?? rawSummary.totalActivePoints),
@@ -284,11 +408,12 @@ export function normalizeFlopPayload(payload, { nowMs = Date.now() } = {}) {
   const race = normalizeFlopRace(payload.race, minersByAddr, minersByHandle);
 
   const rawMethod = payload.methodology && typeof payload.methodology === 'object' ? payload.methodology : null;
+  const defaultVersion = hasV2Coverage ? 'flop-pioneer-v2' : 'flop-pioneer-v1';
   const methodology = rawMethod
     ? {
         version: typeof rawMethod.version === 'string' && rawMethod.version.trim()
           ? rawMethod.version.trim()
-          : 'flop-pioneer-v1',
+          : defaultVersion,
         rules: Array.isArray(rawMethod.rules)
           ? rawMethod.rules.map((r) => String(r)).filter(Boolean)
           : (typeof rawMethod.rules === 'string' && rawMethod.rules.trim() ? [rawMethod.rules.trim()] : []),
@@ -300,6 +425,12 @@ export function normalizeFlopPayload(payload, { nowMs = Date.now() } = {}) {
     freshness,
     generatedAt,
     staleAfterMs: Number.isFinite(staleAfterMs) ? staleAfterMs : null,
+    hasV2Coverage,
+    sources,
+    totalIndexed: indexedMiners,
+    sybilFiltered: sybilExcludedCount,
+    eligibleCount: eligibleMiners,
+    activeBridgeCount,
     summary,
     miners,
     highlights,
@@ -465,6 +596,7 @@ export function normalizeFlopCatalogSnapshot(snapshot, { nowMs = Date.now() } = 
       handle: rawHandle,
       displayHandle: '',
       xHandle: '',
+      operator: '',
       model,
       capGflops: Math.round(capGflops * 100) / 100,
       settledCount: Math.round(settled),
@@ -482,6 +614,8 @@ export function normalizeFlopCatalogSnapshot(snapshot, { nowMs = Date.now() } = 
       totalPoints: unifiedPoints,
       activeTier: '',
       activeMultiplier: 1,
+      externalUnverified: false,
+      activeBridge: false,
       rankDelta24h: null,
       online: true,
     });
@@ -506,12 +640,21 @@ export function normalizeFlopCatalogSnapshot(snapshot, { nowMs = Date.now() } = 
     freshness: 'fresh',
     generatedAt,
     staleAfterMs: null,
+    hasV2Coverage: false,
+    sources: [{ name: 'firstset', ok: true, count: rawMiners.length, updatedAt: generatedAt, error: '', fallback: true }],
+    totalIndexed: rawMiners.length,
+    sybilFiltered: washExcludedMiners,
+    eligibleCount: eligible.length,
+    activeBridgeCount: 0,
     summary: {
       indexedMiners: rawMiners.length,
+      totalIndexed: rawMiners.length,
       eligibleMiners: eligible.length,
       claimedMiners: 0,
       unclaimedMiners: eligible.length,
       washExcludedMiners,
+      sybilExcludedCount: washExcludedMiners,
+      activeBridgeCount: 0,
       dailyPassiveBudget: 1500,
       totalPassivePoints,
       totalActivePoints: 0,
@@ -560,6 +703,7 @@ export function filterFlopMiners(miners, { filter = 'all', model = 'all', query 
     const ss58Short = String(m.ss58Short || '').toLowerCase();
     const handle = String(m.handle || '').toLowerCase();
     const display = String(m.displayHandle || '').toLowerCase();
+    const operator = String(m.operator || '').toLowerCase();
     const x = String(m.xHandle || '').toLowerCase();
     const mdl = String(m.model || '').toLowerCase();
 
@@ -568,6 +712,7 @@ export function filterFlopMiners(miners, { filter = 'all', model = 'all', query 
       || ss58Short.includes(q)
       || handle.includes(q)
       || display.includes(q)
+      || (operator && operator.includes(q))
       || mdl.includes(q)
       || (qClean && x && x.includes(qClean))
     );

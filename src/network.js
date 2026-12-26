@@ -11,23 +11,30 @@ import {
 } from './network-daily.mjs';
 import {
   buildShareToXUrl,
+  DEFAULT_PAGE_SIZE,
   displayNodeName,
   estimateFlopTokens,
+  extractAvailableModels,
   filterGenesisNodes,
+  filterNetworkRows,
   formatCompactCount,
   formatPoints,
   formatRankDelta,
   formatSprintCountdown,
+  formatSprintDateRange,
   formatTokRate,
   formatUSDC,
   genesisErrorView,
   hardwareClassLabel,
+  matchesNetworkSearch,
   mergeUnifiedFlopMiners,
   normalizeGenesisPayload,
   normalizeHighlights,
+  paginateRows,
   shouldShowUsdcBucket,
 } from './network-genesis.mjs';
 import {
+  deriveFlopCoverage,
   displayFlopMinerName,
   normalizeFlopCatalogSnapshot,
   normalizeFlopPayload,
@@ -46,7 +53,7 @@ const GENESIS_LEADERBOARD_URL = STATS_BASE + '/v1/stats/genesis-leaderboard';
 const FLOP_LEADERBOARD_URL = STATS_BASE + '/v1/stats/flop-leaderboard';
 const FLOP_CC0_CATALOG_URL = 'https://flop-catalog.firstset.xyz/v1/snapshot.json';
 const FLOP_FALLBACK_CACHE_MS = 60000;
-const DEFAULT_ACTIVE_ROWS_LIMIT = 25;
+const PAGE_SIZE = DEFAULT_PAGE_SIZE;
 const ROUTER_STATS_URL = (import.meta.env.VITE_MALIBU_ROUTER_STATS_URL || (STATS_BASE + '/v1/stats/router.json')).trim();
 const MP_KEY_STORAGE = 'malibu.mp.key';
 const POLL_MS = 20000;
@@ -1151,6 +1158,21 @@ const genesisEls = {
   viewTabs: Array.from(document.querySelectorAll('[data-net-view-tab]')),
   viewPanels: Array.from(document.querySelectorAll('[data-net-view-panel]')),
   countdown: document.querySelector('[data-genesis-countdown]'),
+  sprintEyebrow: document.querySelector('[data-genesis-sprint-eyebrow]'),
+  sprintSub: document.querySelector('[data-genesis-sprint-sub]'),
+  raceEyebrow: document.querySelector('[data-genesis-race-eyebrow]'),
+  openFlopClaimBtns: Array.from(document.querySelectorAll('[data-open-flop-claim]')),
+  covStrip: document.querySelector('[data-flop-coverage-strip]'),
+  covIndexed: document.querySelector('[data-cov-indexed]'),
+  covSources: document.querySelector('[data-cov-sources]'),
+  covSybil: document.querySelector('[data-cov-sybil]'),
+  covSybilNote: document.querySelector('[data-cov-sybil-note]'),
+  covEligible: document.querySelector('[data-cov-eligible]'),
+  covUnverified: document.querySelector('[data-cov-unverified]'),
+  covActive: document.querySelector('[data-cov-active]'),
+  covActiveNote: document.querySelector('[data-cov-active-note]'),
+  covRoutingBadge: document.querySelector('[data-cov-routing-badge]'),
+  covMethod: document.querySelector('[data-cov-method]'),
   slots: Array.from(document.querySelectorAll('[data-genesis-metric="slots"]')),
   online: document.querySelector('[data-genesis-metric="online"]'),
   split: document.querySelector('[data-genesis-metric="split"]'),
@@ -1167,12 +1189,16 @@ const genesisEls = {
   raceLegend: document.querySelector('[data-genesis-race-legend]'),
   raceMeta: document.querySelector('[data-genesis-race-meta]'),
   searchInput: document.querySelector('[data-genesis-search]'),
+  modelSelect: document.querySelector('[data-genesis-model-select]'),
+  sourcePills: Array.from(document.querySelectorAll('[data-net-source-filter]')),
   myNodeReadout: document.querySelector('[data-genesis-my-node], [data-genesis-mynode-readout]'),
   status: document.querySelector('[data-genesis-status]'),
   tableWrap: document.querySelector('[data-genesis-table-wrap]'),
   tbody: document.querySelector('[data-genesis-tbody]'),
-  moreWrap: document.querySelector('[data-genesis-more-wrap]'),
-  moreToggle: document.querySelector('[data-genesis-more-toggle]'),
+  pagination: document.querySelector('[data-genesis-pagination]'),
+  pagePrev: document.querySelector('[data-genesis-page-prev]'),
+  pageNext: document.querySelector('[data-genesis-page-next]'),
+  pageStatus: document.querySelector('[data-genesis-page-status]'),
   standbyWrap: document.querySelector('[data-genesis-standby-wrap]'),
   standbyToggle: document.querySelector('[data-genesis-standby-toggle]'),
   standbyTable: document.querySelector('[data-genesis-standby-table]'),
@@ -1188,12 +1214,16 @@ const genesisEls = {
 let currentGenesisAbort = null;
 let lastGenesisFetchAt = 0;
 let latestGenesisView = null;
+let latestFlopView = null;
 let cachedFlopFallbackView = null;
 let cachedFlopFallbackAt = 0;
-let showAllActiveRows = false;
+let currentPage = 1;
 let selectedGenesisFilter = 'all';
+let selectedSourceFilter = 'all';
+let selectedModelFilter = 'all';
 let selectedGenesisWindow = 'weekly';
 let genesisSearchQuery = '';
+let cachedModelOptionsKey = '';
 let pinnedRaceHandle = null;
 let hoveredRaceHandle = null;
 
@@ -1299,28 +1329,161 @@ function renderShareActionsHtml(node, rank, sprint, { compact = false } = {}) {
 }
 
 function matchesGenesisSearch(node, query) {
-  const q = String(query || '').trim().toLowerCase();
-  if (!q) return false;
-  const qClean = q.replace(/^@+/, '');
-  const handle = String(node.handle || '').toLowerCase();
-  const display = String(node.displayHandle || '').toLowerCase();
-  const x = String(node.xHandle || '').toLowerCase();
-  const ss58 = String(node.ss58Address || '').toLowerCase();
-  const ss58Short = String(node.ss58Short || '').toLowerCase();
-  const mdl = String(node.warmModel || '').toLowerCase();
-  return (
-    handle.includes(q)
-    || (display && display.includes(q))
-    || (ss58 && ss58.includes(q))
-    || (ss58Short && ss58Short.includes(q))
-    || (mdl && mdl.includes(q))
-    || (qClean && x && x.includes(qClean))
-  );
+  if (!String(query || '').trim()) return false;
+  return matchesNetworkSearch(node, query);
+}
+
+const SOURCE_LABELS = {
+  firstset: 'Firstset',
+  directory: 'Directory',
+  flopmesh_miners: 'FLOPMesh',
+  flopmesh_network_map: 'FLOPMesh map',
+};
+
+function paintFlopCoverage(flopView, genesisView) {
+  if (!genesisEls.covStrip) return;
+  const cov = deriveFlopCoverage(flopView, genesisView);
+  if (!cov.available) {
+    if (genesisEls.covIndexed) genesisEls.covIndexed.textContent = '—';
+    if (genesisEls.covSources) genesisEls.covSources.textContent = 'FLOPMesh + Firstset';
+    if (genesisEls.covSybil) genesisEls.covSybil.textContent = '—';
+    if (genesisEls.covSybilNote) genesisEls.covSybilNote.textContent = 'Duplicate clusters excluded';
+    if (genesisEls.covEligible) genesisEls.covEligible.textContent = '—';
+    if (genesisEls.covUnverified) genesisEls.covUnverified.textContent = 'Verified and ranked';
+    if (genesisEls.covActive) genesisEls.covActive.textContent = '—';
+    if (genesisEls.covActiveNote) genesisEls.covActiveNote.textContent = 'Routed via Malibu';
+    if (genesisEls.covMethod) genesisEls.covMethod.textContent = 'Unavailable';
+    return;
+  }
+
+  if (genesisEls.covIndexed) genesisEls.covIndexed.textContent = nfmt(cov.totalIndexed);
+  if (genesisEls.covSources) {
+    if (cov.minerSources.length > 0) {
+      const parts = cov.minerSources.map((s) => {
+        const label = SOURCE_LABELS[s.name] || s.name;
+        const suffix = s.fallback ? ' (fallback)' : (s.ok ? '' : ' (offline)');
+        return `${label}: ${nfmt(s.count)}${suffix}`;
+      });
+      genesisEls.covSources.textContent = parts.join(' · ');
+    } else {
+      genesisEls.covSources.textContent = 'FLOPMesh + Firstset';
+    }
+  }
+
+  if (genesisEls.covSybil) genesisEls.covSybil.textContent = nfmt(cov.sybilFiltered);
+  if (genesisEls.covSybilNote) {
+    genesisEls.covSybilNote.textContent = cov.sybilMapOperatorsExcluded > 0
+      ? `${nfmt(cov.sybilMapOperatorsExcluded)} mapped operators excluded`
+      : 'Duplicate clusters excluded';
+  }
+
+  if (genesisEls.covEligible) genesisEls.covEligible.textContent = nfmt(cov.eligibleCount);
+  if (genesisEls.covUnverified) {
+    genesisEls.covUnverified.textContent = cov.externalUnverifiedCount > 0
+      ? `Incl. ${nfmt(cov.externalUnverifiedCount)} external offers`
+      : 'Verified and ranked';
+  }
+
+  if (genesisEls.covActive) genesisEls.covActive.textContent = nfmt(cov.activeBridgeCount);
+  if (genesisEls.covActiveNote) {
+    genesisEls.covActiveNote.textContent = cov.claimedMiners > 0
+      ? `${nfmt(cov.claimedMiners)} claimed · routed via Malibu`
+      : 'Routed via Malibu';
+  }
+
+  if (genesisEls.covMethod) {
+    genesisEls.covMethod.textContent = cov.methodologyVersion || 'flop-pioneer-v2';
+  }
+}
+
+function paintSprintHeader(sprint) {
+  if (!sprint) return;
+  const dateRange = formatSprintDateRange(sprint.startsAt, sprint.endsAt);
+  const prizePool = sprint.prizePoolUsdc ?? 250;
+  const prizes = Array.isArray(sprint.prizesUsdc) && sprint.prizesUsdc.length >= 3
+    ? sprint.prizesUsdc
+    : [125, 75, 50];
+
+  if (genesisEls.sprintEyebrow) {
+    if (sprint.rolledFallback) {
+      genesisEls.sprintEyebrow.textContent = dateRange
+        ? `Season 1 · Estimated rolling window · ${dateRange}`
+        : 'Season 1 · Estimated rolling window';
+    } else {
+      genesisEls.sprintEyebrow.textContent = dateRange
+        ? `Season 1 · ${sprint.name} · ${dateRange}`
+        : `Season 1 · ${sprint.name}`;
+    }
+  }
+  if (genesisEls.sprintSub) {
+    genesisEls.sprintSub.replaceChildren();
+    if (sprint.rolledFallback) {
+      genesisEls.sprintSub.appendChild(document.createTextNode(
+        'Estimated rolling 7-day window anchored from Dec 8 UTC. Prize amounts and exact cutoff times are confirmed when the live sprint payload refreshes.',
+      ));
+    } else {
+      genesisEls.sprintSub.appendChild(document.createTextNode('Top 3 in '));
+      const strongName = document.createElement('strong');
+      strongName.textContent = sprint.name;
+      genesisEls.sprintSub.appendChild(strongName);
+      genesisEls.sprintSub.appendChild(document.createTextNode(' split '));
+      const strongPool = document.createElement('strong');
+      strongPool.textContent = `$${prizePool} Base USDC`;
+      genesisEls.sprintSub.appendChild(strongPool);
+      genesisEls.sprintSub.appendChild(document.createTextNode(` ($${prizes[0]} / $${prizes[1]} / $${prizes[2]}).`));
+    }
+  }
+  if (genesisEls.raceEyebrow) {
+    genesisEls.raceEyebrow.textContent = sprint.rolledFallback
+      ? 'Estimated 7-day cumulative race'
+      : (dateRange
+        ? `${sprint.name} · ${dateRange} cumulative race`
+        : `${sprint.name} · 7-day cumulative race`);
+  }
+  for (const btn of genesisEls.windows) {
+    if (btn.dataset.genesisWindow === 'weekly') {
+      btn.textContent = sprint.rolledFallback ? 'Current Window (est.)' : sprint.name;
+    }
+  }
+}
+
+function syncModelDropdown(nodes) {
+  const select = genesisEls.modelSelect;
+  if (!select) return;
+  const models = extractAvailableModels(nodes);
+  const key = models.map((m) => `${m.value}:${m.count}`).join('|');
+  if (key === cachedModelOptionsKey) return;
+  cachedModelOptionsKey = key;
+
+  const prevValue = selectedModelFilter;
+  const frag = document.createDocumentFragment();
+  const allOpt = document.createElement('option');
+  allOpt.value = 'all';
+  allOpt.textContent = 'All models';
+  frag.appendChild(allOpt);
+  for (const m of models) {
+    const opt = document.createElement('option');
+    opt.value = m.value;
+    const label = cleanModelLabel(m.value) || m.value;
+    opt.textContent = `${label} (${m.count})`;
+    frag.appendChild(opt);
+  }
+  select.replaceChildren(frag);
+  if (prevValue !== 'all' && models.some((m) => m.value.toLowerCase() === prevValue.toLowerCase())) {
+    const match = models.find((m) => m.value.toLowerCase() === prevValue.toLowerCase());
+    select.value = match.value;
+    selectedModelFilter = match.value;
+  } else {
+    select.value = 'all';
+    selectedModelFilter = 'all';
+  }
 }
 
 function updateGenesisCountdown() {
   if (!genesisEls.countdown || !latestGenesisView?.sprint) return;
-  genesisEls.countdown.textContent = `${latestGenesisView.sprint.name} · ${formatSprintCountdown(latestGenesisView.sprint.endsAt)}`;
+  const s = latestGenesisView.sprint;
+  const prefix = s.rolledFallback ? `${s.name} (est.)` : s.name;
+  genesisEls.countdown.textContent = `${prefix} · ${formatSprintCountdown(s.endsAt)}`;
 }
 
 function renderCanvasRigCard({ headerBadges, titleText, subParts, stats, footerText, filename }) {
@@ -1642,13 +1805,16 @@ function toFlopModalMiner(n) {
   };
 }
 
-function renderGenesisRowHtml(n, rank, sprint, isMatched = false) {
+function renderGenesisRowHtml(n, rank, sprint, isMatched = false, showPrizeBadge = true) {
   const statusDotClass = n.online ? 'is-online' : 'is-offline';
   const isFlop = n.hardwareClass === 'flop';
   const isUnclaimedFlop = isFlop && n.claimStatus !== 'claimed';
   const pts = nodePointsForWindow(n);
-  const prizeBadge = selectedGenesisWindow === 'weekly' && rank <= 3 && (n.online || pts > 0)
-    ? `<span class="net-rank-prize">$${[125, 75, 50][rank - 1]}</span>`
+  const sprintPrizes = Array.isArray(sprint?.prizesUsdc) && sprint.prizesUsdc.length >= 3
+    ? sprint.prizesUsdc
+    : [125, 75, 50];
+  const prizeBadge = showPrizeBadge && selectedGenesisWindow === 'weekly' && !sprint?.rolledFallback && rank <= sprintPrizes.length && (n.online || pts > 0)
+    ? `<span class="net-rank-prize">$${sprintPrizes[rank - 1]}</span>`
     : '';
   const deltaHtml = renderRankDeltaHtml(n.rankDelta24h);
   const name = displayNodeName(n);
@@ -1661,6 +1827,9 @@ function renderGenesisRowHtml(n, rank, sprint, isMatched = false) {
     statusPillHtml = isUnclaimedFlop
       ? '<span class="net-claim-pill is-unclaimed">Unclaimed</span>'
       : '<span class="net-claim-pill is-claimed">Claimed</span>';
+    if (n.externalUnverified) {
+      statusPillHtml += '<span class="net-unverified-pill" title="FLOPMesh-only signed offer shown with neutral 0.80 defaults and 0 passive ledger points.">External offer</span>';
+    }
   }
 
   const nameHtml = isFlop && n.ss58Address
@@ -1763,7 +1932,10 @@ function paintGenesisLeaderboard(view) {
   }
 
   genesisEls.panel.dataset.state = view.freshness === 'stale' ? 'stale' : 'live';
+  paintSprintHeader(view.sprint);
   updateGenesisCountdown();
+  paintFlopCoverage(latestFlopView, view);
+  syncModelDropdown(view.nodes);
 
   const sum = view.summary || {};
   const slotsText = `${sum.genesisSlotsClaimed ?? 0} / ${sum.genesisSlotsTotal ?? 100}`;
@@ -1801,16 +1973,27 @@ function paintGenesisLeaderboard(view) {
     genesisEls.usdc.textContent = showUsdc ? (sum.usdcEarnedBucket || formatUSDC(sum.usdcEarnedTotal)) : '—';
   }
 
-  let ranked = filterGenesisNodes(view.nodes, selectedGenesisFilter);
+  const sortByWindow = (a, b) => {
+    const pa = nodePointsForWindow(a);
+    const pb = nodePointsForWindow(b);
+    if (pb !== pa) return pb - pa;
+    if (b.online !== a.online) return Number(b.online) - Number(a.online);
+    return b.tokensTotal - a.tokensTotal || (b.settledGn || 0) - (a.settledGn || 0);
+  };
+
+  const allRanked = filterGenesisNodes(view.nodes, selectedGenesisFilter).slice().sort(sortByWindow);
+  let ranked = filterNetworkRows(allRanked, {
+    source: selectedSourceFilter,
+    model: selectedModelFilter,
+    query: genesisSearchQuery,
+  });
   if (selectedGenesisFilter !== 'speed') {
-    ranked = ranked.slice().sort((a, b) => {
-      const pa = nodePointsForWindow(a);
-      const pb = nodePointsForWindow(b);
-      if (pb !== pa) return pb - pa;
-      if (b.online !== a.online) return Number(b.online) - Number(a.online);
-      return b.tokensTotal - a.tokensTotal || (b.settledGn || 0) - (a.settledGn || 0);
-    });
+    ranked = ranked.slice().sort(sortByWindow);
   }
+
+  const sprintPrizes = Array.isArray(view.sprint?.prizesUsdc) && view.sprint.prizesUsdc.length >= 3
+    ? view.sprint.prizesUsdc
+    : [125, 75, 50];
 
   let matchedHandle = null;
   if (genesisEls.myNodeReadout) {
@@ -1820,22 +2003,27 @@ function paintGenesisLeaderboard(view) {
       genesisEls.myNodeReadout.innerHTML = '';
     } else {
       genesisEls.myNodeReadout.hidden = false;
-      const idx = ranked.findIndex((n) => matchesGenesisSearch(n, q));
-      if (idx === -1) {
+      const globalIdx = allRanked.findIndex((n) => matchesGenesisSearch(n, q));
+      if (globalIdx === -1) {
         genesisEls.myNodeReadout.textContent = `No node or FLOP miner matching "${genesisSearchQuery}".`;
       } else {
-        const mine = ranked[idx];
+        const mine = allRanked[globalIdx];
         matchedHandle = mine.handle;
-        const myRank = idx + 1;
+        const myRank = globalIdx + 1;
         const myPts = nodePointsForWindow(mine);
-        let gapCopy = myRank <= 3
-          ? (mine.hardwareClass === 'flop' && mine.claimStatus !== 'claimed'
-            ? `In prize zone ($${[125, 75, 50][myRank - 1]} USDC). Claim to unlock payout.`
-            : `In Week 1 prize zone ($${[125, 75, 50][myRank - 1]} Base USDC)`)
-          : '';
-        if (myRank > 3 && ranked[2]) {
-          const diff = Math.max(0, nodePointsForWindow(ranked[2]) - myPts);
-          gapCopy = `${formatPoints(diff)} pts behind #3 ($50 USDC)`;
+        const sprintLabel = view.sprint?.name || 'current sprint';
+        let gapCopy = '';
+        if (myRank <= sprintPrizes.length && !view.sprint?.rolledFallback) {
+          const prizeAmt = sprintPrizes[myRank - 1];
+          gapCopy = mine.hardwareClass === 'flop' && mine.claimStatus !== 'claimed'
+            ? `In prize zone ($${prizeAmt} USDC). Claim to unlock payout.`
+            : `In ${sprintLabel} prize zone ($${prizeAmt} Base USDC)`;
+        } else if (myRank <= sprintPrizes.length && view.sprint?.rolledFallback) {
+          gapCopy = `Ranked top ${sprintPrizes.length} overall (waiting for live sprint sync)`;
+        } else if (allRanked[sprintPrizes.length - 1]) {
+          const cutoffPrize = sprintPrizes[sprintPrizes.length - 1];
+          const diff = Math.max(0, nodePointsForWindow(allRanked[sprintPrizes.length - 1]) - myPts);
+          gapCopy = `${formatPoints(diff)} pts behind #${sprintPrizes.length} ($${cutoffPrize} USDC)`;
         }
         const claimAction = mine.hardwareClass === 'flop' && mine.claimStatus !== 'claimed' && mine.ss58Address
           ? `<button type="button" class="net-row-claim-btn" data-flop-claim-addr="${escHtml(mine.ss58Address)}" data-flop-claim-rank="${escHtml(myRank)}">Claim 5× pts →</button>`
@@ -1846,18 +2034,19 @@ function paintGenesisLeaderboard(view) {
   }
 
   // Render Top-3 Podium
+  const isFilteredView = selectedSourceFilter !== 'all' || selectedModelFilter !== 'all' || Boolean(genesisSearchQuery.trim());
   if (genesisEls.podium) {
     const podiumNodes = ranked.slice(0, 3);
     if (podiumNodes.length > 0) {
       genesisEls.podium.hidden = false;
-      const prizes = view.sprint?.prizesUsdc || [125, 75, 50];
+      const prizes = sprintPrizes;
       const tiers = ['gold', 'silver', 'bronze'];
       genesisEls.podium.innerHTML = podiumNodes.map((n, i) => {
         const rank = i + 1;
         const pts = nodePointsForWindow(n);
         const isFlop = n.hardwareClass === 'flop';
         const isUnclaimedFlop = isFlop && n.claimStatus !== 'claimed';
-        const prizeTag = selectedGenesisWindow === 'weekly' && prizes[i]
+        const prizeTag = selectedGenesisWindow === 'weekly' && !isFilteredView && !view.sprint?.rolledFallback && prizes[i]
           ? `<span class="net-podium-prize">$${prizes[i]} USDC</span>`
           : `<span class="net-podium-prize">#${rank}</span>`;
         const dotClass = n.online ? 'is-online' : 'is-offline';
@@ -1920,18 +2109,18 @@ function paintGenesisLeaderboard(view) {
   const standbyRows = ranked.filter((n) => !(n.online || nodePointsForWindow(n) > 0 || n.tokensTotal > 0));
 
   if (genesisEls.status) {
-    genesisEls.status.textContent = `${ranked.length} ranked`;
+    genesisEls.status.textContent = `${ranked.length.toLocaleString('en-US')} matching`;
   }
 
   if (!ranked.length) {
     if (genesisEls.tableWrap) genesisEls.tableWrap.hidden = true;
-    if (genesisEls.moreWrap) genesisEls.moreWrap.hidden = true;
+    if (genesisEls.pagination) genesisEls.pagination.hidden = true;
     if (genesisEls.standbyWrap) genesisEls.standbyWrap.hidden = true;
     if (genesisEls.empty) {
       genesisEls.empty.hidden = false;
       genesisEls.empty.textContent = view.nodes.length === 0
         ? 'No verified nodes registered yet. Join in 2 lines below.'
-        : 'No nodes or FLOP miners match this view.';
+        : 'No nodes or FLOP miners match this filter.';
     }
     return;
   }
@@ -1942,34 +2131,47 @@ function paintGenesisLeaderboard(view) {
   const isSearching = Boolean(genesisSearchQuery.trim());
   const startIdx = (!isSearching && activeRows.length > 3) ? 3 : 0;
   const tablePool = activeRows.slice(startIdx);
-  const visibleLimit = (showAllActiveRows || isSearching) ? tablePool.length : DEFAULT_ACTIVE_ROWS_LIMIT;
-  const visibleActiveRows = tablePool.slice(0, visibleLimit);
+  const pageData = paginateRows(tablePool, { page: currentPage, pageSize: PAGE_SIZE });
+  currentPage = pageData.page;
 
   if (genesisEls.tbody) {
-    genesisEls.tbody.innerHTML = visibleActiveRows
-      .map((n, i) => renderGenesisRowHtml(n, startIdx + i + 1, view.sprint, matchedHandle === n.handle))
+    genesisEls.tbody.innerHTML = pageData.items
+      .map((n, i) => renderGenesisRowHtml(n, startIdx + pageData.startIndex + i + 1, view.sprint, matchedHandle === n.handle, !isFilteredView))
       .join('');
   }
-  if (genesisEls.moreWrap && genesisEls.moreToggle) {
-    if (!isSearching && tablePool.length > DEFAULT_ACTIVE_ROWS_LIMIT) {
-      genesisEls.moreWrap.hidden = false;
-      genesisEls.moreToggle.setAttribute('aria-expanded', String(showAllActiveRows));
-      genesisEls.moreToggle.textContent = showAllActiveRows
-        ? `Show top ${startIdx + DEFAULT_ACTIVE_ROWS_LIMIT}`
-        : `Show all ${activeRows.length} active nodes`;
+  if (genesisEls.pagination) {
+    if (pageData.totalItems > 0 && pageData.totalPages > 1) {
+      genesisEls.pagination.hidden = false;
+      if (genesisEls.pagePrev) genesisEls.pagePrev.disabled = !pageData.hasPrev;
+      if (genesisEls.pageNext) genesisEls.pageNext.disabled = !pageData.hasNext;
+      if (genesisEls.pageStatus) {
+        const rangeStart = pageData.startIndex + 1;
+        const rangeEnd = pageData.endIndex;
+        const rankStart = startIdx + pageData.startIndex + 1;
+        const rankEnd = startIdx + pageData.endIndex;
+        genesisEls.pageStatus.textContent = startIdx > 0
+          ? `Page ${pageData.page} of ${pageData.totalPages} · Rows ${rangeStart.toLocaleString('en-US')}–${rangeEnd.toLocaleString('en-US')} of ${pageData.totalItems.toLocaleString('en-US')} (#${rankStart.toLocaleString('en-US')}–#${rankEnd.toLocaleString('en-US')}, podium above)`
+          : `Page ${pageData.page} of ${pageData.totalPages} · Showing #${rankStart.toLocaleString('en-US')}–#${rankEnd.toLocaleString('en-US')} of ${pageData.totalItems.toLocaleString('en-US')}`;
+      }
     } else {
-      genesisEls.moreWrap.hidden = true;
+      genesisEls.pagination.hidden = true;
     }
   }
   if (genesisEls.standbyWrap && genesisEls.standbyToggle && genesisEls.standbyTbody) {
     if (standbyRows.length > 0) {
       genesisEls.standbyWrap.hidden = false;
       const expanded = genesisEls.standbyToggle.getAttribute('aria-expanded') === 'true';
+      const visibleStandby = standbyRows.slice(0, PAGE_SIZE);
+      const isCapped = standbyRows.length > PAGE_SIZE;
       genesisEls.standbyToggle.textContent = expanded
-        ? `Hide ${standbyRows.length} offline standby nodes`
-        : `Show ${standbyRows.length} offline standby nodes`;
-      genesisEls.standbyTbody.innerHTML = standbyRows
-        .map((n, i) => renderGenesisRowHtml(n, activeRows.length + i + 1, view.sprint, matchedHandle === n.handle))
+        ? (isCapped
+          ? `Hide offline standby nodes (showing first ${PAGE_SIZE} of ${standbyRows.length.toLocaleString('en-US')}; search to find others)`
+          : `Hide ${standbyRows.length.toLocaleString('en-US')} offline standby nodes`)
+        : (isCapped
+          ? `Show offline standby nodes (first ${PAGE_SIZE} of ${standbyRows.length.toLocaleString('en-US')})`
+          : `Show ${standbyRows.length.toLocaleString('en-US')} offline standby nodes`);
+      genesisEls.standbyTbody.innerHTML = visibleStandby
+        .map((n, i) => renderGenesisRowHtml(n, activeRows.length + i + 1, view.sprint, matchedHandle === n.handle, !isFilteredView))
         .join('');
     } else {
       genesisEls.standbyWrap.hidden = true;
@@ -1977,7 +2179,7 @@ function paintGenesisLeaderboard(view) {
   }
 }
 
-async function fetchFallbackFlopView(signal, { manual = false } = {}) {
+async function fetchFlopLeaderboardOnly(signal) {
   try {
     const flopRes = await fetch(FLOP_LEADERBOARD_URL, {
       cache: 'no-store',
@@ -1991,6 +2193,13 @@ async function fetchFallbackFlopView(signal, { manual = false } = {}) {
   } catch (flopErr) {
     if (flopErr && flopErr.name === 'AbortError') throw flopErr;
   }
+  return null;
+}
+
+async function fetchFallbackFlopView(signal, { manual = false, allowCc0Fallback = true } = {}) {
+  const primary = await fetchFlopLeaderboardOnly(signal);
+  if (primary) return primary;
+  if (!allowCc0Fallback) return cachedFlopFallbackView;
 
   // Fallback 2: read directly from the public CC0 FLOP catalog snapshot (CORS: *)
   // while coordinator deployment rolls out genesis-s1-v4 / flop-leaderboard.
@@ -2028,28 +2237,52 @@ async function fetchGenesisLeaderboard({ manual = false } = {}) {
 
   if (currentGenesisAbort) currentGenesisAbort.abort();
   currentGenesisAbort = new AbortController();
+  const abortSignal = currentGenesisAbort.signal;
 
   try {
-    const res = await fetch(GENESIS_LEADERBOARD_URL, {
+    const flopPromise = fetchFlopLeaderboardOnly(abortSignal).catch(() => null);
+
+    const genesisRes = await fetch(GENESIS_LEADERBOARD_URL, {
       cache: 'no-store',
-      signal: currentGenesisAbort.signal,
+      signal: abortSignal,
     });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const data = await res.json();
+    if (!genesisRes.ok) throw new Error('HTTP ' + genesisRes.status);
+    const data = await genesisRes.json();
+    if (abortSignal.aborted) return;
     let view = normalizeGenesisPayload(data);
     if (!view) throw new Error('Invalid genesis leaderboard payload');
 
-    if (!view.nodes.some((n) => n.hardwareClass === 'flop')) {
-      const flopView = await fetchFallbackFlopView(currentGenesisAbort.signal, { manual });
-      if (flopView) {
-        view = mergeUnifiedFlopMiners(view, flopView);
+    const hasFlopInGenesis = view.nodes.some((n) => n.hardwareClass === 'flop');
+    if (hasFlopInGenesis) {
+      // Paint genesis immediately without blocking on secondary FLOP telemetry.
+      if (latestFlopView) {
+        view = mergeUnifiedFlopMiners(view, latestFlopView);
       }
+      latestGenesisView = view;
+      paintGenesisLeaderboard(latestGenesisView);
+      const flopView = await flopPromise;
+      if (abortSignal.aborted || !flopView) return;
+      latestFlopView = flopView;
+      latestGenesisView = mergeUnifiedFlopMiners(view, flopView);
+      paintGenesisLeaderboard(latestGenesisView);
+      return;
+    }
+
+    let flopView = await flopPromise;
+    if (abortSignal.aborted) return;
+    if (!flopView) {
+      flopView = await fetchFallbackFlopView(abortSignal, { manual, allowCc0Fallback: true });
+    }
+    if (abortSignal.aborted) return;
+    if (flopView) {
+      latestFlopView = flopView;
+      view = mergeUnifiedFlopMiners(view, flopView);
     }
 
     latestGenesisView = view;
     paintGenesisLeaderboard(latestGenesisView);
   } catch (err) {
-    if (err && err.name === 'AbortError') return;
+    if (abortSignal.aborted || (err && err.name === 'AbortError')) return;
     console.warn('[network genesis] fetch failed', err);
     latestGenesisView = genesisErrorView(err, latestGenesisView);
     paintGenesisLeaderboard(latestGenesisView);
@@ -2062,6 +2295,7 @@ function bindGenesisControls() {
   for (const btn of genesisEls.windows) {
     btn.addEventListener('click', () => {
       selectedGenesisWindow = btn.dataset.genesisWindow || 'weekly';
+      currentPage = 1;
       for (const b of genesisEls.windows) {
         b.setAttribute('aria-pressed', String(b === btn));
       }
@@ -2069,18 +2303,57 @@ function bindGenesisControls() {
     });
   }
 
-  if (genesisEls.searchInput) {
-    genesisEls.searchInput.addEventListener('input', () => {
-      genesisSearchQuery = genesisEls.searchInput.value || '';
+  for (const pill of genesisEls.sourcePills) {
+    pill.addEventListener('click', () => {
+      selectedSourceFilter = pill.dataset.netSourceFilter || 'all';
+      currentPage = 1;
+      for (const p of genesisEls.sourcePills) {
+        p.setAttribute('aria-pressed', String(p === pill));
+      }
       if (latestGenesisView) paintGenesisLeaderboard(latestGenesisView);
     });
   }
 
-  if (genesisEls.moreToggle) {
-    genesisEls.moreToggle.addEventListener('click', () => {
-      showAllActiveRows = !showAllActiveRows;
+  if (genesisEls.modelSelect) {
+    genesisEls.modelSelect.addEventListener('change', () => {
+      selectedModelFilter = genesisEls.modelSelect.value || 'all';
+      currentPage = 1;
       if (latestGenesisView) paintGenesisLeaderboard(latestGenesisView);
     });
+  }
+
+  if (genesisEls.searchInput) {
+    genesisEls.searchInput.addEventListener('input', () => {
+      genesisSearchQuery = genesisEls.searchInput.value || '';
+      currentPage = 1;
+      if (latestGenesisView) paintGenesisLeaderboard(latestGenesisView);
+    });
+  }
+
+  if (genesisEls.pagePrev) {
+    genesisEls.pagePrev.addEventListener('click', () => {
+      if (currentPage > 1) {
+        currentPage -= 1;
+        if (latestGenesisView) {
+          paintGenesisLeaderboard(latestGenesisView);
+          genesisEls.tableWrap?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
+    });
+  }
+
+  if (genesisEls.pageNext) {
+    genesisEls.pageNext.addEventListener('click', () => {
+      currentPage += 1;
+      if (latestGenesisView) {
+        paintGenesisLeaderboard(latestGenesisView);
+        genesisEls.tableWrap?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+  }
+
+  for (const btn of genesisEls.openFlopClaimBtns) {
+    btn.addEventListener('click', () => openClaimLookupModal());
   }
 
   if (genesisEls.standbyToggle && genesisEls.standbyTable) {
@@ -2190,6 +2463,10 @@ setInterval(updateGenesisCountdown, 30000);
 // ============ UNIFIED FLOP CLAIM & OPT-OUT MODALS ============
 const claimModalEls = {
   backdrop: document.querySelector('[data-flop-claim-modal]'),
+  lookupStep: document.querySelector('[data-flop-claim-lookup-step]'),
+  lookupInput: document.querySelector('[data-flop-claim-lookup-input]'),
+  lookupStatus: document.querySelector('[data-flop-claim-lookup-status]'),
+  lookupContinue: document.querySelector('[data-flop-claim-lookup-continue]'),
   target: document.querySelector('[data-flop-claim-target]'),
   authGate: document.querySelector('[data-flop-claim-auth-gate]'),
   recheckAuth: document.querySelector('[data-flop-recheck-auth]'),
@@ -2328,10 +2605,70 @@ function syncClaimModalStep() {
   }
 }
 
+function openClaimLookupModal() {
+  if (!claimModalEls.backdrop) return;
+  activeClaimState = { miner: null, rank: 1, challenge: null };
+  if (claimModalEls.lookupStep) claimModalEls.lookupStep.hidden = false;
+  if (claimModalEls.target) claimModalEls.target.hidden = true;
+  if (claimModalEls.authGate) claimModalEls.authGate.hidden = true;
+  if (claimModalEls.stepSign) claimModalEls.stepSign.hidden = true;
+  if (claimModalEls.stepSuccess) claimModalEls.stepSuccess.hidden = true;
+  if (claimModalEls.lookupInput) claimModalEls.lookupInput.value = '';
+  setModalStatus(claimModalEls.lookupStatus, '');
+  setModalStatus(claimModalEls.statusEl, '');
+  claimModalEls.backdrop.hidden = false;
+  claimModalEls.lookupInput?.focus();
+}
+
+function normalizeFlopModalMiner(m) {
+  if (!m) return null;
+  return {
+    ss58Address: m.ss58Address || '',
+    ss58Short: m.ss58Short || shortenSs58(m.ss58Address),
+    handle: m.handle || '',
+    displayHandle: m.displayHandle || '',
+    xHandle: m.xHandle || '',
+    model: m.model || m.warmModel || '',
+    gpuTier: m.gpuTier || 'FLOP GPU',
+    capGflops: m.capGflops || 0,
+    ready24h: m.ready24h ?? 1,
+    totalPoints: m.totalPoints ?? 0,
+    claimStatus: m.claimStatus || 'unclaimed',
+    activeTier: m.activeTier || '',
+  };
+}
+
+function submitClaimLookup() {
+  const addr = (claimModalEls.lookupInput?.value || '').trim();
+  if (!addr || addr.length < 35 || addr.length > 60 || !/^[1-9A-HJ-NP-Za-km-z]+$/.test(addr)) {
+    setModalStatus(claimModalEls.lookupStatus, 'Enter a valid SS58 address (35 to 60 Base58 characters). Ownership is verified server-side via sr25519.', true);
+    return;
+  }
+  const nodes = Array.isArray(latestGenesisView?.nodes) ? latestGenesisView.nodes : [];
+  const idx = nodes.findIndex((n) => n.ss58Address === addr);
+  if (idx !== -1) {
+    openClaimModal(toFlopModalMiner(nodes[idx]), idx + 1);
+    return;
+  }
+  const flopMiners = Array.isArray(latestFlopView?.miners) ? latestFlopView.miners : [];
+  const flopIdx = flopMiners.findIndex((m) => m.ss58Address === addr);
+  if (flopIdx !== -1) {
+    openClaimModal(normalizeFlopModalMiner(flopMiners[flopIdx]), flopMiners[flopIdx].rank || flopIdx + 1);
+    return;
+  }
+  setModalStatus(
+    claimModalEls.lookupStatus,
+    'Address not found in the indexed leaderboard yet. Check for typos or wait for the next index refresh.',
+    true,
+  );
+}
+
 function openClaimModal(miner, rank) {
   if (!claimModalEls.backdrop || !miner) return;
   activeClaimState = { miner, rank: rank || miner.rank || 1, challenge: null };
+  if (claimModalEls.lookupStep) claimModalEls.lookupStep.hidden = true;
   if (claimModalEls.target) {
+    claimModalEls.target.hidden = false;
     claimModalEls.target.innerHTML = `<strong>${escHtml(displayFlopMinerName(miner))}</strong> · <code>${escHtml(miner.ss58Address)}</code>${miner.model ? ` · ${escHtml(miner.model)}` : ''}`;
   }
   if (claimModalEls.displayInput) claimModalEls.displayInput.value = miner.displayHandle || '';
@@ -2344,6 +2681,9 @@ function openClaimModal(miner, rank) {
 
 function closeClaimModal() {
   if (claimModalEls.backdrop) claimModalEls.backdrop.hidden = true;
+  if (claimModalEls.lookupStep) claimModalEls.lookupStep.hidden = true;
+  if (claimModalEls.target) claimModalEls.target.hidden = false;
+  setModalStatus(claimModalEls.lookupStatus, '');
 }
 
 async function loadOptOutChallenge() {
@@ -2413,6 +2753,13 @@ function bindFlopModals() {
   claimModalEls.closeBtns.forEach((b) => b.addEventListener('click', closeClaimModal));
   claimModalEls.backdrop?.addEventListener('click', (e) => {
     if (e.target === claimModalEls.backdrop) closeClaimModal();
+  });
+  claimModalEls.lookupContinue?.addEventListener('click', submitClaimLookup);
+  claimModalEls.lookupInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      submitClaimLookup();
+    }
   });
   claimModalEls.recheckAuth?.addEventListener('click', syncClaimModalStep);
   claimModalEls.refreshChallengeBtn?.addEventListener('click', loadClaimChallenge);

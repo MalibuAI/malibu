@@ -8,18 +8,24 @@ import {
   computeFlopUnifiedPoints,
   deriveFlopGflopsPerToken,
   displayNodeName,
+  enrichGenesisNodesFromFlop,
   estimateFlopTokens,
+  extractAvailableModels,
   filterGenesisNodes,
+  filterNetworkRows,
   formatCompactCount,
   formatFlopGpuTier,
   formatPoints,
   formatRankDelta,
+  formatSprintDateRange,
   formatTokRate,
   formatUSDC,
   genesisErrorView,
   mergeUnifiedFlopMiners,
   normalizeGenesisPayload,
   normalizeHighlights,
+  paginateRows,
+  resolveRollingSprint,
   shouldShowUsdcBucket,
 } from '../src/network-genesis.mjs';
 import { normalizeFlopPayload } from '../src/network-flop.mjs';
@@ -355,4 +361,115 @@ test('mergeUnifiedFlopMiners merges unclaimed FLOP miners cleanly when backend l
   // Idempotent no-op if already merged
   const second = mergeUnifiedFlopMiners(unified, flopView);
   assert.equal(second.nodes.length, 3);
+});
+
+test('resolveRollingSprint uses live future sprint or rolls forward cleanly from Dec 8 anchor', () => {
+  const liveFuture = resolveRollingSprint(
+    {
+      name: 'Week 4 Sprint',
+      starts_at: '2026-12-29T00:00:00Z',
+      ends_at: '2027-01-05T00:00:00Z',
+      prize_pool_usdc: 250,
+      prizes_usdc: [125, 75, 50],
+    },
+    Date.parse('2026-12-30T12:00:00Z'),
+  );
+  assert.equal(liveFuture.name, 'Week 4 Sprint');
+  assert.equal(liveFuture.rolledFallback, false);
+  assert.equal(formatSprintDateRange(liveFuture.startsAt, liveFuture.endsAt), 'Dec 29 to Jan 5 UTC');
+
+  const staleOldApi = resolveRollingSprint(
+    {
+      name: 'Week 1 Sprint',
+      starts_at: '2026-12-08T00:00:00Z',
+      ends_at: '2026-12-15T00:00:00Z',
+    },
+    Date.parse('2026-12-26T14:00:00Z'),
+  );
+  assert.equal(staleOldApi.name, 'Week 3 Sprint');
+  assert.equal(staleOldApi.weekNumber, 3);
+  assert.equal(staleOldApi.rolledFallback, true);
+  assert.equal(staleOldApi.startsAt, '2026-12-22T00:00:00.000Z');
+  assert.equal(staleOldApi.endsAt, '2026-12-29T00:00:00.000Z');
+  assert.equal(formatSprintDateRange(staleOldApi.startsAt, staleOldApi.endsAt), 'Dec 22 to Dec 29 UTC');
+
+  const mismatchedPrizes = resolveRollingSprint(
+    {
+      name: 'Week 5 Sprint',
+      starts_at: '2027-01-05T00:00:00Z',
+      ends_at: '2027-01-12T00:00:00Z',
+      prize_pool_usdc: 500,
+      prizes_usdc: [100, 50],
+    },
+    Date.parse('2027-01-06T00:00:00Z'),
+  );
+  assert.deepEqual(mismatchedPrizes.prizesUsdc, [125, 75, 50]);
+  assert.equal(mismatchedPrizes.prizePoolUsdc, 250);
+});
+
+test('paginateRows, filterNetworkRows, extractAvailableModels, and enrichGenesisNodesFromFlop handle 2,000+ rows cleanly', () => {
+  const rows = Array.from({ length: 2103 }, (_, i) => ({
+    handle: `node-${i + 1}`,
+    displayHandle: i === 0 ? 'coast-mac' : `miner-${i + 1}`,
+    operator: i % 5 === 0 ? 'op-alpha' : 'op-beta',
+    source: i < 10 ? 'malibu' : 'flop',
+    hardwareClass: i < 10 ? 'apple_silicon' : 'flop',
+    claimStatus: i >= 10 && i < 25 ? 'claimed' : (i >= 25 ? 'unclaimed' : ''),
+    activeBridge: i >= 10 && i < 20,
+    activeTier: i >= 10 && i < 20 ? '5x' : '',
+    externalUnverified: i >= 2000,
+    ss58Address: i >= 10 ? `5MockAddr${String(i).padStart(6, '0')}` : '',
+    warmModel: i % 2 === 0 ? 'Qwen/Qwen3-8B' : 'Qwen/Qwen3-14B',
+    genesisPoints: 2200 - i,
+  }));
+
+  const p1 = paginateRows(rows, { page: 1, pageSize: 50 });
+  assert.equal(p1.items.length, 50);
+  assert.equal(p1.totalPages, 43);
+  assert.equal(p1.startIndex, 0);
+  assert.equal(p1.endIndex, 50);
+  assert.equal(p1.hasPrev, false);
+  assert.equal(p1.hasNext, true);
+
+  const pLast = paginateRows(rows, { page: 99, pageSize: 50 });
+  assert.equal(pLast.page, 43);
+  assert.equal(pLast.items.length, 3);
+  assert.equal(pLast.hasNext, false);
+
+  // Verify podium offset (startIdx = 3) arithmetic and clamping after filtering
+  const tablePool = rows.slice(3);
+  const pOffsetLast = paginateRows(tablePool, { page: 42, pageSize: 50 });
+  assert.equal(pOffsetLast.totalPages, 42);
+  assert.equal(3 + pOffsetLast.startIndex + 1, 2054);
+  assert.equal(3 + pOffsetLast.endIndex, 2103);
+  const filteredShrink = paginateRows(filterNetworkRows(rows, { source: 'malibu' }), { page: 5, pageSize: 50 });
+  assert.equal(filteredShrink.page, 1);
+  assert.equal(filteredShrink.totalPages, 1);
+  assert.equal(filteredShrink.items.length, 10);
+
+  assert.equal(filterNetworkRows(rows, { source: 'malibu' }).length, 10);
+  assert.equal(filterNetworkRows(rows, { source: 'flop' }).length, 2093);
+  assert.equal(filterNetworkRows(rows, { source: 'active_bridge' }).length, 10);
+  assert.equal(filterNetworkRows(rows, { source: 'claimed' }).length, 15);
+  assert.equal(filterNetworkRows(rows, { model: 'Qwen/Qwen3-14B' }).length, 1051);
+  assert.equal(filterNetworkRows(rows, { query: '5MockAddr000050' }).length, 1);
+  assert.equal(filterNetworkRows(rows, { query: 'op-alpha', source: 'malibu' }).length, 2);
+
+  const models = extractAvailableModels(rows);
+  assert.equal(models.length, 2);
+  assert.equal(models[0].value, 'Qwen/Qwen3-8B');
+  assert.equal(models[0].count, 1052);
+
+  const genesisOnly = {
+    status: 'success',
+    nodes: [{ handle: 'flop-1', hardwareClass: 'flop', source: 'flop', ss58Address: '5MockAddr000010', externalUnverified: false, operator: '', activeBridge: false }],
+  };
+  const flopMeta = {
+    status: 'success',
+    miners: [{ ss58Address: '5MockAddr000010', operator: 'op-enriched', externalUnverified: true, activeBridge: true }],
+  };
+  const enriched = enrichGenesisNodesFromFlop(genesisOnly, flopMeta);
+  assert.equal(enriched.nodes[0].operator, 'op-enriched');
+  assert.equal(enriched.nodes[0].externalUnverified, true);
+  assert.equal(enriched.nodes[0].activeBridge, true);
 });
