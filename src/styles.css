@@ -8400,3 +8400,8 @@ body.page-has-atmosphere > footer {
 @media (max-width: 720px) {
   .free-tier-strip-grid { grid-template-columns: 1fr; }
 }
+.home-hero-note-link {
+  color: #60AB9A;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

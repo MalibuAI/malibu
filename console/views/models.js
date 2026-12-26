@@ -198,7 +198,7 @@ export function mount(root, { navigate, esc, toast }) {
     };
     for (const it of items) {
       counts.all += 1;
-      if (it.freeAccess || it.source === 'apple_silicon') counts.free += 1;
+      if (it.freeAccess || canonicalCatalogId(it.id) === 'glm-5.3-flash-uncensored') counts.free += 1;
       const cmp = cmpMap.get(it);
       if (cmp && cmp.discountPct > 0) counts.discounted += 1;
       if (it.kind === 'uncensored') counts.uncensored += 1;

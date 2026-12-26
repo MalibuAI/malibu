@@ -1405,11 +1405,14 @@ async function fetchChatCompletions({ headers, body, signal }) {
     saveDemoToken('');
     demoMintPromise = null;
   }
+  let parsedBody = null;
+  if (lastText) {
+    try { parsedBody = JSON.parse(lastText); } catch { /* non-JSON error body */ }
+  }
   const err = new Error(`chat ${lastStatus}: ${lastText.slice(0, 200)}`);
   err.status = lastStatus;
   err.code = errCode;
-  err.headers = lastHeaders;
-  err.paidAlternative = extractPaidAlternative({ headers: lastHeaders }, lastText);
+  err.paidAlternative = extractPaidAlternative({ headers: lastHeaders, body: parsedBody });
   throw err;
 }
 

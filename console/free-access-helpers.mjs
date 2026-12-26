@@ -62,7 +62,8 @@ export function parseFreeAccess(entry) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const minTier = String(raw.min_tier || '').trim().toLowerCase();
   const rawRequires = String(raw.requires || '').trim().toLowerCase();
-  const tier = getFreeAccessTier(minTier) || TIER_BY_REQUIRES[rawRequires] || null;
+  // Fail closed when min_tier is explicitly provided with an unrecognized value.
+  const tier = minTier ? getFreeAccessTier(minTier) : (TIER_BY_REQUIRES[rawRequires] || null);
   if (!tier) return null;
   const paidAlternative = typeof raw.paid_alternative === 'string'
     ? raw.paid_alternative.trim()
@@ -143,12 +144,18 @@ function readPaidAltFromBody(body) {
     return '';
   }
   if (typeof body === 'string') {
+    const trimmed = body.trim();
+    if (!trimmed) return '';
     try {
-      const match = body.match(/\{[\s\S]*\}/);
-      if (!match) return '';
-      return readPaidAltFromBody(JSON.parse(match[0]));
+      return readPaidAltFromBody(JSON.parse(trimmed));
     } catch {
-      return '';
+      const idx = trimmed.indexOf('{');
+      if (idx <= 0) return '';
+      try {
+        return readPaidAltFromBody(JSON.parse(trimmed.slice(idx)));
+      } catch {
+        return '';
+      }
     }
   }
   return '';

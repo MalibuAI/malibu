@@ -2372,15 +2372,11 @@
             const targetId = ev.currentTarget?.dataset?.paidModel || errInfo.paidAlternative;
             const targetCanon = canonicalCatalogId(targetId);
             const opt = [...(modelEl?.options || [])].find((o) => !o.disabled && (o.value === targetId || canonicalCatalogId(o.value) === targetCanon));
-            if (opt) {
-              modelEl.value = opt.value;
-            } else if (modelEl) {
-              const added = document.createElement('option');
-              added.value = targetId;
-              added.textContent = errInfo.paidAlternativeLabel || targetId;
-              modelEl.appendChild(added);
-              modelEl.value = targetId;
+            if (!opt) {
+              toast(`Model ${errInfo.paidAlternativeLabel || targetId} (${targetId}) is not currently enabled in the selector. Pick a live model above.`, 'error');
+              return;
             }
+            modelEl.value = opt.value;
             updateModelPrice();
             syncVisionUi();
             updatePoolSlotsDisplay();

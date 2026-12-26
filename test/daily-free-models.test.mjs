@@ -36,6 +36,10 @@ test('parseFreeAccess parses valid free_access metadata and rejects invalid entr
   assert.equal(parseFreeAccess(null), null);
   assert.equal(parseFreeAccess({ id: 'gpt-6.2-astra' }), null);
   assert.equal(parseFreeAccess({ id: 'x-free', free_access: { min_tier: 'bogus' } }), null);
+  assert.equal(
+    parseFreeAccess({ id: 'x-free', free_access: { min_tier: 'bogus', requires: 'verified_account' } }),
+    null,
+  );
 
   const parsed = parseFreeAccess({
     id: 'glm-5.3-flash-free',
@@ -182,7 +186,7 @@ test('renderQuotaExhaustedCtaHtml renders 1-click paid switch when paidAlternati
   assert.ok(html.includes('Switch to GLM 5.3 Flash'));
 });
 
-test('unifiedModelMatchesFilter supports free filter for freeAccess and apple_silicon rows', () => {
+test('unifiedModelMatchesFilter supports free filter for freeAccess and legacy free-quota model only', () => {
   const freeAccessItem = {
     id: 'glm-5.3-flash-free',
     name: 'GLM 5.3 Flash',
@@ -192,11 +196,19 @@ test('unifiedModelMatchesFilter supports free filter for freeAccess and apple_si
     status: 'live',
     freeAccess: { minTier: 'test_drive', tierLabel: 'Test Drive', dailyLimit: 25, paidAlternative: 'glm-5.3-flash' },
   };
-  const appleItem = {
+  const legacyQuotaItem = {
     id: 'glm-5.3-flash-uncensored',
     name: 'GLM 5.3 Flash Uncensored',
     source: 'apple_silicon',
     kind: 'uncensored',
+    modality: 'text',
+    status: 'live',
+  };
+  const paidAppleItem = {
+    id: 'inkling-2-mini',
+    name: 'Inkling 2 Mini',
+    source: 'apple_silicon',
+    kind: 'stock',
     modality: 'text',
     status: 'live',
   };
@@ -210,7 +222,8 @@ test('unifiedModelMatchesFilter supports free filter for freeAccess and apple_si
   };
 
   assert.equal(unifiedModelMatchesFilter(freeAccessItem, 'free'), true);
-  assert.equal(unifiedModelMatchesFilter(appleItem, 'free'), true);
+  assert.equal(unifiedModelMatchesFilter(legacyQuotaItem, 'free'), true);
+  assert.equal(unifiedModelMatchesFilter(paidAppleItem, 'free'), false);
   assert.equal(unifiedModelMatchesFilter(paidRouterItem, 'free'), false);
 });
 
