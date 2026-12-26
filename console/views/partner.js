@@ -4,6 +4,7 @@ import {
   getMyPlan,
   getPartnerProgram,
   getPlansCatalog,
+  loadKey,
   submitPartnerApplication,
 } from '../api.js';
 import { PARTNER_TERMS_PATH, PARTNER_TERMS_VERSION, PARTNER_VOLUME } from '../../src/partner-program.mjs';
@@ -64,7 +65,7 @@ function resellerPanel(app, open, discountText) {
   if (!app) {
     return `
       <h2>Resell the API</h2>
-      <p class="hint">Offer AI under your own brand. You set your prices, you bill your customers, and you pay us for what you use. There is no approval: fill in a short form and start.</p>
+      <p class="hint">Offer AI under your own brand. You set your prices, you bill your customers, and you pay us for what you use.${open ? ' There is no approval: fill in a short form and start.' : ''}</p>
       ${open ? `<button class="btn" type="button" data-open-form="${PATHS.resell}">Start reselling</button>` : `<p class="hint">The sign-up form is not open yet. Write to ${CONTACT}.</p>`}`;
   }
   return `
@@ -118,6 +119,7 @@ export function mount(root, { toast, navigate, openSignIn }) {
     return () => {};
   }
 
+  const accountKey = loadKey();
   let closed = false;
   let closePortal = null;
   let program = null;
@@ -181,6 +183,7 @@ export function mount(root, { toast, navigate, openSignIn }) {
         : err?.message || 'Could not load the partner page.');
       return;
     }
+    if (closed) return;
     // Partner stats do not depend on applications: a failure here stays in its panel.
     programError = '';
     try {
@@ -197,6 +200,7 @@ export function mount(root, { toast, navigate, openSignIn }) {
     paint(PATHS.unlimited);
     paint(PATHS.resell);
     if (me) closePortal = mountPartnerPortal(root.querySelector('[data-partner-portal]'), me, { toast });
+    root.querySelector('[data-partner-form] input')?.focus();
 
     if (applicationFor(program, PATHS.resell)) {
       void loadDiscount().then((text) => {
@@ -235,6 +239,11 @@ export function mount(root, { toast, navigate, openSignIn }) {
 
   async function submit(form) {
     if (sending) return;
+    // Another tab may have signed in to another account: never apply for that one.
+    if (loadKey() !== accountKey) {
+      form.querySelector('[data-form-error]').textContent = 'Your sign-in changed in another tab. Copy your text, then reload this page.';
+      return;
+    }
     const path = form.dataset.partnerForm;
     const errorEl = form.querySelector('[data-form-error]');
     const built = buildApplication(path, readForm(form), PARTNER_TERMS_VERSION);
@@ -248,7 +257,10 @@ export function mount(root, { toast, navigate, openSignIn }) {
     try {
       await submitPartnerApplication(built.payload);
     } catch (err) {
-      if (closed) return;
+      if (closed) {
+        toast?.('We could not confirm your partner application. Open the Partner page to see its status.');
+        return;
+      }
       setSending(false);
       errorEl.textContent = applicationErrorText(err, path);
       form.querySelector('[type="submit"]').focus();

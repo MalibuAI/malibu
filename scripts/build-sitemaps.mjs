@@ -30,6 +30,8 @@ export const CORE_ROUTES = [
   '/verify/',
   '/affiliate/',
   '/ambassadors/',
+  '/partners/',
+  '/partners/terms/',
   '/network/',
   '/host/',
   '/blog/',

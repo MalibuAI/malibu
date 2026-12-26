@@ -155,8 +155,8 @@
         How Malibu collects, uses, and protects personal data across malibu.tech, the console, the provider app, and community channels.
       </p>
       <div class="legal-meta">
-        <div><strong>Last updated</strong> December 22, 2026</div>
-        <div><strong>Effective</strong> December 22, 2026 for new accounts, January 5, 2027 for existing accounts</div>
+        <div><strong>Last updated</strong> December 26, 2026</div>
+        <div><strong>Effective</strong> December 22, 2026 for new accounts, January 5, 2027 for existing accounts. The parts about partner applications apply to everyone from December 26, 2026</div>
       </div>
       <div class="region-tabs" role="tablist" aria-label="Policy region">
         <button type="button" role="tab" id="tab-global" aria-selected="true" aria-controls="region-global" data-region-tab="global">Global</button>
@@ -197,6 +197,7 @@
       <ul>
         <li>Email address or other contact information you choose to provide</li>
         <li>Content you submit through forms, email, support requests, or community platforms</li>
+        <li>If you apply to our partner program: your company or project name, website, contact details, and what you tell us about your business, audience and plans</li>
         <li>Authentication information when you sign in to the console &mdash; account information from GitHub (such as username, email address, and avatar) or Google (such as name and email address) when you sign in with them, or your public wallet address and cryptographic sign-in signature via 1-click Phantom (Solana) or EVM wallet sign-in</li>
         <li>Community usernames, profile information, or other content you voluntarily disclose in Malibu-administered forums</li>
       </ul>
@@ -266,6 +267,7 @@
         <li>To route inference requests, meter usage, and settle payments across billing rails &mdash; including free daily quotas, prepaid USD-denominated credit balances (funded by card, Base USDC, or Tron USDT), x402 pay-per-request payments, Affiliate Base USDC payouts, and verified provider settlements</li>
         <li>To distribute $MALIBU rewards to providers once on-chain $MALIBU emission is live (currently planned; not yet in production)</li>
         <li>To respond to inquiries and communications</li>
+        <li>To review partner applications, run the partner program and pay partners</li>
         <li>If you join a waitlist, such as the Malibu Unlimited pilot at malibu.tech/pilot, to store your email address and signup time, send one confirmation email, and email you when the pilot opens; every email has a one-click unsubscribe link</li>
         <li>If you sign in with GitHub, to send an optional daily email when your free token quota refills, using your verified GitHub email address, only after a day of active free-tier use and never to paying accounts; every email has a one-click unsubscribe link</li>
         <li>To monitor, analyze, and improve system performance and security</li>
@@ -309,6 +311,7 @@
         <li><strong>Request logs and performance records:</strong> 14 days.</li>
         <li><strong>Web server logs, including IP addresses:</strong> about 14 days.</li>
         <li><strong>Service logs:</strong> up to about 5 weeks.</li>
+        <li><strong>Partner applications:</strong> until 12 months after we reject one. While we have not decided, you can ask us to delete yours. Others stay for as long as you are a partner, and after that for payment records, disputes and legal duties.</li>
         <li><strong>Billing and usage records, one-way hashes of requests and outputs, and database backups:</strong> no fixed deletion date.</li>
       </ul>
       <p><strong>Confidential TEE routes</strong> run inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing and do not retain prompt caches on community Macs.</p>
@@ -342,7 +345,7 @@
       <p>The Services rely on globally distributed infrastructure and service providers. As a result, personal data processed in connection with the Services may be transferred to, stored in, or accessed from jurisdictions with data-protection laws that may differ from those of your home jurisdiction. By accessing the Services, you acknowledge that such cross-border processing may occur.</p>
 
       <h2><span class="n">13</span>Changes to this Privacy Policy</h2>
-      <p>We may update this Privacy Policy from time to time. The &ldquo;Last updated&rdquo; date above shows when the current version was published, and the &ldquo;Effective&rdquo; date shows when it applies to you. If your account existed before December 22, 2026, the previous version (last updated December 16, 2026) applies to you until January 5, 2027; write to <a href="mailto:team@malibu.tech">team@malibu.tech</a> for a copy. For material changes, we will provide reasonable notice through the console, the provider app, or by email, and we encourage you to review updates when notified.</p>
+      <p>We may update this Privacy Policy from time to time. The &ldquo;Last updated&rdquo; date above shows when the current version was published, and the &ldquo;Effective&rdquo; date shows when it applies to you. If your account existed before December 22, 2026, the previous version (last updated December 16, 2026) applies to you until January 5, 2027, except for the parts about partner applications, which already apply; write to <a href="mailto:team@malibu.tech">team@malibu.tech</a> for a copy. For material changes, we will provide reasonable notice through the console, the provider app, or by email, and we encourage you to review updates when notified.</p>
 
       <h2><span class="n">14</span>Contact</h2>
       <p>Questions about this Privacy Policy, or requests regarding your personal data, can be sent to <a href="mailto:team@malibu.tech">team@malibu.tech</a>.</p>
@@ -400,6 +403,7 @@
         <li>Prompt inputs and model outputs, processed according to the route tier you select: <strong>Confidential TEE routes</strong> run inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing (backed by RFC 9458 EHBP and Confined ZDR Tier 1/2 proofs, live on Intel TDX at <code>api.malibu.tech</code> and verifiable at <a href="/verify/">malibu.tech/verify</a>); <strong>Standard / Community Apple Silicon pool routes</strong> (clearly labeled per route) process prompts in host memory (not a hardware TEE) on the serving community Mac, with opt-in <code>operator_constrained_beta_v1</code> hiding transit content from the gateway and coordinator (see Section 07); <strong>Routed models</strong> (router models without <code>-tee</code> in their ID) are sent over TLS to outside inference hosts that generate the response</li>
         <li>Node telemetry from the provider app, including hardware and OS characteristics, uptime, latency, and throughput</li>
         <li>Technical data, including IP address, browser type and version, operating system, device identifiers, access times, and usage logs</li>
+        <li>If you apply to our partner program: your company or project name, website, contact details, and what you tell us about your business, audience and plans</li>
       </ul>
       <div class="legal-callout"><strong>Know the execution boundary for your route.</strong> Local chat in the Malibu Mac app stays on your Mac. <strong>Confidential TEE routes</strong> run inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing (backed by RFC 9458 EHBP and Confined ZDR Tier 1/2 proofs, live on Intel TDX at <code>api.malibu.tech</code> and verifiable at <a href="/verify/">malibu.tech/verify</a>). <strong>Standard / Community Apple Silicon pool routes</strong> are clearly labeled per route and process prompts in host memory (not a hardware TEE), meaning the serving Mac operator can technically observe them.</div>
       <p><strong>Local chat is different.</strong> Chat that runs in the Malibu app on your own Mac uses that Mac&rsquo;s memory and GPU. The prompt is not sent to the network or to a provider for inference. This section covers requests sent through the console or the API.</p>
@@ -418,6 +422,7 @@
           <tr><td>Responding to inquiries and communications</td><td>Consent (Art. 6(1)(a)) where you initiate contact; otherwise legitimate interests (Art. 6(1)(f))</td><td>Providing support and responding to users who contact us</td></tr>
           <tr><td>Waitlists you join, such as the Malibu Unlimited pilot: storing your email address and signup time, one confirmation email, and an email when the pilot opens, with a one-click unsubscribe link in every email</td><td>Consent (Art. 6(1)(a))</td><td>&mdash;</td></tr>
           <tr><td>Optional daily free-quota refill emails to accounts signed in with GitHub, sent to the verified GitHub email address only after a day of active free-tier use, never to paying accounts, with a one-click unsubscribe link in every email</td><td>Legitimate interests (Art. 6(1)(f))</td><td>Telling active free-tier users that their daily quota is available again</td></tr>
+          <tr><td>Reviewing partner applications, running the partner program and paying partners</td><td>Steps before a contract and performance of a contract (Art. 6(1)(b)) where you apply for yourself; otherwise legitimate interests (Art. 6(1)(f))</td><td>Choosing who we work with</td></tr>
           <tr><td>Analytics, performance monitoring, fraud prevention, and security</td><td>Legitimate interests (Art. 6(1)(f))</td><td>Network security, fraud prevention, and service reliability</td></tr>
           <tr><td>Compliance with applicable legal obligations</td><td>Legal obligation (Art. 6(1)(c))</td><td>&mdash;</td></tr>
         </tbody>
@@ -460,6 +465,7 @@
         <li><strong>Request logs and performance records:</strong> 14 days.</li>
         <li><strong>Web server logs, including IP addresses:</strong> about 14 days.</li>
         <li><strong>Service logs:</strong> up to about 5 weeks.</li>
+        <li><strong>Partner applications:</strong> until 12 months after we reject one. While we have not decided, you can ask us to delete yours. Others stay for as long as you are a partner, and after that for payment records, disputes and legal duties.</li>
         <li><strong>Billing and usage records, one-way hashes of requests and outputs, and database backups:</strong> no fixed deletion date.</li>
       </ul>
       <p><strong>Confidential TEE routes</strong> run inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing and do not retain prompt caches on community Macs.</p>
@@ -486,7 +492,7 @@
       <p>However, no system, network, or method of electronic transmission is completely secure. While we seek to protect personal data, we cannot guarantee its absolute security, particularly where information is transmitted over the internet or interacts with decentralized networks beyond Malibu&rsquo;s control.</p>
 
       <h2><span class="n">13</span>Changes to this Privacy Notice</h2>
-      <p>We may update this Privacy Notice from time to time. The &ldquo;Last updated&rdquo; date above shows when the current version was published, and the &ldquo;Effective&rdquo; date shows when it applies to you. If your account existed before December 22, 2026, the previous version (last updated December 16, 2026) applies to you until January 5, 2027; write to <a href="mailto:team@malibu.tech">team@malibu.tech</a> for a copy. For material changes, we will provide reasonable notice through the console, the provider app, or by email, and we encourage you to review updates when notified.</p>
+      <p>We may update this Privacy Notice from time to time. The &ldquo;Last updated&rdquo; date above shows when the current version was published, and the &ldquo;Effective&rdquo; date shows when it applies to you. If your account existed before December 22, 2026, the previous version (last updated December 16, 2026) applies to you until January 5, 2027, except for the parts about partner applications, which already apply; write to <a href="mailto:team@malibu.tech">team@malibu.tech</a> for a copy. For material changes, we will provide reasonable notice through the console, the provider app, or by email, and we encourage you to review updates when notified.</p>
 
     </div>
   </section>
@@ -517,6 +523,7 @@
             <a href="/host/">Host a Mac</a>
             <a href="/network/">Network</a>
             <a href="/affiliate/">Affiliate Program</a>
+            <a href="/partners/">Partners</a>
             <a href="/ambassadors/">Ambassadors</a>
           </div>
         </div>

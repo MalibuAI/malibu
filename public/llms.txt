@@ -62,6 +62,11 @@
 - Referred users receive +10% bonus inference credit (up to $20) on their first deposit.
 - 90-day first-touch attribution, 7-day clearing hold, automatic upgrade from Starter (10% Fleet / 5% Routed) to Tier 2 (20% Fleet / 10% Routed) at 5 active paying referrals.
 
+## Partners
+
+- [Malibu Partners](https://malibu.tech/partners/): Resell the API under your own brand after a short form, or apply to earn a share of Malibu Unlimited subscriptions you bring.
+- [Partner Terms](https://malibu.tech/partners/terms/)
+
 ## Network & Node Operators
 
 - [Network telemetry](https://malibu.tech/network/): Live tokens routed, 24h volume, active models, warm Apple Silicon capacity, and Season 1 Genesis Nodes leaderboard.

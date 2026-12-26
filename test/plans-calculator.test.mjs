@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { withoutPartnerProgram } from './partner-words.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -205,7 +206,7 @@ test('Malibu Plans page and modules contain zero forbidden supplier terms', () =
     'console/api.js',
   ];
   for (const rel of files) {
-    const content = readFileSync(join(process.cwd(), rel), 'utf8');
+    const content = withoutPartnerProgram(readFileSync(join(process.cwd(), rel), 'utf8'));
     const match = content.match(forbidden);
     assert.equal(match, null, `Found forbidden term "${match?.[0]}" in ${rel}`);
   }

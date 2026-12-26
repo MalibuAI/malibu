@@ -11,7 +11,7 @@
  * the terms page, search engines, the sitemap, links, and the older pages that
  * ask resellers to write to us first.
  */
-export const PARTNER_TERMS_VERSION = '';
+export const PARTNER_TERMS_VERSION = '2026-12-26';
 export const PARTNER_TERMS_PATH = '/partners/terms/';
 
 /** The volume discount: this much paid API use in a calendar month, this much off in total. */

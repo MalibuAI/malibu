@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -116,12 +117,24 @@ test('the program launches as a whole', () => {
   assert.equal(read('index.html').includes('href="/partners/"'), launched, 'index.html: link to /partners/');
   if (!launched) return;
   assert.ok(existsSync(resolve(ROOT, 'partners/terms/index.html')), 'partners/terms/index.html exists');
-  assert.ok(read('partners/terms/index.html').includes(PARTNER_TERMS_VERSION), 'the terms page shows its version');
+  assert.ok(read('partners/terms/index.html').includes(`<strong>Version</strong> ${PARTNER_TERMS_VERSION}<`), 'the terms page shows its version');
   assert.ok(CORE_ROUTES.includes('/partners/terms/'), 'scripts/build-sitemaps.mjs: /partners/terms/');
   // Older pages ask resellers to write first; the partner terms replace that.
   assert.ok(read('terms/index.html').includes('href="/partners/terms/"'), 'terms/index.html: accepting the partner terms is our agreement to resale');
   assert.doesNotMatch(read('docs/integrations/new-api.mdx'), /Talk to us first/, 'docs/integrations/new-api.mdx: reselling');
   assert.doesNotMatch(read('docs/integrations/new-api-zh.mdx'), /请先联系我们/, 'docs/integrations/new-api-zh.mdx: reselling');
+});
+
+test('the partner terms cannot change without a new version', () => {
+  // Applicants accept a version, so each version must keep its exact text. After
+  // editing the terms: set a new version here, in src/partner-program.mjs, on the
+  // page and in the API, and add the hash this test prints.
+  const TERMS_SHA256 = { '2026-12-26': 'd4df8bf210cbc37fdd4db8c9d1f47d79fac23bcf9cdb2b4cc64d24ca7bc419ae' };
+  const page = read('partners/terms/index.html');
+  const text = page.slice(page.indexOf('<div class="legal-prose"'), page.indexOf('</section>', page.indexOf('<div class="legal-prose"')))
+    .replace(/<a [^>]*href="([^"]*)"[^>]*>/g, ' $1 ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  assert.ok(text.length > 5000);
+  assert.equal(createHash('sha256').update(text).digest('hex'), TERMS_SHA256[PARTNER_TERMS_VERSION]);
 });
 
 test('the partner pages are built only after launch', () => {

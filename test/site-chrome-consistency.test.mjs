@@ -35,6 +35,7 @@ const PUBLIC_PAGES = [
   'vs/baudwell/index.html',
   'privacy/index.html',
   'terms/index.html',
+  'partners/terms/index.html',
   'trust/index.html',
 ];
 
@@ -67,6 +68,7 @@ const EXPECTED_FOOTER_HREFS = [
   '/host/',
   '/network/',
   '/affiliate/',
+  '/partners/',
   '/ambassadors/',
   'https://malibu.tech/docs',
   'https://malibu.tech/docs/network/router-and-tee',
