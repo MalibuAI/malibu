@@ -28,8 +28,8 @@
     "news:validate": "node scripts/malibu-news.mjs validate",
     "preview": "vite preview --host 127.0.0.1",
     "check": "npm run build",
-    "docs:dev": "cd docs && npx --yes mintlify@latest dev",
-    "docs:install": "npm i -g mintlify@latest"
+    "docs:dev": "cd docs && npx --yes mintlify@4.3.207 dev",
+    "docs:install": "npm i -g mintlify@4.3.207"
   },
   "keywords": [],
   "author": "",
