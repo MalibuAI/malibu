@@ -31,8 +31,10 @@ export function mount(root, { navigate, esc, openSignIn, openAccount }) {
   }
   const intent = intentFromSearch(location.search);
   let timer = null;
+  let returnTimer = null;
   let busy = false;
   let alive = true;
+  const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
   let state = { step: 'enter', code: codeFromSearch(location.search) };
 
   root.innerHTML = '<div class="connect-view" data-connect></div>';
@@ -41,6 +43,8 @@ export function mount(root, { navigate, esc, openSignIn, openAccount }) {
   function stopTimer() {
     if (timer) clearInterval(timer);
     timer = null;
+    if (returnTimer) clearTimeout(returnTimer);
+    returnTimer = null;
   }
 
   function errorBlock(err) {
@@ -133,6 +137,9 @@ export function mount(root, { navigate, esc, openSignIn, openAccount }) {
   function renderDone() {
     const name = esc(state.request?.client_name || 'The app');
     if (state.decision === 'approve') {
+      const returnIos = state.request?.client_name === 'malibu-iphone' && isIOS
+        ? '<a class="btn" href="malibu-signin://done">Return to Malibu app</a>'
+        : '';
       el.innerHTML = `
         <section class="panel connect-panel">
           <h2>Connected</h2>
@@ -140,6 +147,7 @@ export function mount(root, { navigate, esc, openSignIn, openAccount }) {
           <p class="connect-lede">Its key is listed in API keys under the name “${name}”. Revoke it there to disconnect the app.</p>
           <div data-connect-cta>${renderCtaBox(state.cta)}</div>
           <div class="row" style="margin-top:14px;">
+            ${returnIos}
             <button class="btn ghost" type="button" data-go="keys">Open API keys</button>
           </div>
         </section>`;
@@ -217,6 +225,12 @@ export function mount(root, { navigate, esc, openSignIn, openAccount }) {
     try {
       await decideDeviceAuthorization(state.request.user_code, decision);
       state = { step: 'done', decision, request: state.request, cta: null };
+      if (decision === 'approve' && state.request?.client_name === 'malibu-iphone' && isIOS && alive) {
+        returnTimer = setTimeout(() => {
+          returnTimer = null;
+          if (alive) location.href = 'malibu-signin://done';
+        }, 250);
+      }
       if (decision === 'approve' && alive) {
         const reqRef = state.request;
         getMyPlan()
@@ -254,6 +268,7 @@ export function mount(root, { navigate, esc, openSignIn, openAccount }) {
     const go = e.target.closest('[data-go]');
     if (go) {
       e.preventDefault();
+      stopTimer();
       if (go.dataset.ctaPlan) savePendingPlan(go.dataset.ctaPlan);
       navigate(go.dataset.go);
       return;
