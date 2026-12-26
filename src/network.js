@@ -1345,9 +1345,14 @@ function paintFlopCoverage(flopView, genesisView) {
   const cov = deriveFlopCoverage(flopView, genesisView);
   if (!cov.available) {
     if (genesisEls.covIndexed) genesisEls.covIndexed.textContent = '—';
+    if (genesisEls.covSources) genesisEls.covSources.textContent = 'FLOPMesh + Firstset';
     if (genesisEls.covSybil) genesisEls.covSybil.textContent = '—';
+    if (genesisEls.covSybilNote) genesisEls.covSybilNote.textContent = 'Duplicate clusters excluded';
     if (genesisEls.covEligible) genesisEls.covEligible.textContent = '—';
+    if (genesisEls.covUnverified) genesisEls.covUnverified.textContent = 'Verified and ranked';
     if (genesisEls.covActive) genesisEls.covActive.textContent = '—';
+    if (genesisEls.covActiveNote) genesisEls.covActiveNote.textContent = 'Routed via Malibu';
+    if (genesisEls.covMethod) genesisEls.covMethod.textContent = 'Unavailable';
     return;
   }
 
@@ -2235,10 +2240,7 @@ async function fetchGenesisLeaderboard({ manual = false } = {}) {
   const abortSignal = currentGenesisAbort.signal;
 
   try {
-    const flopPromise = fetchFlopLeaderboardOnly(abortSignal).catch((err) => {
-      if (err && err.name === 'AbortError') throw err;
-      return null;
-    });
+    const flopPromise = fetchFlopLeaderboardOnly(abortSignal).catch(() => null);
 
     const genesisRes = await fetch(GENESIS_LEADERBOARD_URL, {
       cache: 'no-store',
