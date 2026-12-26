@@ -132,8 +132,8 @@ test('resolvePriceComparison computes official API benchmarks, live-rate guard, 
 
 test('plans/index.html exposes included models and member tier discounts above the fold', () => {
   const html = read('plans/index.html');
-  const aboveCalc = html.split('<section id="calculator"')[0];
-  const cards = aboveCalc.match(/<article class="plans-tier-card[^"]*">[\s\S]*?<\/article>/g) || [];
+  const hero = html.split('<section id="unlimited"')[0];
+  const cards = hero.match(/<article class="plans-tier-card[^"]*">[\s\S]*?<\/article>/g) || [];
   assert.equal(cards.length, 4, 'four tier cards');
   const expectedNames = MEMBER_COVERED_MODELS.map((m) => m.name).sort();
   let firstCardOrder = null;
@@ -150,11 +150,11 @@ test('plans/index.html exposes included models and member tier discounts above t
     const hidden = MEMBER_COVERED_MODELS.length - visible.length;
     assert.ok(card.includes(`+ ${hidden} more covered models`), `toggle says + ${hidden} more covered models`);
   }
-  assert.match(aboveCalc, /5% off/);
-  assert.match(aboveCalc, /8% off/);
-  assert.match(aboveCalc, /10% off/);
-  assert.match(aboveCalc, /12% off/);
-  assert.match(aboveCalc, /11 covered models/);
+  assert.match(hero, /5% off/);
+  assert.match(hero, /8% off/);
+  assert.match(hero, /10% off/);
+  assert.match(hero, /12% off/);
+  assert.match(hero, /11 covered models/);
   assert.match(html, /Claude models and TEE routes stay on standard PAYG/);
   assert.match(html, /<th scope="col" id="th-max" class="plans-col-max">Max \(12%\)<\/th>/);
 });

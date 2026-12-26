@@ -13,11 +13,20 @@ import {
   formatCompactTokens,
   formatDiscountBpsPct,
   formatMemberUsdRate,
+  normalizeMemberTierList,
   normalizeMemberTiersCatalog,
+  resolveMemberModelDisplay,
 } from './plans-data.mjs';
 import { buildDemandRankMap, normalizeDemandKey } from './demand-rank.mjs';
 import { isFallbackRateCard, loadRateCard } from './rate-card-source.mjs';
 import { appendAttributionParams } from './referral-attribution.mjs';
+import {
+  DEFAULT_VALUE_MODEL,
+  defaultWorkload,
+  renderTierValue,
+  renderValueModelButtonsHtml,
+  valueModels,
+} from './tier-value.mjs';
 
 export {
   MEMBER_COVERED_MODELS,
@@ -38,7 +47,7 @@ export {
 };
 
 // Dec 2026 published PAYG rate snapshot (USD per 1M tokens). Last fallback for
-// the /plans/ table and calculator: the build and the page both read the live
+// the /plans/ table and tier cards: the build and the page both read the live
 // rate card first (withLivePayg). Billing always uses the live rate card.
 export const MEMBER_RATE_CARD_SNAPSHOT = Object.freeze({
   'deepseek/deepseek-v4.1-flash-1214': Object.freeze({ in: 0.099, out: 0.395, cached: 0.002 }),
@@ -103,172 +112,109 @@ function escapeText(value) {
   }[ch]));
 }
 
-function initMemberCalculator(liveTiers = null) {
-  const tierBtns = [...document.querySelectorAll('[data-calc-tier]')];
-  const workloadBtns = [...document.querySelectorAll('[data-calc-workload]')];
-  const modelSelect = document.getElementById('calc-model-select');
-  const modelBtns = [...document.querySelectorAll('[data-calc-model]')];
-  if (!tierBtns.length || !workloadBtns.length || (!modelSelect && !modelBtns.length)) return null;
+// The build writes each covered model's price into its rate table row and each
+// tier into its card. The page starts from those, so a failed request leaves the
+// built page as it is instead of bringing back the bundled snapshot.
+function paygAttr(payg) {
+  return payg ? `${payg.in},${payg.out},${payg.cached}` : '';
+}
 
-  const memberTokensEl = document.getElementById('calc-member-tokens');
-  const memberMetaEl = document.getElementById('calc-member-meta');
-  const paygTokensEl = document.getElementById('calc-payg-tokens');
-  const paygMetaEl = document.getElementById('calc-payg-meta');
-  const savingsPillEl = document.getElementById('calc-multiplier');
-  const equivEl = document.getElementById('calc-equiv');
-  const creditBudgetEl = document.getElementById('calc-credit-budget');
-  const extraTokensEl = document.getElementById('calc-extra-tokens');
-  const memberBarEl = document.getElementById('calc-bar-member');
-  const paygBarEl = document.getElementById('calc-bar-payg');
-  const footnoteEl = document.getElementById('calc-mix-footnote');
-  const ctaEl = document.getElementById('calc-activate-cta');
+/** Covered models from [apiId, data-payg] pairs. An empty price stays unpriced. */
+export function builtModels(rows) {
+  if (!rows.length) return [...MEMBER_COVERED_MODELS];
+  return rows.map(([apiId, value]) => {
+    const [prompt, completion, cached] = String(value || '').split(',').map(Number);
+    const payg = prompt > 0 && completion > 0 && cached >= 0 ? { in: prompt, out: completion, cached } : null;
+    return { ...resolveMemberModelDisplay(apiId), apiId, payg };
+  });
+}
 
-  let tiers = Array.isArray(liveTiers) && liveTiers.length ? liveTiers : MEMBER_TIERS;
-  let liveRates = new Map();
-  const builtRates = readBuiltRates(modelSelect);
-  let state = {
-    tierId: 'builder',
-    workloadId: 'coding',
-    modelId: modelSelect?.value || MEMBER_COVERED_MODELS[0].apiId,
-  };
+function readBuiltModels() {
+  return builtModels([...document.querySelectorAll('#member-rate-tbody tr[data-rate-model]')]
+    .map((row) => [row.dataset.rateModel, row.dataset.payg]));
+}
 
-  const syncPressed = () => {
-    for (const btn of tierBtns) {
-      btn.setAttribute('aria-pressed', String(btn.dataset.calcTier === state.tierId));
-    }
-    for (const btn of workloadBtns) {
-      btn.setAttribute('aria-pressed', String(btn.dataset.calcWorkload === state.workloadId));
-    }
-    for (const btn of modelBtns) {
-      btn.setAttribute('aria-pressed', String(btn.dataset.calcModel === state.modelId));
-    }
-    if (modelSelect && modelSelect.value !== state.modelId) {
-      modelSelect.value = state.modelId;
-    }
-  };
+function readBuiltTiers() {
+  const tiers = normalizeMemberTierList([...document.querySelectorAll('[data-tier-value]')].map((region) => {
+    const data = region.querySelector('[data-min-deposit]')?.dataset;
+    return { tier: region.dataset.tierValue, min_deposit_credits: data?.minDeposit, discount_bps: data?.discountBps };
+  }));
+  return tiers.length ? tiers : MEMBER_TIERS;
+}
+
+/** What the value section shows on load, for the build and the page. */
+export function buildTierValue(models, tiers = MEMBER_TIERS, windowDays = MEMBER_TIER_WINDOW_DAYS) {
+  const priced = models.map((m) => ({ ...m, payg: paygFor(m) })).filter((m) => m.payg);
+  if (!priced.length) return null;
+  const winners = valueModels(priced, tiers);
+  // With no model below the official price, show plain token counts for one model.
+  const choices = winners.length ? winners : [priced.find((m) => m.apiId === DEFAULT_VALUE_MODEL) || priced[0]];
+  const model = choices.find((m) => m.apiId === DEFAULT_VALUE_MODEL) || choices[0];
+  return { choices, model, workloadId: defaultWorkload(model, tiers), tiers, windowDays, coveredCount: models.length };
+}
+
+/** New live data: keep what the visitor picked while that model is still offered. */
+export function refreshTierValue(state, next) {
+  const kept = state.picked && next.choices.find((m) => m.apiId === state.model.apiId);
+  return kept ? { ...next, model: kept, workloadId: state.workloadId, picked: true } : next;
+}
+
+function initTierValue(models, tiers) {
+  const modelGroup = document.getElementById('value-models');
+  const workloadGroup = document.getElementById('value-workloads');
+  const headEl = document.getElementById('value-head');
+  const noteEl = document.getElementById('value-note');
+  if (!modelGroup || !workloadGroup || !headEl || !noteEl) return null;
+  let state = buildTierValue(models, tiers);
+  if (!state) return null;
+  let headline = renderTierValue(state).headline;
 
   const render = () => {
-    const live = liveRates.get(state.modelId);
-    const paygRates = live
-      || builtRates.get(state.modelId)
-      || MEMBER_RATE_CARD_SNAPSHOT[state.modelId]
-      || MEMBER_RATE_CARD_SNAPSHOT['deepseek/deepseek-v4.1-flash-1214'];
-    const res = computeMemberSavings({ ...state, tiers, paygRates });
-    if (memberTokensEl) memberTokensEl.textContent = `${formatCompactTokens(res.memberTokens)} tokens`;
-    if (memberMetaEl) {
-      memberMetaEl.textContent = `${res.tier.shortName} (${res.discountLabel} off) · ${formatBlendedUsd(res.memberBlendedPerM)} / 1M blended`;
+    const buttons = [...modelGroup.querySelectorAll('[data-value-model]')];
+    if (buttons.map((btn) => btn.dataset.valueModel).join() !== state.choices.map((m) => m.apiId).join()) {
+      const focused = buttons.find((btn) => btn === document.activeElement);
+      modelGroup.innerHTML = renderValueModelButtonsHtml(state.choices, state.model.apiId);
+      if (focused) modelGroup.querySelector('[aria-pressed="true"]')?.focus();
     }
-    if (paygTokensEl) paygTokensEl.textContent = `${formatCompactTokens(res.paygTokens)} tokens`;
-    if (paygMetaEl) {
-      paygMetaEl.textContent = `Standard PAYG · ${formatBlendedUsd(res.paygBlendedPerM)} / 1M blended`;
+    for (const btn of modelGroup.querySelectorAll('[data-value-model]')) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.valueModel === state.model.apiId));
     }
-    if (savingsPillEl) {
-      savingsPillEl.textContent = `${res.discountLabel} off live PAYG`;
+    for (const btn of workloadGroup.querySelectorAll('[data-value-workload]')) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.valueWorkload === state.workloadId));
     }
-    if (equivEl) {
-      equivEl.textContent = `$${res.paygEquivUsd.toFixed(2)} of tokens for $${res.budgetUsd}`;
-    }
-    if (creditBudgetEl) {
-      creditBudgetEl.textContent = `$${res.budgetUsd} non-expiring universal credits`;
-    }
-    if (extraTokensEl) {
-      extraTokensEl.textContent = `+${formatCompactTokens(res.extraTokens)} extra tokens (+$${res.savedValueUsd.toFixed(2)} value)`;
-    }
-    const maxTokens = Math.max(res.memberTokens, res.paygTokens, 1);
-    if (memberBarEl) {
-      memberBarEl.style.width = `${Math.max(4, Math.min(100, (res.memberTokens / maxTokens) * 100)).toFixed(1)}%`;
-    }
-    if (paygBarEl) {
-      paygBarEl.style.width = `${Math.max(4, Math.min(100, (res.paygTokens / maxTokens) * 100)).toFixed(1)}%`;
-    }
-    if (footnoteEl) {
-      const promptPct = Math.round(res.workload.promptPct * 100);
-      const completionPct = Math.round(res.workload.completionPct * 100);
-      const mix = res.workload.cachedPct
-        ? `${res.workload.mixText}`
-        : `${promptPct}% prompt / ${completionPct}% completion, no cache hits`;
-      footnoteEl.textContent = `${mix} on ${res.model.name} (${res.model.apiId}). ${live ? 'Live' : 'Published'} PAYG rate ${formatMemberUsdRate(res.paygRates.in)} / ${formatMemberUsdRate(res.paygRates.out)} per 1M. 100% of deposit stays spendable forever.`;
-    }
-    if (ctaEl) {
-      const search = typeof window !== 'undefined' ? window.location.search : '';
-      ctaEl.setAttribute('href', buildPlanCheckoutHref(res.tier.id, search));
-      ctaEl.textContent = `Deposit $${res.budgetUsd} (${res.tier.shortName}) →`;
+    const view = renderTierValue(state);
+    // The headline is a live region: write it only when it changes.
+    if (view.headline !== headline) headEl.textContent = view.headline;
+    headline = view.headline;
+    noteEl.innerHTML = view.noteHtml;
+    for (const [id, html] of Object.entries(view.cards)) {
+      const region = document.querySelector(`[data-tier-value="${id}"]`);
+      if (region) region.innerHTML = html;
     }
   };
 
-  for (const btn of tierBtns) {
-    btn.addEventListener('click', () => {
-      state = { ...state, tierId: btn.dataset.calcTier || 'builder' };
-      syncPressed();
-      render();
-    });
-  }
-  for (const btn of workloadBtns) {
-    btn.addEventListener('click', () => {
-      state = { ...state, workloadId: btn.dataset.calcWorkload || 'coding' };
-      syncPressed();
-      render();
-    });
-  }
-  for (const btn of modelBtns) {
-    btn.addEventListener('click', () => {
-      state = { ...state, modelId: btn.dataset.calcModel || MEMBER_COVERED_MODELS[0].apiId };
-      syncPressed();
-      render();
-    });
-  }
-  if (modelSelect) {
-    modelSelect.addEventListener('change', () => {
-      state = { ...state, modelId: modelSelect.value || MEMBER_COVERED_MODELS[0].apiId };
-      syncPressed();
-      render();
-    });
-  }
-
-  syncPressed();
-  render();
+  modelGroup.addEventListener('click', (event) => {
+    const id = event.target.closest('[data-value-model]')?.dataset.valueModel;
+    const model = state.choices.find((m) => m.apiId === id);
+    if (!model) return;
+    state = { ...state, model, workloadId: defaultWorkload(model, state.tiers), picked: true };
+    render();
+  });
+  workloadGroup.addEventListener('click', (event) => {
+    const id = event.target.closest('[data-value-workload]')?.dataset.valueWorkload;
+    if (!id) return;
+    state = { ...state, workloadId: id, picked: true };
+    render();
+  });
 
   return {
-    updateTiers(nextTiers) {
-      if (Array.isArray(nextTiers) && nextTiers.length) {
-        tiers = nextTiers;
-        for (const btn of tierBtns) {
-          const match = tiers.find((t) => t.id === btn.dataset.calcTier);
-          if (match) btn.textContent = `$${match.priceUsd} · ${match.shortName} (${match.discountLabel})`;
-        }
-        render();
-      }
-    },
-    updateRates(models) {
-      liveRates = new Map(models.filter((m) => m.paygLive).map((m) => [m.apiId, m.payg]));
-      for (const m of models) {
-        const opt = [...(modelSelect?.options || [])].find((o) => o.value === m.apiId);
-        if (opt) opt.textContent = calcModelLabel(m);
-      }
+    update(nextModels, nextTiers, windowDays) {
+      const next = buildTierValue(nextModels, nextTiers, windowDays);
+      if (!next) return;
+      state = refreshTierValue(state, next);
       render();
     },
   };
-}
-
-// Prices the build wrote into the model picker: newer than the snapshot in
-// this file, used when the live rate card cannot be fetched.
-function readBuiltRates(select) {
-  const out = new Map();
-  for (const opt of select?.options || []) {
-    const [prompt, completion, cached] = String(opt.dataset.payg || '').split(',').map(Number);
-    if (prompt > 0 && completion > 0 && cached >= 0) out.set(opt.value, { in: prompt, out: completion, cached });
-  }
-  return out;
-}
-
-function withBuiltPayg(models) {
-  const built = readBuiltRates(document.getElementById('calc-model-select'));
-  return models.map((m) => (built.has(m.apiId) ? { ...m, payg: built.get(m.apiId) } : m));
-}
-
-function calcModelLabel(m) {
-  const payg = paygFor(m);
-  return payg ? `${m.name} (${formatMemberUsdRate(payg.in)} / ${formatMemberUsdRate(payg.out)})` : m.name;
 }
 
 export function sortMemberModelsByDemand(models, routerStats = null) {
@@ -329,16 +275,6 @@ export function renderTierCardModelsSectionHtml(models, routerStats = null) {
             </details>`;
 }
 
-export function renderCalcModelOptionsHtml(models, routerStats = null) {
-  const sorted = sortMemberModelsByDemand(models, routerStats);
-  if (!sorted.length) return '';
-  return sorted.map((m) => {
-    const payg = paygFor(m);
-    const data = payg ? ` data-payg="${payg.in},${payg.out},${payg.cached}"` : '';
-    return `<option value="${escapeText(m.apiId)}"${data}>${escapeText(calcModelLabel(m))}</option>`;
-  }).join('\n              ');
-}
-
 export function renderMemberRateRowsHtml(models, tiers = MEMBER_TIERS, routerStats = null) {
   const list = sortMemberModelsByDemand(models, routerStats);
   const byId = new Map((Array.isArray(tiers) ? tiers : MEMBER_TIERS).map((t) => [t.id, t]));
@@ -350,7 +286,7 @@ export function renderMemberRateRowsHtml(models, tiers = MEMBER_TIERS, routerSta
   const rowsHtml = list.map((m) => {
     const payg = paygFor(m);
     if (!payg) {
-      return `<tr>
+      return `<tr data-rate-model="${escapeText(m.apiId)}" data-payg="">
         <td>
           <strong>${escapeText(m.name)}</strong>
           <span class="plans-rate-sub">${escapeText(m.apiId)}</span>
@@ -363,7 +299,7 @@ export function renderMemberRateRowsHtml(models, tiers = MEMBER_TIERS, routerSta
       </tr>`;
     }
     const fmtPair = (bps) => `${formatMemberUsdRate(discountedRate(payg.in, bps))} / ${formatMemberUsdRate(discountedRate(payg.out, bps))}`;
-    return `<tr>
+    return `<tr data-rate-model="${escapeText(m.apiId)}" data-payg="${paygAttr(payg)}">
       <td>
         <strong><a href="/models/${encodeURIComponent(m.slug)}/" class="plans-model-link">${escapeText(m.name)}</a></strong>
         <span class="plans-rate-sub">${escapeText(m.apiId)}</span>
@@ -410,23 +346,6 @@ function hydrateRateTable(live, routerStats = null) {
   setTh('th-max', `Max (${formatDiscountBpsPct(max.discountBps)})`);
 
   tbody.innerHTML = renderMemberRateRowsHtml(live.models, live.tiers, routerStats);
-}
-
-function reorderCalculatorSelect(models, routerStats = null) {
-  const select = document.getElementById('calc-model-select');
-  if (!select || !Array.isArray(models) || !models.length) return;
-  if (document.activeElement === select) return;
-  const sorted = sortMemberModelsByDemand(models, routerStats);
-  if (!sorted.length) return;
-  const optionsByValue = new Map([...select.options].map((opt) => [opt.value, opt]));
-  const currentVal = select.value;
-  for (const m of sorted) {
-    const opt = optionsByValue.get(m.apiId);
-    if (opt) select.appendChild(opt);
-  }
-  if (currentVal && optionsByValue.has(currentVal)) {
-    select.value = currentVal;
-  }
 }
 
 function bindTierCardModelToggles() {
@@ -482,7 +401,7 @@ function orderModelsLikeSsr(models) {
   return { ordered, sameSet };
 }
 
-async function hydrateLiveMemberTiers(calc) {
+async function hydrateLiveMemberTiers(value, built, builtTiers) {
   try {
     const getJson = async (url) => {
       const res = await fetch(url, { headers: { Accept: 'application/json' } });
@@ -494,8 +413,12 @@ async function hydrateLiveMemberTiers(calc) {
       loadRateCard(getJson, '/api/mp').catch(() => null),
     ]);
     const catalog = normalizeMemberTiersCatalog(data);
-    const models = withLivePayg(withBuiltPayg(catalog?.models || MEMBER_COVERED_MODELS), rateCard);
-    calc?.updateRates(models);
+    const builtById = new Map(built.map((m) => [m.apiId, m]));
+    const models = withLivePayg(
+      catalog ? catalog.models.map((m) => ({ ...m, payg: builtById.get(m.apiId)?.payg })) : built,
+      rateCard,
+    );
+    value?.update(models, catalog?.tiers || builtTiers, catalog?.windowDays);
     // Without the live catalog, keep the tiers and models the build wrote.
     if (!catalog) return;
     const live = { ...catalog, models };
@@ -505,20 +428,12 @@ async function hydrateLiveMemberTiers(calc) {
     const windowEl = document.getElementById('member-window-days');
     if (windowEl) windowEl.textContent = String(live.windowDays);
 
-    for (const t of live.tiers) {
-      const pctEl = document.querySelector(`[data-tier-discount="${t.id}"]`);
-      if (pctEl) pctEl.textContent = `${t.discountLabel} off`;
-      const minEl = document.querySelector(`[data-tier-deposit="${t.id}"]`);
-      if (minEl) minEl.textContent = `$${t.priceUsd}`;
-    }
-
     const { ordered: ssrOrdered, sameSet } = orderModelsLikeSsr(live.models);
     const currentOrder = ssrOrdered.map((m) => m.apiId).join(',');
     hydrateRateTable({ ...live, models: ssrOrdered }, null);
     if (!sameSet) {
       hydrateTierCardLists(ssrOrdered, null);
     }
-    calc?.updateTiers(live.tiers);
 
     fetch('/v1/stats/router.json', { headers: { Accept: 'application/json' } })
       .then((r) => (r.ok ? r.json() : null))
@@ -528,7 +443,6 @@ async function hydrateLiveMemberTiers(calc) {
         if (nextOrder === currentOrder) return;
         hydrateRateTable(live, routerStats);
         hydrateTierCardLists(live.models, routerStats);
-        reorderCalculatorSelect(live.models, routerStats);
       })
       .catch(() => {});
   } catch {
@@ -546,6 +460,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     });
   }
   bindTierCardModelToggles();
-  const calc = initMemberCalculator();
-  hydrateLiveMemberTiers(calc);
+  const built = readBuiltModels();
+  const builtTiers = readBuiltTiers();
+  hydrateLiveMemberTiers(initTierValue(built, builtTiers), built, builtTiers);
 }
