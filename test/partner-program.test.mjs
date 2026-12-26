@@ -117,7 +117,7 @@ test('the program launches as a whole', () => {
   assert.equal(read('index.html').includes('href="/partners/"'), launched, 'index.html: link to /partners/');
   if (!launched) return;
   assert.ok(existsSync(resolve(ROOT, 'partners/terms/index.html')), 'partners/terms/index.html exists');
-  assert.ok(read('partners/terms/index.html').includes(PARTNER_TERMS_VERSION), 'the terms page shows its version');
+  assert.ok(read('partners/terms/index.html').includes(`<strong>Version</strong> ${PARTNER_TERMS_VERSION}<`), 'the terms page shows its version');
   assert.ok(CORE_ROUTES.includes('/partners/terms/'), 'scripts/build-sitemaps.mjs: /partners/terms/');
   // Older pages ask resellers to write first; the partner terms replace that.
   assert.ok(read('terms/index.html').includes('href="/partners/terms/"'), 'terms/index.html: accepting the partner terms is our agreement to resale');
@@ -129,10 +129,10 @@ test('the partner terms cannot change without a new version', () => {
   // Applicants accept a version, so each version must keep its exact text. After
   // editing the terms: set a new version here, in src/partner-program.mjs, on the
   // page and in the API, and add the hash this test prints.
-  const TERMS_SHA256 = { '2026-12-26': 'eef20d1a4c8b9e398b89e3531ee4a1c2a6d54425bd98bf5a15ced3239e4f3c90' };
+  const TERMS_SHA256 = { '2026-12-26': 'a07741a396f83ec02b429f326fd1d4b4b547ad555a9bf6d383aeb492a2b079c1' };
   const page = read('partners/terms/index.html');
   const text = page.slice(page.indexOf('<div class="legal-prose"'), page.indexOf('</section>', page.indexOf('<div class="legal-prose"')))
-    .replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    .replace(/<a [^>]*href="([^"]*)"[^>]*>/g, ' $1 ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   assert.ok(text.length > 5000);
   assert.equal(createHash('sha256').update(text).digest('hex'), TERMS_SHA256[PARTNER_TERMS_VERSION]);
 });

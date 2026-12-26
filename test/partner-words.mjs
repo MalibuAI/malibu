@@ -8,6 +8,8 @@ export function withoutPartnerProgram(text) {
     .replaceAll('>Partners</a>', '></a>')
     .replaceAll('"Partners":', '"":')
     .replaceAll('Partner Terms', '')
+    .replaceAll(/\bpartner (?:program|applications?|terms)\b/gi, '')
+    .replaceAll(/\b(?:pay|paying) partners\b|\byou are a partner\b/g, '')
     .replaceAll('>partner page</a>', '></a>')
     .replaceAll('[Sign up as a reseller]', '');
 }
