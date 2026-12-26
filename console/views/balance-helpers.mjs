@@ -603,7 +603,7 @@ export function renderUnlimitedSpecsGridHtml({
     : `Excess bills at PAYG${escapeBalanceHtml(paygRateSuffix)}.`;
   return `<dl class="unlimited-specs-grid">
       <div><dt>Covered model</dt><dd><strong>${escapeBalanceHtml(modelName)}</strong> (<code>${escapeBalanceHtml(safeModel)}</code>, standard speed). Excludes ${exclList}.</dd></div>
-      <div><dt>Concurrency &amp; queue</dt><dd><strong>${escapeBalanceHtml(maxConcurrentSlots)} concurrent slots</strong>, no 5-hour or weekly resets. A 3rd request waits briefly; send <code>X-Wait-For-Slot: false</code> for HTTP 429.</dd></div>
+      <div><dt>Concurrency &amp; queue</dt><dd><strong>${escapeBalanceHtml(maxConcurrentSlots)} concurrent slots</strong>, no 5-hour or weekly resets. Extra requests wait briefly for a free slot; send <code>X-Wait-For-Slot: false</code> for HTTP 429.</dd></div>
       <div><dt>Allowance &amp; slow lane</dt><dd><strong>${escapeBalanceHtml(periodLabel)}</strong>. ${pastDaily}</dd></div>
       <div><dt>Billing &amp; API key</dt><dd>${escapeBalanceHtml(formatPlanPrice(priceUsd))} per seat, consumed fee. Card subscription: renews automatically each month (or year), cancel in 1 click. Base USDC or Tron USDT balance: 30 days, renew by hand in the last 7 days. Works on your same API key with PAYG, <code>-tee</code>, 1M/day free models, and any Member Tier.</dd></div>
     </dl>`;

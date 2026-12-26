@@ -26,7 +26,7 @@ test('UNLIMITED_PLAN metadata matches backend V1 spec and stays distinct from St
   assert.equal(UNLIMITED_PLAN.priceUsd, 29);
   assert.equal(UNLIMITED_PLAN.priceCredits, 29_000_000);
   assert.equal(UNLIMITED_PLAN.durationDays, 30);
-  assert.equal(UNLIMITED_PLAN.maxConcurrentSlots, 2);
+  assert.equal(UNLIMITED_PLAN.maxConcurrentSlots, 5);
   assert.equal(UNLIMITED_PLAN.model, 'deepseek-v4.1-flash-1214');
   assert.equal(UNLIMITED_PLAN.fairUseUnitsPerPeriod, 0);
   assert.equal(UNLIMITED_PLAN.fairUseUnitsPerDay, 8_000_000);
@@ -449,5 +449,36 @@ test('no remaining betaCap references or retired 50-seat Unlimited cap copy acro
         assert.equal(copyRe.test(content), false, `${file} must not advertise a retired 50-seat beta cap or 2-seat Unlimited cap`);
       }
     }
+  }
+});
+
+test('no retired 2-stream Unlimited concurrency copy on active surfaces', () => {
+  assert.equal(UNLIMITED_PLAN.maxConcurrentSlots, 5);
+  // OpenScale Lite really is "2 concurrent agents", so that phrase is allowed.
+  // Dated news items keep the wording they shipped with; the feed files are
+  // generated from public/news.json, so all of them are skipped.
+  const historical = /(?:^|\/)(?:news|whats-new|announcements)\.json$|news-fallback\.mjs$/;
+  const staleRe = /\b2 concurrent (?!agents\b)|\b2 (?:parallel|coding-agent) streams|\b2 streams?\b|\b2 Concurrent Streams\b|\$14\.50|3rd (?:in-flight|concurrent) request|third concurrent Unlimited request/;
+  // Every page and doc in the repo, including /terms/ and root pages; tests,
+  // scripts, internal docs and build output are not public copy, and dated
+  // blog posts, like dated news items, keep the wording they shipped with.
+  const skip = new Set(['node_modules', 'dist', '.git', 'test', 'scripts', 'docs-internal', 'blog']);
+  const walk = (dir) => {
+    const out = [];
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (skip.has(entry.name)) continue;
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) out.push(...walk(full));
+      else if (/\.(?:js|mjs|html|mdx|md|json|txt)$/.test(entry.name)) out.push(full);
+    }
+    return out;
+  };
+  const files = walk(process.cwd());
+  assert.ok(files.some((f) => f.endsWith(join('terms', 'index.html'))), 'guard must cover /terms/');
+  for (const file of files) {
+    if (historical.test(file.replaceAll('\\', '/'))) continue;
+    const content = readFileSync(file, 'utf8');
+    const hit = content.match(staleRe);
+    assert.equal(hit, null, `${file} still advertises 2-stream Unlimited concurrency: ${hit?.[0]}`);
   }
 });

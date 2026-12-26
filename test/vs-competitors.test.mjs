@@ -175,15 +175,18 @@ test('quoted Malibu rates and plan tiers on new /vs/ pages match derived catalog
   const baudwellHtml = readFileSync(join(ROOT, 'vs', 'baudwell', 'index.html'), 'utf8');
   const perStream = (UNLIMITED_PLAN.priceUsd / UNLIMITED_PLAN.maxConcurrentSlots).toFixed(2);
   const baudwellMonthlyPerStream = 25;
-  const baudwellTwoStreams = baudwellMonthlyPerStream * 2;
-  const savingsTwoStreams = baudwellTwoStreams - UNLIMITED_PLAN.priceUsd;
+  // Baudwell price for as many streams as one Malibu seat includes.
+  const baudwellSeatStreams = baudwellMonthlyPerStream * UNLIMITED_PLAN.maxConcurrentSlots;
+  const savingsSeatStreams = baudwellSeatStreams - UNLIMITED_PLAN.priceUsd;
   const { annualUsd, trialUsd, trialHours } = UNLIMITED_FUNNEL_CONFIG.pricing;
   assert.ok(baudwellHtml.includes(`$${UNLIMITED_PLAN.priceUsd}`), 'baudwell missing derived Unlimited price');
   assert.ok(baudwellHtml.includes(`$${perStream}`), `baudwell missing derived per-stream rate $${perStream}`);
   assert.ok(baudwellHtml.includes(`${UNLIMITED_PLAN.maxConcurrentSlots} concurrent`), 'baudwell missing derived concurrent streams');
   assert.ok(baudwellHtml.includes(`up to ${UNLIMITED_PLAN.maxSeats} seats`), 'baudwell missing derived max seats');
-  assert.ok(baudwellHtml.includes(`$${savingsTwoStreams}/mo`), `baudwell missing derived 2-stream savings $${savingsTwoStreams}/mo`);
-  assert.ok(baudwellHtml.includes(`$${baudwellTwoStreams}`), `baudwell missing derived Baudwell 2-stream price $${baudwellTwoStreams}`);
+  assert.ok(baudwellHtml.includes(`$${savingsSeatStreams}/mo`), `baudwell missing derived per-seat stream savings $${savingsSeatStreams}/mo`);
+  assert.ok(baudwellHtml.includes(`$${baudwellSeatStreams}`), `baudwell missing derived Baudwell per-seat stream price $${baudwellSeatStreams}`);
+  assert.ok(baudwellHtml.includes(`Save $${savingsSeatStreams}/mo for ${UNLIMITED_PLAN.maxConcurrentSlots} parallel`), 'baudwell savings stat must match the per-seat stream math');
+  assert.equal(/\$14\.50|\$50\/mo for 2 streams|\b2 parallel|\$21\/mo/.test(baudwellHtml), false, 'baudwell must not keep 2-stream math');
   assert.ok(baudwellHtml.includes(`$${annualUsd}/yr`), `baudwell missing derived annual price $${annualUsd}/yr`);
   assert.ok(baudwellHtml.includes(`$${trialUsd} ${trialHours}h`), `baudwell missing derived trial $${trialUsd} ${trialHours}h`);
   assert.ok(baudwellHtml.includes(UNLIMITED_PLAN.model), 'baudwell missing derived Unlimited model ID');

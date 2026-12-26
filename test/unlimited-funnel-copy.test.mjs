@@ -15,7 +15,7 @@ test('/unlimited/ concurrency spec matches /plans/ and UNLIMITED_FUNNEL_CONFIG p
   assert.equal(p.fairUseUnitsPerDay, 8_000_000);
   assert.equal(p.slowLaneStartUnitsPerHour, 400_000);
   assert.equal(p.slowLaneFloorUnitsPerHour, 200_000);
-  assert.equal(p.concurrentStreamsPerSeat, 2);
+  assert.equal(p.concurrentStreamsPerSeat, 5);
 
   const start = html.indexOf('02 · concurrency');
   assert.ok(start > 0, 'missing 02 · concurrency section');
@@ -48,7 +48,7 @@ test('Console seat hint clarifies seats stack on the same account and API key', 
   });
   const html = renderUnlimitedSubscriptionHtml({ sub, pendingSeats: 1 });
   assert.ok(
-    html.includes('2 streams and 8M full-speed units/24h each), stackable on this account and API key.'),
+    html.includes('5 streams and 8M full-speed units/24h each), stackable on this account and API key.'),
     `unexpected rendered seat hint in: ${html.slice(0, 600)}`,
   );
   const lineMatch = src.match(/[^\n]*stackable on this account and API key[^\n]*/);

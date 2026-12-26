@@ -42,9 +42,9 @@ test('canonical public/news.json validates, includes Dec 19 updates, and stays s
   const result = validateNewsFeed(feed);
   assert.equal(result.ok, true, result.errors.join('\n'));
   assert.equal(feed.schema_version, NEWS_SCHEMA_VERSION);
-  assert.equal(feed.updated_at, '2026-12-21');
-  assert.equal(feed.items.length, 14);
-  assert.equal(feed.items[0].date, '2026-12-21');
+  assert.equal(feed.updated_at, '2026-12-26');
+  assert.equal(feed.items.length, 15);
+  assert.equal(feed.items[0].date, '2026-12-26');
 
   const pinned = feed.items.filter((i) => i.pinned_banner);
   assert.equal(pinned.length, 1);
@@ -70,10 +70,10 @@ test('canonical public/news.json validates, includes Dec 19 updates, and stays s
   const unlimitedHtml = readFileSync(join(ROOT, 'unlimited', 'index.html'), 'utf8');
   assert.match(unlimitedHtml, /Malibu Unlimited Plan/);
   assert.match(unlimitedHtml, /\$29 per 30 days/);
-  assert.match(unlimitedHtml, /2 concurrent coding-agent streams/);
+  assert.match(unlimitedHtml, /5 concurrent coding-agent streams/);
 
   assert.equal(UNLIMITED_FUNNEL_CONFIG.pricing.monthlyUsd, 29);
-  assert.equal(UNLIMITED_FUNNEL_CONFIG.pricing.concurrentStreamsPerSeat, 2);
+  assert.equal(UNLIMITED_FUNNEL_CONFIG.pricing.concurrentStreamsPerSeat, 5);
   assert.equal(UNLIMITED_FUNNEL_CONFIG.features.model1214Live, true);
   assert.equal(UNLIMITED_FUNNEL_CONFIG.features.imageInputEnabled, true);
   assert.equal(UNLIMITED_FUNNEL_CONFIG.models.standardId, 'deepseek-v4.1-flash-1214');

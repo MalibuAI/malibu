@@ -212,7 +212,7 @@ test('parseUnlimitedSubscription reads the extended /v1/plans/me fields', () => 
     unlimited: {
       active: true,
       agents: 2,
-      max_concurrent_slots: 4,
+      max_concurrent_slots: 10,
       subscription_status: 'active',
       renewal_date_utc: '2027-01-17T10:00:00Z',
       cancel_at_period_end: false,
@@ -226,7 +226,7 @@ test('parseUnlimitedSubscription reads the extended /v1/plans/me fields', () => 
   }, now);
   assert.equal(sub.hasSubscription, true);
   assert.equal(sub.seats, 2);
-  assert.equal(sub.streams, 4);
+  assert.equal(sub.streams, 10);
   assert.equal(sub.priceUsd, 58);
   assert.equal(sub.fastPct, 25);
   assert.equal(sub.trialEligible, false);
@@ -716,7 +716,7 @@ test('signed-out copy follows card subscriptions when they are on', async () => 
 
   const monthly = mod.renderUnlimitedSignedOutPanelHtml({ kind: 'monthly', seats: 2 });
   assert.match(monthly, /\$58 a month/);
-  assert.match(monthly, /4 concurrent streams/);
+  assert.match(monthly, /10 concurrent streams/);
 });
 
 test('model1214Live picks the 1214 model', async () => {
@@ -890,7 +890,7 @@ test('a card subscriber on ?plan=unlimited gets the manage card, no checkout and
   // The live trial shape from /v1/plans/me.
   const sub = mod.parseUnlimitedSubscription({ unlimited: {
     active: true, subscription_mode: 'trial', subscription_status: 'trialing', trial_active: true,
-    agents: 1, subscription_seats: 1, max_concurrent_slots: 2, trial_eligible: false,
+    agents: 1, subscription_seats: 1, max_concurrent_slots: 5, trial_eligible: false,
     period_end_utc: '2026-12-19T09:39:25Z', fair_use_units_per_day: 8000000, fair_use_units_24h: 17,
   } });
   assert.equal(sub.hasSubscription, true);
@@ -1014,7 +1014,7 @@ test('Console Unlimited cards render exact 24h allowance, slow-lane pace, seat c
   }
   const five = renderUnlimitedSignedOutPanelHtml({ kind: 'monthly', seats: 5, features: UNLIMITED_FUNNEL_CONFIG.features });
   assert.match(five, /\$145 a month/);
-  assert.match(five, /10 concurrent streams/);
+  assert.match(five, /25 concurrent streams/);
   const { clampSeats } = await import('../console/views/unlimited-subscription.mjs');
   assert.equal(clampSeats(5), 5);
   assert.equal(clampSeats(6), 5);
