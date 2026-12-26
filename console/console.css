@@ -1600,6 +1600,106 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   color: var(--color-ink-2);
   flex: 1 1 auto;
 }
+/* Member tier value: tokens per deposit next to the maker's own price. */
+.tier-value-picker {
+  display: grid;
+  gap: 12px;
+  margin: 4px 0 14px;
+}
+.tier-value-picker h3 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.3;
+  color: var(--color-ink);
+}
+.tier-value-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--color-ink-2);
+}
+.tier-value-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tier-value-options button {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--color-line);
+  background: var(--color-chip-soft);
+  font: inherit;
+  font-size: 13px;
+  color: var(--color-ink-2);
+  cursor: pointer;
+}
+.tier-value-options button:hover {
+  border-color: var(--color-line-strong);
+  color: var(--color-ink);
+}
+.tier-value-options button[aria-pressed="true"] {
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+  color: var(--color-surface);
+}
+.tier-value-options button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.tier-value-note {
+  margin: 12px 0 0;
+  max-width: 100ch;
+}
+.pass-tier-card .plans-value p {
+  margin: 0;
+}
+.plans-value {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--color-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.plans-value-tokens {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+.plans-value-unit {
+  font-size: 13px;
+  font-weight: 600;
+}
+.pass-tier-card .plans-value .plans-value-worth {
+  margin: 4px 0 10px;
+  font-size: 13px;
+  color: var(--color-ink);
+}
+.plans-value-bar {
+  margin-bottom: 8px;
+}
+.plans-value-bar > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.plans-value-bar--ours {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.plans-value-track {
+  height: 6px;
+  margin-top: 3px;
+}
+.plans-value-track > div {
+  height: 100%;
+  border-radius: 9999px;
+  background: var(--color-line-strong);
+}
+.plans-value-bar--ours .plans-value-track > div {
+  background: var(--color-accent);
+}
 .pass-included-strip {
   margin: 0 0 14px;
   padding: 14px 16px;
@@ -2276,6 +2376,9 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
 @media (max-width: 560px) {
   .pass-tier-grid {
     grid-template-columns: 1fr;
+  }
+  .tier-value-options button {
+    min-height: 44px;
   }
 }
 

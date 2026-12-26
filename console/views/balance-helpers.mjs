@@ -10,6 +10,14 @@ import {
   normalizeMemberTiersCatalog,
   unlimitedPlanModel,
 } from '../../src/plans-data.mjs';
+import {
+  buildTierValue,
+  refreshTierValue,
+  renderTierValue,
+  renderValueModelButtonsHtml,
+  renderValueWorkloadButtonsHtml,
+  withLivePayg,
+} from '../../src/tier-value.mjs';
 import { CREATE_KEY_LABEL } from '../no-login-key.mjs';
 import { OFFICIAL_MODEL_BENCHMARKS, formatBenchmarkUsd } from '../../src/pricing-benchmarks.mjs';
 
@@ -672,18 +680,19 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
       const priceLabel = escapeBalanceHtml(fmtTierUsd(t.priceUsd));
       return `<div class="pass-tier-card ${t.id === requestedPlanId ? 'is-requested' : ''}">
       <div class="pass-tier-head"><strong>${escapeBalanceHtml(t.shortName)}</strong><span class="badge ${t.recommended ? 'pro' : ''}">${escapeBalanceHtml(t.badge)}</span></div>
-      <div class="pass-tier-price">${priceLabel}<span style="font-size:11px;color:var(--color-ink-3);font-weight:400;"> / ${escapeBalanceHtml(memberStatus.windowDays)}d</span></div>
-      <div class="pass-tier-tokens">${escapeBalanceHtml(t.discountLabel)} off live PAYG on ${escapeBalanceHtml(memberStatus.models.length)} models</div>
+      ${renderTierCardValueHtml(t, { value: opts.tierValue, windowDays: memberStatus.windowDays, modelCount: memberStatus.models.length })}
       <div class="pass-tier-desc">${priceLabel} kept forever as credits</div>
     </div>`;
     }).join('');
     const plansPreview = `<div class="panel" style="margin-top:14px;">
       <div class="billing-col-head"><h2>What you get with Member Tiers</h2><a href="/plans/" class="btn ghost sm">Compare rates ↗</a></div>
       <p class="hint" style="margin:0 0 10px;">Paid deposits (Stripe card, Base USDC, Tron USDT) over the last ${escapeBalanceHtml(memberStatus.windowDays)} days unlock Starter, Builder, Pro, or Max automatically. 100% stays spendable as non-expiring universal credits. Claude models and <code>-tee</code> routes stay on standard PAYG.</p>
-      <div class="pass-included-strip">
+      ${renderTierValuePickerHtml(opts.tierValue)}
+      <div class="pass-tier-grid">${previewTiers}</div>
+      ${renderTierValueNoteHtml(opts.tierValue)}
+      <div class="pass-included-strip" style="margin-top:14px;">
         ${renderMemberTiersIncludedHtml(memberStatus)}
       </div>
-      <div class="pass-tier-grid" style="margin-top:12px;">${previewTiers}</div>
       ${unlimitedCard}
     </div>`;
     return `<div class="panel" style="margin-top:0;"><h2>${heading}</h2><p class="hint">${copy}</p><div class="row"><button class="btn" type="button" data-account>Sign in</button><button class="btn ghost" type="button" data-prepaid>${CREATE_KEY_LABEL}</button></div></div>${plansPreview}`;
@@ -710,6 +719,42 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
     ${unlimitedCard}
   </div>`;
   return `<div class="panel" style="margin-top:0;"><h2>${heading}</h2><p class="hint">${copy}</p><div class="row"><button class="btn" type="button" data-account>Sign in</button><button class="btn ghost" type="button" data-prepaid>${CREATE_KEY_LABEL}</button></div></div>${plansPreview}`;
+}
+
+/**
+ * What each tier buys at the live pay-as-you-go prices, for the tier cards.
+ * Null without a live price, and the cards then show the discount alone.
+ */
+export function liveTierValue(memberTiers, rateCard, previous = null) {
+  if (!memberTiers?.models?.length || !memberTiers.tiers?.length) return null;
+  const models = withLivePayg(memberTiers.models.map((m) => ({ ...m, payg: null })), rateCard);
+  const next = buildTierValue(models, memberTiers.tiers, memberTiers.windowDays);
+  return next && previous ? refreshTierValue(previous, next) : next;
+}
+
+/** Headline with the model and workload buttons, shown above the tier cards. */
+export function renderTierValuePickerHtml(value) {
+  if (!value) return '';
+  return `<div class="tier-value-picker">
+    <h3 id="value-head" aria-live="polite">${escapeBalanceHtml(renderTierValue(value).headline)}</h3>
+    <div><span class="tier-value-label">Model</span>
+      <div id="value-models" class="tier-value-options" role="group" aria-label="Model">${renderValueModelButtonsHtml(value.choices, value.model.apiId)}</div></div>
+    <div><span class="tier-value-label">How you use it</span>
+      <div id="value-workloads" class="tier-value-options" role="group" aria-label="How you use it">${renderValueWorkloadButtonsHtml(value.workloadId)}</div></div>
+  </div>`;
+}
+
+export function renderTierValueNoteHtml(value) {
+  return value ? `<p id="value-note" class="hint tier-value-note">${renderTierValue(value).noteHtml}</p>` : '';
+}
+
+/** Price and benefit lines of one tier card. */
+export function renderTierCardValueHtml(tier, { value = null, windowDays, modelCount }) {
+  const html = value ? renderTierValue(value).cards[tier.id] : '';
+  if (html) return `<div class="plans-value" data-tier-value="${escapeBalanceHtml(tier.id)}">${html}</div>`;
+  const price = formatUsd(tier.priceUsd, { minDecimals: Number.isInteger(tier.priceUsd) ? 0 : 2, maxDecimals: 2 });
+  return `<div class="pass-tier-price">${escapeBalanceHtml(price)}<span style="font-size:11px;color:var(--color-ink-3);font-weight:400;"> / ${escapeBalanceHtml(windowDays)}d</span></div>
+      <div class="pass-tier-tokens">${escapeBalanceHtml(tier.discountLabel)} off live PAYG on ${escapeBalanceHtml(modelCount)} models</div>`;
 }
 
 export function isMemberTiersEnabled(catalog) {

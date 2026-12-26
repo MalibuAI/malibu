@@ -5,7 +5,7 @@ import test from 'node:test';
 
 import { buildPricingCatalog } from '../src/models-data.mjs';
 import { FREE_DAILY_TOKENS, MEMBER_COVERED_MODELS, MEMBER_TIERS, UNLIMITED_MODEL_CHOICES, UNLIMITED_PLAN, WHOLESALE_TIERS, discountedRate } from '../src/plans-data.mjs';
-import { MEMBER_RATE_CARD_SNAPSHOT } from '../src/plans-page.mjs';
+import { MEMBER_RATE_CARD_SNAPSHOT } from '../src/tier-value.mjs';
 import { UNLIMITED_FUNNEL_CONFIG } from '../src/unlimited-config.mjs';
 
 // Member rate pair for a covered model and tier, derived from the rate-card

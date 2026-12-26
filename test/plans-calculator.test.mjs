@@ -376,7 +376,8 @@ const LIVE_CARD = {
 
 test('withLivePayg prices models from the live rate card and never keeps an old price for a missing row', async () => {
   const { markFallbackRateCard } = await import('../src/rate-card-source.mjs');
-  const { withLivePayg, renderMemberRateRowsHtml: rows } = await import('../src/plans-page.mjs');
+  const { withLivePayg } = await import('../src/tier-value.mjs');
+  const { renderMemberRateRowsHtml: rows } = await import('../src/plans-page.mjs');
   const { MEMBER_COVERED_MODELS } = await import('../src/plans-data.mjs');
   const priced = new Map(withLivePayg(MEMBER_COVERED_MODELS, LIVE_CARD).map((m) => [m.apiId, m.payg]));
   assert.deepEqual(priced.get('z-ai/glm-5.3'), { in: 0.6, out: 2.2, cached: 0.6 }, 'cache hits never cost more than the prompt rate');
