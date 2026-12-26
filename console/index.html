@@ -637,7 +637,22 @@
   import { SUGGESTED_TOPUP_LABEL, SUGGESTED_TOPUP_USD } from './topup-suggestion.mjs';
   import { setTopupContext } from './topup-value.mjs';
   import { runAgentLoop } from './agent.js';
-  import { clearPendingPlan, savePendingPlan, startEmailOtpSignIn, startGitHubSignIn, startGoogleSignIn, takeReturnParams, takeSignInProvider, verifyEmailOtpSignIn } from './auth.js';
+  import {
+    clearPendingPlan,
+    savePendingPlan,
+    startEmailOtpSignIn,
+    startGitHubSignIn,
+    startGoogleSignIn,
+    takeReturnParams,
+    takeSignInProvider,
+    verifyEmailOtpSignIn,
+  } from './auth.js';
+  import {
+    DEFAULT_CHAT_MODEL,
+    peekPendingChat,
+    savePendingChat,
+    takePendingChat,
+  } from './pending-chat.mjs';
   import {
     mountWalletSignInButtons,
     readWalletAuthSession,
@@ -1382,15 +1397,22 @@
     }
   }
 
+  const SIGNIN_CHAT_REASON = 'Sign in to chat with GLM 5.3 Flash Uncensored (1M free tokens/day, no card).';
   let googleOAuthEnabled = false;
   let modalNewKey = false;
+  let pendingSignInReason = '';
 
   function updateModalProviderCopy() {
     if (googleSignInBtn) googleSignInBtn.hidden = !googleOAuthEnabled;
     if (authMode() === 'key' && !modalNewKey) return;
     modalTitleEl.textContent = 'Sign in';
-    modalDescEl.textContent = '';
-    modalDescEl.hidden = true;
+    if (pendingSignInReason) {
+      modalDescEl.textContent = pendingSignInReason;
+      modalDescEl.hidden = false;
+    } else {
+      modalDescEl.textContent = '';
+      modalDescEl.hidden = true;
+    }
   }
 
   function syncAuthModal(newKey = false) {
@@ -1478,6 +1500,7 @@
         renderSavedKey();
         closeSettings();
         toast(`Signed in with ${res.wallet.name} (${formatShortAddress(res.address)}).`);
+        restorePendingChat();
         const activeView = workspace.activeView();
         if (activeView) workspace.open(activeView);
         refreshStatus();
@@ -1486,9 +1509,12 @@
     });
   }
 
-  function openSettings() { openAccountDialog(false); }
+  function openSettings() { pendingSignInReason = ''; openAccountDialog(false); }
   // Every GitHub sign-in starts here, so the buyer reads the disclosure first.
-  function openSignIn() { openAccountDialog(true); }
+  function openSignIn(opts) {
+    pendingSignInReason = typeof opts?.reason === 'string' ? opts.reason : '';
+    openAccountDialog(true);
+  }
   function openAccountDialog(newKey) {
     syncAuthModal(newKey);
     keyInput.value = '';
@@ -1510,6 +1536,7 @@
   function closeSettings() {
     if (!modalEl.classList.contains('open')) return;
     modalEl.classList.remove('open');
+    pendingSignInReason = '';
     const target = modalReturnFocusEl;
     modalReturnFocusEl = null;
     if (target?.isConnected && typeof target.focus === 'function') target.focus();
@@ -1650,6 +1677,7 @@
       renderSavedKey();
       closeSettings();
       toast(res.linked_existing_account ? 'Signed in and linked to your existing account.' : 'Signed in with email.');
+      restorePendingChat();
       const activeView = workspace.activeView();
       if (activeView) workspace.open(activeView);
       refreshStatus();
@@ -1687,6 +1715,7 @@
     renderSavedKey();
     closeSettings();
     toast('API key saved.');
+    restorePendingChat();
     if (workspace.activeView()) workspace.open(workspace.activeView());
     refreshStatus();
     refreshUsage({ userJustSaved: true });
@@ -1735,6 +1764,7 @@
   const params = new URLSearchParams(location.search);
   const q = params.get('q');
   const modelParam = params.get('model');
+  const signinParam = params.get('signin');
   const threadParam = params.get('thread');
   const modeParam = params.get('mode');
   const demoParam = params.get('demo');
@@ -1831,8 +1861,38 @@
   }
 
   let pinnedModel = null;
+  let pendingChatModel = '';
   // Image and video model ids from GET /v1/models: opening one goes to its studio, never chat.
   const mediaModelViews = new Map();
+
+  function applyPendingChatModel() {
+    if (!pendingChatModel || !modelEl) return false;
+    const targetCanon = canonicalCatalogId(pendingChatModel);
+    const match = [...modelEl.options].find(
+      (o) => !o.disabled && (o.value === pendingChatModel || canonicalCatalogId(o.value) === targetCanon),
+    );
+    if (!match) return false;
+    modelEl.value = match.value;
+    pendingChatModel = '';
+    updateModelPrice();
+    syncVisionUi();
+    updatePoolSlotsDisplay();
+    return true;
+  }
+
+  function restorePendingChat() {
+    if (authMode() !== 'key') return false;
+    const pending = takePendingChat();
+    if (!pending) return false;
+    if (pending.model) {
+      pendingChatModel = pending.model;
+      applyPendingChatModel();
+    }
+    input.value = pending.prompt;
+    grow();
+    setTimeout(() => input?.focus(), 40);
+    return true;
+  }
 
   function populateModels(models) {
     const list = Array.isArray(models) ? models : [];
@@ -1903,6 +1963,7 @@
         if (first) modelEl.value = first.value;
       }
     }
+    if (pendingChatModel && applyPendingChatModel()) return;
     updateModelPrice();
     syncVisionUi();
   }
@@ -2226,7 +2287,6 @@
   renderRecent();
 
   if (threadParam) loadThread(threadParam);
-  else ensureDemoToken().catch(() => {});
 
   function dismissWelcome() {
     const w = stream.querySelector('.welcome');
@@ -2374,6 +2434,10 @@
   }
 
   async function generateReply() {
+    if (authMode() !== 'key') {
+      openSignIn({ reason: SIGNIN_CHAT_REASON });
+      return;
+    }
     if (!modelEl.value) { toast('No models available in the pool yet.', 'error'); return; }
     if (!isModelAllowed(modelEl.value)) { toast('This model is blocked by your local policy. Check Settings.', 'error'); return; }
 
@@ -2664,6 +2728,14 @@
     const val = (input.value || '').trim();
     const images = [...pendingImages];
     if (!val && !images.length) return;
+    if (authMode() !== 'key') {
+      const selectedModel = String(modelEl.value || modelParam || DEFAULT_CHAT_MODEL).trim() || DEFAULT_CHAT_MODEL;
+      if (val) {
+        savePendingChat({ model: selectedModel, prompt: val });
+      }
+      openSignIn({ reason: SIGNIN_CHAT_REASON });
+      return;
+    }
     if (images.length) {
       if ((loadSettings().chatMode || 'chat') === 'agent') {
         toast('Turn Agent mode off to send an image.', 'error');
@@ -2805,6 +2877,10 @@
     for (const k of ['auth', 'signin', 'state', 'code']) cleaned.searchParams.delete(k);
     history.replaceState({}, '', `${cleaned.pathname}${cleaned.search}`);
   };
+  const initialPendingChat = peekPendingChat();
+  if (authMode() !== 'key' && !modelParam && initialPendingChat?.model) {
+    pendingChatModel = initialPendingChat.model;
+  }
   if (authParam === 'connected') {
     refreshAuthBadge();
     closeSettings();
@@ -2817,12 +2893,22 @@
     } catch {}
     trackAuthComplete({ method: signedInProvider.toLowerCase(), isNewAccount });
     toast(`Signed in with ${signedInProvider}. Full quota unlocked.`);
+    restorePendingChat();
     refreshStatus();
     refreshUsage();
     stripAuthQueryParams();
   } else if (authParam === 'retry') {
     openSignIn();
     stripAuthQueryParams();
+  } else if (signinParam === '1') {
+    if (authMode() !== 'key') {
+      openSignIn({ reason: SIGNIN_CHAT_REASON });
+    } else {
+      restorePendingChat();
+    }
+    stripAuthQueryParams();
+  } else if (authMode() === 'key') {
+    restorePendingChat();
   }
 </script>
 </body>

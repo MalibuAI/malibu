@@ -19,12 +19,20 @@ import {
 import { FREE_DAILY_TOKENS, MEMBER_COVERED_MODELS, MEMBER_TIERS, WHOLESALE_MODELS } from '../src/plans-data.mjs';
 import { formatContextWindow } from '../console/catalog-helpers.mjs';
 import {
+  DEFAULT_CHAT_MODEL,
+  PENDING_CHAT_KEY,
+  PENDING_CHAT_TTL_MS,
+  buildSignInChatHref,
   classifyTryError,
+  clearPendingChat,
   formatTryMetrics,
   initHubQuickstart,
   initUncensoredTry,
+  peekPendingChat,
   pickDemoReasoningEffort,
+  savePendingChat,
   selectDemoPoolModels,
+  takePendingChat,
 } from '../src/uncensored-try-helpers.mjs';
 import { buildPricingCatalog } from '../src/models-data.mjs';
 
@@ -253,7 +261,9 @@ test('console/api.js exports demo token minting, AbortSignal support, and status
     { id: 'glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored', kind: 'uncensored', source: 'apple_silicon', status: 'live' },
   ]);
   assert.match(widgetHtml, /id="instant-try"/);
-  assert.match(widgetHtml, /id="seo-try-key-consent"/);
+  assert.doesNotMatch(widgetHtml, /id="seo-try-key-consent"/);
+  assert.doesNotMatch(widgetHtml, /no signup|zero-signup|no account required|without signing up|without creating an account/i);
+  assert.match(widgetHtml, /Free 1M tokens\/day/);
   assert.match(widgetHtml, /href="\/console\/keys\/"/);
   assert.match(widgetHtml, /href="\/console\/"/);
 
@@ -293,7 +303,7 @@ test('console/api.js exports demo token minting, AbortSignal support, and status
 test('the demo chat marks what the visitor and the model wrote, not its own notices', async () => {
   const ask = async (streamFn) => {
     const dom = makeFakeDom();
-    initUncensoredTry({ doc: dom.doc, streamFn });
+    initUncensoredTry({ doc: dom.doc, streamFn, getAuthMode: () => 'key', loadApiKey: () => 'mp_test_key' });
     dom.chip1.dispatchEvent({ type: 'click' });
     await new Promise((r) => setTimeout(r, 15));
     return dom.logEl.children.map((message) => message.children[1]);
@@ -317,24 +327,30 @@ test('the demo chat marks what the visitor and the model wrote, not its own noti
   assert.ok(!marked(failed));
 });
 
-test('initUncensoredTry stays lazy on load, uses the demo session instead of a saved API key without consent, supports abort, and highlights CTA on quota error', async () => {
+test('anonymous submit and chip click stash pending chat and redirect to Console sign-in without streaming', async () => {
   let streamCalls = 0;
+  const storeMap = new Map();
+  const fakeStorage = {
+    getItem: (k) => storeMap.get(k) ?? null,
+    setItem: (k, v) => storeMap.set(k, String(v)),
+    removeItem: (k) => storeMap.delete(k),
+  };
+  const redirects = [];
   const dom = makeFakeDom({ withOptions: false });
 
-  const ctrl = initUncensoredTry({
+  initUncensoredTry({
     doc: dom.doc,
     getAuthMode: () => 'anonymous',
     loadApiKey: () => '',
+    storage: fakeStorage,
+    locationObj: { search: '?ref=partner_1&utm_source=x', assign: (u) => redirects.push(u) },
+    now: () => 1_700_000_000_000,
     catalog: [
       { id: 'glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored', kind: 'uncensored', source: 'apple_silicon', status: 'live' },
     ],
-    streamFn: async function* ({ model, messages }) {
+    streamFn: async function* () {
       streamCalls += 1;
-      assert.equal(model, 'glm-5.3-flash-uncensored');
-      assert.equal(messages.length, 1);
-      yield { type: 'delta', text: 'Nginx ' };
-      yield { type: 'delta', text: '<script>safe</script>' };
-      yield { type: 'done', content: 'Nginx <script>safe</script>', usage: { completion_tokens: 12 }, timing: { decodeMs: 250 } };
+      yield { type: 'done', content: 'should never run' };
     },
   });
 
@@ -342,54 +358,138 @@ test('initUncensoredTry stays lazy on load, uses the demo session instead of a s
   assert.equal(dom.modelEl.options.length, 1);
 
   dom.chip1.dispatchEvent({ type: 'click' });
+  await new Promise((r) => setTimeout(r, 10));
+
+  assert.equal(streamCalls, 0);
+  assert.deepEqual(redirects, ['/console/?model=glm-5.3-flash-uncensored&signin=1&ref=partner_1']);
+  assert.deepEqual(JSON.parse(storeMap.get(PENDING_CHAT_KEY)), {
+    model: 'glm-5.3-flash-uncensored',
+    prompt: 'Explain how an SSRF bug works in an Nginx reverse proxy and show the safe config fix.',
+    ts: 1_700_000_000_000,
+  });
+
+  // Form submit without ?ref= redirects cleanly to /console/?model=...&signin=1
+  const redirectsNoRef = [];
+  const domForm = makeFakeDom();
+  initUncensoredTry({
+    doc: domForm.doc,
+    getAuthMode: () => 'anonymous',
+    loadApiKey: () => '',
+    storage: fakeStorage,
+    locationObj: { search: '', assign: (u) => redirectsNoRef.push(u) },
+    now: () => 1_700_000_001_000,
+    streamFn: async function* () {
+      streamCalls += 1;
+    },
+  });
+  domForm.inputEl.value = 'Write a noir scene';
+  domForm.formEl.dispatchEvent({ type: 'submit', preventDefault() {} });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(streamCalls, 0);
+  assert.deepEqual(redirectsNoRef, ['/console/?model=glm-5.3-flash-uncensored&signin=1']);
+  assert.deepEqual(JSON.parse(storeMap.get(PENDING_CHAT_KEY)), {
+    model: 'glm-5.3-flash-uncensored',
+    prompt: 'Write a noir scene',
+    ts: 1_700_000_001_000,
+  });
+
+  // IME Enter composition must NOT submit or redirect prematurely
+  domForm.inputEl.value = 'Composed';
+  domForm.inputEl.dispatchEvent({ type: 'keydown', key: 'Enter', shiftKey: false, isComposing: true, preventDefault() {} });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(redirectsNoRef.length, 1);
+
+  assert.equal(buildSignInChatHref('', '?ref=alice'), `/console/?model=${DEFAULT_CHAT_MODEL}&signin=1&ref=alice`);
+  assert.equal(buildSignInChatHref('glm-5.3-flash-uncensored', '?ref=bad<script>'), '/console/?model=glm-5.3-flash-uncensored&signin=1');
+});
+
+test('pending chat handoff helpers restore valid entries, clear sessionStorage, and reject stale or malformed payloads', () => {
+  const storeMap = new Map();
+  const fakeStorage = {
+    getItem: (k) => storeMap.get(k) ?? null,
+    setItem: (k, v) => storeMap.set(k, String(v)),
+    removeItem: (k) => storeMap.delete(k),
+  };
+  const now = 1_700_000_000_000;
+
+  assert.equal(savePendingChat({ model: 'glm-5.3-flash-uncensored', prompt: '   ', ts: now }, fakeStorage), null);
+  savePendingChat({ model: 'glm-5.3-flash-uncensored', prompt: '  Hello uncensored  ', ts: now }, fakeStorage);
+  assert.deepEqual(peekPendingChat(fakeStorage, now + 1000), {
+    model: 'glm-5.3-flash-uncensored',
+    prompt: 'Hello uncensored',
+    ts: now,
+  });
+  assert.deepEqual(takePendingChat(fakeStorage, now + PENDING_CHAT_TTL_MS), {
+    model: 'glm-5.3-flash-uncensored',
+    prompt: 'Hello uncensored',
+    ts: now,
+  });
+  assert.equal(storeMap.has(PENDING_CHAT_KEY), false);
+
+  // Expired (> 30 min) is rejected and cleared
+  savePendingChat({ model: 'glm-5.3-flash-uncensored', prompt: 'Stale prompt', ts: now }, fakeStorage);
+  assert.equal(peekPendingChat(fakeStorage, now + PENDING_CHAT_TTL_MS + 1), null);
+  assert.equal(storeMap.has(PENDING_CHAT_KEY), false);
+
+  // Future-skewed, malformed JSON, empty prompt, and invalid model are rejected and cleared
+  for (const bad of [
+    '{not json',
+    JSON.stringify({ model: 'glm-5.3-flash-uncensored', prompt: '', ts: now }),
+    JSON.stringify({ model: 'glm-5.3-flash-uncensored', prompt: 'ok', ts: 'nope' }),
+    JSON.stringify({ model: 'bad model <script>', prompt: 'ok', ts: now }),
+    JSON.stringify({ model: 'glm-5.3-flash-uncensored', prompt: 'ok', ts: now + 10 * 60 * 1000 }),
+  ]) {
+    storeMap.set(PENDING_CHAT_KEY, bad);
+    assert.equal(takePendingChat(fakeStorage, now), null);
+    assert.equal(storeMap.has(PENDING_CHAT_KEY), false);
+  }
+
+  savePendingChat({ model: 'glm-5.3-flash-uncensored', prompt: 'Clear me', ts: now }, fakeStorage);
+  clearPendingChat(fakeStorage);
+  assert.equal(storeMap.has(PENDING_CHAT_KEY), false);
+});
+
+test('signed-in initUncensoredTry streams directly with saved API key, supports abort, and highlights CTA on quota error', async () => {
+  const keyCallOpts = [];
+  const dom = makeFakeDom({ withOptions: false });
+
+  const ctrl = initUncensoredTry({
+    doc: dom.doc,
+    getAuthMode: () => 'key',
+    loadApiKey: () => 'mp_malibu_test',
+    catalog: [
+      { id: 'glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored', kind: 'uncensored', source: 'apple_silicon', status: 'live' },
+    ],
+    streamFn: async function* (opts) {
+      keyCallOpts.push(opts);
+      assert.equal(opts.useDemo, false);
+      assert.equal(opts.model, 'glm-5.3-flash-uncensored');
+      assert.equal(opts.messages.length, 1);
+      yield { type: 'delta', text: 'Nginx ' };
+      yield { type: 'delta', text: '<script>safe</script>' };
+      yield { type: 'done', content: 'Nginx <script>safe</script>', usage: { completion_tokens: 12 }, timing: { decodeMs: 250 } };
+    },
+  });
+
+  assert.equal(keyCallOpts.length, 0);
+  assert.equal(dom.keyNoticeEl.hidden, false);
+
+  dom.chip1.dispatchEvent({ type: 'click' });
   await new Promise((r) => setTimeout(r, 15));
 
-  assert.equal(streamCalls, 1);
+  assert.equal(keyCallOpts.length, 1);
+  assert.equal(keyCallOpts[0].useDemo, false);
   assert.equal(dom.logEl.children.length, 2);
   assert.equal(dom.logEl.children[1].children[1].textContent, 'Nginx <script>safe</script>');
   assert.match(dom.statusEl.textContent, /12 output tokens/);
   assert.equal(ctrl.history.length, 2);
 
-  // IME Enter composition must NOT submit prematurely
-  dom.inputEl.value = 'Composed';
-  dom.inputEl.dispatchEvent({ type: 'keydown', key: 'Enter', shiftKey: false, isComposing: true, preventDefault() {} });
-  await new Promise((r) => setTimeout(r, 10));
-  assert.equal(streamCalls, 1);
-
-  // Signed-in key holders are NOT billed silently: without opt-in the widget
-  // still runs, on the free demo session; the saved key is used only after consent.
-  const keyCallOpts = [];
-  const domKey = makeFakeDom();
-  initUncensoredTry({
-    doc: domKey.doc,
-    getAuthMode: () => 'key',
-    loadApiKey: () => 'sk-malibu-test',
-    streamFn: async function* (opts) {
-      keyCallOpts.push(opts);
-      yield { type: 'done', content: 'ok' };
-    },
-  });
-  assert.equal(domKey.keyNoticeEl.hidden, false);
-  domKey.inputEl.value = 'Runs on the demo session without consent';
-  domKey.formEl.dispatchEvent({ type: 'submit', preventDefault() {} });
-  await new Promise((r) => setTimeout(r, 10));
-  assert.equal(keyCallOpts.length, 1);
-  assert.equal(keyCallOpts[0].useDemo, true);
-  assert.notEqual(domKey.statusEl.dataset.state, 'error');
-
-  domKey.keyConsentEl.checked = true;
-  domKey.inputEl.value = 'Uses the saved key after consent';
-  domKey.formEl.dispatchEvent({ type: 'submit', preventDefault() {} });
-  await new Promise((r) => setTimeout(r, 10));
-  assert.equal(keyCallOpts.length, 2);
-  assert.equal(keyCallOpts[1].useDemo, false);
-
   // Stop button aborts active AbortController stream and preserves stopped turn in history
   const domAbort = makeFakeDom();
   const abortCtrl = initUncensoredTry({
     doc: domAbort.doc,
-    getAuthMode: () => 'anonymous',
-    loadApiKey: () => '',
+    getAuthMode: () => 'key',
+    loadApiKey: () => 'mp_malibu_test',
     streamFn: async function* ({ signal }) {
       yield { type: 'delta', text: 'Partial ' };
       await new Promise((_, reject) => {
@@ -433,8 +533,8 @@ test('initUncensoredTry stays lazy on load, uses the demo session instead of a s
   const domQuota = makeFakeDom();
   initUncensoredTry({
     doc: domQuota.doc,
-    getAuthMode: () => 'anonymous',
-    loadApiKey: () => '',
+    getAuthMode: () => 'key',
+    loadApiKey: () => 'mp_malibu_test',
     streamFn: async function* () {
       const err = new Error('http://internal.host:9000 quota limit');
       err.code = 'quota_exhausted';
@@ -448,6 +548,17 @@ test('initUncensoredTry stays lazy on load, uses the demo session instead of a s
   assert.equal(domQuota.upgradeEl.dataset.highlight, 'true');
   assert.equal(domQuota.statusEl.dataset.state, 'error');
   assert.doesNotMatch(domQuota.statusEl.textContent, /internal\.host/);
+});
+
+test('console/index.html gates chat send on sign-in, handles ?signin=1, and restores pending chat after sign-in', () => {
+  const consoleHtml = readFileSync(join(ROOT, 'console', 'index.html'), 'utf8');
+  assert.match(consoleHtml, /Sign in to chat with GLM 5\.3 Flash Uncensored \(1M free tokens\/day, no card\)\./);
+  assert.match(consoleHtml, /const signinParam = params\.get\('signin'\);/);
+  assert.match(consoleHtml, /else if \(signinParam === '1'\)/);
+  assert.match(consoleHtml, /savePendingChat\(\{ model: selectedModel, prompt: val \}\)/);
+  assert.equal((consoleHtml.match(/restorePendingChat\(\);/g) || []).length, 6);
+  assert.doesNotMatch(consoleHtml, /else ensureDemoToken\(\)\.catch\(\(\) => \{\}\);/);
+  assert.match(consoleHtml, /if \(authMode\(\) !== 'key'\) await ensureDemoToken\(\)\.catch\(\(\) => null\);/);
 });
 
 test('/uncensored/ hub renders conversion funnel while sub-guides keep article layout, and hero log unhides on submit', async () => {
@@ -603,6 +714,8 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
   assert.ok(hubHtml.includes(`${pricing.freeDailyShort} free tokens/day`));
   assert.doesNotMatch(hubHtml, /Hardware TEE routes|5-hour caps/);
   assert.ok(hubSource.includes('5% to 12% off live pay-as-you-go rates on 11 covered models'));
+  assert.doesNotMatch(hubHtml, /No sign-up to try|No signup required|zero-signup|without signing up|without creating an account|Zero email or card gate/i);
+  assert.doesNotMatch(hubSource, /No sign-up to try|No signup required|zero-signup|without signing up|without creating an account/i);
 
   // Sub-guides preserve article layout
   const subHtml = renderSeoPageHtml({
@@ -632,8 +745,8 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
 
   initUncensoredTry({
     doc: dom.doc,
-    getAuthMode: () => 'anonymous',
-    loadApiKey: () => '',
+    getAuthMode: () => 'key',
+    loadApiKey: () => 'mp_malibu_test',
     streamFn: async function* () {
       yield { type: 'done', content: 'Ready.' };
     },
@@ -790,8 +903,8 @@ test('initUncensoredTry forwards option reasoningEffort and shows Thinking... st
   let releaseDelta;
   const ctrl = initUncensoredTry({
     doc: dom.doc,
-    getAuthMode: () => 'anonymous',
-    loadApiKey: () => '',
+    getAuthMode: () => 'key',
+    loadApiKey: () => 'mp_malibu_test',
     streamFn: async function* (args) {
       calls.push(args);
       if (args.model === 'glm-5.3-flash-uncensored') {
@@ -833,8 +946,8 @@ test('initUncensoredTry forwards option reasoningEffort and shows Thinking... st
   domAbort.modelEl.appendChild(optAbort);
   const abortCtrl = initUncensoredTry({
     doc: domAbort.doc,
-    getAuthMode: () => 'anonymous',
-    loadApiKey: () => '',
+    getAuthMode: () => 'key',
+    loadApiKey: () => 'mp_malibu_test',
     streamFn: async function* ({ signal }) {
       yield { type: 'reasoning', text: 'Internal thought' };
       await new Promise((_, reject) => {
@@ -958,8 +1071,8 @@ test('initUncensoredTry clears Thinking... with an explicit fallback when reason
 
   const ctrl1 = initUncensoredTry({
     doc: domDone.doc,
-    getAuthMode: () => 'anonymous',
-    loadApiKey: () => '',
+    getAuthMode: () => 'key',
+    loadApiKey: () => 'mp_malibu_test',
     streamFn: async function* () {
       yield { type: 'reasoning', text: 'Internal thought 1 ' };
       yield { type: 'reasoning', text: 'Internal thought 2' };
@@ -985,8 +1098,8 @@ test('initUncensoredTry clears Thinking... with an explicit fallback when reason
 
   const ctrl2 = initUncensoredTry({
     doc: domNoDone.doc,
-    getAuthMode: () => 'anonymous',
-    loadApiKey: () => '',
+    getAuthMode: () => 'key',
+    loadApiKey: () => 'mp_malibu_test',
     streamFn: async function* () {
       yield { type: 'reasoning', text: 'Only reasoning' };
     },
