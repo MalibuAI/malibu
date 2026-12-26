@@ -14,12 +14,71 @@ import {
   SUGGESTED_TOPUP_TIER,
   SUGGESTED_TOPUP_USD,
 } from '../console/topup-suggestion.mjs';
+import { renderQuotaExhaustedCtaHtml } from '../console/keys-snippets.mjs';
+import { setTopupContext, suggestedTopupValue } from '../console/topup-value.mjs';
+import { MEMBER_RATE_CARD_SNAPSHOT, OFFICIAL_PRICES_CHECKED } from '../src/tier-value.mjs';
 
 test('the suggested top-up is a card preset, opens prefilled and states the tier it reaches', () => {
   assert.ok(STRIPE_PRESET_AMOUNTS.includes(SUGGESTED_TOPUP_USD));
   assert.equal(parseTopupParam(new URL(SUGGESTED_TOPUP_HREF, 'https://malibu.tech').search), '25');
   assert.equal(SUGGESTED_TOPUP_TIER.id, 'builder');
   assert.equal(SUGGESTED_TOPUP_BENEFIT, '8% off member models for 30 days. Credits never expire.');
+});
+
+const liveRateCard = {
+  usd_per_million_credits: 1,
+  rows: Object.fromEntries(Object.entries(MEMBER_RATE_CARD_SNAPSHOT).map(([id, r]) => [id, {
+    prompt_rate_per_mtok: r.in * 1e6, completion_rate_per_mtok: r.out * 1e6, prompt_cache_hit_rate_per_mtok: r.cached * 1e6,
+  }])),
+};
+const unlimitedPlan = { unlimited: { active: true, subscription_status: 'active', model: 'deepseek/deepseek-v4.1-flash-1214' } };
+
+test('the suggested top-up shows tokens once live prices and the plan are known', () => {
+  const guest = { rateCard: liveRateCard, signedIn: false, plan: null };
+  assert.deepEqual(suggestedTopupValue(guest), {
+    text: "about 1.73B DeepSeek V4.1 Flash 1214 tokens, worth $82 at DeepSeek's peak price.* Credits never expire.",
+    note: '* Estimate for 95% cached input, 2% new input, 3% output. Your own mix changes the total. '
+      + 'Uses the 8% off member rate, which lasts 30 days. After that, credits bill at the standard rate. '
+      + `DeepSeek's off-peak price is half. Official prices checked ${OFFICIAL_PRICES_CHECKED}.`,
+  });
+  const member = { rateCard: liveRateCard, signedIn: true, plan: {} };
+  assert.match(suggestedTopupValue(member).text, /1214 tokens/);
+  // The refused model is quoted; one without a comparison gets an example.
+  assert.match(suggestedTopupValue(guest, { modelId: 'gpt-6.2-astra' }).text, /^about \S+ GPT-6\.2 Astra tokens, worth \$\d+ at OpenAI's price/);
+  assert.match(suggestedTopupValue(guest, { modelId: 'claude-opus-5.5' }).text, /^credits for any paid model, for example about 1\.73B /);
+  // No prices, or a signed-in account whose plan is not known yet.
+  assert.equal(suggestedTopupValue({ ...guest, rateCard: null }), null);
+  assert.equal(suggestedTopupValue({ ...member, plan: null }), null);
+  // Unlimited already covers 1214, so its subscribers see another model.
+  assert.match(suggestedTopupValue({ ...member, plan: unlimitedPlan }).text, /^about \S+ GLM 5\.3 tokens, worth \$\d+ at Z\.ai's price\.\*/);
+});
+
+test('prompts on screen follow live prices and the plan, and never sell 1214 as an "other model"', () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  const node = { dataset: { topupBenefit: '', topupExclude: '' }, innerHTML: '' };
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: { querySelectorAll: () => [node] } });
+  try {
+    setTopupContext({ signedIn: true, plan: {} });
+    assert.equal(node.innerHTML, SUGGESTED_TOPUP_BENEFIT);
+    setTopupContext({ rateCard: liveRateCard });
+    assert.match(node.innerHTML, /1214 tokens[^<]*<small class="topup-note">\* Estimate/);
+    const offer = renderQuotaExhaustedCtaHtml({ code: 'quota_exhausted', unlimited: 'offer' });
+    assert.match(offer, /For other models, add \$25 to get <span[^>]*>about \S+ GLM 5\.3 tokens/);
+    setTopupContext({ plan: unlimitedPlan });
+    assert.match(node.innerHTML, /GLM 5\.3 tokens/);
+    // Another account whose plan is not known yet.
+    setTopupContext({ plan: null });
+    assert.equal(node.innerHTML, SUGGESTED_TOPUP_BENEFIT);
+  } finally {
+    setTopupContext({ rateCard: null, signedIn: false, plan: null });
+    if (previous) Object.defineProperty(globalThis, 'document', previous);
+    else delete globalThis.document;
+  }
+});
+
+test('the API client does not load pricing or view code through the prompts', async () => {
+  const source = await readFile(new URL('../console/topup-suggestion.mjs', import.meta.url), 'utf8');
+  assert.deepEqual([...source.matchAll(/from '([^']+)'/g)].map((m) => m[1]), ['../src/plans-data.mjs']);
 });
 
 test('the member tier card offers the exact amounts for the next two tiers', () => {
