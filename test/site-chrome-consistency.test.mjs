@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
+import { CORE_ROUTES } from '../scripts/build-sitemaps.mjs';
 
 const ROOT = resolve(process.cwd());
 
@@ -39,6 +40,7 @@ const PUBLIC_PAGES = [
 
 // Pages with the standard nav and footer but their own hero: nav and footer checked, hero imagery not.
 const OWN_HERO_PAGES = [
+  'ambassadors/index.html',
   'uncensored/shell/index.html',
 ];
 
@@ -116,6 +118,13 @@ test('all public HTML pages share canonical 6-link floating pill nav and Pacific
 
     assertCanonicalFooter(rel, html);
   }
+});
+
+// Remove this test on purpose when the page opens to everyone.
+test('/ambassadors/ stays noindex and out of the sitemap while it is shared by link only', () => {
+  const html = readFileSync(resolve(ROOT, 'ambassadors/index.html'), 'utf8');
+  assert.match(html, /<meta name="robots" content="noindex,follow" \/>/);
+  assert.ok(!CORE_ROUTES.includes('/ambassadors/'));
 });
 
 test('pages with their own nav still share the canonical Pacific Night footer', () => {

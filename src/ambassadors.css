@@ -1,0 +1,140 @@
+body.amb-body {
+  background: var(--ocean-night);
+  color: var(--ice-white);
+  overflow-x: clip;
+}
+
+.amb-wrap {
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding-inline: clamp(20px, 4vw, 40px);
+  box-sizing: border-box;
+}
+
+.amb-body h1,
+.amb-body h2,
+.amb-body h3 { margin: 0; font-weight: 600; text-wrap: balance; overflow-wrap: anywhere; }
+.amb-body h2 { font-size: clamp(32px, 4.4vw, 52px); line-height: 1.05; letter-spacing: -0.03em; }
+.amb-body h3 { font-size: 23px; line-height: 1.2; letter-spacing: -0.015em; }
+:where(.amb-body main) p,
+:where(.amb-body) dd { font-size: 17px; line-height: 1.55; color: var(--ice-white-82); margin: 0; }
+
+.amb-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+.amb-actions .home-btn { min-height: 48px; padding-inline: 24px; font-size: 16px; box-sizing: border-box; }
+
+/* Hero: the copy sits over the bay, the sea lion stands on the right of the photo */
+.amb-hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  min-height: min(92vh, 860px);
+  overflow: hidden;
+}
+.amb-hero-photo {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 100% 30%;
+}
+.amb-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(180deg, rgba(20, 58, 69, 0) 72%, var(--ocean-night) 100%),
+    linear-gradient(90deg, rgba(8, 26, 34, 0.86) 0%, rgba(8, 26, 34, 0.6) 38%, rgba(8, 26, 34, 0) 66%);
+}
+.amb-hero-copy { padding-block: 130px 90px; }
+.amb-hero h1 {
+  max-width: 9.5em;
+  font-size: clamp(46px, 6.6vw, 88px);
+  line-height: 0.98;
+  letter-spacing: -0.04em;
+}
+.amb-hero-copy > p { max-width: 30em; margin-top: 22px; font-size: clamp(18px, 1.6vw, 21px); color: var(--ice-white); }
+
+.amb-section { padding-block: clamp(72px, 9vw, 120px); }
+.amb-lead { margin-top: 16px; max-width: 36em; font-size: 19px; }
+
+.amb-roles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(20px, 2.6vw, 36px); margin-top: 44px; }
+.amb-roles img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 20px; }
+.amb-roles h3 { margin-top: 20px; }
+.amb-roles p { margin-top: 8px; }
+
+.amb-band { background: var(--ocean-night-deep); padding-block: clamp(72px, 9vw, 120px); }
+.amb-inside { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: clamp(40px, 7vw, 100px); align-items: center; }
+.amb-inside dl { margin: 34px 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 36px; }
+.amb-inside dt { font-size: 19px; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; }
+.amb-inside dd { margin-top: 6px; }
+
+.amb-badge {
+  position: relative;
+  margin: 0;
+  padding: 44px 18px 24px;
+  border-radius: 26px;
+  background: var(--ice-white);
+  color: var(--ink-blue);
+  box-shadow: 0 30px 60px rgba(4, 18, 24, 0.45);
+  transform: rotate(-3deg);
+  transition: transform 300ms var(--ease-out);
+}
+.amb-badge:hover { transform: rotate(0deg); }
+.amb-badge-slot { position: absolute; top: 17px; left: 50%; width: 62px; height: 11px; margin-left: -31px; border-radius: 9px; background: var(--ocean-night-deep); }
+.amb-badge img { display: block; width: 100%; height: auto; border-radius: 14px; }
+.amb-badge figcaption { display: grid; justify-items: start; gap: 9px; padding: 18px 6px 0; font-size: 16px; line-height: 1.4; }
+.amb-badge strong { font-size: 28px; font-weight: 700; line-height: 1; letter-spacing: -0.03em; }
+.amb-badge-tag { padding: 4px 11px; border-radius: 7px; background: var(--sunset-coral); font-weight: 600; font-size: 15px; }
+
+.amb-steps { list-style: none; margin: 44px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(20px, 2.6vw, 36px); }
+.amb-steps li { padding-top: 22px; border-top: 2px solid var(--sunset-coral); }
+.amb-steps p { margin-top: 8px; }
+
+.amb-close { padding-bottom: clamp(80px, 10vw, 130px); }
+.amb-close-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: clamp(32px, 6vw, 84px); align-items: center; }
+.amb-close img { display: block; width: 100%; height: auto; border-radius: 26px; }
+.amb-close h2 + p { margin-top: 18px; max-width: 30em; font-size: 19px; }
+.amb-close .amb-mail { margin-top: 18px; font-size: 16px; color: var(--ice-white-72); }
+
+/* The hero stacks earlier than the rest, so the copy never runs over his face */
+@media (max-width: 1100px) {
+  .amb-hero { min-height: 0; align-items: flex-end; padding-top: min(92vw, 520px); }
+  .amb-hero-photo { height: min(112vw, 640px); object-position: 88% 50%; }
+  .amb-hero::after {
+    background: linear-gradient(180deg, rgba(20, 58, 69, 0) 0, rgba(20, 58, 69, 0) min(66vw, 380px), var(--ocean-night) min(108vw, 620px));
+  }
+  .amb-hero-copy { padding-block: 0 24px; }
+}
+
+@media (max-width: 860px) {
+  .amb-close-grid > div { order: -1; }
+  .amb-roles,
+  .amb-steps,
+  .amb-inside,
+  .amb-inside dl,
+  .amb-close-grid { grid-template-columns: minmax(0, 1fr); }
+  .amb-roles { gap: 40px; }
+  .amb-badge { max-width: 320px; width: 100%; box-sizing: border-box; margin-inline: auto; }
+}
+
+/* Phones: lower the photo so the menu doesn't cover his face; the sky colour fills the gap */
+@media (max-width: 600px) {
+  .amb-hero { padding-top: calc(92vw + 60px); background: linear-gradient(180deg, #729ac2 0, #729ac2 130px, var(--ocean-night) 260px); }
+  .amb-hero-photo {
+    top: 74px;
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 44px);
+    mask-image: linear-gradient(180deg, transparent 0, #000 44px);
+  }
+  .amb-hero::after {
+    background: linear-gradient(180deg, rgba(20, 58, 69, 0) calc(66vw + 74px), var(--ocean-night) calc(108vw + 74px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .amb-badge { transition: none; }
+}
