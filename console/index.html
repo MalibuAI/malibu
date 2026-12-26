@@ -1519,8 +1519,11 @@
   const emailOtpSentTo = document.querySelector('[data-email-otp-sent-to]');
   const emailOtpStatus = document.querySelector('[data-email-otp-status]');
   const emailOtpSendBtn = document.querySelector('[data-email-otp-send]');
+  const emailOtpResendBtn = document.querySelector('[data-email-otp-resend]');
   const emailOtpVerifyBtn = document.querySelector('[data-email-otp-verify]');
   let emailOtpChallenge = null;
+  let emailOtpReqGen = 0;
+  let emailOtpBusy = false;
 
   function setEmailOtpStatus(msg, isErr = false) {
     if (!emailOtpStatus) return;
@@ -1528,8 +1531,16 @@
     emailOtpStatus.hidden = !msg;
     emailOtpStatus.classList.toggle('err', Boolean(isErr));
   }
+  function setEmailOtpBusy(busy) {
+    emailOtpBusy = busy;
+    if (emailOtpSendBtn) emailOtpSendBtn.disabled = busy;
+    if (emailOtpResendBtn) emailOtpResendBtn.disabled = busy;
+    if (emailOtpVerifyBtn) emailOtpVerifyBtn.disabled = busy;
+  }
   function resetEmailOtpPanel() {
+    emailOtpReqGen += 1;
     emailOtpChallenge = null;
+    setEmailOtpBusy(false);
     setEmailOtpStatus('');
     if (emailOtpStartForm) emailOtpStartForm.hidden = false;
     if (emailOtpVerifyForm) emailOtpVerifyForm.hidden = true;
@@ -1555,10 +1566,13 @@
     setTimeout(() => emailOtpInput?.focus(), 30);
   });
   async function requestEmailOtpCode(email) {
+    if (emailOtpBusy) return;
+    const gen = ++emailOtpReqGen;
     setEmailOtpStatus('');
-    if (emailOtpSendBtn) emailOtpSendBtn.disabled = true;
+    setEmailOtpBusy(true);
     try {
       const challenge = await startEmailOtpSignIn(email);
+      if (gen !== emailOtpReqGen) return;
       emailOtpChallenge = challenge;
       if (emailOtpSentTo) emailOtpSentTo.textContent = `Enter the 6-digit code sent to ${challenge.email}.`;
       if (emailOtpStartForm) emailOtpStartForm.hidden = true;
@@ -1566,37 +1580,50 @@
       if (emailOtpCodeInput) emailOtpCodeInput.value = '';
       setTimeout(() => emailOtpCodeInput?.focus(), 30);
     } catch (err) {
+      if (gen !== emailOtpReqGen) return;
       setEmailOtpStatus(err?.message || 'Could not send sign-in code.', true);
     } finally {
-      if (emailOtpSendBtn) emailOtpSendBtn.disabled = false;
+      if (gen === emailOtpReqGen) setEmailOtpBusy(false);
     }
   }
   emailOtpStartForm?.addEventListener('submit', (e) => {
     e.preventDefault();
     void requestEmailOtpCode(emailOtpInput?.value || '');
   });
-  document.querySelector('[data-email-otp-resend]')?.addEventListener('click', () => {
+  emailOtpResendBtn?.addEventListener('click', () => {
     const email = emailOtpChallenge?.email || emailOtpInput?.value || '';
     if (email) void requestEmailOtpCode(email);
   });
   emailOtpVerifyForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!emailOtpChallenge) return;
+    if (!emailOtpChallenge || emailOtpBusy) return;
+    const gen = ++emailOtpReqGen;
+    const activeChallenge = emailOtpChallenge;
     setEmailOtpStatus('');
-    if (emailOtpVerifyBtn) emailOtpVerifyBtn.disabled = true;
+    setEmailOtpBusy(true);
+    let res;
     try {
-      const storedRef = readStoredReferral?.() || null;
-      const res = await verifyEmailOtpSignIn({
-        challengeId: emailOtpChallenge.challengeId,
-        email: emailOtpChallenge.email,
+      const storedRef = readStoredReferral() || null;
+      res = await verifyEmailOtpSignIn({
+        challengeId: activeChallenge.challengeId,
+        email: activeChallenge.email,
         code: emailOtpCodeInput?.value || '',
         ref: storedRef?.code || '',
         firstClickAt: storedRef?.firstClickAt || '',
       });
-      saveKey(res.api_key);
+    } catch (err) {
+      if (gen === emailOtpReqGen) {
+        setEmailOtpStatus(err?.message || 'Invalid verification code.', true);
+        setEmailOtpBusy(false);
+      }
+      return;
+    }
+    if (gen !== emailOtpReqGen) return;
+    saveKey(res.api_key);
+    emailOtpPanelEl?.setAttribute('hidden', '');
+    resetEmailOtpPanel();
+    try {
       trackAuthComplete({ method: 'email', isNewAccount: Boolean(res?.is_new_account) });
-      emailOtpPanelEl?.setAttribute('hidden', '');
-      resetEmailOtpPanel();
       refreshAuthBadge();
       syncAuthModal();
       renderSavedKey();
@@ -1606,10 +1633,8 @@
       if (activeView) workspace.open(activeView);
       refreshStatus();
       refreshUsage({ userJustSaved: true });
-    } catch (err) {
-      setEmailOtpStatus(err?.message || 'Invalid verification code.', true);
-    } finally {
-      if (emailOtpVerifyBtn) emailOtpVerifyBtn.disabled = false;
+    } catch {
+      toast('Signed in with email. Refresh the page if the view does not update.');
     }
   });
   modalEl.addEventListener('click', (e) => { if (e.target === modalEl) closeSettings(); });

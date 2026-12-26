@@ -70,3 +70,14 @@ test('verifyEmailOtpSignIn rejects bad code length and maps locked error', async
     /Too many wrong codes/,
   );
 });
+
+test('console/index.html wires Email OTP controls, referral code, and separated post-verify UI handling', () => {
+  const html = fs.readFileSync(fileURLToPath(new URL('../console/index.html', import.meta.url)), 'utf8');
+  assert.match(html, /import\s*\{[^}]*readStoredReferral[^}]*\}\s*from\s*'\.\.\/src\/referral-attribution\.mjs'/);
+  assert.match(html, /ref:\s*storedRef\?\.code\s*\|\|\s*''/);
+  assert.match(html, /emailOtpResendBtn\.disabled\s*=\s*busy/);
+  assert.match(html, /if\s*\(emailOtpBusy\)\s*return;/);
+  const saveIdx = html.indexOf('saveKey(res.api_key);');
+  const catchIdx = html.indexOf("setEmailOtpStatus(err?.message || 'Invalid verification code.', true);");
+  assert.ok(catchIdx > 0 && saveIdx > catchIdx, 'saveKey must run outside the verify network catch block');
+});
