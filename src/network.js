@@ -1400,12 +1400,15 @@ function paintSprintHeader(sprint) {
     : [125, 75, 50];
 
   if (genesisEls.sprintEyebrow) {
+    const fallbackNote = sprint.rolledFallback ? ' (rolling schedule)' : '';
     genesisEls.sprintEyebrow.textContent = dateRange
-      ? `Season 1 · ${sprint.name} · ${dateRange}`
-      : `Season 1 · ${sprint.name}`;
+      ? `Season 1 · ${sprint.name} · ${dateRange}${fallbackNote}`
+      : `Season 1 · ${sprint.name}${fallbackNote}`;
   }
   if (genesisEls.sprintSub) {
-    genesisEls.sprintSub.innerHTML = `Top 3 in <strong>${escHtml(sprint.name)}</strong> split <strong>$${escHtml(prizePool)} Base USDC</strong> ($${escHtml(prizes[0])} / $${escHtml(prizes[1])} / $${escHtml(prizes[2])}).`;
+    genesisEls.sprintSub.innerHTML = sprint.rolledFallback
+      ? `Rolling 7-day sprints anchor from Dec 8 UTC. Top 3 in the active sprint split <strong>$${escHtml(prizePool)} Base USDC</strong> ($${escHtml(prizes[0])} / $${escHtml(prizes[1])} / $${escHtml(prizes[2])}); live window refreshes on next backend sync.`
+      : `Top 3 in <strong>${escHtml(sprint.name)}</strong> split <strong>$${escHtml(prizePool)} Base USDC</strong> ($${escHtml(prizes[0])} / $${escHtml(prizes[1])} / $${escHtml(prizes[2])}).`;
   }
   if (genesisEls.raceEyebrow) {
     genesisEls.raceEyebrow.textContent = dateRange
@@ -1446,7 +1449,9 @@ function syncModelDropdown(nodes) {
 
 function updateGenesisCountdown() {
   if (!genesisEls.countdown || !latestGenesisView?.sprint) return;
-  genesisEls.countdown.textContent = `${latestGenesisView.sprint.name} · ${formatSprintCountdown(latestGenesisView.sprint.endsAt)}`;
+  const s = latestGenesisView.sprint;
+  const prefix = s.rolledFallback ? `${s.name} (est.)` : s.name;
+  genesisEls.countdown.textContent = `${prefix} · ${formatSprintCountdown(s.endsAt)}`;
 }
 
 function renderCanvasRigCard({ headerBadges, titleText, subParts, stats, footerText, filename }) {
@@ -1768,13 +1773,16 @@ function toFlopModalMiner(n) {
   };
 }
 
-function renderGenesisRowHtml(n, rank, sprint, isMatched = false) {
+function renderGenesisRowHtml(n, rank, sprint, isMatched = false, showPrizeBadge = true) {
   const statusDotClass = n.online ? 'is-online' : 'is-offline';
   const isFlop = n.hardwareClass === 'flop';
   const isUnclaimedFlop = isFlop && n.claimStatus !== 'claimed';
   const pts = nodePointsForWindow(n);
-  const prizeBadge = selectedGenesisWindow === 'weekly' && rank <= 3 && (n.online || pts > 0)
-    ? `<span class="net-rank-prize">$${[125, 75, 50][rank - 1]}</span>`
+  const sprintPrizes = Array.isArray(sprint?.prizesUsdc) && sprint.prizesUsdc.length >= 3
+    ? sprint.prizesUsdc
+    : [125, 75, 50];
+  const prizeBadge = showPrizeBadge && selectedGenesisWindow === 'weekly' && !sprint?.rolledFallback && rank <= sprintPrizes.length && (n.online || pts > 0)
+    ? `<span class="net-rank-prize">$${sprintPrizes[rank - 1]}</span>`
     : '';
   const deltaHtml = renderRankDeltaHtml(n.rankDelta24h);
   const name = displayNodeName(n);
@@ -1933,21 +1941,27 @@ function paintGenesisLeaderboard(view) {
     genesisEls.usdc.textContent = showUsdc ? (sum.usdcEarnedBucket || formatUSDC(sum.usdcEarnedTotal)) : '—';
   }
 
-  let ranked = filterGenesisNodes(view.nodes, selectedGenesisFilter);
-  ranked = filterNetworkRows(ranked, {
+  const sortByWindow = (a, b) => {
+    const pa = nodePointsForWindow(a);
+    const pb = nodePointsForWindow(b);
+    if (pb !== pa) return pb - pa;
+    if (b.online !== a.online) return Number(b.online) - Number(a.online);
+    return b.tokensTotal - a.tokensTotal || (b.settledGn || 0) - (a.settledGn || 0);
+  };
+
+  const allRanked = filterGenesisNodes(view.nodes, selectedGenesisFilter).slice().sort(sortByWindow);
+  let ranked = filterNetworkRows(allRanked, {
     source: selectedSourceFilter,
     model: selectedModelFilter,
     query: genesisSearchQuery,
   });
   if (selectedGenesisFilter !== 'speed') {
-    ranked = ranked.slice().sort((a, b) => {
-      const pa = nodePointsForWindow(a);
-      const pb = nodePointsForWindow(b);
-      if (pb !== pa) return pb - pa;
-      if (b.online !== a.online) return Number(b.online) - Number(a.online);
-      return b.tokensTotal - a.tokensTotal || (b.settledGn || 0) - (a.settledGn || 0);
-    });
+    ranked = ranked.slice().sort(sortByWindow);
   }
+
+  const sprintPrizes = Array.isArray(view.sprint?.prizesUsdc) && view.sprint.prizesUsdc.length >= 3
+    ? view.sprint.prizesUsdc
+    : [125, 75, 50];
 
   let matchedHandle = null;
   if (genesisEls.myNodeReadout) {
@@ -1957,23 +1971,27 @@ function paintGenesisLeaderboard(view) {
       genesisEls.myNodeReadout.innerHTML = '';
     } else {
       genesisEls.myNodeReadout.hidden = false;
-      const idx = ranked.findIndex((n) => matchesGenesisSearch(n, q));
-      if (idx === -1) {
+      const globalIdx = allRanked.findIndex((n) => matchesGenesisSearch(n, q));
+      if (globalIdx === -1) {
         genesisEls.myNodeReadout.textContent = `No node or FLOP miner matching "${genesisSearchQuery}".`;
       } else {
-        const mine = ranked[idx];
+        const mine = allRanked[globalIdx];
         matchedHandle = mine.handle;
-        const myRank = idx + 1;
+        const myRank = globalIdx + 1;
         const myPts = nodePointsForWindow(mine);
         const sprintLabel = view.sprint?.name || 'current sprint';
-        let gapCopy = myRank <= 3
-          ? (mine.hardwareClass === 'flop' && mine.claimStatus !== 'claimed'
-            ? `In prize zone ($${[125, 75, 50][myRank - 1]} USDC). Claim to unlock payout.`
-            : `In ${sprintLabel} prize zone ($${[125, 75, 50][myRank - 1]} Base USDC)`)
-          : '';
-        if (myRank > 3 && ranked[2]) {
-          const diff = Math.max(0, nodePointsForWindow(ranked[2]) - myPts);
-          gapCopy = `${formatPoints(diff)} pts behind #3 ($50 USDC)`;
+        let gapCopy = '';
+        if (myRank <= sprintPrizes.length && !view.sprint?.rolledFallback) {
+          const prizeAmt = sprintPrizes[myRank - 1];
+          gapCopy = mine.hardwareClass === 'flop' && mine.claimStatus !== 'claimed'
+            ? `In prize zone ($${prizeAmt} USDC). Claim to unlock payout.`
+            : `In ${sprintLabel} prize zone ($${prizeAmt} Base USDC)`;
+        } else if (myRank <= sprintPrizes.length && view.sprint?.rolledFallback) {
+          gapCopy = `Ranked top ${sprintPrizes.length} overall (waiting for live sprint sync)`;
+        } else if (allRanked[sprintPrizes.length - 1]) {
+          const cutoffPrize = sprintPrizes[sprintPrizes.length - 1];
+          const diff = Math.max(0, nodePointsForWindow(allRanked[sprintPrizes.length - 1]) - myPts);
+          gapCopy = `${formatPoints(diff)} pts behind #${sprintPrizes.length} ($${cutoffPrize} USDC)`;
         }
         const claimAction = mine.hardwareClass === 'flop' && mine.claimStatus !== 'claimed' && mine.ss58Address
           ? `<button type="button" class="net-row-claim-btn" data-flop-claim-addr="${escHtml(mine.ss58Address)}" data-flop-claim-rank="${escHtml(myRank)}">Claim 5× pts →</button>`
@@ -1984,18 +2002,19 @@ function paintGenesisLeaderboard(view) {
   }
 
   // Render Top-3 Podium
+  const isFilteredView = selectedSourceFilter !== 'all' || selectedModelFilter !== 'all' || Boolean(genesisSearchQuery.trim());
   if (genesisEls.podium) {
     const podiumNodes = ranked.slice(0, 3);
     if (podiumNodes.length > 0) {
       genesisEls.podium.hidden = false;
-      const prizes = view.sprint?.prizesUsdc || [125, 75, 50];
+      const prizes = sprintPrizes;
       const tiers = ['gold', 'silver', 'bronze'];
       genesisEls.podium.innerHTML = podiumNodes.map((n, i) => {
         const rank = i + 1;
         const pts = nodePointsForWindow(n);
         const isFlop = n.hardwareClass === 'flop';
         const isUnclaimedFlop = isFlop && n.claimStatus !== 'claimed';
-        const prizeTag = selectedGenesisWindow === 'weekly' && prizes[i]
+        const prizeTag = selectedGenesisWindow === 'weekly' && !isFilteredView && !view.sprint?.rolledFallback && prizes[i]
           ? `<span class="net-podium-prize">$${prizes[i]} USDC</span>`
           : `<span class="net-podium-prize">#${rank}</span>`;
         const dotClass = n.online ? 'is-online' : 'is-offline';
@@ -2085,7 +2104,7 @@ function paintGenesisLeaderboard(view) {
 
   if (genesisEls.tbody) {
     genesisEls.tbody.innerHTML = pageData.items
-      .map((n, i) => renderGenesisRowHtml(n, startIdx + pageData.startIndex + i + 1, view.sprint, matchedHandle === n.handle))
+      .map((n, i) => renderGenesisRowHtml(n, startIdx + pageData.startIndex + i + 1, view.sprint, matchedHandle === n.handle, !isFilteredView))
       .join('');
   }
   if (genesisEls.pagination) {
@@ -2094,9 +2113,13 @@ function paintGenesisLeaderboard(view) {
       if (genesisEls.pagePrev) genesisEls.pagePrev.disabled = !pageData.hasPrev;
       if (genesisEls.pageNext) genesisEls.pageNext.disabled = !pageData.hasNext;
       if (genesisEls.pageStatus) {
-        const rangeStart = startIdx + pageData.startIndex + 1;
-        const rangeEnd = startIdx + pageData.endIndex;
-        genesisEls.pageStatus.textContent = `Page ${pageData.page} of ${pageData.totalPages} · Showing ${rangeStart.toLocaleString('en-US')}–${rangeEnd.toLocaleString('en-US')} of ${activeRows.length.toLocaleString('en-US')}`;
+        const rangeStart = pageData.startIndex + 1;
+        const rangeEnd = pageData.endIndex;
+        const rankStart = startIdx + pageData.startIndex + 1;
+        const rankEnd = startIdx + pageData.endIndex;
+        genesisEls.pageStatus.textContent = startIdx > 0
+          ? `Page ${pageData.page} of ${pageData.totalPages} · Rows ${rangeStart.toLocaleString('en-US')}–${rangeEnd.toLocaleString('en-US')} of ${pageData.totalItems.toLocaleString('en-US')} (#${rankStart.toLocaleString('en-US')}–#${rankEnd.toLocaleString('en-US')}, podium above)`
+          : `Page ${pageData.page} of ${pageData.totalPages} · Showing #${rankStart.toLocaleString('en-US')}–#${rankEnd.toLocaleString('en-US')} of ${pageData.totalItems.toLocaleString('en-US')}`;
       }
     } else {
       genesisEls.pagination.hidden = true;
@@ -2112,7 +2135,7 @@ function paintGenesisLeaderboard(view) {
         ? `Hide ${standbyRows.length.toLocaleString('en-US')} offline standby nodes`
         : `Show ${standbyRows.length.toLocaleString('en-US')} offline standby nodes${extraNote}`;
       genesisEls.standbyTbody.innerHTML = visibleStandby
-        .map((n, i) => renderGenesisRowHtml(n, activeRows.length + i + 1, view.sprint, matchedHandle === n.handle))
+        .map((n, i) => renderGenesisRowHtml(n, activeRows.length + i + 1, view.sprint, matchedHandle === n.handle, !isFilteredView))
         .join('');
     } else {
       genesisEls.standbyWrap.hidden = true;
@@ -2120,7 +2143,7 @@ function paintGenesisLeaderboard(view) {
   }
 }
 
-async function fetchFallbackFlopView(signal, { manual = false } = {}) {
+async function fetchFlopLeaderboardOnly(signal) {
   try {
     const flopRes = await fetch(FLOP_LEADERBOARD_URL, {
       cache: 'no-store',
@@ -2134,6 +2157,13 @@ async function fetchFallbackFlopView(signal, { manual = false } = {}) {
   } catch (flopErr) {
     if (flopErr && flopErr.name === 'AbortError') throw flopErr;
   }
+  return null;
+}
+
+async function fetchFallbackFlopView(signal, { manual = false, allowCc0Fallback = true } = {}) {
+  const primary = await fetchFlopLeaderboardOnly(signal);
+  if (primary) return primary;
+  if (!allowCc0Fallback) return cachedFlopFallbackView;
 
   // Fallback 2: read directly from the public CC0 FLOP catalog snapshot (CORS: *)
   // while coordinator deployment rolls out genesis-s1-v4 / flop-leaderboard.
@@ -2171,23 +2201,44 @@ async function fetchGenesisLeaderboard({ manual = false } = {}) {
 
   if (currentGenesisAbort) currentGenesisAbort.abort();
   currentGenesisAbort = new AbortController();
+  const abortSignal = currentGenesisAbort.signal;
 
   try {
-    const [genesisRes, flopView] = await Promise.all([
-      fetch(GENESIS_LEADERBOARD_URL, {
-        cache: 'no-store',
-        signal: currentGenesisAbort.signal,
-      }),
-      fetchFallbackFlopView(currentGenesisAbort.signal, { manual }).catch((err) => {
-        if (err && err.name === 'AbortError') throw err;
-        return latestFlopView;
-      }),
-    ]);
+    const flopPromise = fetchFlopLeaderboardOnly(abortSignal).catch((err) => {
+      if (err && err.name === 'AbortError') throw err;
+      return null;
+    });
+
+    const genesisRes = await fetch(GENESIS_LEADERBOARD_URL, {
+      cache: 'no-store',
+      signal: abortSignal,
+    });
     if (!genesisRes.ok) throw new Error('HTTP ' + genesisRes.status);
     const data = await genesisRes.json();
     let view = normalizeGenesisPayload(data);
     if (!view) throw new Error('Invalid genesis leaderboard payload');
 
+    const hasFlopInGenesis = view.nodes.some((n) => n.hardwareClass === 'flop');
+    if (hasFlopInGenesis) {
+      // Paint genesis immediately without blocking on secondary FLOP telemetry.
+      if (latestFlopView) {
+        view = mergeUnifiedFlopMiners(view, latestFlopView);
+      }
+      latestGenesisView = view;
+      paintGenesisLeaderboard(latestGenesisView);
+      const flopView = await flopPromise;
+      if (abortSignal.aborted || !flopView) return;
+      latestFlopView = flopView;
+      latestGenesisView = mergeUnifiedFlopMiners(view, flopView);
+      paintGenesisLeaderboard(latestGenesisView);
+      return;
+    }
+
+    let flopView = await flopPromise;
+    if (!flopView) {
+      flopView = await fetchFallbackFlopView(abortSignal, { manual, allowCc0Fallback: true });
+    }
+    if (abortSignal.aborted) return;
     if (flopView) {
       latestFlopView = flopView;
       view = mergeUnifiedFlopMiners(view, flopView);
@@ -2536,8 +2587,8 @@ function openClaimLookupModal() {
 
 function submitClaimLookup() {
   const addr = (claimModalEls.lookupInput?.value || '').trim();
-  if (!addr || addr.length < 16 || !/^[1-9A-HJ-NP-Za-km-z]+$/.test(addr)) {
-    setModalStatus(claimModalEls.lookupStatus, 'Enter a valid SS58 address (Base58, starting with 5 or your network prefix).', true);
+  if (!addr || addr.length < 35 || addr.length > 60 || !/^[1-9A-HJ-NP-Za-km-z]+$/.test(addr)) {
+    setModalStatus(claimModalEls.lookupStatus, 'Enter a valid SS58 address (35 to 60 Base58 characters). Ownership is verified server-side via sr25519.', true);
     return;
   }
   const nodes = Array.isArray(latestGenesisView?.nodes) ? latestGenesisView.nodes : [];
