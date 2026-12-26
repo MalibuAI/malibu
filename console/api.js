@@ -152,6 +152,13 @@ export async function ensureDemoToken({ force = false } = {}) {
   return demoMintPromise;
 }
 
+/** Drops a demo token the gateway refused, unless a newer one is already stored. */
+function dropDemoToken(refused) {
+  if (loadDemoToken() !== refused) return;
+  demoMintPromise = null;
+  saveDemoToken('');
+}
+
 export async function getStatus() {
   const r = await fetch(`${BASE}/v1/status`, { headers: { Accept: 'application/json' } });
   if (!r.ok) throw new Error(`status ${r.status}`);
@@ -178,7 +185,15 @@ export async function listModels() {
   if (!loadKey() && !loadDemoToken() && demoMintPromise) await demoMintPromise.catch(() => null);
   const headers = { Accept: 'application/json', ...authHeaders() };
   return sharedFetch(`models ${sessionCacheKey(headers.Authorization || headers['X-Demo-Token'] || '')}`, async () => {
-    const r = await fetch(`${BASE}/v1/models`, { headers });
+    let r = await fetch(`${BASE}/v1/models`, { headers });
+    const refused = headers['X-Demo-Token'];
+    if (r.status === 401 && refused) {
+      // A demo session expires while its tab stays open. Start a new one; if
+      // that fails, the public list still loads without a session.
+      dropDemoToken(refused);
+      await ensureDemoToken().catch(() => null);
+      r = await fetch(`${BASE}/v1/models`, { headers: { Accept: 'application/json', ...authHeaders() } });
+    }
     const j = await readJSON(r);
     if (!r.ok) throwGatewayError(r, j, 'Could not load models.');
     return j;
