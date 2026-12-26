@@ -371,6 +371,7 @@ const footer = () => `  <footer data-screen-label="Footer" class="site-footer">
             <a href="/host/">Host a Mac</a>
             <a href="/network/">Network</a>
             <a href="/affiliate/">Affiliate Program</a>
+            <a href="/ambassadors/">Ambassadors</a>
           </div>
         </div>
         <div class="site-footer-col-group">
