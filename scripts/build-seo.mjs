@@ -162,7 +162,7 @@ const HERO_TRY_STARTERS = [
 ];
 
 /**
- * Renders the zero-signup instant uncensored chat widget for <!--live:instant-try-->
+ * Renders the sign-in-gated uncensored chat handoff widget for <!--live:instant-try-->
  * or the centered hero composer on the /uncensored/ landing hub.
  */
 export function renderInstantTryHtml(catalog = [], { variant = 'article' } = {}) {
@@ -187,15 +187,17 @@ export function renderInstantTryHtml(catalog = [], { variant = 'article' } = {})
     .join('');
 
   const placeholderText = available
-    ? "Pick a starter prompt above or ask anything below. Browser demo prompts run directly against Malibu's Apple Silicon pool without creating an account first."
+    ? 'Pick a starter prompt above or type your own below. Sign in with Google, GitHub, or email to run it in Console Chat (1M free tokens/day, no card).'
     : 'No Apple Silicon demo weights were listed when this page snapshot was built. Open Console Chat to view and query online models directly.';
 
   const statusText = available
-    ? (isHero ? 'Ready. No account required.' : 'Ready. Zero account needed to test.')
+    ? (isHero
+      ? 'Free 1M tokens/day on GLM 5.3 Flash Uncensored · Sign in with Google, GitHub, or email (no card)'
+      : 'Free 1M tokens/day · Sign in with Google, GitHub, or email (no card)')
     : 'Open Console Chat to run live models directly.';
 
   if (isHero) {
-    return `<section id="instant-try" class="seo-try-card uhub-composer" data-instant-try data-try-variant="hero" data-demo-unavailable="${available ? 'false' : 'true'}" aria-label="Try an uncensored model without signup">
+    return `<section id="instant-try" class="seo-try-card uhub-composer" data-instant-try data-try-variant="hero" data-demo-unavailable="${available ? 'false' : 'true'}" aria-label="Try an uncensored model in Console">
   <div id="seo-try-log" class="seo-try-log uhub-composer-log" role="log" aria-live="polite" hidden>
     <p class="seo-try-placeholder">${escapeHtml(placeholderText)}</p>
   </div>
@@ -213,10 +215,6 @@ export function renderInstantTryHtml(catalog = [], { variant = 'article' } = {})
       </div>
     </div>
   </form>
-  <label id="seo-try-key-notice" class="seo-try-key-notice uhub-key-notice" hidden>
-    <input id="seo-try-key-consent" type="checkbox" />
-    <span>Use my saved Console API key instead of the free demo (usage counts toward key quota).</span>
-  </label>
   <div class="uhub-composer-meta">
     <span id="seo-try-status" class="seo-try-status" aria-live="polite">${escapeHtml(statusText)}</span>
     <div id="seo-try-upgrade" class="seo-try-upgrade" data-highlight="${available ? 'false' : 'true'}">
@@ -231,7 +229,7 @@ export function renderInstantTryHtml(catalog = [], { variant = 'article' } = {})
   return `<section id="instant-try" class="seo-try-card" data-instant-try data-demo-unavailable="${available ? 'false' : 'true'}" aria-labelledby="seo-try-heading">
   <div class="seo-try-head">
     <div class="seo-try-title-group">
-      <span class="seo-try-pill">${available ? 'Instant Demo · No signup required' : 'Instant Demo · Console Chat ready'}</span>
+      <span class="seo-try-pill">${available ? 'Free Tier · 1M tokens/day' : 'Free Tier · Console Chat ready'}</span>
       <h3 id="seo-try-heading">Test an uncensored open-weight model right here</h3>
     </div>
     <label class="seo-try-model-label" for="seo-try-model">
@@ -251,10 +249,6 @@ export function renderInstantTryHtml(catalog = [], { variant = 'article' } = {})
       <button id="seo-try-stop" type="button" class="seo-btn-ghost" hidden disabled>Stop</button>
     </div>
   </form>
-  <label id="seo-try-key-notice" class="seo-try-key-notice" hidden>
-    <input id="seo-try-key-consent" type="checkbox" />
-    <span>Use my saved Console API key instead of the free demo (usage counts toward key quota).</span>
-  </label>
   <div class="seo-try-footer">
     <span id="seo-try-status" class="seo-try-status" aria-live="polite">${escapeHtml(statusText)}</span>
     <div id="seo-try-upgrade" class="seo-try-upgrade" data-highlight="${available ? 'false' : 'true'}">
@@ -762,8 +756,8 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
     <div class="section-grain" aria-hidden="true"></div>
     <div class="uhub-container uhub-hero-inner">
       <span class="uhub-eyebrow">Uncensored models &middot; ${HUB_PRICING.freeDailyShort} free tokens/day &middot; from ${HUB_PRICING.flagshipIn}/M</span>
-      <h1 class="uhub-h1">Uncensored AI, free to start.<br /><span class="uhub-h1-accent">No sign-up to try.</span></h1>
-      <p class="uhub-sub">Chat with unfiltered open-weight models right now, or grab a free OpenAI and Anthropic API key with ${HUB_PRICING.freeDailyShort} tokens a day.</p>
+      <h1 class="uhub-h1">Uncensored AI, free to start.<br /><span class="uhub-h1-accent">${HUB_PRICING.freeDailyShort} free tokens a day.</span></h1>
+      <p class="uhub-sub">Send a prompt below to open it in Console Chat with GLM 5.3 Flash Uncensored, or grab an OpenAI and Anthropic API key. No card required.</p>
       ${tryHtml}
       <div class="uhub-hero-actions">
         <a href="/console/" class="seo-btn-primary">Start chatting free &rarr;</a>
@@ -882,13 +876,13 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
     <section class="uhub-close" aria-label="Start using Malibu uncensored models">
       <div class="uhub-close-copy">
         <h2>Try Malibu uncensored</h2>
-        <p>${HUB_PRICING.freeDailyTokens} free tokens a day. No sign-up required.</p>
+        <p>${HUB_PRICING.freeDailyTokens} free tokens a day. Sign in with Google, GitHub, or email, no card required.</p>
       </div>
       <ul class="uhub-close-checks">
         <li>Uncensored open-weight and TEE models</li>
         <li>OpenAI and Anthropic compatible API</li>
         <li>Credits never expire across every model</li>
-        <li>Zero email or card gate to start</li>
+        <li>No credit card required to start</li>
       </ul>
       <div class="uhub-close-actions">
         <a href="/plans/" class="seo-btn-ghost">See Pricing</a>
@@ -1103,7 +1097,7 @@ export function compileSeoPages({
       .replace(/<!--\s*live:uncensored-table\s*-->/gi, tableMd)
       .replace(
         /<!--\s*live:instant-try\s*-->/gi,
-        '> Try an uncensored Apple Silicon pool model without signup in the [interactive browser demo](https://malibu.tech/uncensored/#instant-try), or mint a free key at [Console API Keys](https://malibu.tech/console/keys/).',
+        '> Try GLM 5.3 Flash Uncensored in [Console Chat](https://malibu.tech/uncensored/#instant-try) with 1M free tokens per day (Google, GitHub, or email sign-in, no card), or mint a key at [Console API Keys](https://malibu.tech/console/keys/).',
       );
 
     if (slug === 'index') {
