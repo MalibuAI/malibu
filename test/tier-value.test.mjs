@@ -5,16 +5,20 @@ import test from 'node:test';
 import { buildZhPage, ZH_TEXT } from '../scripts/build-zh.mjs';
 import { transformLiveHtml } from '../scripts/prerender-live.mjs';
 import { MEMBER_COVERED_MODELS, MEMBER_TIERS } from '../src/plans-data.mjs';
-import { MEMBER_RATE_CARD_SNAPSHOT, buildTierValue, builtModels, refreshTierValue, withLivePayg } from '../src/plans-page.mjs';
+import { builtModels } from '../src/plans-page.mjs';
 import {
+  MEMBER_RATE_CARD_SNAPSHOT,
   OFFICIAL_VALUE_MODELS,
   VALUE_WORKLOADS,
   beatsOfficialPrice,
+  buildTierValue,
   defaultWorkload,
+  refreshTierValue,
   renderTierValue,
   renderValueModelButtonsHtml,
   renderValueWorkloadButtonsHtml,
   valueModels,
+  withLivePayg,
 } from '../src/tier-value.mjs';
 
 const priced = MEMBER_COVERED_MODELS.map((m) => ({ ...m, payg: MEMBER_RATE_CARD_SNAPSHOT[m.apiId] }));

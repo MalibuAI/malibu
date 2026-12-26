@@ -1,6 +1,6 @@
 // What a Member Tier deposit buys, next to the model maker's own API price.
-// Used by the /plans/ page script and by scripts/prerender-live.mjs, so the
-// built page and the live page show the same text.
+// Used by the /plans/ page script, scripts/prerender-live.mjs and the Console
+// billing view, so they all show the same text.
 import {
   MEMBER_TIERS,
   MEMBER_TIER_WINDOW_DAYS,
@@ -11,6 +11,7 @@ import {
   getMemberTierById,
 } from './plans-data.mjs';
 import { OFFICIAL_MODEL_BENCHMARKS } from './pricing-benchmarks.mjs';
+import { isFallbackRateCard } from './rate-card-source.mjs';
 
 export const OFFICIAL_PRICES_CHECKED = 'December 26, 2026';
 export const DEFAULT_VALUE_MODEL = 'deepseek/deepseek-v4.1-flash-1214';
@@ -51,6 +52,52 @@ export const VALUE_WORKLOADS = Object.freeze([
   Object.freeze({ id: 'agent', label: 'Coding agent', mix: '95% cached input, 2% new input, 3% output' }),
   Object.freeze({ id: 'coding', label: 'Chat, no cache', mix: '90% input, 10% output, nothing cached' }),
 ]);
+
+// Dec 2026 published PAYG rate snapshot (USD per 1M tokens). Last fallback for
+// the /plans/ table and tier cards: the build and the page both read the live
+// rate card first (withLivePayg). Billing always uses the live rate card.
+export const MEMBER_RATE_CARD_SNAPSHOT = Object.freeze({
+  'deepseek/deepseek-v4.1-flash-1214': Object.freeze({ in: 0.099, out: 0.395, cached: 0.002 }),
+  'deepseek/deepseek-v4.1-flash-1214-uncensored': Object.freeze({ in: 0.140, out: 0.480, cached: 0.024 }),
+  'z-ai/glm-5.3': Object.freeze({ in: 0.550, out: 2.150, cached: 0.090 }),
+  'zai-org/glm-5.3-uncensored': Object.freeze({ in: 1.290, out: 2.690, cached: 0.200 }),
+  'qwen-4-35b-a3b-uncensored': Object.freeze({ in: 0.120, out: 0.720, cached: 0.030 }),
+  'deepseek/deepseek-v4-pro-0813': Object.freeze({ in: 1.200, out: 2.450, cached: 0.120 }),
+  'gpt-6-astra': Object.freeze({ in: 4.190, out: 20.950, cached: 0.420 }),
+  'gpt-6.2-astra': Object.freeze({ in: 3.890, out: 19.490, cached: 0.290 }),
+  'gpt-6.1-sol': Object.freeze({ in: 1.090, out: 3.790, cached: 0.100 }),
+  'gpt-6.2-sol': Object.freeze({ in: 1.150, out: 2.690, cached: 0.100 }),
+  'x-ai/grok-4.7': Object.freeze({ in: 2.490, out: 7.490, cached: 0.650 }),
+});
+
+// withLivePayg(models, rateCard) sets payg { in, out, cached } on each model
+// and paygLive from the pay-as-you-go rate card (credits per 1M tokens). A
+// model without a usable row gets payg: null and shows no price in the table.
+// The plain fallback card has no routed rows, so there a missing model keeps
+// its price. A card that prices none of the models returns them unchanged.
+export function withLivePayg(models, rateCard) {
+  const rows = rateCard?.rows;
+  const scale = Number(rateCard?.usd_per_million_credits ?? 1);
+  if (!rows || typeof rows !== 'object' || !Object.keys(rows).length || !(scale > 0)) return models;
+  const usd = (credits) => (credits == null ? NaN : (Number(credits) * scale) / 1e6);
+  const partial = isFallbackRateCard(rateCard);
+  const priced = models.map((m) => {
+    const row = Object.hasOwn(rows, m.apiId) ? rows[m.apiId] : null;
+    const prompt = usd(row?.prompt_rate_per_mtok);
+    const completion = usd(row?.completion_rate_per_mtok);
+    if (!(prompt > 0 && prompt < Infinity) || !(completion > 0 && completion < Infinity)) return partial ? m : { ...m, payg: null };
+    // The coordinator never bills a cache hit above the prompt rate.
+    const hit = usd(row.prompt_cache_hit_rate_per_mtok);
+    const cached = hit >= 0 ? Math.min(hit, prompt) : prompt;
+    return { ...m, payg: { in: prompt, out: completion, cached }, paygLive: true };
+  });
+  return priced.some((m) => m.paygLive) ? priced : models;
+}
+
+// null means "the live card has no price"; undefined means "not looked up".
+export function paygFor(m) {
+  return m.payg === undefined ? (MEMBER_RATE_CARD_SNAPSHOT[m.apiId] || null) : m.payg;
+}
 
 const escapeText = (value) => String(value ?? '').replace(/[&<>"]/g, (ch) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;',
@@ -101,6 +148,7 @@ function barHtml(label, tokens, share, ours = false) {
               </div>`;
 }
 
+// The plans-value* classes are styled in src/plans.css and console/console.css.
 /** Headline, note and card HTML for one model and workload. */
 export function renderTierValue({ model, workloadId, tiers = MEMBER_TIERS, coveredCount, windowDays = MEMBER_TIER_WINDOW_DAYS }) {
   const official = OFFICIAL_BY_ID.get(model.apiId);
@@ -157,4 +205,60 @@ export function renderValueModelButtonsHtml(models, selectedId) {
 export function renderValueWorkloadButtonsHtml(selectedId) {
   return VALUE_WORKLOADS.map((w) => `<button type="button" data-value-workload="${w.id}" aria-pressed="${w.id === selectedId}">${w.label}</button>`)
     .join('\n            ');
+}
+
+/** What the value section shows on load. */
+export function buildTierValue(models, tiers = MEMBER_TIERS, windowDays = MEMBER_TIER_WINDOW_DAYS) {
+  const priced = models.map((m) => ({ ...m, payg: paygFor(m) })).filter((m) => m.payg);
+  if (!priced.length) return null;
+  const winners = valueModels(priced, tiers);
+  // With no model below the official price, show plain token counts for one model.
+  const choices = winners.length ? winners : [priced.find((m) => m.apiId === DEFAULT_VALUE_MODEL) || priced[0]];
+  // Without the default model, open on the one with the largest official value.
+  const worth = (m) => (winners.length ? officialValue(m, defaultWorkload(m, tiers), getMemberTierById('builder', tiers).id, tiers) : 0);
+  const model = choices.find((m) => m.apiId === DEFAULT_VALUE_MODEL)
+    || choices.reduce((best, m) => (worth(m) > worth(best) ? m : best));
+  return { choices, model, workloadId: defaultWorkload(model, tiers), tiers, windowDays, coveredCount: models.length };
+}
+
+/** New live data: keep what the visitor picked while that model is still offered. */
+export function refreshTierValue(state, next) {
+  const kept = state.picked && next.choices.find((m) => m.apiId === state.model.apiId);
+  return kept ? { ...next, model: kept, workloadId: state.workloadId, picked: true } : next;
+}
+
+/** The state after a click on a model or workload button, or null for any other click. */
+export function pickTierValue(state, target) {
+  if (!state) return null;
+  const modelId = target.closest('[data-value-model]')?.dataset.valueModel;
+  const model = state.choices.find((m) => m.apiId === modelId);
+  if (model) return { ...state, model, workloadId: defaultWorkload(model, state.tiers), picked: true };
+  const workloadId = target.closest('[data-value-workload]')?.dataset.valueWorkload;
+  return workloadId ? { ...state, workloadId, picked: true } : null;
+}
+
+/** Updates the picker, headline, note and cards under root from previous to state. */
+export function paintTierValue(root, state, previous) {
+  const modelGroup = root.querySelector('#value-models');
+  if (!modelGroup) return;
+  const buttons = [...modelGroup.querySelectorAll('[data-value-model]')];
+  if (buttons.map((btn) => btn.dataset.valueModel).join() !== state.choices.map((m) => m.apiId).join()) {
+    const focused = buttons.some((btn) => btn === document.activeElement);
+    modelGroup.innerHTML = renderValueModelButtonsHtml(state.choices, state.model.apiId);
+    if (focused) modelGroup.querySelector('[aria-pressed="true"]')?.focus();
+  }
+  for (const btn of modelGroup.querySelectorAll('[data-value-model]')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.valueModel === state.model.apiId));
+  }
+  for (const btn of root.querySelectorAll('#value-workloads [data-value-workload]')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.valueWorkload === state.workloadId));
+  }
+  const view = renderTierValue(state);
+  // The headline is a live region: write it only when it changes.
+  if (view.headline !== renderTierValue(previous).headline) root.querySelector('#value-head').textContent = view.headline;
+  root.querySelector('#value-note').innerHTML = view.noteHtml;
+  for (const [id, html] of Object.entries(view.cards)) {
+    const region = root.querySelector(`[data-tier-value="${id}"]`);
+    if (region) region.innerHTML = html;
+  }
 }

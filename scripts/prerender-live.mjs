@@ -43,13 +43,17 @@ import {
   renderHostFitResults,
 } from '../j/host-fit-render.mjs';
 import { DEFAULT_LIVE_MODELS_URL, DEFAULT_ROUTER_STATS_URL, mergeRouterStats } from '../src/network-router.mjs';
-import { renderTierValue, renderValueModelButtonsHtml, renderValueWorkloadButtonsHtml } from '../src/tier-value.mjs';
+import {
+  buildTierValue,
+  renderTierValue,
+  renderValueModelButtonsHtml,
+  renderValueWorkloadButtonsHtml,
+  withLivePayg,
+} from '../src/tier-value.mjs';
 import { applyTopTierDisplayPrices, memberDisplayNoteText, PLANS_CATALOG_API_PATH } from '../src/member-display-prices.mjs';
 import { DEFAULT_MEMBER_TIERS_CATALOG, normalizeMemberTiersCatalog } from '../src/plans-data.mjs';
 import {
-  buildTierValue,
   renderMemberRateRowsHtml,
-  withLivePayg,
   renderTierCardModelsSectionHtml,
 } from '../src/plans-page.mjs';
 import { loadRateCard } from '../src/rate-card-source.mjs';

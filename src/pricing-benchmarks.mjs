@@ -5,9 +5,9 @@
 import { MEMBER_COVERED_MODELS, WHOLESALE_MODELS, discountedRate } from './plans-data.mjs';
 
 // DeepSeek charges half price outside its peak hours, which is most of the week,
-// so savings are measured against the off-peak, uncached price. Two places use
-// the peak price and say so in a footnote: the homepage headline and the /plans/
-// tier cards (src/tier-value.mjs, which also reads the prices below).
+// so savings are measured against the off-peak, uncached price. The homepage
+// headline and the tier cards on /plans/ and in Console billing use the peak
+// price and say so in a footnote (src/tier-value.mjs also reads the prices below).
 // Checked 2026-12-22: https://api-docs.deepseek.com/quick_start/pricing
 export const OFFICIAL_MODEL_BENCHMARKS = Object.freeze({
   'deepseek-v4.1-flash': {

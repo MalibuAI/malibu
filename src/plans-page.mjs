@@ -18,14 +18,15 @@ import {
   resolveMemberModelDisplay,
 } from './plans-data.mjs';
 import { buildDemandRankMap, normalizeDemandKey } from './demand-rank.mjs';
-import { isFallbackRateCard, loadRateCard } from './rate-card-source.mjs';
+import { loadRateCard } from './rate-card-source.mjs';
 import { appendAttributionParams } from './referral-attribution.mjs';
 import {
-  DEFAULT_VALUE_MODEL,
-  defaultWorkload,
-  renderTierValue,
-  renderValueModelButtonsHtml,
-  valueModels,
+  buildTierValue,
+  paintTierValue,
+  paygFor,
+  pickTierValue,
+  refreshTierValue,
+  withLivePayg,
 } from './tier-value.mjs';
 
 export {
@@ -45,52 +46,6 @@ export {
   formatMemberUsdRate,
   normalizeMemberTiersCatalog,
 };
-
-// Dec 2026 published PAYG rate snapshot (USD per 1M tokens). Last fallback for
-// the /plans/ table and tier cards: the build and the page both read the live
-// rate card first (withLivePayg). Billing always uses the live rate card.
-export const MEMBER_RATE_CARD_SNAPSHOT = Object.freeze({
-  'deepseek/deepseek-v4.1-flash-1214': Object.freeze({ in: 0.099, out: 0.395, cached: 0.002 }),
-  'deepseek/deepseek-v4.1-flash-1214-uncensored': Object.freeze({ in: 0.140, out: 0.480, cached: 0.024 }),
-  'z-ai/glm-5.3': Object.freeze({ in: 0.550, out: 2.150, cached: 0.090 }),
-  'zai-org/glm-5.3-uncensored': Object.freeze({ in: 1.290, out: 2.690, cached: 0.200 }),
-  'qwen-4-35b-a3b-uncensored': Object.freeze({ in: 0.120, out: 0.720, cached: 0.030 }),
-  'deepseek/deepseek-v4-pro-0813': Object.freeze({ in: 1.200, out: 2.450, cached: 0.120 }),
-  'gpt-6-astra': Object.freeze({ in: 4.190, out: 20.950, cached: 0.420 }),
-  'gpt-6.2-astra': Object.freeze({ in: 3.890, out: 19.490, cached: 0.290 }),
-  'gpt-6.1-sol': Object.freeze({ in: 1.090, out: 3.790, cached: 0.100 }),
-  'gpt-6.2-sol': Object.freeze({ in: 1.150, out: 2.690, cached: 0.100 }),
-  'x-ai/grok-4.7': Object.freeze({ in: 2.490, out: 7.490, cached: 0.650 }),
-});
-
-// withLivePayg(models, rateCard) sets payg { in, out, cached } on each model
-// and paygLive from the pay-as-you-go rate card (credits per 1M tokens). A
-// model without a usable row gets payg: null and shows no price in the table.
-// The plain fallback card has no routed rows, so there a missing model keeps
-// its price. A card that prices none of the models returns them unchanged.
-export function withLivePayg(models, rateCard) {
-  const rows = rateCard?.rows;
-  const scale = Number(rateCard?.usd_per_million_credits ?? 1);
-  if (!rows || typeof rows !== 'object' || !Object.keys(rows).length || !(scale > 0)) return models;
-  const usd = (credits) => (credits == null ? NaN : (Number(credits) * scale) / 1e6);
-  const partial = isFallbackRateCard(rateCard);
-  const priced = models.map((m) => {
-    const row = Object.hasOwn(rows, m.apiId) ? rows[m.apiId] : null;
-    const prompt = usd(row?.prompt_rate_per_mtok);
-    const completion = usd(row?.completion_rate_per_mtok);
-    if (!(prompt > 0 && prompt < Infinity) || !(completion > 0 && completion < Infinity)) return partial ? m : { ...m, payg: null };
-    // The coordinator never bills a cache hit above the prompt rate.
-    const hit = usd(row.prompt_cache_hit_rate_per_mtok);
-    const cached = hit >= 0 ? Math.min(hit, prompt) : prompt;
-    return { ...m, payg: { in: prompt, out: completion, cached }, paygLive: true };
-  });
-  return priced.some((m) => m.paygLive) ? priced : models;
-}
-
-// null means "the live card has no price"; undefined means "not looked up".
-function paygFor(m) {
-  return m.payg === undefined ? (MEMBER_RATE_CARD_SNAPSHOT[m.apiId] || null) : m.payg;
-}
 
 export function appendAttributionToBalanceHref(href, search = '') {
   const raw = String(href || '');
@@ -142,77 +97,22 @@ function readBuiltTiers() {
   return tiers.length ? tiers : MEMBER_TIERS;
 }
 
-/** What the value section shows on load, for the build and the page. */
-export function buildTierValue(models, tiers = MEMBER_TIERS, windowDays = MEMBER_TIER_WINDOW_DAYS) {
-  const priced = models.map((m) => ({ ...m, payg: paygFor(m) })).filter((m) => m.payg);
-  if (!priced.length) return null;
-  const winners = valueModels(priced, tiers);
-  // With no model below the official price, show plain token counts for one model.
-  const choices = winners.length ? winners : [priced.find((m) => m.apiId === DEFAULT_VALUE_MODEL) || priced[0]];
-  const model = choices.find((m) => m.apiId === DEFAULT_VALUE_MODEL) || choices[0];
-  return { choices, model, workloadId: defaultWorkload(model, tiers), tiers, windowDays, coveredCount: models.length };
-}
-
-/** New live data: keep what the visitor picked while that model is still offered. */
-export function refreshTierValue(state, next) {
-  const kept = state.picked && next.choices.find((m) => m.apiId === state.model.apiId);
-  return kept ? { ...next, model: kept, workloadId: state.workloadId, picked: true } : next;
-}
-
 function initTierValue(models, tiers) {
-  const modelGroup = document.getElementById('value-models');
-  const workloadGroup = document.getElementById('value-workloads');
-  const headEl = document.getElementById('value-head');
-  const noteEl = document.getElementById('value-note');
-  if (!modelGroup || !workloadGroup || !headEl || !noteEl) return null;
   let state = buildTierValue(models, tiers);
-  if (!state) return null;
-  let headline = renderTierValue(state).headline;
-
-  const render = () => {
-    const buttons = [...modelGroup.querySelectorAll('[data-value-model]')];
-    if (buttons.map((btn) => btn.dataset.valueModel).join() !== state.choices.map((m) => m.apiId).join()) {
-      const focused = buttons.find((btn) => btn === document.activeElement);
-      modelGroup.innerHTML = renderValueModelButtonsHtml(state.choices, state.model.apiId);
-      if (focused) modelGroup.querySelector('[aria-pressed="true"]')?.focus();
-    }
-    for (const btn of modelGroup.querySelectorAll('[data-value-model]')) {
-      btn.setAttribute('aria-pressed', String(btn.dataset.valueModel === state.model.apiId));
-    }
-    for (const btn of workloadGroup.querySelectorAll('[data-value-workload]')) {
-      btn.setAttribute('aria-pressed', String(btn.dataset.valueWorkload === state.workloadId));
-    }
-    const view = renderTierValue(state);
-    // The headline is a live region: write it only when it changes.
-    if (view.headline !== headline) headEl.textContent = view.headline;
-    headline = view.headline;
-    noteEl.innerHTML = view.noteHtml;
-    for (const [id, html] of Object.entries(view.cards)) {
-      const region = document.querySelector(`[data-tier-value="${id}"]`);
-      if (region) region.innerHTML = html;
-    }
-  };
-
-  modelGroup.addEventListener('click', (event) => {
-    const id = event.target.closest('[data-value-model]')?.dataset.valueModel;
-    const model = state.choices.find((m) => m.apiId === id);
-    if (!model) return;
-    state = { ...state, model, workloadId: defaultWorkload(model, state.tiers), picked: true };
-    render();
+  if (!state || !document.getElementById('value-models')) return null;
+  document.getElementById('calculator')?.addEventListener('click', (event) => {
+    const next = pickTierValue(state, event.target);
+    if (!next) return;
+    paintTierValue(document, next, state);
+    state = next;
   });
-  workloadGroup.addEventListener('click', (event) => {
-    const id = event.target.closest('[data-value-workload]')?.dataset.valueWorkload;
-    if (!id) return;
-    state = { ...state, workloadId: id, picked: true };
-    render();
-  });
-
   return {
     update(nextModels, nextTiers, windowDays) {
-      const next = buildTierValue(nextModels, nextTiers, windowDays);
-      if (!next) return;
-      state = refreshTierValue(state, next);
-      render();
+      const built = buildTierValue(nextModels, nextTiers, windowDays);
+      if (!built) return;
+      const next = refreshTierValue(state, built);
+      paintTierValue(document, next, state);
+      state = next;
     },
   };
 }
