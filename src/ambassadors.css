@@ -1,9 +1,6 @@
 body.amb-body {
-  margin: 0;
   background: var(--ocean-night);
   color: var(--ice-white);
-  font-family: 'Hanken Grotesk', system-ui, sans-serif;
-  -webkit-font-smoothing: antialiased;
   overflow-x: clip;
 }
 
@@ -17,16 +14,14 @@ body.amb-body {
 
 .amb-body h1,
 .amb-body h2,
-.amb-body h3 { margin: 0; font-weight: 600; text-wrap: balance; }
+.amb-body h3 { margin: 0; font-weight: 600; text-wrap: balance; overflow-wrap: anywhere; }
 .amb-body h2 { font-size: clamp(32px, 4.4vw, 52px); line-height: 1.05; letter-spacing: -0.03em; }
 .amb-body h3 { font-size: 23px; line-height: 1.2; letter-spacing: -0.015em; }
 :where(.amb-body main) p,
 :where(.amb-body) dd { font-size: 17px; line-height: 1.55; color: var(--ice-white-82); margin: 0; }
-.amb-body section[id] { scroll-margin-top: 72px; }
 
 .amb-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
 .amb-actions .home-btn { min-height: 48px; padding-inline: 24px; font-size: 16px; box-sizing: border-box; }
-.amb-actions .home-btn:focus-visible { outline: 3px solid var(--malibu-gold); outline-offset: 3px; }
 
 /* Hero: the copy sits over the bay, the sea lion stands on the right of the photo */
 .amb-hero {
@@ -52,8 +47,8 @@ body.amb-body {
   inset: 0;
   z-index: -1;
   background:
-    linear-gradient(90deg, rgba(8, 26, 34, 0.86) 0%, rgba(8, 26, 34, 0.6) 38%, rgba(8, 26, 34, 0) 66%),
-    linear-gradient(180deg, rgba(20, 58, 69, 0) 72%, var(--ocean-night) 100%);
+    linear-gradient(180deg, rgba(20, 58, 69, 0) 72%, var(--ocean-night) 100%),
+    linear-gradient(90deg, rgba(8, 26, 34, 0.86) 0%, rgba(8, 26, 34, 0.6) 38%, rgba(8, 26, 34, 0) 66%);
 }
 .amb-hero-copy { padding-block: 130px 90px; }
 .amb-hero h1 {
@@ -106,13 +101,18 @@ body.amb-body {
 .amb-close h2 + p { margin-top: 18px; max-width: 30em; font-size: 19px; }
 .amb-close .amb-mail { margin-top: 18px; font-size: 16px; color: var(--ice-white-72); }
 
-@media (max-width: 860px) {
+/* The hero stacks earlier than the rest, so the copy never runs over his face */
+@media (max-width: 1100px) {
   .amb-hero { min-height: 0; align-items: flex-end; padding-top: min(92vw, 520px); }
   .amb-hero-photo { height: min(112vw, 640px); object-position: 88% 50%; }
   .amb-hero::after {
     background: linear-gradient(180deg, rgba(20, 58, 69, 0) 0, rgba(20, 58, 69, 0) min(66vw, 380px), var(--ocean-night) min(108vw, 620px));
   }
   .amb-hero-copy { padding-block: 0 24px; }
+}
+
+@media (max-width: 860px) {
+  .amb-close-grid > div { order: -1; }
   .amb-roles,
   .amb-steps,
   .amb-inside,
