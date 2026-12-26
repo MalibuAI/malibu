@@ -29,6 +29,7 @@ export const CORE_ROUTES = [
   '/zh/uncensored/',
   '/verify/',
   '/affiliate/',
+  '/ambassadors/',
   '/network/',
   '/host/',
   '/blog/',

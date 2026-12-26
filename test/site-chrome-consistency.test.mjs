@@ -121,12 +121,11 @@ test('all public HTML pages share canonical 6-link floating pill nav and Pacific
   }
 });
 
-// The footer links to the page, but search engines are asked not to list it yet.
-// Remove this test on purpose when the page opens to search.
-test('/ambassadors/ stays noindex and out of the sitemap until it opens to search', () => {
+test('/ambassadors/ is open to search engines and listed in the sitemap', () => {
   const html = readFileSync(resolve(ROOT, 'ambassadors/index.html'), 'utf8');
-  assert.match(html, /<meta name="robots" content="noindex,follow" \/>/);
-  assert.ok(!CORE_ROUTES.includes('/ambassadors/'));
+  assert.doesNotMatch(html, /<meta name="robots"[^>]*noindex/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/malibu\.tech\/ambassadors\/" \/>/);
+  assert.ok(CORE_ROUTES.includes('/ambassadors/'));
 });
 
 test('pages with their own nav still share the canonical Pacific Night footer', () => {
