@@ -165,6 +165,15 @@ function applyModelsDirectoryFilters() {
       el.textContent = String(v);
     });
   }
+  document.querySelectorAll('[data-dir-filter="free"]').forEach((btn) => {
+    btn.hidden = counts.free === 0;
+  });
+  if (modelsState.filter === 'free' && counts.free === 0) {
+    modelsState.filter = 'all';
+    document.querySelectorAll('[data-dir-filter]').forEach((b) => {
+      b.setAttribute('aria-pressed', b.dataset.dirFilter === 'all' ? 'true' : 'false');
+    });
+  }
 
   let visibleTotal = 0;
   for (const row of rows) {

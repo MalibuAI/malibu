@@ -152,7 +152,7 @@ export function mount(root, { navigate, esc, toast }) {
       </div>
       <div class="c-models-filter-bar" role="group" aria-label="Filter models">
         <button type="button" class="c-filter-pill" data-dir-filter="all" aria-pressed="true">All <span data-dir-count="all">0</span></button>
-        <button type="button" class="c-filter-pill" data-dir-filter="free" aria-pressed="false">Free <span data-dir-count="free">0</span></button>
+        <button type="button" class="c-filter-pill" data-dir-filter="free" aria-pressed="false" hidden>Free <span data-dir-count="free">0</span></button>
         <button type="button" class="c-filter-pill" data-dir-filter="discounted" aria-pressed="false">Discounted <span data-dir-count="discounted">0</span></button>
         <button type="button" class="c-filter-pill" data-dir-filter="uncensored" aria-pressed="false">Uncensored <span data-dir-count="uncensored">0</span></button>
         <button type="button" class="c-filter-pill" data-dir-filter="tee" aria-pressed="false">TEE Attested <span data-dir-count="tee">0</span></button>
@@ -212,6 +212,12 @@ export function mount(root, { navigate, esc, toast }) {
     for (const [key, val] of Object.entries(counts)) {
       const span = root.querySelector(`[data-dir-count="${key}"]`);
       if (span) span.textContent = String(val);
+    }
+    const freeFilterBtn = root.querySelector('[data-dir-filter="free"]');
+    if (freeFilterBtn) freeFilterBtn.hidden = counts.free === 0;
+    if (activeFilter === 'free' && counts.free === 0) {
+      activeFilter = 'all';
+      syncControls();
     }
   }
 
@@ -278,6 +284,14 @@ export function mount(root, { navigate, esc, toast }) {
     }
 
     el.className = 'c-pricing-table-wrap';
+    const liveIdMap = new Map();
+    for (const it of liveItems) {
+      if (it?.id) {
+        liveIdMap.set(String(it.id).toLowerCase(), it);
+        const canon = canonicalCatalogId(it.id);
+        if (canon) liveIdMap.set(canon.toLowerCase(), it);
+      }
+    }
     el.innerHTML = `
       <table class="c-pricing-table" aria-label="Live models and discounted per-million-token pricing vs official APIs">
         <thead>
@@ -315,11 +329,14 @@ export function mount(root, { navigate, esc, toast }) {
             const freeBadgesHtml = freeAccess
               ? `<span class="badge-free">FREE</span><span class="free-tier-pill">${esc(freeAccess.tierLabel)} · ${freeAccess.dailyLimit}/day</span>`
               : '';
-            const paidAltHref = freeAccess?.paidAlternative
-              ? modelPageHref({ id: freeAccess.paidAlternative, modality: item.modality || 'text' })
-              : '';
-            const paidAltHtml = freeAccess?.paidAlternative
-              ? `<div class="free-model-meta"><span class="free-model-alt">Paid: <a class="linkish" href="${esc(paidAltHref)}">${esc(freeAccess.paidAlternative)}</a></span></div>`
+            const paidAltSlug = freeAccess?.paidAlternative || '';
+            const paidAltTarget = paidAltSlug
+              ? (liveIdMap.get(paidAltSlug.toLowerCase()) || liveIdMap.get(canonicalCatalogId(paidAltSlug).toLowerCase()) || null)
+              : null;
+            const paidAltHtml = paidAltSlug
+              ? (paidAltTarget
+                ? `<div class="free-model-meta"><span class="free-model-alt">Paid: <a class="linkish" href="${esc(modelPageHref(paidAltTarget))}">${esc(paidAltSlug)}</a></span></div>`
+                : `<div class="free-model-meta"><span class="free-model-alt">Paid: <code>${esc(paidAltSlug)}</code></span></div>`)
               : '';
             return `<tr class="c-model-row pricing-row" data-model-href="${esc(pageHref)}">
               <td class="pricing-cell-model" data-label="Model">

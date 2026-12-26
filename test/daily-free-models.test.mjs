@@ -237,6 +237,22 @@ test('unifiedModelMatchesFilter supports free filter strictly for freeAccess row
   assert.equal(unifiedModelMatchesFilter(paidRouterItem, 'free'), false);
 });
 
+test('static website and docs tier limits stay in sync with FREE_ACCESS_TIERS', () => {
+  const [testDrive, entryPaid, proPlus] = FREE_ACCESS_TIERS;
+  const modelsHtml = readFileSync(join(process.cwd(), 'models/index.html'), 'utf8');
+  const plansHtml = readFileSync(join(process.cwd(), 'plans/index.html'), 'utf8');
+  const unlimitedHtml = readFileSync(join(process.cwd(), 'unlimited/index.html'), 'utf8');
+  const docsMdx = readFileSync(join(process.cwd(), 'docs/getting-started/daily-free-models.mdx'), 'utf8');
+
+  for (const tier of [testDrive, entryPaid, proPlus]) {
+    assert.ok(modelsHtml.includes(`${tier.dailyLimit} reqs/day`), `models/index.html missing ${tier.dailyLimit} reqs/day`);
+    assert.ok(docsMdx.includes(`${tier.dailyLimit} reqs/day`), `docs missing ${tier.dailyLimit} reqs/day`);
+  }
+  assert.ok(plansHtml.includes(`${entryPaid.dailyLimit} reqs/day`));
+  assert.ok(plansHtml.includes(`${proPlus.dailyLimit} reqs/day`));
+  assert.ok(unlimitedHtml.includes(`${proPlus.dailyLimit} reqs/day`));
+});
+
 test('new docs and helper contain no forbidden terms or em dashes', () => {
   const files = [
     'console/free-access-helpers.mjs',
