@@ -116,6 +116,34 @@
 
   <section class="popular-models-strip" aria-label="Popular models" data-live-popular-models><!--live:popular-models--><!--/live:popular-models--></section>
 
+  <section class="free-tier-strip" aria-label="Daily FREE Models">
+    <div class="free-tier-strip-head">
+      <div>
+        <span class="free-tier-badge">Daily FREE Models</span>
+        <h2>Rotating <code>-free</code> routes, never silently billed.</h2>
+        <p>Daily request allowances reset at 00:00 UTC. Reaching your cap returns HTTP 429 with your paid model option instead of charging your balance.</p>
+      </div>
+      <a href="/docs/getting-started/daily-free-models" class="home-btn home-btn-ghost">How it works →</a>
+    </div>
+    <div class="free-tier-strip-grid">
+      <div class="free-tier-strip-cell">
+        <div class="free-tier-strip-rate">25 reqs/day</div>
+        <div class="free-tier-strip-name">Test Drive</div>
+        <div class="free-tier-strip-req">Verified GitHub or Google signup (no card)</div>
+      </div>
+      <div class="free-tier-strip-cell">
+        <div class="free-tier-strip-rate">100 reqs/day</div>
+        <div class="free-tier-strip-name">Entry Paid</div>
+        <div class="free-tier-strip-req">$5+ deposit, Starter Plan, or Builder Plan</div>
+      </div>
+      <div class="free-tier-strip-cell">
+        <div class="free-tier-strip-rate">250 reqs/day</div>
+        <div class="free-tier-strip-name">Pro &amp; Up</div>
+        <div class="free-tier-strip-req">Pro Plan, Max Plan, or Unlimited Plan</div>
+      </div>
+    </div>
+  </section>
+
   <section id="pricing-table" aria-label="Per-model token pricing and live availability">
     <div class="models-controls">
       <div class="models-controls-top">
@@ -139,6 +167,7 @@
 
       <div class="models-filter-bar" role="group" aria-label="Filter models">
         <button type="button" class="net-filter-pill" data-dir-filter="all" aria-pressed="true">All <span data-dir-count="all">0</span></button>
+        <button type="button" class="net-filter-pill" data-dir-filter="free" aria-pressed="false" hidden>Free <span data-dir-count="free">0</span></button>
         <button type="button" class="net-filter-pill" data-dir-filter="discounted" aria-pressed="false">Discounted <span data-dir-count="discounted">0</span></button>
         <button type="button" class="net-filter-pill" data-dir-filter="uncensored" aria-pressed="false">Uncensored <span data-dir-count="uncensored">0</span></button>
         <button type="button" class="net-filter-pill" data-dir-filter="tee" aria-pressed="false">TEE Attested <span data-dir-count="tee">0</span></button>

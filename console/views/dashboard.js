@@ -9,6 +9,7 @@ import { invalidLocalKeyRecovery, clearFailedRecovery } from '../credential-stat
 import { mountPlansBanner } from '../plans-banner.mjs';
 import { evaluateUpgradePromptState, renderUpgradePromptHtml } from './upgrade-prompt.mjs';
 import { modelDisplayName } from '../../j/network-routability.mjs';
+import { listActiveFreeAccessModels, renderDailyFreeModelsPanelHtml } from '../free-access-helpers.mjs';
 import {
   buildChartSeries, buildPaymentRailPills, formatAxisLabel, reqTimestamp, summarizeLiveModels, usageDayNote,
 } from './dashboard-helpers.mjs';
@@ -202,6 +203,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
     if (authMode() !== 'key') {
       const modelsResp = await listModels().catch(() => null);
       const modelSummary = summarizeLiveModels(modelsResp, status, network);
+      const freeModels = listActiveFreeAccessModels(modelsResp, { displayName: modelDisplayName });
       const local = aggregateLocalUsage(period === '7d' ? 7 : period === '30d' ? 30 : 1);
       const signedOutPills = buildPaymentRailPills({ signedOut: true });
       const oauthProviders = status?.auth?.google ? 'Google, GitHub' : 'GitHub';
@@ -238,6 +240,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
             <button type="button" class="linkish" data-go="balance">See Pricing &amp; rates →</button>
           </div>
         </div>
+        ${renderDailyFreeModelsPanelHtml({ models: freeModels, esc })}
         <div class="panel">
           <h2>Payment methods</h2>
           <p class="hint" style="margin:0 0 8px;">Eligible accounts use free daily quota first; your credit balance covers overflow, prepaid-only wallets, and direct router billing.</p>
@@ -252,12 +255,14 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
     }
 
     try {
-      const [usage, balance, rateCard, planData] = await Promise.all([
+      const [usage, balance, rateCard, planData, modelsResp] = await Promise.all([
         getUsage(period),
         getBalance().catch(() => null),
         getRateCard().catch(() => null),
         getMyPlan().catch(() => null),
+        listModels().catch(() => null),
       ]);
+      const freeModels = listActiveFreeAccessModels(modelsResp, { displayName: modelDisplayName });
 
       const models = Array.isArray(usage?.models) ? usage.models : [];
       const recent = Array.isArray(usage?.recent_requests) ? usage.recent_requests : [];
@@ -379,14 +384,14 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
 
             <div class="quota-well">
               <div class="quota-well-head">
-                <span>Daily Free Quota</span>
+                <span>Daily Free Quota (1M/day pool)</span>
                 <strong>${limit > 0 ? `${formatTokenCount(remaining)} left` : 'Prepaid ledger'}</strong>
               </div>
               ${limit > 0 ? `
               <div class="bar-track" style="margin:8px 0 6px;"><div class="bar-fill ${pct >= 80 ? 'warn' : ''}" style="width:${pct.toFixed(1)}%"></div></div>
-              <div class="hint" style="font-size:11.5px;margin:0;">${formatTokenCount(used + reserved)} of ${formatTokenCount(limit)} daily tokens · applies to GLM 5.3 Flash Uncensored.</div>
+              <div class="hint" style="font-size:11.5px;margin:0;">${formatTokenCount(used + reserved)} of ${formatTokenCount(limit)} daily tokens · applies to GLM 5.3 Flash Uncensored alongside Daily FREE Models.</div>
               ` : `
-              <div class="hint" style="font-size:11.5px;margin:6px 0 0;">Pay-as-you-go accounts bill strictly from your credit balance with zero daily free grant.</div>`}
+              <div class="hint" style="font-size:11.5px;margin:6px 0 0;">Pay-as-you-go accounts bill strictly from your credit balance for the 1M/day pool. See Daily FREE Models below for rotating <code>-free</code> routes.</div>`}
             </div>
 
             ${upgradePromptHtml}
@@ -394,6 +399,8 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
             <div class="pay-rails-strip">${renderRailPillsHtml(signedInPills)}</div>
           </div>
         </div>
+
+        ${renderDailyFreeModelsPanelHtml({ models: freeModels, esc })}
 
         <div class="panel">
           <div class="console-card-head" style="margin-bottom:8px;">
@@ -452,6 +459,16 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
     if (e.target.closest('[data-export-csv]')) {
       e.preventDefault();
       if (lastRequests.length) downloadCsv(lastRequests, lastRateCard);
+      return;
+    }
+    const copyFreeBtn = e.target.closest('[data-copy-free-id]');
+    if (copyFreeBtn) {
+      e.preventDefault();
+      const id = copyFreeBtn.dataset.copyFreeId;
+      navigator.clipboard?.writeText(id).then(
+        () => toast?.(`Copied ${id}`),
+        () => toast?.('Could not copy model ID', 'error'),
+      );
       return;
     }
     const go = e.target.closest('[data-go]');

@@ -23,6 +23,7 @@ import {
 } from '../src/referral-attribution.mjs';
 import { adAttributionForCheckout, ensureMarketingConsentRegion } from '../src/ad-attribution.mjs';
 import { mediaModelsAuthHeaders } from './catalog-helpers.mjs';
+import { extractPaidAlternative } from './free-access-helpers.mjs';
 import { createSharedFetch, sessionCacheKey } from './shared-fetch.mjs';
 import { clearSellerSession } from './seller-session.mjs';
 import { loadRateCard } from '../src/rate-card-source.mjs';
@@ -1380,6 +1381,7 @@ async function fetchChatCompletions({ headers, body, signal }) {
   const payload = JSON.stringify(body);
   let lastStatus = 0;
   let lastText = '';
+  let lastHeaders = null;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     const r = await fetch(`${BASE}/v1/chat/completions`, {
@@ -1390,6 +1392,7 @@ async function fetchChatCompletions({ headers, body, signal }) {
     });
     if (r.ok) return r;
     lastStatus = r.status;
+    lastHeaders = r.headers;
     lastText = await r.text().catch(() => '');
     if (attempt === 0 && isRetryableChatError(r.status, lastText)) {
       await new Promise((resolve) => setTimeout(resolve, 400));
@@ -1402,9 +1405,14 @@ async function fetchChatCompletions({ headers, body, signal }) {
     saveDemoToken('');
     demoMintPromise = null;
   }
+  let parsedBody = null;
+  if (lastText) {
+    try { parsedBody = JSON.parse(lastText); } catch { /* non-JSON error body */ }
+  }
   const err = new Error(`chat ${lastStatus}: ${lastText.slice(0, 200)}`);
   err.status = lastStatus;
   err.code = errCode;
+  err.paidAlternative = extractPaidAlternative({ headers: lastHeaders, body: parsedBody });
   throw err;
 }
 
