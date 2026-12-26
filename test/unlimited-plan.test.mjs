@@ -458,7 +458,7 @@ test('no retired 2-stream Unlimited concurrency copy on active surfaces', () => 
   // Dated news items keep the wording they shipped with; the feed files are
   // generated from public/news.json, so all of them are skipped.
   const historical = /(?:^|\/)(?:news|whats-new|announcements)\.json$|news-fallback\.mjs$/;
-  const staleRe = /\b2 concurrent (?!agents\b)|\b2 streams?\b|\b2 Concurrent Streams\b|\$14\.50|3rd (?:in-flight|concurrent) request|third concurrent Unlimited request/;
+  const staleRe = /\b2 concurrent (?!agents\b)|\b2 (?:parallel|coding-agent) streams|\b2 streams?\b|\b2 Concurrent Streams\b|\$14\.50|3rd (?:in-flight|concurrent) request|third concurrent Unlimited request/;
   const walk = (dir) => {
     const out = [];
     for (const entry of readdirSync(dir, { withFileTypes: true })) {

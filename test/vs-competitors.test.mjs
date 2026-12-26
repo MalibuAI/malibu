@@ -185,7 +185,8 @@ test('quoted Malibu rates and plan tiers on new /vs/ pages match derived catalog
   assert.ok(baudwellHtml.includes(`up to ${UNLIMITED_PLAN.maxSeats} seats`), 'baudwell missing derived max seats');
   assert.ok(baudwellHtml.includes(`$${savingsSeatStreams}/mo`), `baudwell missing derived per-seat stream savings $${savingsSeatStreams}/mo`);
   assert.ok(baudwellHtml.includes(`$${baudwellSeatStreams}`), `baudwell missing derived Baudwell per-seat stream price $${baudwellSeatStreams}`);
-  assert.equal(/\$14\.50|\$50\/mo for 2 streams/.test(baudwellHtml), false, 'baudwell must not keep 2-stream math');
+  assert.ok(baudwellHtml.includes(`Save $${savingsSeatStreams}/mo for ${UNLIMITED_PLAN.maxConcurrentSlots} parallel`), 'baudwell savings stat must match the per-seat stream math');
+  assert.equal(/\$14\.50|\$50\/mo for 2 streams|\b2 parallel|\$21\/mo/.test(baudwellHtml), false, 'baudwell must not keep 2-stream math');
   assert.ok(baudwellHtml.includes(`$${annualUsd}/yr`), `baudwell missing derived annual price $${annualUsd}/yr`);
   assert.ok(baudwellHtml.includes(`$${trialUsd} ${trialHours}h`), `baudwell missing derived trial $${trialUsd} ${trialHours}h`);
   assert.ok(baudwellHtml.includes(UNLIMITED_PLAN.model), 'baudwell missing derived Unlimited model ID');
