@@ -516,8 +516,8 @@ test('computeFlopUnifiedPoints applies smooth log scaling, continuous capacity b
         handle: 'flop-400',
         model: 'qwen/qwen3-8b',
         cap_gflops_per_sec: 400_000,
-        ready_24h: 0.9,
-        live_7d: 0.9,
+        ready_24h: 1.0,
+        live_7d: 0.6,
         settled_gn: 3_600_000_000,
         settle_rate: 1.0,
         total_points: 0,
@@ -539,7 +539,22 @@ test('computeFlopUnifiedPoints applies smooth log scaling, continuous capacity b
   const merged = mergeUnifiedFlopMiners(genesisView, flopView);
   const node400 = merged.nodes.find((n) => n.handle === 'flop-400');
   const node1054 = merged.nodes.find((n) => n.handle === 'flop-1054');
-  assert.equal(node400.genesisPoints, p36);
+  const expected400Blended = computeFlopUnifiedPoints({
+    ...base,
+    capGflops: 400_000,
+    ready24h: 1.0,
+    live7d: 0.6,
+    settledGn: 3_600_000_000,
+  });
+  const expected400LiveOnly = computeFlopUnifiedPoints({
+    ...base,
+    capGflops: 400_000,
+    ready24h: 0,
+    live7d: 0.6,
+    settledGn: 3_600_000_000,
+  });
+  assert.equal(node400.genesisPoints, expected400Blended);
+  assert.notEqual(node400.genesisPoints, expected400LiveOnly);
   assert.equal(
     node1054.genesisPoints,
     computeFlopUnifiedPoints({ ...base, capGflops: 1_054_000, settledGn: 21_600_000_000 }),
