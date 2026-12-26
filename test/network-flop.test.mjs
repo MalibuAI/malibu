@@ -5,6 +5,7 @@ import test from 'node:test';
 
 import {
   buildFlopShareToXUrl,
+  deriveFlopCoverage,
   displayFlopMinerName,
   fetchMyFlopMiners,
   filterFlopMiners,
@@ -348,7 +349,23 @@ test('network/index.html, network/flop/index.html, vite.config.js, and console F
   assert.match(netHtml, /data-net-view-tab="stats"/);
   assert.match(netHtml, /data-net-view-panel="leaderboard"/);
   assert.match(netHtml, /data-net-view-panel="stats"/);
-  assert.match(netHtml, /data-genesis-more-toggle/);
+  assert.match(netHtml, /data-genesis-pagination/);
+  assert.match(netHtml, /data-genesis-page-prev/);
+  assert.match(netHtml, /data-genesis-page-next/);
+  assert.match(netHtml, /data-genesis-page-status/);
+  assert.match(netHtml, /data-flop-coverage-strip/);
+  assert.match(netHtml, /data-net-source-filter="all"/);
+  assert.match(netHtml, /data-net-source-filter="malibu"/);
+  assert.match(netHtml, /data-net-source-filter="flop"/);
+  assert.match(netHtml, /data-net-source-filter="active_bridge"/);
+  assert.match(netHtml, /data-net-source-filter="claimed"/);
+  assert.match(netHtml, /data-genesis-model-select/);
+  assert.match(netHtml, /data-open-flop-claim/);
+  assert.match(netHtml, /data-flop-claim-lookup-step/);
+  assert.match(netHtml, /100% independent/);
+  assert.doesNotMatch(netHtml, /data-genesis-more-toggle/);
+  assert.doesNotMatch(netHtml, /Top 3 on Dec 15/);
+  assert.doesNotMatch(netHtml, /Week 1 Sprint/);
   assert.match(netHtml, /2× Malibu routing priority/);
   assert.match(netHtml, /5× active points/);
   assert.match(netHtml, /data-flop-claim-modal/);
@@ -502,4 +519,88 @@ test('normalizeFlopCatalogSnapshot decodes live CC0 schema, enforces anti-wash g
   assert.equal(unified.nodes[0].gpuTier, 'FLOP 168 TF/s · 24 GB+');
   assert.equal(unified.nodes[0].ramGb, 24);
   assert.ok(unified.nodes[0].liveTokS > 0);
+});
+
+test('normalizeFlopPayload and deriveFlopCoverage handle v2 telemetry, external_unverified, and v1 fallback', () => {
+  const v2Payload = {
+    generated_at: '2026-12-26T12:00:00Z',
+    stale_after: '2026-12-26T12:02:00Z',
+    sources: [
+      { name: 'firstset', ok: true, count: 1400, updated_at: '2026-12-26T11:59:00Z' },
+      { name: 'flopmesh_miners', ok: true, count: 950, updated_at: '2026-12-26T11:58:00Z' },
+      { name: 'flopmesh_network_map', ok: true, count: 42 },
+    ],
+    total_indexed: 2350,
+    sybil_filtered: 280,
+    eligible_count: 2070,
+    active_bridge_count: 14,
+    summary: {
+      sybil_excluded_count: 280,
+      claimed_miners: 18,
+    },
+    methodology: { version: 'flop-pioneer-v2' },
+    miners: [
+      {
+        rank: 1,
+        ss58_address: '5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY',
+        handle: 'rig-alpha',
+        operator: 'op-coast',
+        model: 'Qwen/Qwen3-8B',
+        claim_status: 'claimed',
+        passive_points: 120,
+        active_points: 50,
+        total_points: 170,
+        active_tier: '5x',
+        external_unverified: false,
+      },
+      {
+        rank: 2,
+        ss58_address: '5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty',
+        handle: 'mesh-offer-only',
+        operator: 'op-mesh',
+        model: 'Qwen/Qwen3-14B',
+        claim_status: 'unclaimed',
+        passive_points: 0,
+        active_points: 0,
+        total_points: 0,
+        ready_24h: 0.8,
+        live_7d: 0.8,
+        external_unverified: true,
+      },
+    ],
+  };
+
+  const v2View = normalizeFlopPayload(v2Payload, { nowMs: Date.parse('2026-12-26T12:00:30Z') });
+  assert.equal(v2View.hasV2Coverage, true);
+  assert.equal(v2View.totalIndexed, 2350);
+  assert.equal(v2View.sybilFiltered, 280);
+  assert.equal(v2View.eligibleCount, 2070);
+  assert.equal(v2View.activeBridgeCount, 14);
+  assert.equal(v2View.methodology.version, 'flop-pioneer-v2');
+  assert.equal(v2View.miners[0].operator, 'op-coast');
+  assert.equal(v2View.miners[0].activeBridge, true);
+  assert.equal(v2View.miners[1].externalUnverified, true);
+  assert.equal(v2View.miners[1].passivePoints, 0);
+  assert.equal(filterFlopMiners(v2View.miners, { query: 'op-mesh' }).length, 1);
+
+  const v2Cov = deriveFlopCoverage(v2View);
+  assert.equal(v2Cov.available, true);
+  assert.equal(v2Cov.hasV2Fields, true);
+  assert.equal(v2Cov.minerSources.length, 2);
+  assert.equal(v2Cov.sybilMapOperatorsExcluded, 42);
+  assert.equal(v2Cov.externalUnverifiedCount, 1);
+  assert.equal(v2Cov.activeBridgeCount, 14);
+  assert.equal(v2Cov.methodologyVersion, 'flop-pioneer-v2');
+
+  // Ensure v1 payload (no sources/top-level v2 counts) falls back safely
+  const v1View = normalizeFlopPayload(SAMPLE_FLOP_PAYLOAD, { nowMs: Date.parse('2026-12-09T02:00:30Z') });
+  const v1Cov = deriveFlopCoverage(v1View);
+  assert.equal(v1Cov.available, true);
+  assert.equal(v1Cov.hasV2Fields, false);
+  assert.equal(v1Cov.totalIndexed, 148);
+  assert.equal(v1Cov.sybilFiltered, 36);
+  assert.equal(v1Cov.eligibleCount, 112);
+  assert.equal(v1Cov.activeBridgeCount, 2);
+  assert.equal(v1Cov.externalUnverifiedCount, 0);
+  assert.equal(v1Cov.methodologyVersion, 'flop-pioneer-v1');
 });

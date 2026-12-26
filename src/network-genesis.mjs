@@ -1,4 +1,7 @@
 const DEFAULT_SLOTS_TOTAL = 100;
+export const SPRINT_ANCHOR_ISO = '2026-12-08T00:00:00Z';
+export const SPRINT_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
+export const DEFAULT_PAGE_SIZE = 50;
 const SHOWABLE_USDC_BUCKETS = new Set([
   '$10-$100',
   '$100-$1K',
@@ -335,16 +338,25 @@ export function normalizeGenesisPayload(payload, { nowMs = Date.now() } = {}) {
       const estimatedTokens = rawEstTok > 0
         ? rawEstTok
         : (isFlop && settledGn > 0 ? estimateFlopTokens(settledGn, warmModel, gflopsPerToken) : 0);
+      const rawActiveBridge = node.active_bridge ?? node.activeBridge ?? node.bridge_active ?? node.bridgeActive ?? node.routed;
+      const activeBridge = rawActiveBridge !== undefined
+        ? Boolean(rawActiveBridge)
+        : (isFlop && (node.active_tier === '5x' || node.active_tier === '10x' || Number(node.active_points) > 0));
       return {
         rank: toInt(node.rank) || idx + 1,
         handle: typeof node.handle === 'string' && node.handle.trim() ? node.handle.trim() : `node-${idx + 1}`,
         displayHandle: typeof node.display_handle === 'string' ? node.display_handle.trim() : '',
+        operator: typeof (node.operator ?? node.operator_name ?? node.operator_id ?? node.operator_handle) === 'string'
+          ? (node.operator ?? node.operator_name ?? node.operator_id ?? node.operator_handle).trim()
+          : '',
         xHandle: cleanXHandle(node.x_handle),
         rankDelta24h: toNullableSignedInt(node.rank_delta_24h),
         source: isFlop ? 'flop' : (typeof node.source === 'string' && node.source.trim() ? node.source.trim() : 'malibu'),
         claimStatus,
         ss58Address: typeof node.ss58_address === 'string' ? node.ss58_address.trim() : '',
         ss58Short: typeof node.ss58_short === 'string' ? node.ss58_short.trim() : '',
+        externalUnverified: Boolean(node.external_unverified ?? node.externalUnverified),
+        activeBridge,
         capGflops,
         settledGn,
         gflopsPerToken,
@@ -416,24 +428,7 @@ export function normalizeGenesisPayload(payload, { nowMs = Date.now() } = {}) {
     totalGenesisPoints: toNonNegNumber(rawSummary.total_genesis_points),
   };
 
-  const rawSprint = payload.sprint && typeof payload.sprint === 'object' ? payload.sprint : null;
-  const sprint = rawSprint
-    ? {
-        name: typeof rawSprint.name === 'string' && rawSprint.name.trim() ? rawSprint.name.trim() : 'Week 1 Sprint',
-        startsAt: typeof rawSprint.starts_at === 'string' ? rawSprint.starts_at : '',
-        endsAt: typeof rawSprint.ends_at === 'string' ? rawSprint.ends_at : '2026-12-15T00:00:00Z',
-        prizePoolUsdc: toInt(rawSprint.prize_pool_usdc) || 250,
-        prizesUsdc: Array.isArray(rawSprint.prizes_usdc) && rawSprint.prizes_usdc.length
-          ? rawSprint.prizes_usdc.map((p) => toInt(p))
-          : [125, 75, 50],
-      }
-    : {
-        name: 'Week 1 Sprint',
-        startsAt: '2026-12-08T00:00:00Z',
-        endsAt: '2026-12-15T00:00:00Z',
-        prizePoolUsdc: 250,
-        prizesUsdc: [125, 75, 50],
-      };
+  const sprint = resolveRollingSprint(payload.sprint, nowMs);
 
   const race = normalizeRace(payload.race, nodesByHandle);
   const highlights = normalizeHighlights(payload.highlights, nodes);
@@ -551,9 +546,34 @@ export function formatFlopGpuTier(capGflops, vramGb) {
   return 'FLOP GPU';
 }
 
+export function enrichGenesisNodesFromFlop(genesisView, flopView) {
+  if (!genesisView || genesisView.status !== 'success' || !flopView || flopView.status !== 'success') {
+    return genesisView;
+  }
+  const byAddr = new Map();
+  for (const m of flopView.miners || []) {
+    if (m?.ss58Address) byAddr.set(m.ss58Address, m);
+  }
+  if (!byAddr.size) return genesisView;
+  const nodes = genesisView.nodes.map((n) => {
+    if (!n.ss58Address) return n;
+    const match = byAddr.get(n.ss58Address);
+    if (!match) return n;
+    return {
+      ...n,
+      operator: n.operator || match.operator || '',
+      externalUnverified: Boolean(n.externalUnverified || match.externalUnverified),
+      activeBridge: Boolean(n.activeBridge || match.activeBridge),
+    };
+  });
+  return { ...genesisView, nodes };
+}
+
 export function mergeUnifiedFlopMiners(genesisView, flopView) {
   if (!genesisView || genesisView.status !== 'success') return genesisView;
-  if (genesisView.nodes.some((n) => n.hardwareClass === 'flop')) return genesisView;
+  if (genesisView.nodes.some((n) => n.hardwareClass === 'flop')) {
+    return enrichGenesisNodesFromFlop(genesisView, flopView);
+  }
   if (!flopView || flopView.status !== 'success' || !Array.isArray(flopView.miners) || !flopView.miners.length) {
     return genesisView;
   }
@@ -584,12 +604,15 @@ export function mergeUnifiedFlopMiners(genesisView, flopView) {
       rank: 0,
       handle: m.handle || m.ss58Short || m.ss58Address,
       displayHandle: m.displayHandle || '',
+      operator: m.operator || '',
       xHandle: m.xHandle || '',
       rankDelta24h: m.rankDelta24h ?? null,
       source: 'flop',
       claimStatus: isClaimed ? 'claimed' : 'unclaimed',
       ss58Address: m.ss58Address || '',
       ss58Short: m.ss58Short || '',
+      externalUnverified: Boolean(m.externalUnverified),
+      activeBridge: Boolean(m.activeBridge || m.activePoints > 0 || m.activeTier === '5x' || m.activeTier === '10x'),
       capGflops,
       settledGn,
       gflopsPerToken,
@@ -650,6 +673,142 @@ export function mergeUnifiedFlopMiners(genesisView, flopView) {
       totalGenesisPoints: (genesisView.summary?.totalGenesisPoints ?? 0) + flopPoints,
     },
     highlights: normalizeHighlights(null, merged),
+  };
+}
+
+export function resolveRollingSprint(rawSprint, nowMs = Date.now()) {
+  const anchorMs = Date.parse(SPRINT_ANCHOR_ISO);
+  const raw = rawSprint && typeof rawSprint === 'object' ? rawSprint : null;
+  const prizePoolUsdc = toInt(raw?.prize_pool_usdc ?? raw?.prizePoolUsdc) || 250;
+  const rawPrizes = raw?.prizes_usdc ?? raw?.prizesUsdc;
+  const prizesUsdc = Array.isArray(rawPrizes) && rawPrizes.length
+    ? rawPrizes.map((p) => toInt(p))
+    : [125, 75, 50];
+
+  const rawEndIso = typeof (raw?.ends_at ?? raw?.endsAt) === 'string' ? (raw.ends_at ?? raw.endsAt).trim() : '';
+  const rawStartIso = typeof (raw?.starts_at ?? raw?.startsAt) === 'string' ? (raw.starts_at ?? raw.startsAt).trim() : '';
+  const rawEndMs = rawEndIso ? Date.parse(rawEndIso) : NaN;
+  const rawStartMs = rawStartIso ? Date.parse(rawStartIso) : NaN;
+  const rawName = typeof raw?.name === 'string' ? raw.name.trim() : '';
+
+  if (Number.isFinite(rawEndMs) && rawEndMs > nowMs) {
+    const inferredStartMs = Number.isFinite(rawStartMs) ? rawStartMs : rawEndMs - SPRINT_DURATION_MS;
+    const weekFromStart = Math.max(1, Math.floor((inferredStartMs - anchorMs) / SPRINT_DURATION_MS) + 1);
+    return {
+      name: rawName || `Week ${weekFromStart} Sprint`,
+      startsAt: Number.isFinite(rawStartMs) ? rawStartIso : new Date(inferredStartMs).toISOString(),
+      endsAt: rawEndIso,
+      prizePoolUsdc,
+      prizesUsdc,
+      weekNumber: weekFromStart,
+      rolledFallback: false,
+    };
+  }
+
+  // Fallback for pre-rollout API payloads whose sprint window has already elapsed:
+  // advance cleanly in 7-day rolling increments from the 2026-12-08T00:00:00Z anchor.
+  const elapsedMs = Math.max(0, nowMs - anchorMs);
+  const weekIdx = Math.floor(elapsedMs / SPRINT_DURATION_MS);
+  const startsMs = anchorMs + weekIdx * SPRINT_DURATION_MS;
+  const endsMs = startsMs + SPRINT_DURATION_MS;
+  return {
+    name: `Week ${weekIdx + 1} Sprint`,
+    startsAt: new Date(startsMs).toISOString(),
+    endsAt: new Date(endsMs).toISOString(),
+    prizePoolUsdc,
+    prizesUsdc,
+    weekNumber: weekIdx + 1,
+    rolledFallback: true,
+  };
+}
+
+export function formatSprintDateRange(startsAtIso, endsAtIso) {
+  const startMs = Date.parse(startsAtIso || '');
+  const endMs = Date.parse(endsAtIso || '');
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return '';
+  const fmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  return `${fmt.format(new Date(startMs))} to ${fmt.format(new Date(endMs))} UTC`;
+}
+
+export function matchesNetworkSearch(node, query) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return true;
+  const qClean = q.replace(/^@+/, '');
+  const handle = String(node.handle || '').toLowerCase();
+  const display = String(node.displayHandle || '').toLowerCase();
+  const operator = String(node.operator || '').toLowerCase();
+  const x = String(node.xHandle || '').toLowerCase();
+  const ss58 = String(node.ss58Address || '').toLowerCase();
+  const ss58Short = String(node.ss58Short || '').toLowerCase();
+  const mdl = String(node.warmModel || '').toLowerCase();
+  return (
+    handle.includes(q)
+    || (display && display.includes(q))
+    || (operator && operator.includes(q))
+    || (ss58 && ss58.includes(q))
+    || (ss58Short && ss58Short.includes(q))
+    || (mdl && mdl.includes(q))
+    || (qClean && x && x.includes(qClean))
+  );
+}
+
+export function filterNetworkRows(nodes, { source = 'all', model = 'all', query = '' } = {}) {
+  if (!Array.isArray(nodes)) return [];
+  const normSource = String(source || 'all').toLowerCase();
+  const normModel = String(model || 'all').trim().toLowerCase();
+  const hasQuery = String(query || '').trim().length > 0;
+
+  return nodes.filter((n) => {
+    if (!n || typeof n !== 'object') return false;
+    const isFlop = n.hardwareClass === 'flop' || n.source === 'flop';
+    if (normSource === 'malibu' && isFlop) return false;
+    if (normSource === 'flop' && !isFlop) return false;
+    if (normSource === 'active_bridge') {
+      const routed = Boolean(n.activeBridge) || (isFlop && (n.activeTier === '5x' || n.activeTier === '10x'));
+      if (!routed) return false;
+    }
+    if (normSource === 'claimed' && n.claimStatus !== 'claimed') return false;
+    if (normModel && normModel !== 'all' && String(n.warmModel || '').trim().toLowerCase() !== normModel) {
+      return false;
+    }
+    if (hasQuery && !matchesNetworkSearch(n, query)) return false;
+    return true;
+  });
+}
+
+export function extractAvailableModels(nodes) {
+  if (!Array.isArray(nodes)) return [];
+  const byKey = new Map();
+  for (const n of nodes) {
+    const raw = typeof n?.warmModel === 'string' ? n.warmModel.trim() : '';
+    if (!raw) continue;
+    const key = raw.toLowerCase();
+    const prev = byKey.get(key);
+    if (prev) prev.count += 1;
+    else byKey.set(key, { value: raw, count: 1 });
+  }
+  return Array.from(byKey.values()).sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
+}
+
+export function paginateRows(rows, { page = 1, pageSize = DEFAULT_PAGE_SIZE } = {}) {
+  const list = Array.isArray(rows) ? rows : [];
+  const safeSize = Math.max(1, Math.floor(Number(pageSize) || DEFAULT_PAGE_SIZE));
+  const totalItems = list.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / safeSize));
+  const safePage = Math.max(1, Math.min(totalPages, Math.floor(Number(page) || 1)));
+  const startIndex = totalItems === 0 ? 0 : (safePage - 1) * safeSize;
+  const items = list.slice(startIndex, startIndex + safeSize);
+  const endIndex = startIndex + items.length;
+  return {
+    items,
+    page: safePage,
+    pageSize: safeSize,
+    totalItems,
+    totalPages,
+    startIndex,
+    endIndex,
+    hasPrev: safePage > 1,
+    hasNext: safePage < totalPages,
   };
 }
 

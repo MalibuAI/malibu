@@ -353,14 +353,19 @@
     <div style="position: relative; max-width: 1240px; margin: 0 auto;">
       <div class="net-genesis-head">
         <div>
-          <div class="net-chart-eyebrow">Season 1 · Week 1 Sprint</div>
+          <div class="net-chart-eyebrow" data-genesis-sprint-eyebrow>Season 1 · Rolling 7-day Sprint</div>
           <h2>Season 1 Leaderboard</h2>
-          <p class="net-genesis-sub">
-            Top 3 on Dec 15 split <strong>$250 Base USDC</strong> ($125 / $75 / $50).
+          <p class="net-genesis-sub" data-genesis-sprint-sub>
+            Top 3 at sprint close split <strong>$250 Base USDC</strong> ($125 / $75 / $50).
           </p>
         </div>
         <div class="net-sprint-cta-col">
-          <a href="#join-genesis" class="net-genesis-join-btn">Join in 2 lines →</a>
+          <div class="net-header-cta-group">
+            <button type="button" class="net-genesis-join-btn net-claim-cta-btn" data-open-flop-claim>
+              Claim your FLOP miner
+            </button>
+            <a href="#join-genesis" class="net-btn-secondary net-btn-secondary--pill">Join in 2 lines →</a>
+          </div>
         </div>
       </div>
 
@@ -374,6 +379,37 @@
         <span class="net-meta-item" data-genesis-countdown>7d sprint live</span>
       </div>
 
+      <!-- FLOP Bridge Coverage Telemetry Strip -->
+      <div class="net-cov-strip" data-flop-coverage-strip aria-label="FLOP Bridge coverage telemetry">
+        <div class="net-cov-cell">
+          <div class="net-cov-label">Indexed miners</div>
+          <div class="net-cov-value" data-cov-indexed>—</div>
+          <div class="net-cov-note" data-cov-sources>FLOPMesh + Firstset</div>
+        </div>
+        <div class="net-cov-cell">
+          <div class="net-cov-label">Sybil filtered</div>
+          <div class="net-cov-value" data-cov-sybil>—</div>
+          <div class="net-cov-note" data-cov-sybil-note>Duplicate clusters excluded</div>
+        </div>
+        <div class="net-cov-cell">
+          <div class="net-cov-label">Eligible pool</div>
+          <div class="net-cov-value" data-cov-eligible>—</div>
+          <div class="net-cov-note" data-cov-unverified>Verified and ranked</div>
+        </div>
+        <div class="net-cov-cell">
+          <div class="net-cov-label">Active bridge</div>
+          <div class="net-cov-value net-cov-value--aqua" data-cov-active>—</div>
+          <div class="net-cov-note" data-cov-active-note>Routed via Malibu</div>
+        </div>
+        <div class="net-cov-cell net-cov-cell--badge">
+          <div class="net-cov-badge" data-cov-routing-badge title="Independent routing across Malibu Nodes and eligible FLOP miners with no closed weighting.">
+            <span class="net-cov-badge-dot" aria-hidden="true"></span>
+            <span>100% independent</span>
+          </div>
+          <div class="net-cov-note" data-cov-method>flop-pioneer-v2</div>
+        </div>
+      </div>
+
       <!-- Top-3 Champions Podium -->
       <div class="net-podium-grid" data-genesis-podium hidden></div>
 
@@ -384,7 +420,7 @@
       <article class="net-race-card" data-genesis-race-card hidden>
         <div class="net-race-head">
           <div>
-            <div class="net-chart-eyebrow">Week 1 Sprint · 7-day cumulative race</div>
+            <div class="net-chart-eyebrow" data-genesis-race-eyebrow>7-day cumulative race</div>
             <h3 class="net-race-title">Sprint Race</h3>
           </div>
           <div class="net-race-meta" data-genesis-race-meta>Hover or click a contender to highlight</div>
@@ -395,15 +431,31 @@
         <div class="net-race-legend" data-genesis-race-legend></div>
       </article>
 
-      <div class="net-genesis-toolbar">
-        <div class="net-genesis-filters" role="group" aria-label="Leaderboard sprint window">
-          <button type="button" class="net-genesis-filter" data-genesis-window="weekly" aria-pressed="true">Week 1 Sprint</button>
-          <button type="button" class="net-genesis-filter" data-genesis-window="all" aria-pressed="false">All-Time</button>
+      <!-- Filters, Search & Model Dropdown -->
+      <div class="net-genesis-toolbar net-genesis-toolbar--revamp">
+        <div class="net-toolbar-top">
+          <div class="net-genesis-filters" role="group" aria-label="Leaderboard sprint window">
+            <button type="button" class="net-genesis-filter" data-genesis-window="weekly" aria-pressed="true">Current Sprint</button>
+            <button type="button" class="net-genesis-filter" data-genesis-window="all" aria-pressed="false">All-Time</button>
+          </div>
+          <div class="net-source-pills" role="group" aria-label="Filter by source">
+            <button type="button" class="net-source-pill" data-net-source-filter="all" aria-pressed="true">All</button>
+            <button type="button" class="net-source-pill" data-net-source-filter="malibu" aria-pressed="false">Malibu Nodes</button>
+            <button type="button" class="net-source-pill" data-net-source-filter="flop" aria-pressed="false">FLOP Miners</button>
+            <button type="button" class="net-source-pill" data-net-source-filter="active_bridge" aria-pressed="false">Active Bridge</button>
+            <button type="button" class="net-source-pill" data-net-source-filter="claimed" aria-pressed="false">Claimed</button>
+          </div>
         </div>
-        <div class="net-genesis-toolbar-right">
-          <div class="net-toolbar-search">
-            <label for="genesis-node-search" class="sr-only">Find your node or FLOP miner handle, @x_handle, or SS58 address</label>
-            <input id="genesis-node-search" type="search" placeholder="Search node or address…" data-genesis-search autocomplete="off" />
+        <div class="net-toolbar-controls">
+          <div class="net-toolbar-search net-toolbar-search--wide">
+            <label for="genesis-node-search" class="sr-only">Search SS58 address, handle, operator, or model</label>
+            <input id="genesis-node-search" type="search" placeholder="Search SS58, handle, operator, or model…" data-genesis-search autocomplete="off" />
+          </div>
+          <div class="net-toolbar-model">
+            <label for="genesis-model-select" class="sr-only">Filter by model</label>
+            <select id="genesis-model-select" class="net-flop-model-select net-model-select" data-genesis-model-select>
+              <option value="all">All models</option>
+            </select>
           </div>
           <div class="net-genesis-status" data-genesis-status>Loading…</div>
         </div>
@@ -426,11 +478,11 @@
         </table>
       </div>
 
-      <div class="net-standby-wrap" data-genesis-more-wrap hidden style="margin-bottom: 10px;">
-        <button type="button" class="net-standby-toggle" data-genesis-more-toggle aria-expanded="false">
-          Show all active nodes
-        </button>
-      </div>
+      <nav class="net-pagination" data-genesis-pagination aria-label="Leaderboard pagination" hidden>
+        <button type="button" class="net-page-btn" data-genesis-page-prev disabled>← Previous</button>
+        <div class="net-page-status" data-genesis-page-status>Page 1 of 1</div>
+        <button type="button" class="net-page-btn" data-genesis-page-next disabled>Next →</button>
+      </nav>
 
       <div class="net-standby-wrap" data-genesis-standby-wrap hidden>
         <button type="button" class="net-standby-toggle" data-genesis-standby-toggle aria-expanded="false">
@@ -447,11 +499,37 @@
         Loading Season 1 leaderboard…
       </div>
 
-      <details class="net-health-method" style="margin-top: 18px;">
-        <summary>How scoring &amp; the $250 Week 1 Sprint work</summary>
+      <!-- Passive vs Active Points Breakdown -->
+      <section class="net-scoring-panel" aria-labelledby="scoring-breakdown-heading">
+        <div class="net-scoring-head">
+          <div class="net-chart-eyebrow">Points Breakdown</div>
+          <h3 id="scoring-breakdown-heading">Passive readiness vs active gateway points</h3>
+          <p class="net-scoring-lead">Malibu Nodes and independent FLOP miners share one ranking scale. Points track verified readiness and routed compute, not financial returns.</p>
+        </div>
+        <div class="net-scoring-grid">
+          <article class="net-scoring-card">
+            <div class="net-scoring-kicker">Passive Pool · 1×</div>
+            <h4>Indexed FLOP &amp; readiness</h4>
+            <p>Eligible miners earn 25–150 readiness pts from GPU capacity, memory, uptime, and served model, plus up to 500 pts from settled compute. FLOPMesh-only signed offers use neutral 0.80 defaults and 0 passive ledger points until verified.</p>
+          </article>
+          <article class="net-scoring-card net-scoring-card--aqua">
+            <div class="net-scoring-kicker">Active Bridge · 5×</div>
+            <h4>Claimed FLOP miner</h4>
+            <p>Sign an <code>sr25519</code> proof for your SS58 key to unlock <strong>2× Malibu routing priority</strong>, <strong>5× active points</strong> on gateway traffic, and sprint prize claim eligibility.</p>
+          </article>
+          <article class="net-scoring-card net-scoring-card--gold">
+            <div class="net-scoring-kicker">Active Bridge · 10×</div>
+            <h4>Malibu Node</h4>
+            <p>Run <code>malibu-node</code> on Apple Silicon for <strong>10× active points</strong>, 1,000 pts per $1.00 of verified settled credits, active-day streaks up to 1.2×, and permanent Genesis slots #1–#100 (2× weight).</p>
+          </article>
+        </div>
+      </section>
+
+      <details class="net-health-method" style="margin-top: 14px;">
+        <summary>Full scoring rules &amp; rolling $250 sprint methodology</summary>
         <div class="net-health-method-body">
           <span>genesis-s1-v4 · Apple Silicon, NVIDIA &amp; FLOP miners</span>
-          <p>Malibu nodes earn <strong>1,000 pts per $1.00</strong> of verified settled credits (up to 1.2× active-day streak, 2× for permanent Genesis slots #1–#100) plus <strong>1× hardware readiness (25–150 pts)</strong>. Anti-wash-filtered FLOP miners score on the same unified scale: <strong>25–150 readiness pts</strong> from GPU capacity, memory, uptime, and served model plus up to <strong>500 pts from verified settled compute</strong> (displayed as estimated tokens using each model's on-chain <code>gflopsPerToken</code> rate). Claim via <code>sr25519</code> signature for <strong>2× Malibu routing priority</strong> and <strong>5× active points</strong> on gateway traffic, or run <code>malibu-node</code> for <strong>10× points</strong>. Top 3 nodes on Dec 15 (00:00 UTC) win $125, $75, and $50 Base USDC (prizes for unclaimed FLOP miners are held until claimed via <code>sr25519</code> and Base wallet bind).</p>
+          <p>Malibu nodes earn <strong>1,000 pts per $1.00</strong> of verified settled credits (up to 1.2× active-day streak, 2× for permanent Genesis slots #1–#100) plus <strong>1× hardware readiness (25–150 pts)</strong>. Anti-wash-filtered FLOP miners score on the same unified scale: <strong>25–150 readiness pts</strong> from GPU capacity, memory, uptime, and served model plus up to <strong>500 pts from verified settled compute</strong> (displayed as estimated tokens using each model's on-chain <code>gflopsPerToken</code> rate). External FLOPMesh-only offers marked <code>External offer</code> display neutral 0.80 defaults and carry 0 passive ledger points. Claim via <code>sr25519</code> signature for <strong>2× Malibu routing priority</strong> and <strong>5× active points</strong> on gateway traffic, or run <code>malibu-node</code> for <strong>10× points</strong>. Rolling 7-day sprints award $125, $75, and $50 Base USDC to the top 3 eligible nodes at sprint close (00:00 UTC). Prizes for unclaimed FLOP miners are held until claimed via <code>sr25519</code> and Base wallet bind.</p>
         </div>
       </details>
     </div>
@@ -807,6 +885,19 @@ go run ./cmd/macprovider-verify tee --url https://api.malibu.tech --json</code><
           <h3 id="flop-claim-title">Claim FLOP Miner</h3>
         </div>
         <button type="button" class="net-modal-close" data-flop-claim-close aria-label="Close">×</button>
+      </div>
+
+      <div class="net-modal-lookup" data-flop-claim-lookup-step hidden>
+        <p class="net-modal-hint">Paste the SS58 address for your FLOP miner to verify ownership with <code>sr25519</code> and unlock 2× Malibu routing priority plus 5× active points.</p>
+        <div class="net-modal-field">
+          <label for="flop-claim-lookup-ss58">FLOP Miner SS58 Address</label>
+          <input id="flop-claim-lookup-ss58" type="text" placeholder="5…" data-flop-claim-lookup-input autocomplete="off" spellcheck="false" />
+        </div>
+        <p class="net-modal-status" data-flop-claim-lookup-status role="status"></p>
+        <div class="net-modal-actions">
+          <button type="button" class="net-genesis-join-btn" data-flop-claim-lookup-continue>Continue to sign →</button>
+          <button type="button" class="net-btn-secondary" data-flop-claim-close>Cancel</button>
+        </div>
       </div>
 
       <div class="net-modal-target" data-flop-claim-target></div>
