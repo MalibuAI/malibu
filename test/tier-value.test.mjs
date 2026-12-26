@@ -5,7 +5,7 @@ import test from 'node:test';
 import { buildZhPage, ZH_TEXT } from '../scripts/build-zh.mjs';
 import { transformLiveHtml } from '../scripts/prerender-live.mjs';
 import { MEMBER_COVERED_MODELS, MEMBER_TIERS } from '../src/plans-data.mjs';
-import { MEMBER_RATE_CARD_SNAPSHOT, buildTierValue } from '../src/plans-page.mjs';
+import { MEMBER_RATE_CARD_SNAPSHOT, buildTierValue, builtModels, refreshTierValue, withLivePayg } from '../src/plans-page.mjs';
 import {
   OFFICIAL_VALUE_MODELS,
   VALUE_WORKLOADS,
@@ -30,6 +30,7 @@ test('a Builder deposit shows its tokens and the official peak price', () => {
   assert.match(cards.builder, /Would cost <strong>\$63<\/strong> at DeepSeek's peak price\*/);
   assert.match(cards.builder, /DeepSeek direct\*<\/span><span>398M</);
   assert.match(noteHtml, /At other times its price is half, so the tokens you get for \$19 would cost \$31 there\./);
+  assert.match(noteHtml, /member rate, which lasts 30 days after you reach a tier\. After that, credits bill at the standard rate\./);
   assert.match(noteHtml, /https:\/\/api-docs\.deepseek\.com\/quick_start\/pricing/);
 });
 
@@ -91,4 +92,43 @@ test('every model and workload has Chinese text', () => {
     }
   }
   assert.deepEqual([...missing], [], 'add these to src/zh/text.json');
+});
+
+test('the page starts from the prices the build wrote, not the snapshot', () => {
+  const built = builtModels([
+    ['x-ai/grok-4.7', '3.5,9,0.65'],
+    ['deepseek/deepseek-v4.1-flash-1214', ''],
+    ['z-ai/glm-5.3', '0.55,2.15,0.09'],
+  ]);
+  // Rate card request failed: built prices stay, an unpriced model stays unpriced.
+  const models = withLivePayg(built, null);
+  assert.deepEqual(models[0].payg, { in: 3.5, out: 9, cached: 0.65 });
+  assert.equal(models[1].payg, null);
+  assert.deepEqual(buildTierValue(models).choices.map((m) => m.apiId), ['z-ai/glm-5.3']);
+  assert.equal(builtModels([]).length, MEMBER_COVERED_MODELS.length);
+});
+
+test('live data keeps what the visitor picked and otherwise reopens on the default', () => {
+  const start = buildTierValue(priced);
+  const picked = { ...start, model: model('gpt-6-astra'), workloadId: 'coding', picked: true };
+  assert.equal(refreshTierValue(picked, start).model.apiId, 'gpt-6-astra');
+  assert.equal(refreshTierValue(picked, start).workloadId, 'coding');
+  const without = buildTierValue(priced.filter((m) => m.apiId !== 'gpt-6-astra'));
+  assert.equal(refreshTierValue(picked, without), without);
+  assert.equal(refreshTierValue(start, without), without);
+});
+
+test('with no model below the official price, the cards show plain token counts', () => {
+  const dear = priced.map((m) => ({ ...m, payg: { in: 90, out: 90, cached: 90 } }));
+  const state = buildTierValue(dear);
+  const { compared, headline, noteHtml, cards } = renderTierValue(state);
+  assert.equal(compared, false);
+  assert.equal(state.choices.length, 1);
+  assert.doesNotMatch(headline + noteHtml + cards.builder, /\*|DeepSeek/);
+});
+
+test('a free cached rate still gives a token count', () => {
+  const free = { ...model('gpt-6.2-sol'), payg: { in: 1.15, out: 2.69, cached: 0 } };
+  const { headline, cards } = renderTierValue({ model: free, workloadId: 'agent', coveredCount: 11 });
+  assert.doesNotMatch(headline + cards.builder, /NaN|buys 0 /);
 });

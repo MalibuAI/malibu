@@ -330,7 +330,7 @@ export function transformLiveHtml(html, data) {
       const pricedModels = withLivePayg(livePlans.models, plainRateCard);
       out = replaceRegion(out, 'member-rate-rows', renderMemberRateRowsHtml(pricedModels, livePlans.tiers, routerStats));
       out = replaceRegion(out, 'member-tier-models', renderTierCardModelsSectionHtml(livePlans.models, routerStats));
-      const value = buildTierValue(pricedModels, livePlans.tiers);
+      const value = buildTierValue(pricedModels, livePlans.tiers, livePlans.windowDays);
       if (value) {
         const view = renderTierValue(value);
         out = replaceRegion(out, 'member-value-head', escapeHtml(view.headline));

@@ -13,7 +13,9 @@ import {
   formatCompactTokens,
   formatDiscountBpsPct,
   formatMemberUsdRate,
+  normalizeMemberTierList,
   normalizeMemberTiersCatalog,
+  resolveMemberModelDisplay,
 } from './plans-data.mjs';
 import { buildDemandRankMap, normalizeDemandKey } from './demand-rank.mjs';
 import { isFallbackRateCard, loadRateCard } from './rate-card-source.mjs';
@@ -110,36 +112,70 @@ function escapeText(value) {
   }[ch]));
 }
 
-// Prices the build wrote into the model buttons: newer than the snapshot in
-// this file, used when the live rate card cannot be fetched.
-function withBuiltPayg(models) {
-  const built = new Map();
-  for (const btn of document.querySelectorAll('[data-value-model][data-payg]')) {
-    const [prompt, completion, cached] = btn.dataset.payg.split(',').map(Number);
-    if (prompt > 0 && completion > 0 && cached >= 0) built.set(btn.dataset.valueModel, { in: prompt, out: completion, cached });
-  }
-  return models.map((m) => (built.has(m.apiId) ? { ...m, payg: built.get(m.apiId) } : m));
+// The build writes each covered model's price into its rate table row and each
+// tier into its card. The page starts from those, so a failed request leaves the
+// built page as it is instead of bringing back the bundled snapshot.
+function paygAttr(payg) {
+  return payg ? `${payg.in},${payg.out},${payg.cached}` : '';
 }
 
-/** Everything the /plans/ value section shows on load, for the build and the page. */
-export function buildTierValue(models, tiers = MEMBER_TIERS) {
+/** Covered models from [apiId, data-payg] pairs. An empty price stays unpriced. */
+export function builtModels(rows) {
+  if (!rows.length) return [...MEMBER_COVERED_MODELS];
+  return rows.map(([apiId, value]) => {
+    const [prompt, completion, cached] = String(value || '').split(',').map(Number);
+    const payg = prompt > 0 && completion > 0 && cached >= 0 ? { in: prompt, out: completion, cached } : null;
+    return { ...resolveMemberModelDisplay(apiId), apiId, payg };
+  });
+}
+
+function readBuiltModels() {
+  return builtModels([...document.querySelectorAll('#member-rate-tbody tr[data-rate-model]')]
+    .map((row) => [row.dataset.rateModel, row.dataset.payg]));
+}
+
+function readBuiltTiers() {
+  const tiers = normalizeMemberTierList([...document.querySelectorAll('[data-tier-value]')].map((region) => {
+    const data = region.querySelector('[data-min-deposit]')?.dataset;
+    return { tier: region.dataset.tierValue, min_deposit_credits: data?.minDeposit, discount_bps: data?.discountBps };
+  }));
+  return tiers.length ? tiers : MEMBER_TIERS;
+}
+
+/** What the value section shows on load, for the build and the page. */
+export function buildTierValue(models, tiers = MEMBER_TIERS, windowDays = MEMBER_TIER_WINDOW_DAYS) {
   const priced = models.map((m) => ({ ...m, payg: paygFor(m) })).filter((m) => m.payg);
-  const choices = valueModels(priced, tiers);
+  if (!priced.length) return null;
+  const winners = valueModels(priced, tiers);
+  // With no model below the official price, show plain token counts for one model.
+  const choices = winners.length ? winners : [priced.find((m) => m.apiId === DEFAULT_VALUE_MODEL) || priced[0]];
   const model = choices.find((m) => m.apiId === DEFAULT_VALUE_MODEL) || choices[0];
-  if (!model) return null;
-  return { choices, model, workloadId: defaultWorkload(model, tiers), tiers, coveredCount: models.length };
+  return { choices, model, workloadId: defaultWorkload(model, tiers), tiers, windowDays, coveredCount: models.length };
 }
 
-function initTierValue() {
+/** New live data: keep what the visitor picked while that model is still offered. */
+export function refreshTierValue(state, next) {
+  const kept = state.picked && next.choices.find((m) => m.apiId === state.model.apiId);
+  return kept ? { ...next, model: kept, workloadId: state.workloadId, picked: true } : next;
+}
+
+function initTierValue(models, tiers) {
   const modelGroup = document.getElementById('value-models');
   const workloadGroup = document.getElementById('value-workloads');
   const headEl = document.getElementById('value-head');
   const noteEl = document.getElementById('value-note');
   if (!modelGroup || !workloadGroup || !headEl || !noteEl) return null;
-  let state = buildTierValue(withBuiltPayg(MEMBER_COVERED_MODELS));
+  let state = buildTierValue(models, tiers);
   if (!state) return null;
+  let headline = renderTierValue(state).headline;
 
   const render = () => {
+    const buttons = [...modelGroup.querySelectorAll('[data-value-model]')];
+    if (buttons.map((btn) => btn.dataset.valueModel).join() !== state.choices.map((m) => m.apiId).join()) {
+      const focused = buttons.find((btn) => btn === document.activeElement);
+      modelGroup.innerHTML = renderValueModelButtonsHtml(state.choices, state.model.apiId);
+      if (focused) modelGroup.querySelector('[aria-pressed="true"]')?.focus();
+    }
     for (const btn of modelGroup.querySelectorAll('[data-value-model]')) {
       btn.setAttribute('aria-pressed', String(btn.dataset.valueModel === state.model.apiId));
     }
@@ -147,7 +183,9 @@ function initTierValue() {
       btn.setAttribute('aria-pressed', String(btn.dataset.valueWorkload === state.workloadId));
     }
     const view = renderTierValue(state);
-    headEl.textContent = view.headline;
+    // The headline is a live region: write it only when it changes.
+    if (view.headline !== headline) headEl.textContent = view.headline;
+    headline = view.headline;
     noteEl.innerHTML = view.noteHtml;
     for (const [id, html] of Object.entries(view.cards)) {
       const region = document.querySelector(`[data-tier-value="${id}"]`);
@@ -159,25 +197,21 @@ function initTierValue() {
     const id = event.target.closest('[data-value-model]')?.dataset.valueModel;
     const model = state.choices.find((m) => m.apiId === id);
     if (!model) return;
-    state = { ...state, model, workloadId: defaultWorkload(model, state.tiers) };
+    state = { ...state, model, workloadId: defaultWorkload(model, state.tiers), picked: true };
     render();
   });
   workloadGroup.addEventListener('click', (event) => {
     const id = event.target.closest('[data-value-workload]')?.dataset.valueWorkload;
     if (!id) return;
-    state = { ...state, workloadId: id };
+    state = { ...state, workloadId: id, picked: true };
     render();
   });
 
   return {
-    // New live prices or tiers: keep the visitor's choice while it still exists.
-    update(models, tiers = state.tiers) {
-      const next = buildTierValue(models, tiers);
+    update(nextModels, nextTiers, windowDays) {
+      const next = buildTierValue(nextModels, nextTiers, windowDays);
       if (!next) return;
-      const kept = next.choices.find((m) => m.apiId === state.model.apiId);
-      const sameChoices = next.choices.map((m) => m.apiId).join() === state.choices.map((m) => m.apiId).join();
-      state = kept ? { ...next, model: kept, workloadId: state.workloadId } : next;
-      if (!sameChoices) modelGroup.innerHTML = renderValueModelButtonsHtml(state.choices, state.model.apiId);
+      state = refreshTierValue(state, next);
       render();
     },
   };
@@ -252,7 +286,7 @@ export function renderMemberRateRowsHtml(models, tiers = MEMBER_TIERS, routerSta
   const rowsHtml = list.map((m) => {
     const payg = paygFor(m);
     if (!payg) {
-      return `<tr>
+      return `<tr data-rate-model="${escapeText(m.apiId)}" data-payg="">
         <td>
           <strong>${escapeText(m.name)}</strong>
           <span class="plans-rate-sub">${escapeText(m.apiId)}</span>
@@ -265,7 +299,7 @@ export function renderMemberRateRowsHtml(models, tiers = MEMBER_TIERS, routerSta
       </tr>`;
     }
     const fmtPair = (bps) => `${formatMemberUsdRate(discountedRate(payg.in, bps))} / ${formatMemberUsdRate(discountedRate(payg.out, bps))}`;
-    return `<tr>
+    return `<tr data-rate-model="${escapeText(m.apiId)}" data-payg="${paygAttr(payg)}">
       <td>
         <strong><a href="/models/${encodeURIComponent(m.slug)}/" class="plans-model-link">${escapeText(m.name)}</a></strong>
         <span class="plans-rate-sub">${escapeText(m.apiId)}</span>
@@ -367,7 +401,7 @@ function orderModelsLikeSsr(models) {
   return { ordered, sameSet };
 }
 
-async function hydrateLiveMemberTiers(value) {
+async function hydrateLiveMemberTiers(value, built, builtTiers) {
   try {
     const getJson = async (url) => {
       const res = await fetch(url, { headers: { Accept: 'application/json' } });
@@ -379,8 +413,12 @@ async function hydrateLiveMemberTiers(value) {
       loadRateCard(getJson, '/api/mp').catch(() => null),
     ]);
     const catalog = normalizeMemberTiersCatalog(data);
-    const models = withLivePayg(withBuiltPayg(catalog?.models || MEMBER_COVERED_MODELS), rateCard);
-    value?.update(models, catalog?.tiers);
+    const builtById = new Map(built.map((m) => [m.apiId, m]));
+    const models = withLivePayg(
+      catalog ? catalog.models.map((m) => ({ ...m, payg: builtById.get(m.apiId)?.payg })) : built,
+      rateCard,
+    );
+    value?.update(models, catalog?.tiers || builtTiers, catalog?.windowDays);
     // Without the live catalog, keep the tiers and models the build wrote.
     if (!catalog) return;
     const live = { ...catalog, models };
@@ -422,5 +460,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     });
   }
   bindTierCardModelToggles();
-  hydrateLiveMemberTiers(initTierValue());
+  const built = readBuiltModels();
+  const builtTiers = readBuiltTiers();
+  hydrateLiveMemberTiers(initTierValue(built, builtTiers), built, builtTiers);
 }

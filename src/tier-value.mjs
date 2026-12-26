@@ -3,6 +3,7 @@
 // built page and the live page show the same text.
 import {
   MEMBER_TIERS,
+  MEMBER_TIER_WINDOW_DAYS,
   WORKLOAD_PRESETS,
   blendedRatePerMillion,
   computeMemberSavings,
@@ -26,9 +27,11 @@ const ZAI = {
   source: 'https://docs.z.ai/guides/overview/pricing',
   price: { in: 1.4, out: 4.4, cached: 0.26 },
 };
+const { in: astraIn, out: astraOut } = OFFICIAL_MODEL_BENCHMARKS['gpt-6.2-astra'];
 const openai = (price) => ({ maker: 'OpenAI', source: 'https://developers.openai.com/api/docs/pricing', price });
 
-// Official USD prices per 1M tokens, checked on OFFICIAL_PRICES_CHECKED.
+// Official USD prices per 1M tokens. Recheck them all, including the ones from
+// pricing-benchmarks.mjs, before changing OFFICIAL_PRICES_CHECKED.
 // `price` is the peak price where the maker has one. `regular` marks an
 // uncensored model compared with the regular model, which is what the maker sells.
 // Covered models that cost less from their maker are left out.
@@ -37,7 +40,7 @@ export const OFFICIAL_VALUE_MODELS = Object.freeze([
   { apiId: 'deepseek/deepseek-v4.1-flash-1214-uncensored', ...DEEPSEEK, regular: 'DeepSeek V4.1 Flash 1214' },
   { apiId: 'z-ai/glm-5.3', ...ZAI },
   { apiId: 'zai-org/glm-5.3-uncensored', ...ZAI, regular: 'GLM 5.3' },
-  { apiId: 'gpt-6.2-astra', ...openai({ in: 8, out: 40, cached: 0.4 }) },
+  { apiId: 'gpt-6.2-astra', ...openai({ in: astraIn, out: astraOut, cached: 0.4 }) },
   { apiId: 'gpt-6-astra', ...openai({ in: 10, out: 50, cached: 1 }) },
   { apiId: 'gpt-6.2-sol', ...openai({ in: 2, out: 10, cached: 0.1 }) },
   { apiId: 'gpt-6.1-sol', ...openai({ in: 2, out: 10, cached: 0.1 }) },
@@ -99,7 +102,7 @@ function barHtml(label, tokens, share, ours = false) {
 }
 
 /** Headline, note and card HTML for one model and workload. */
-export function renderTierValue({ model, workloadId, tiers = MEMBER_TIERS, coveredCount }) {
+export function renderTierValue({ model, workloadId, tiers = MEMBER_TIERS, coveredCount, windowDays = MEMBER_TIER_WINDOW_DAYS }) {
   const official = OFFICIAL_BY_ID.get(model.apiId);
   const compared = beatsOfficialPrice(model, workloadId, tiers);
   const cards = {};
@@ -112,7 +115,7 @@ export function renderTierValue({ model, workloadId, tiers = MEMBER_TIERS, cover
       ? `Would cost <strong>${wholeUsd((res.memberTokens / 1e6) * officialPerM)}</strong> at ${official.maker}'s ${official.offPeak ? 'peak ' : ''}price*`
       : `<strong>${formatCompactTokens(res.extraTokens)}</strong> more than without a tier`;
     const otherTokens = compared ? (res.budgetUsd / officialPerM) * 1e6 : res.paygTokens;
-    cards[tier.id] = `<p class="plans-value-pay">$${tier.priceUsd} gets you</p>
+    cards[tier.id] = `<p class="plans-value-pay" data-min-deposit="${tier.minDepositCredits}" data-discount-bps="${tier.discountBps}">$${tier.priceUsd} gets you</p>
               <p class="plans-value-tokens"><span>${amount[1]}${amount[2]}</span> <span class="plans-value-unit">tokens</span></p>
               <p class="plans-value-worth">${worth}</p>
               ${barHtml(`Malibu ${tier.shortName}`, tokens, 1, true)}
@@ -137,6 +140,7 @@ export function renderTierValue({ model, workloadId, tiers = MEMBER_TIERS, cover
     if (official.maker === 'OpenAI') note.push('OpenAI standard price for requests up to 272K input tokens.');
   }
   note.push(`Estimate for ${VALUE_WORKLOADS.find((w) => w.id === workloadId).mix}. Your own mix changes the total.`);
+  note.push(`Totals use the member rate, which lasts ${windowDays} days after you reach a tier. After that, credits bill at the standard rate.`);
   const checked = compared
     ? ` <span>Official prices checked ${OFFICIAL_PRICES_CHECKED}.</span> <a href="${official.source}" target="_blank" rel="noopener noreferrer">${official.maker} price list</a>`
     : '';
@@ -145,10 +149,8 @@ export function renderTierValue({ model, workloadId, tiers = MEMBER_TIERS, cover
   return { compared, headline, noteHtml, cards };
 }
 
-// data-payg carries the build's price to the page script, which uses it when
-// the live rate card cannot be fetched.
 export function renderValueModelButtonsHtml(models, selectedId) {
-  return models.map((m) => `<button type="button" data-value-model="${escapeText(m.apiId)}" data-payg="${m.payg.in},${m.payg.out},${m.payg.cached}" aria-pressed="${m.apiId === selectedId}">${escapeText(m.name)}</button>`)
+  return models.map((m) => `<button type="button" data-value-model="${escapeText(m.apiId)}" aria-pressed="${m.apiId === selectedId}">${escapeText(m.name)}</button>`)
     .join('\n            ');
 }
 

@@ -405,7 +405,9 @@ test('the build writes live prices into the /plans/ table and tier cards', async
   });
   const region = (name) => out.split(`<!--live:${name}-->`)[1].split(`<!--/live:${name}-->`)[0];
   assert.match(region('member-rate-rows'), /\$0\.600 \/ \$2\.200/);
-  assert.match(region('member-value-models'), /data-value-model="z-ai\/glm-5\.3" data-payg="0\.6,2\.2,0\.6"/);
+  assert.match(region('member-value-models'), /data-value-model="z-ai\/glm-5\.3"/);
+  assert.match(region('member-rate-rows'), /data-rate-model="z-ai\/glm-5\.3" data-payg="0\.6,2\.2,0\.6"/);
+  assert.match(region('member-rate-rows'), /data-rate-model="gpt-6-astra" data-payg=""/);
   assert.doesNotMatch(region('member-value-models'), /gpt-6/, 'a model without a live price is not offered');
   assert.match(region('member-value-head'), /^\$19 here buys \$\d+ of Z\.ai tokens\*$/);
 });
