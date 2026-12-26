@@ -141,6 +141,16 @@ test('extractPaidAlternative extracts from X-Malibu-Paid-Alternative header or J
 
   assert.equal(extractPaidAlternative(new Error('chat 429: plain text')), '');
   assert.equal(extractPaidAlternative(null, ''), '');
+
+  // Reject unsafe or malformed paid_alternative slugs
+  for (const bad of ['../etc/passwd', 'javascript:alert(1)', 'https://evil.com/x', 'model?x=1', 'a/b/c', 'has space']) {
+    assert.equal(extractPaidAlternative({ headers: { 'X-Malibu-Paid-Alternative': bad } }), '', `should reject header ${bad}`);
+    assert.equal(parseFreeAccess({ id: 'x-free', free_access: { min_tier: 'test_drive', paid_alternative: bad } }).paidAlternative, '', `should reject free_access ${bad}`);
+  }
+  assert.equal(
+    extractPaidAlternative({ headers: { 'X-Malibu-Paid-Alternative': 'deepseek/deepseek-v4.1-flash-1214' } }),
+    'deepseek/deepseek-v4.1-flash-1214',
+  );
 });
 
 test('renderDailyFreeModelsPanelHtml degrades cleanly when empty and lists models when present', () => {
@@ -186,7 +196,7 @@ test('renderQuotaExhaustedCtaHtml renders 1-click paid switch when paidAlternati
   assert.ok(html.includes('Switch to GLM 5.3 Flash'));
 });
 
-test('unifiedModelMatchesFilter supports free filter for freeAccess and legacy free-quota model only', () => {
+test('unifiedModelMatchesFilter supports free filter strictly for freeAccess rows', () => {
   const freeAccessItem = {
     id: 'glm-5.3-flash-free',
     name: 'GLM 5.3 Flash',
@@ -222,7 +232,7 @@ test('unifiedModelMatchesFilter supports free filter for freeAccess and legacy f
   };
 
   assert.equal(unifiedModelMatchesFilter(freeAccessItem, 'free'), true);
-  assert.equal(unifiedModelMatchesFilter(legacyQuotaItem, 'free'), true);
+  assert.equal(unifiedModelMatchesFilter(legacyQuotaItem, 'free'), false);
   assert.equal(unifiedModelMatchesFilter(paidAppleItem, 'free'), false);
   assert.equal(unifiedModelMatchesFilter(paidRouterItem, 'free'), false);
 });

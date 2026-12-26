@@ -1333,7 +1333,7 @@ export function buildPricingCatalog({ routability, routerStats, rateCard, liveMo
 
 export function unifiedModelMatchesFilter(item, filter = 'all', query = '', liveOnly = false) {
   if (liveOnly && item.status === 'off') return false;
-  if (filter === 'free' && !(item.freeAccess || canonicalCatalogId(item.id) === 'glm-5.3-flash-uncensored')) return false;
+  if (filter === 'free' && !item.freeAccess) return false;
   if (filter === 'discounted' && !(resolvePriceComparison(item.id, item.price, canonicalCatalogId).discountPct > 0)) return false;
   if (filter === 'uncensored' && item.kind !== 'uncensored') return false;
   if (filter === 'tee' && !item.tee) return false;
@@ -1680,7 +1680,7 @@ function renderPricingRow(item, opts = {}) {
     + ` data-source="${escapeHtml(item.source)}"`
     + ` data-kind="${escapeHtml(item.kind)}"`
     + ` data-tee="${item.tee ? 'true' : 'false'}"`
-    + ` data-free="${item.freeAccess || canonicalCatalogId(item.id) === 'glm-5.3-flash-uncensored' ? 'true' : 'false'}"`
+    + ` data-free="${item.freeAccess ? 'true' : 'false'}"`
     + (item.freeAccess?.minTier ? ` data-free-tier="${escapeHtml(item.freeAccess.minTier)}"` : '')
     + ` data-modality="${escapeHtml(item.modality)}"`
     + ` data-live="${item.status !== 'off' ? 'true' : 'false'}"`

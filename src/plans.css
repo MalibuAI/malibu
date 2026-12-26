@@ -377,3 +377,8 @@ body.has-news-banner .plans-hero { padding-top: 152px; }
   .plans-tier-grid { grid-template-columns: 1fr; }
   .plans-icp { min-height: 0; }
 }
+.plans-footnote-link {
+  color: var(--malibu-breeze);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

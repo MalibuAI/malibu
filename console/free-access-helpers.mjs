@@ -48,6 +48,15 @@ function escapeHtmlText(value) {
   }[ch]));
 }
 
+const SAFE_MODEL_SLUG_RE = /^[a-z0-9][a-z0-9._:-]*(?:\/[a-z0-9][a-z0-9._:-]*)?$/i;
+
+export function sanitizeModelSlug(raw) {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 128 || trimmed.includes('..')) return '';
+  return SAFE_MODEL_SLUG_RE.test(trimmed) ? trimmed : '';
+}
+
 export function getFreeAccessTier(minTier) {
   const key = String(minTier || '').trim().toLowerCase();
   return FREE_ACCESS_TIER_MAP[key] || null;
@@ -65,9 +74,7 @@ export function parseFreeAccess(entry) {
   // Fail closed when min_tier is explicitly provided with an unrecognized value.
   const tier = minTier ? getFreeAccessTier(minTier) : (TIER_BY_REQUIRES[rawRequires] || null);
   if (!tier) return null;
-  const paidAlternative = typeof raw.paid_alternative === 'string'
-    ? raw.paid_alternative.trim()
-    : '';
+  const paidAlternative = sanitizeModelSlug(raw.paid_alternative);
   return {
     minTier: tier.id,
     tierLabel: tier.label,
@@ -169,17 +176,16 @@ function readPaidAltFromBody(body) {
 export function extractPaidAlternative(errOrResponse, bodyText = '') {
   if (!errOrResponse && !bodyText) return '';
   if (errOrResponse && typeof errOrResponse === 'object') {
-    if (typeof errOrResponse.paidAlternative === 'string' && errOrResponse.paidAlternative.trim()) {
-      return errOrResponse.paidAlternative.trim();
-    }
-    const headerVal = readHeaderValue(errOrResponse.headers, 'X-Malibu-Paid-Alternative');
+    const direct = sanitizeModelSlug(errOrResponse.paidAlternative);
+    if (direct) return direct;
+    const headerVal = sanitizeModelSlug(readHeaderValue(errOrResponse.headers, 'X-Malibu-Paid-Alternative'));
     if (headerVal) return headerVal;
-    const fromBodyObj = readPaidAltFromBody(errOrResponse.body);
+    const fromBodyObj = sanitizeModelSlug(readPaidAltFromBody(errOrResponse.body));
     if (fromBodyObj) return fromBodyObj;
-    const fromMsg = readPaidAltFromBody(errOrResponse.message);
+    const fromMsg = sanitizeModelSlug(readPaidAltFromBody(errOrResponse.message));
     if (fromMsg) return fromMsg;
   }
-  return readPaidAltFromBody(bodyText);
+  return sanitizeModelSlug(readPaidAltFromBody(bodyText));
 }
 
 /**
