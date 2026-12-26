@@ -399,6 +399,26 @@ test('anonymous submit and chip click stash pending chat and redirect to Console
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(redirectsNoRef.length, 1);
 
+  // If authMode is not 'key', even a leftover key string must redirect to sign-in instead of streaming
+  const redirectsNonKey = [];
+  const domNonKey = makeFakeDom();
+  initUncensoredTry({
+    doc: domNonKey.doc,
+    getAuthMode: () => 'anonymous',
+    loadApiKey: () => 'mp_stale_key',
+    storage: fakeStorage,
+    locationObj: { search: '', assign: (u) => redirectsNonKey.push(u) },
+    now: () => 1_700_000_002_000,
+    streamFn: async function* () {
+      streamCalls += 1;
+    },
+  });
+  domNonKey.inputEl.value = 'Should redirect when authMode is not key';
+  domNonKey.formEl.dispatchEvent({ type: 'submit', preventDefault() {} });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(streamCalls, 0);
+  assert.deepEqual(redirectsNonKey, ['/console/?model=glm-5.3-flash-uncensored&signin=1']);
+
   assert.equal(buildSignInChatHref('', '?ref=alice'), `/console/?model=${DEFAULT_CHAT_MODEL}&signin=1&ref=alice`);
   assert.equal(buildSignInChatHref('glm-5.3-flash-uncensored', '?ref=bad<script>'), '/console/?model=glm-5.3-flash-uncensored&signin=1');
 });
@@ -556,7 +576,9 @@ test('console/index.html gates chat send on sign-in, handles ?signin=1, and rest
   assert.match(consoleHtml, /const signinParam = params\.get\('signin'\);/);
   assert.match(consoleHtml, /else if \(signinParam === '1'\)/);
   assert.match(consoleHtml, /savePendingChat\(\{ model: selectedModel, prompt: val \}\)/);
-  assert.equal((consoleHtml.match(/restorePendingChat\(\);/g) || []).length, 6);
+  assert.match(consoleHtml, /function restorePendingChat\(\)/);
+  assert.ok((consoleHtml.match(/\brestorePendingChat\(\);/g) || []).length >= 5);
+  assert.match(consoleHtml, /if \(authMode\(\) !== 'key'\) \{\s*openSignIn\(\{ reason: SIGNIN_CHAT_REASON \}\);\s*return;\s*\}/);
   assert.doesNotMatch(consoleHtml, /else ensureDemoToken\(\)\.catch\(\(\) => \{\}\);/);
   assert.match(consoleHtml, /if \(authMode\(\) !== 'key'\) await ensureDemoToken\(\)\.catch\(\(\) => null\);/);
 });

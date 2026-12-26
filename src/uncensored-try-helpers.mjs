@@ -277,8 +277,8 @@ export function initUncensoredTry({
   }
 
   const readSavedKey = () => {
-    const key = String(loadApiKey() || '').trim();
-    return key;
+    if (getAuthMode() !== 'key') return '';
+    return String(loadApiKey() || '').trim();
   };
 
   const hasSavedKey = () => {
