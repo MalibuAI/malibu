@@ -72,8 +72,8 @@ export function mount(root, { openAccount, toast, navigate }) {
     </div>
 
     <div class="panel" data-partner-link hidden>
-      <h2>You are a Malibu partner</h2>
-      <p class="hint" style="margin:0 0 12px;">Your partner links, customers, statements and payouts are on the Partner page.</p>
+      <h2>Partner page</h2>
+      <p class="hint" style="margin:0 0 12px;" data-partner-note></p>
       <button class="btn" type="button" data-open-partner>Open Partner page</button>
     </div>
 
@@ -214,7 +214,11 @@ export function mount(root, { openAccount, toast, navigate }) {
     }
 
     // Partner links, statements and payouts live on the Partner page.
-    el('partner-link').hidden = meRes.status !== 'fulfilled' || !meRes.value;
+    const failed = meRes.status === 'rejected';
+    el('partner-link').hidden = !failed && !meRes.value;
+    el('partner-note').textContent = failed
+      ? 'We could not check whether this account is a partner. If it is, open the Partner page to try again.'
+      : 'Your partner links, customers, statements and payouts are on the Partner page.';
   }
 
   el('copy-ref').addEventListener('click', async () => {

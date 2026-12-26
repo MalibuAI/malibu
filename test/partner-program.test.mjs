@@ -57,11 +57,13 @@ test('forms send exactly the fields the API accepts', () => {
 test('forms point at the first field to fix and need the terms', () => {
   for (const [values, field] of [
     [{ company: '  ' }, 'company'],
+    [{ company: '!!!' }, 'company'],
     [{ contact: 'ab' }, 'contact'],
     [{ promotion: '' }, 'promotion'],
     [{ description: '😀'.repeat(1001) }, 'description'],
     [{ preferred_code: 'a b' }, 'preferred_code'],
     [{ preferred_code: 'ab' }, 'preferred_code'],
+    [{ preferred_code: 'bot--co' }, 'preferred_code'],
     [{ accept_terms: false }, 'accept_terms'],
     [{ accept_terms: 'on' }, 'accept_terms'],
   ]) {
@@ -70,7 +72,7 @@ test('forms point at the first field to fix and need the terms', () => {
     assert.ok(built.error);
     assert.equal(built.payload, undefined);
   }
-  assert.ok(buildApplication(PATHS.unlimited, { ...unlimited, preferred_code: '', description: '😀'.repeat(1000) }, 'v1').payload);
+  assert.ok(buildApplication(PATHS.unlimited, { ...unlimited, preferred_code: '', description: 'a'.concat('😀'.repeat(999)) }, 'v1').payload);
   for (const path of Object.values(PATHS)) assert.equal(new Set(FIELDS[path].map((f) => f.name)).size, FIELDS[path].length);
 });
 
@@ -94,6 +96,8 @@ test('refusals tell the person what to do', () => {
   assert.match(applicationErrorText({ code: 'terms_not_accepted' }), /Reload/);
   assert.equal(applicationErrorText({ code: 'x', message: 'as sent' }), 'as sent');
   assert.match(applicationErrorText(null), /try again/);
+  assert.match(applicationErrorText({ code: 'invalid_application' }, PATHS.unlimited), /partner code/);
+  assert.doesNotMatch(applicationErrorText({ code: 'invalid_application' }, PATHS.resell), /code/);
 });
 
 test('the Partner tab shows once launched, or when opened by a direct link', () => {
@@ -104,12 +108,26 @@ test('the Partner tab shows once launched, or when opened by a direct link', () 
   assert.deepEqual(visibleTabs('usage', 'activity', false).map(([id]) => id), ['activity', 'limits']);
 });
 
-test('the program launches as a whole: terms page, search engines and version together', () => {
+test('the program launches as a whole', () => {
   const launched = Boolean(PARTNER_TERMS_VERSION);
-  assert.equal(existsSync(resolve(ROOT, 'partners/terms/index.html')), launched, 'partner terms page');
-  assert.equal(!/<meta name="robots" content="noindex/.test(read('partners/index.html')), launched, 'indexed');
-  assert.equal(CORE_ROUTES.includes('/partners/'), launched, 'sitemap');
-  if (launched) assert.ok(read('partners/terms/index.html').includes(PARTNER_TERMS_VERSION), 'terms page shows its version');
+  const indexed = !/<meta name="robots" content="noindex/.test(read('partners/index.html'));
+  assert.equal(indexed, launched, 'partners/index.html: search engines');
+  assert.equal(CORE_ROUTES.includes('/partners/'), launched, 'scripts/build-sitemaps.mjs: /partners/');
+  assert.equal(read('index.html').includes('href="/partners/"'), launched, 'index.html: link to /partners/');
+  if (!launched) return;
+  assert.ok(existsSync(resolve(ROOT, 'partners/terms/index.html')), 'partners/terms/index.html exists');
+  assert.ok(read('partners/terms/index.html').includes(PARTNER_TERMS_VERSION), 'the terms page shows its version');
+  assert.ok(CORE_ROUTES.includes('/partners/terms/'), 'scripts/build-sitemaps.mjs: /partners/terms/');
+  // Older pages ask resellers to write first; the partner terms replace that.
+  assert.ok(read('terms/index.html').includes('href="/partners/terms/"'), 'terms/index.html: accepting the partner terms is our agreement to resale');
+  assert.doesNotMatch(read('docs/integrations/new-api.mdx'), /Talk to us first/, 'docs/integrations/new-api.mdx: reselling');
+  assert.doesNotMatch(read('docs/integrations/new-api-zh.mdx'), /请先联系我们/, 'docs/integrations/new-api-zh.mdx: reselling');
+});
+
+test('the partner pages are built only after launch', () => {
+  const config = read('vite.config.js');
+  assert.match(config, /if \(!PARTNER_TERMS_VERSION\) return \{\};/);
+  assert.equal(config.match(/partners\/index\.html/g).length, 1);
 });
 
 test('the partner page shows the live member discounts and the volume rule', () => {
@@ -125,6 +143,7 @@ test('partner stats live in the Partner view only', () => {
   assert.match(portal, /refreshSeq/);
   assert.match(portal, /trendSeq/);
   assert.match(portal, /getAffiliateProgramStatements/);
+  assert.doesNotMatch(portal, /Promise\.all/, 'the API allows two open requests per account');
   const referrals = read('console/views/affiliates.js');
   assert.doesNotMatch(referrals, /getAffiliateProgramStatements|Monthly Statements/);
   assert.match(referrals, /navigate\?\.\('partner'\)/);

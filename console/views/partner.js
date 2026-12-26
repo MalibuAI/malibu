@@ -34,7 +34,7 @@ const fmtDay = (iso) => {
 
 function fieldHtml(path, f, value) {
   const id = `partner-${path}-${f.name}`;
-  const attrs = `id="${id}" name="${f.name}" maxlength="${f.max}"${f.min ? ' required' : ''}${f.hint ? ` aria-describedby="${id}-hint"` : ''}`;
+  const attrs = `id="${id}" name="${f.name}" data-described="${f.hint ? `${id}-hint` : ''}"${f.min ? ' required' : ''}${f.hint ? ` aria-describedby="${id}-hint"` : ''}`;
   return `
     <div class="field">
       <label for="${id}">${esc(f.label)}${f.min ? '' : ' (optional)'}</label>
@@ -43,15 +43,16 @@ function fieldHtml(path, f, value) {
     </div>`;
 }
 
-function formHtml(path, previous) {
+function formHtml(path, app, draft) {
+  const previous = draft || app;
   const unlimited = path === PATHS.unlimited;
-  const submitLabel = unlimited ? 'Send application' : (previous ? 'Save changes' : 'Start reselling');
+  const submitLabel = unlimited ? 'Send application' : (app ? 'Save changes' : 'Start reselling');
   return `
     <form class="partner-form" data-partner-form="${path}" novalidate>
       ${FIELDS[path].map((f) => fieldHtml(path, f, previous?.[f.name])).join('')}
       ${unlimited ? `<label class="partner-check"><input type="checkbox" name="needs_integration"${previous?.needs_integration ? ' checked' : ''} /> <span>I need help connecting Malibu to my app</span></label>` : ''}
-      <label class="partner-check"><input type="checkbox" name="accept_terms" /> <span>I accept the <a href="${PARTNER_TERMS_PATH}" target="_blank" rel="noopener">partner terms</a></span></label>
-      <p class="hint err" data-form-error role="alert"></p>
+      <label class="partner-check"><input type="checkbox" name="accept_terms" required /> <span>I accept the <a href="${PARTNER_TERMS_PATH}" target="_blank" rel="noopener">partner terms</a></span></label>
+      <p class="hint err" id="partner-form-error" data-form-error role="alert"></p>
       <div class="row">
         <button class="btn" type="submit">${submitLabel}</button>
         <button class="btn ghost" type="button" data-close-form>Cancel</button>
@@ -110,7 +111,7 @@ export function mount(root, { toast, navigate, openSignIn }) {
         <p class="hint">Resell the API under your own brand, or earn a share of the Unlimited subscriptions you bring. Sign in or create a free account to continue.</p>
         <div class="row">
           <button class="btn" type="button" data-sign-in>Sign in</button>
-          <a class="btn ghost" href="/partners/">How it works</a>
+          ${PARTNER_TERMS_VERSION ? '<a class="btn ghost" href="/partners/">How it works</a>' : ''}
         </div>
       </div>`;
     root.querySelector('[data-sign-in]').addEventListener('click', () => openSignIn?.());
@@ -120,7 +121,11 @@ export function mount(root, { toast, navigate, openSignIn }) {
   let closed = false;
   let closePortal = null;
   let program = null;
+  let programError = '';
   let discountText = '';
+  let sending = false;
+  // What was typed in a form the person left for the other one.
+  const drafts = {};
   let formPath = requestedPath(location.search);
   // Opening the form is a one-time request: drop it, so a later visit shows the status.
   if (formPath) {
@@ -140,9 +145,11 @@ export function mount(root, { toast, navigate, openSignIn }) {
   function panelHtml(path, open) {
     const app = applicationFor(program, path);
     const editable = path === PATHS.resell || !app || app.status === 'rejected';
-    if (formPath === path && open && editable) {
-      return `<h2>${path === PATHS.resell ? 'Resell the API' : 'Become an Unlimited partner'}</h2>${formHtml(path, app)}`;
+    const heading = path === PATHS.resell ? 'Resell the API' : 'Unlimited partner';
+    if (programError) {
+      return `<h2>${heading}</h2><p class="hint err">${esc(programError)}</p><button class="btn ghost" type="button" data-reload>Try again</button>`;
     }
+    if (formPath === path && open && editable) return `<h2>${heading}</h2>${formHtml(path, app, drafts[path])}`;
     return path === PATHS.resell ? resellerPanel(app, open, discountText) : unlimitedPanel(app, open);
   }
 
@@ -166,13 +173,21 @@ export function mount(root, { toast, navigate, openSignIn }) {
     root.innerHTML = '<div class="panel" style="margin-top:0;"><div class="empty">Loading…</div></div>';
     let me;
     try {
-      [program, me] = await Promise.all([getPartnerProgram(), getAffiliateProgramMe()]);
+      me = await getAffiliateProgramMe();
     } catch (err) {
       if (closed) return;
       showError(err?.code === 'program_restricted_key'
         ? 'This API key has limits, so it cannot open the partner page. Sign in with a key that has no limits.'
         : err?.message || 'Could not load the partner page.');
       return;
+    }
+    // Partner stats do not depend on applications: a failure here stays in its panel.
+    programError = '';
+    try {
+      program = await getPartnerProgram();
+    } catch (err) {
+      program = null;
+      programError = err?.message || 'Could not load your application status.';
     }
     if (closed) return;
     const reseller = `<div class="panel" data-partner-path="${PATHS.resell}"></div>`;
@@ -184,54 +199,88 @@ export function mount(root, { toast, navigate, openSignIn }) {
     if (me) closePortal = mountPartnerPortal(root.querySelector('[data-partner-portal]'), me, { toast });
 
     if (applicationFor(program, PATHS.resell)) {
-      discountText = await loadDiscount().catch(() => '');
-      const el = closed ? null : root.querySelector('[data-discount]');
-      if (el) el.textContent = discountText;
+      void loadDiscount().then((text) => {
+        discountText = text;
+        const el = closed ? null : root.querySelector('[data-discount]');
+        if (el) el.textContent = text;
+      }).catch(() => {});
     }
   }
 
-  async function submit(form) {
-    const path = form.dataset.partnerForm;
-    const errorEl = form.querySelector('[data-form-error]');
-    const button = form.querySelector('[type="submit"]');
-    if (button.disabled) return;
+  function readForm(form) {
     const values = {};
     for (const input of form.elements) {
       if (input.name) values[input.name] = input.type === 'checkbox' ? input.checked : input.value;
     }
-    const built = buildApplication(path, values, PARTNER_TERMS_VERSION);
+    return values;
+  }
+
+  function markInvalid(form, field) {
+    for (const input of form.elements) {
+      if (!input.name) continue;
+      const described = [input.dataset.described, input.name === field ? 'partner-form-error' : ''].filter(Boolean).join(' ');
+      if (described) input.setAttribute('aria-describedby', described);
+      else input.removeAttribute('aria-describedby');
+      if (input.name === field) input.setAttribute('aria-invalid', 'true');
+      else input.removeAttribute('aria-invalid');
+    }
+  }
+
+  // While an application is on its way nothing else can be pressed, so it is
+  // sent once and its answer is always seen.
+  function setSending(on) {
+    sending = on;
+    for (const button of root.querySelectorAll('[data-partner-path] button')) button.disabled = on;
+  }
+
+  async function submit(form) {
+    if (sending) return;
+    const path = form.dataset.partnerForm;
+    const errorEl = form.querySelector('[data-form-error]');
+    const built = buildApplication(path, readForm(form), PARTNER_TERMS_VERSION);
     errorEl.textContent = built.error || '';
+    markInvalid(form, built.field);
     if (built.error) {
       form.elements[built.field].focus();
       return;
     }
-    button.disabled = true;
+    setSending(true);
     try {
       await submitPartnerApplication(built.payload);
     } catch (err) {
       if (closed) return;
-      errorEl.textContent = applicationErrorText(err);
-      button.disabled = false;
+      setSending(false);
+      errorEl.textContent = applicationErrorText(err, path);
+      form.querySelector('[type="submit"]').focus();
       return;
     }
     if (closed) return;
     toast?.(path === PATHS.unlimited ? 'Application sent.' : 'Saved. You can start reselling.');
+    sending = false;
     formPath = '';
+    delete drafts[path];
     await load();
+    const heading = closed ? null : root.querySelector(`[data-partner-path="${path}"] h2`);
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus();
+    }
   }
 
   const onClick = (e) => {
     const openBtn = e.target.closest('[data-open-form]');
     const goBtn = e.target.closest('[data-go]');
     if (openBtn) {
-      const other = formPath;
+      const other = root.querySelector('[data-partner-form]');
+      if (other) drafts[other.dataset.partnerForm] = readForm(other);
       formPath = openBtn.dataset.openForm;
-      if (other && other !== formPath) paint(other);
+      if (other) paint(other.dataset.partnerForm);
       paint(formPath);
       root.querySelector('[data-partner-form] input')?.focus();
     } else if (e.target.closest('[data-close-form]')) {
       const path = formPath;
       formPath = '';
+      delete drafts[path];
       paint(path);
       root.querySelector(`[data-open-form="${path}"]`)?.focus();
     } else if (goBtn) {

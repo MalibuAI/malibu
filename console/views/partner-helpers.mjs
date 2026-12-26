@@ -43,6 +43,7 @@ export const FIELDS = Object.freeze({
 
 const CODE_RE = /^[a-z0-9][a-z0-9_-]{1,30}[a-z0-9]$/;
 const length = (s) => [...s].length;
+const READABLE_RE = /[\p{L}\p{N}]/u;
 
 /**
  * Checks raw form values. Returns { payload } or { error, field }, where field
@@ -57,8 +58,9 @@ export function buildApplication(path, values, termsVersion) {
       return { field: f.name, error: value ? `"${f.label}" is too short.` : `Please fill in "${f.label}".` };
     }
     if (length(value) > f.max) return { field: f.name, error: `"${f.label}" is too long: ${f.max} characters at most.` };
-    if (f.name === 'preferred_code' && value && !CODE_RE.test(value)) {
-      return { field: f.name, error: 'The code needs 3 to 32 letters, digits, - or _.' };
+    if (f.min && !READABLE_RE.test(value)) return { field: f.name, error: `"${f.label}" needs letters or digits.` };
+    if (f.name === 'preferred_code' && value && (!CODE_RE.test(value) || /--|__/.test(value))) {
+      return { field: f.name, error: 'The code needs 3 to 32 letters or digits. Single - or _ inside are fine.' };
     }
     payload[f.name] = value;
   }
@@ -68,7 +70,7 @@ export function buildApplication(path, values, termsVersion) {
 }
 
 /** What a refused application means for the person, by API error code. */
-export function applicationErrorText(err) {
+export function applicationErrorText(err, path) {
   switch (err?.code) {
     case 'terms_not_accepted':
       return 'The partner terms have changed. Reload this page to read the new ones.';
@@ -79,7 +81,9 @@ export function applicationErrorText(err) {
     case 'applications_closed':
       return 'Partner applications are closed right now. Write to team@malibu.tech.';
     case 'invalid_application':
-      return 'Something in the form was not accepted. Check the fields, or choose another partner code.';
+      return path === PATHS.unlimited
+        ? 'Something in the form was not accepted. Check the fields, or choose another partner code.'
+        : 'Something in the form was not accepted. Please check the fields.';
     default:
       return err?.message || 'Could not send your application. Please try again.';
   }

@@ -79,7 +79,7 @@ export function mountPartnerPortal(programPortalEl, me, { toast } = {}) {
       </div>`;
   }
 
-  function renderProgramPortal(summary, statements, timeseries) {
+  function renderProgramPortal(summary, statements) {
     const links = me.links || {};
     const paygTerms = me.payg || {};
     const funnel = summary?.funnel || {};
@@ -245,7 +245,7 @@ export function mountPartnerPortal(programPortalEl, me, { toast } = {}) {
             <button class="tab ${programGranularity === 'week' ? 'active' : ''}" type="button" data-program-trend="week:90">Weekly (90d)</button>
           </div>
         </div>
-        <div data-program-trend-wrap>${renderProgramTrendBody(timeseries?.buckets)}</div>
+        <div data-program-trend-wrap><div class="empty">Loading activity…</div></div>
         <p class="hint" style="margin:10px 0 0;">Timeseries reflects net non-voided activity; Monthly Statements are the authoritative payout ledger.</p>
       </div>`;
   }
@@ -326,13 +326,12 @@ export function mountPartnerPortal(programPortalEl, me, { toast } = {}) {
     trendSeq += 1;
     programPortalEl.innerHTML = '<div class="panel"><div class="empty">Loading your partner stats…</div></div>';
     try {
-      const [summary, statements, timeseries] = await Promise.all([
-        getAffiliateProgramSummary(),
-        getAffiliateProgramStatements(),
-        getAffiliateProgramTimeseries({ granularity: programGranularity, days: programDays }),
-      ]);
+      // One at a time: the API answers 429 beyond two open requests per account.
+      const summary = await getAffiliateProgramSummary();
+      const statements = await getAffiliateProgramStatements();
       if (closed || seq !== refreshSeq) return;
-      renderProgramPortal(summary, statements, timeseries);
+      renderProgramPortal(summary, statements);
+      await refreshProgramTrend(programGranularity, programDays);
     } catch (err) {
       if (closed || seq !== refreshSeq) return;
       renderNotice(err?.message || 'Could not load program stats.');
