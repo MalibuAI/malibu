@@ -205,6 +205,16 @@
     .modal .btn.primary:hover { background: var(--color-accent-hover); color: var(--color-on-accent); }
     .modal .btn.google { background: #ffffff; color: #1f1f1f; border: 1px solid var(--color-line-strong); font-weight: 600; }
     .modal .btn.google:hover { background: #f3f6f9; color: #1f1f1f; }
+    .modal .btn.email-otp { background: var(--color-inset); color: var(--color-ink); border: 1px solid var(--color-line-strong); font-weight: 500; }
+    .modal .btn.email-otp:hover { background: var(--color-hover); }
+    .email-otp-panel { margin-top: 12px; padding: 14px; background: var(--color-inset); border: 1px solid var(--color-line); border-radius: 10px; }
+    .email-otp-panel[hidden] { display: none; }
+    .email-otp-panel p { margin: 0 0 10px; font-size: 12.5px; color: var(--color-ink-2); }
+    .email-otp-panel input[data-email-otp-code] { text-align: center; font-size: 20px; letter-spacing: 0.28em; font-weight: 600; }
+    .email-otp-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
+    .email-otp-status { margin: 10px 0 0; font-size: 12px; color: var(--color-ink-2); min-height: 1em; }
+    .email-otp-status.err { color: var(--color-danger, #ff8f7a); }
+    .email-otp-status[hidden] { display: none; }
     .modal .btn.ghost { background: var(--color-chip-soft); color: var(--color-ink); border: 1px solid var(--color-line); }
     .modal .btn.ghost:hover { background: var(--color-hover); }
     .modal .btn.danger { background: transparent; color: var(--color-ink-3); margin-left: auto; }
@@ -499,6 +509,37 @@
           </svg>
           Continue with GitHub
         </button>
+        <button class="btn email-otp" type="button" data-email-otp-toggle>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="4" width="20" height="16" rx="2"/>
+            <path d="m22 7-10 6L2 7"/>
+          </svg>
+          Continue with Email
+        </button>
+      </div>
+      <div class="email-otp-panel" data-email-otp-panel hidden>
+        <form data-email-otp-start-form>
+          <p>We’ll email you a 6-digit code. No password needed. Matches your Google account if the email matches.</p>
+          <label for="email-otp-input">Email</label>
+          <input id="email-otp-input" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" data-email-otp-input required />
+          <div class="actions">
+            <button class="btn primary" type="submit" data-email-otp-send>Send code</button>
+            <button class="btn ghost" type="button" data-email-otp-cancel>Cancel</button>
+          </div>
+        </form>
+        <form data-email-otp-verify-form hidden>
+          <p data-email-otp-sent-to></p>
+          <label for="email-otp-code">6-digit code</label>
+          <input id="email-otp-code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="123456" data-email-otp-code required />
+          <div class="actions">
+            <button class="btn primary" type="submit" data-email-otp-verify>Verify and sign in</button>
+          </div>
+          <div class="email-otp-row">
+            <button class="btn ghost" type="button" data-email-otp-change>Change email</button>
+            <button class="btn ghost" type="button" data-email-otp-resend>Resend code</button>
+          </div>
+        </form>
+        <p class="email-otp-status" data-email-otp-status role="status" hidden></p>
       </div>
       <div class="wallet-signin-section" data-wallet-signin>
         <div class="signin-divider"><span>Wallet</span></div>
@@ -583,7 +624,7 @@
   } from './api.js';
   import { modelDisplayName } from '../j/network-routability.mjs';
   import { canonicalCatalogId, listPrice, memberPriceMarkHtml, memberPriceShortNoteText } from '../src/models-data.mjs';
-  import { captureFirstTouchReferral } from '../src/referral-attribution.mjs';
+  import { captureFirstTouchReferral, readStoredReferral } from '../src/referral-attribution.mjs';
   import { captureAdAttribution, prefetchConsentRegion } from '../src/ad-attribution.mjs';
   import { currentUnlimitedFeatures } from '../src/unlimited-config.mjs';
   import { trackAuthComplete } from '../src/datalayer.mjs';
@@ -594,7 +635,7 @@
   import { FREE_QUICKSTART_MODEL, renderInsufficientBalanceCtaHtml, renderQuotaExhaustedCtaHtml, renderRoutedBillingCtaHtml } from './keys-snippets.mjs';
   import { SUGGESTED_TOPUP_LABEL, SUGGESTED_TOPUP_USD } from './topup-suggestion.mjs';
   import { runAgentLoop } from './agent.js';
-  import { clearPendingPlan, savePendingPlan, startGitHubSignIn, startGoogleSignIn, takeReturnParams, takeSignInProvider } from './auth.js';
+  import { clearPendingPlan, savePendingPlan, startEmailOtpSignIn, startGitHubSignIn, startGoogleSignIn, takeReturnParams, takeSignInProvider, verifyEmailOtpSignIn } from './auth.js';
   import {
     mountWalletSignInButtons,
     readWalletAuthSession,
@@ -1468,6 +1509,139 @@
   });
   githubSignInBtn.addEventListener('click', () => {
     startGitHubSignIn();
+  });
+  const emailOtpToggleBtn = document.querySelector('[data-email-otp-toggle]');
+  const emailOtpPanelEl = document.querySelector('[data-email-otp-panel]');
+  const emailOtpStartForm = document.querySelector('[data-email-otp-start-form]');
+  const emailOtpVerifyForm = document.querySelector('[data-email-otp-verify-form]');
+  const emailOtpInput = document.querySelector('[data-email-otp-input]');
+  const emailOtpCodeInput = document.querySelector('[data-email-otp-code]');
+  const emailOtpSentTo = document.querySelector('[data-email-otp-sent-to]');
+  const emailOtpStatus = document.querySelector('[data-email-otp-status]');
+  const emailOtpSendBtn = document.querySelector('[data-email-otp-send]');
+  const emailOtpResendBtn = document.querySelector('[data-email-otp-resend]');
+  const emailOtpVerifyBtn = document.querySelector('[data-email-otp-verify]');
+  let emailOtpChallenge = null;
+  let emailOtpReqGen = 0;
+  let emailOtpBusy = false;
+
+  function setEmailOtpStatus(msg, isErr = false) {
+    if (!emailOtpStatus) return;
+    emailOtpStatus.textContent = msg || '';
+    emailOtpStatus.hidden = !msg;
+    emailOtpStatus.classList.toggle('err', Boolean(isErr));
+  }
+  function setEmailOtpBusy(busy) {
+    emailOtpBusy = busy;
+    if (emailOtpSendBtn) emailOtpSendBtn.disabled = busy;
+    if (emailOtpResendBtn) emailOtpResendBtn.disabled = busy;
+    if (emailOtpVerifyBtn) emailOtpVerifyBtn.disabled = busy;
+  }
+  function resetEmailOtpPanel() {
+    emailOtpReqGen += 1;
+    emailOtpChallenge = null;
+    setEmailOtpBusy(false);
+    setEmailOtpStatus('');
+    if (emailOtpStartForm) emailOtpStartForm.hidden = false;
+    if (emailOtpVerifyForm) emailOtpVerifyForm.hidden = true;
+    if (emailOtpCodeInput) emailOtpCodeInput.value = '';
+  }
+  emailOtpToggleBtn?.addEventListener('click', () => {
+    if (!emailOtpPanelEl) return;
+    const opening = emailOtpPanelEl.hasAttribute('hidden');
+    if (opening) {
+      resetEmailOtpPanel();
+      emailOtpPanelEl.removeAttribute('hidden');
+      setTimeout(() => emailOtpInput?.focus(), 30);
+    } else {
+      emailOtpPanelEl.setAttribute('hidden', '');
+    }
+  });
+  document.querySelector('[data-email-otp-cancel]')?.addEventListener('click', () => {
+    emailOtpPanelEl?.setAttribute('hidden', '');
+    resetEmailOtpPanel();
+  });
+  document.querySelector('[data-email-otp-change]')?.addEventListener('click', () => {
+    resetEmailOtpPanel();
+    setTimeout(() => emailOtpInput?.focus(), 30);
+  });
+  async function requestEmailOtpCode(email) {
+    if (emailOtpBusy) return;
+    const gen = ++emailOtpReqGen;
+    setEmailOtpStatus('');
+    setEmailOtpBusy(true);
+    try {
+      const challenge = await startEmailOtpSignIn(email);
+      if (gen !== emailOtpReqGen) return;
+      emailOtpChallenge = challenge;
+      if (emailOtpSentTo) emailOtpSentTo.textContent = `Enter the 6-digit code sent to ${challenge.email}.`;
+      if (emailOtpStartForm) emailOtpStartForm.hidden = true;
+      if (emailOtpVerifyForm) emailOtpVerifyForm.hidden = false;
+      if (emailOtpCodeInput) emailOtpCodeInput.value = '';
+      setTimeout(() => emailOtpCodeInput?.focus(), 30);
+    } catch (err) {
+      if (gen !== emailOtpReqGen) return;
+      setEmailOtpStatus(err?.message || 'Could not send sign-in code.', true);
+    } finally {
+      if (gen === emailOtpReqGen) setEmailOtpBusy(false);
+    }
+  }
+  emailOtpStartForm?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    void requestEmailOtpCode(emailOtpInput?.value || '');
+  });
+  emailOtpResendBtn?.addEventListener('click', () => {
+    const email = emailOtpChallenge?.email || emailOtpInput?.value || '';
+    if (email) void requestEmailOtpCode(email);
+  });
+  emailOtpVerifyForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!emailOtpChallenge || emailOtpBusy) return;
+    const gen = ++emailOtpReqGen;
+    const activeChallenge = emailOtpChallenge;
+    setEmailOtpStatus('');
+    setEmailOtpBusy(true);
+    let res;
+    try {
+      const storedRef = readStoredReferral() || null;
+      res = await verifyEmailOtpSignIn({
+        challengeId: activeChallenge.challengeId,
+        email: activeChallenge.email,
+        code: emailOtpCodeInput?.value || '',
+        ref: storedRef?.code || '',
+        firstClickAt: storedRef?.firstClickAt || '',
+      });
+    } catch (err) {
+      if (gen === emailOtpReqGen) {
+        setEmailOtpStatus(err?.message || 'Invalid verification code.', true);
+        setEmailOtpBusy(false);
+      }
+      return;
+    }
+    if (gen !== emailOtpReqGen) return;
+    try {
+      saveKey(res.api_key);
+    } catch {
+      setEmailOtpStatus('Signed in, but this browser blocked saving your key. Check storage settings and try again.', true);
+      setEmailOtpBusy(false);
+      return;
+    }
+    emailOtpPanelEl?.setAttribute('hidden', '');
+    resetEmailOtpPanel();
+    try {
+      trackAuthComplete({ method: 'email', isNewAccount: Boolean(res?.is_new_account) });
+      refreshAuthBadge();
+      syncAuthModal();
+      renderSavedKey();
+      closeSettings();
+      toast(res.linked_existing_account ? 'Signed in and linked to your existing account.' : 'Signed in with email.');
+      const activeView = workspace.activeView();
+      if (activeView) workspace.open(activeView);
+      refreshStatus();
+      refreshUsage({ userJustSaved: true });
+    } catch {
+      toast('Signed in with email. Refresh the page if the view does not update.');
+    }
   });
   modalEl.addEventListener('click', (e) => { if (e.target === modalEl) closeSettings(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSettings(); });
