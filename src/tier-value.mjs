@@ -148,6 +148,7 @@ function barHtml(label, tokens, share, ours = false) {
               </div>`;
 }
 
+// The plans-value* classes are styled in src/plans.css and console/console.css.
 /** Headline, note and card HTML for one model and workload. */
 export function renderTierValue({ model, workloadId, tiers = MEMBER_TIERS, coveredCount, windowDays = MEMBER_TIER_WINDOW_DAYS }) {
   const official = OFFICIAL_BY_ID.get(model.apiId);
@@ -213,7 +214,10 @@ export function buildTierValue(models, tiers = MEMBER_TIERS, windowDays = MEMBER
   const winners = valueModels(priced, tiers);
   // With no model below the official price, show plain token counts for one model.
   const choices = winners.length ? winners : [priced.find((m) => m.apiId === DEFAULT_VALUE_MODEL) || priced[0]];
-  const model = choices.find((m) => m.apiId === DEFAULT_VALUE_MODEL) || choices[0];
+  // Without the default model, open on the one with the largest official value.
+  const worth = (m) => (winners.length ? officialValue(m, defaultWorkload(m, tiers), getMemberTierById('builder', tiers).id, tiers) : 0);
+  const model = choices.find((m) => m.apiId === DEFAULT_VALUE_MODEL)
+    || choices.reduce((best, m) => (worth(m) > worth(best) ? m : best));
   return { choices, model, workloadId: defaultWorkload(model, tiers), tiers, windowDays, coveredCount: models.length };
 }
 

@@ -139,9 +139,8 @@ import {
   renderMemberTiersIncludedHtml,
   renderMemberTiersProgressHtml,
   liveTierValue,
+  paintTierCardValues,
   renderTierCardValueHtml,
-  renderTierValueNoteHtml,
-  renderTierValuePickerHtml,
   renderPlanIncludedRowsHtml,
   renderSignedOutHtml,
   renderUnlimitedSpecsGridHtml,
@@ -280,20 +279,26 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   // A top-up link without a plan replaces a plan chosen earlier.
   const urlTopup = parseTopupParam(window.location.search);
   if (urlTopup && !urlPlanId) clearPendingPlan();
-  async function handleCreatePrepaid(btn) {
+  let creatingKey = false;
+  const setCreatingKey = (busy) => {
+    creatingKey = busy;
+    root.querySelectorAll('[data-prepaid]').forEach((node) => { node.disabled = busy; });
+  };
+  async function handleCreatePrepaid() {
+    if (creatingKey) return;
     const keepBalanceView = !signedIn && Boolean(urlTopup || urlPlanId || peekPendingPlan());
-    btn.disabled = true;
+    setCreatingKey(true);
     try {
       const choice = await createNoLoginKey({ create: createPrepaidAccount, save: saveKey, hasCurrentKey: signedIn });
       if (choice === 'keep') {
-        btn.disabled = false;
+        setCreatingKey(false);
         return;
       }
       onAuthChanged?.();
       navigate?.(keepBalanceView ? 'balance' : 'keys');
     } catch (err) {
       toast?.(err?.message || 'Could not create an API key.', 'error');
-      btn.disabled = false;
+      setCreatingKey(false);
     }
   }
 
@@ -316,6 +321,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       const focusValue = focusAttr ? active.getAttribute(focusAttr) : '';
       tierValue = liveTierValue(memberTiers, rateCard, tierValue);
       root.innerHTML = renderSignedOutHtml(targetPlan, undefined, { ...signedOutOpts, memberTiers, tierValue });
+      if (creatingKey) setCreatingKey(true);
       if (focusAttr) {
         [...root.querySelectorAll(`[${focusAttr}]`)].find((node) => node.getAttribute(focusAttr) === focusValue)?.focus?.();
       }
@@ -338,7 +344,12 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       .then((card) => {
         if (disposed) return;
         rateCard = card;
-        paintSignedOut();
+        if (!memberTiers) return;
+        const previous = tierValue;
+        tierValue = liveTierValue(memberTiers, rateCard, previous);
+        paintTierCardValues(root, {
+          value: tierValue, previous, tiers: memberTiers.tiers, windowDays: memberTiers.windowDays, modelCount: memberTiers.models.length,
+        });
       })
       .catch(() => { /* without live prices the cards show the discounts alone */ });
     const onSignedOutClick = (e) => {
@@ -350,7 +361,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       }
       if (e.target.closest('[data-account]')) openAccount?.();
       const pre = e.target.closest('[data-prepaid]');
-      if (pre) handleCreatePrepaid(pre);
+      if (pre) handleCreatePrepaid();
     };
     root.addEventListener('click', onSignedOutClick);
     return () => {
@@ -1354,6 +1365,17 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     }
   }
 
+  function paintLiveTierValue(memberStatus) {
+    const previous = tierValue;
+    const unlimitedModel = currentUnlimitedContext().running
+      ? parseUnlimitedPlanSummary(lastPlan, lastPlanCatalog).model
+      : '';
+    tierValue = liveTierValue(memberStatus, rateCard, previous, unlimitedModel);
+    paintTierCardValues(root, {
+      value: tierValue, previous, tiers: memberStatus.tiers, windowDays: memberStatus.windowDays, modelCount: memberStatus.models.length,
+    });
+  }
+
   function paintPlan(planData, forKey = loadKey()) {
     const panel = el('pass-panel');
     if (!panel) return;
@@ -1391,8 +1413,6 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     const bonusEl = el('pass-bonus');
     const cancelBtn = el('pass-cancel');
     const grid = el('pass-grid');
-    const valueSlot = el('tier-value-slot');
-    const valueNoteSlot = el('tier-value-note-slot');
     const railsLabel = describeAcceptedDepositRails(lastBalance);
 
     if (memberStatus.enabled) {
@@ -1424,8 +1444,6 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       const currentRank = memberStatus.tierObj
         ? memberStatus.tiers.findIndex((t) => t.id === memberStatus.tierObj.id)
         : -1;
-      const previousValue = tierValue;
-      tierValue = liveTierValue(memberStatus, rateCard, previousValue);
       grid.innerHTML = memberStatus.tiers.map((tier, idx) => {
         const isCurrent = Boolean(memberStatus.tierObj && tier.id === memberStatus.tierObj.id);
         const reached = currentRank >= 0 && idx <= currentRank;
@@ -1455,19 +1473,13 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
               <strong>${esc(tier.shortName)}</strong>
               <span class="badge ${highlightBadge ? 'pro' : ''}">${esc(badgeLabel)}</span>
             </div>
-            ${renderTierCardValueHtml(tier, { value: tierValue, windowDays: memberStatus.windowDays, modelCount: memberStatus.models.length })}
+            ${renderTierCardValueHtml(tier, { windowDays: memberStatus.windowDays, modelCount: memberStatus.models.length })}
             <div class="pass-tier-rate">${esc(subText)}</div>
             <div class="pass-tier-desc">$${esc(tier.priceUsd)} kept forever as universal credits</div>
             <button type="button" class="btn ${reached ? 'ghost' : ''} sm" data-member-deposit-usd="${esc(depositUsd.toFixed(2))}" data-member-deposit-tier="${esc(tier.id)}">${esc(ctaLabel)}</button>
           </div>`;
       }).join('');
-      // A repaint keeps the existing buttons, so keyboard focus stays on them.
-      if (tierValue && previousValue && valueSlot.firstElementChild) {
-        paintTierValue(root, tierValue, previousValue);
-      } else {
-        valueSlot.innerHTML = renderTierValuePickerHtml(tierValue);
-        valueNoteSlot.innerHTML = renderTierValueNoteHtml(tierValue);
-      }
+      paintLiveTierValue(memberStatus);
 
       paintUnlimitedCard(planData);
       paintConfirmBar();
@@ -1477,8 +1489,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     if (legacySlot) legacySlot.innerHTML = '';
     if (progressSlot) progressSlot.innerHTML = '';
     tierValue = null;
-    valueSlot.innerHTML = '';
-    valueNoteSlot.innerHTML = '';
+    el('tier-value-slot').innerHTML = '';
+    el('tier-value-note-slot').innerHTML = '';
     if (includedStrip) {
       includedStrip.innerHTML = `<div class="pass-included-head">
         <strong>Included in every Member Tier</strong>
@@ -2147,7 +2159,9 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     .then((card) => {
       if (closed) return;
       rateCard = card;
-      if (lastPlan) paintPlan(lastPlan);
+      if (!lastPlan || lastPlan.unavailable) return;
+      const memberStatus = parseMemberTierStatus(lastPlan, memberCatalogFor(lastPlan));
+      if (memberStatus.enabled) paintLiveTierValue(memberStatus);
     })
     .catch(() => {});
 
@@ -2977,7 +2991,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       return;
     }
     if (e.target.closest('[data-prepaid]')) {
-      handleCreatePrepaid(e.target.closest('[data-prepaid]'));
+      handleCreatePrepaid();
       return;
     }
     if (e.target.closest('[data-show-withdraw]')) {

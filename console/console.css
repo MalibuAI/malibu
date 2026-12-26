@@ -1651,6 +1651,10 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   margin: 12px 0 0;
   max-width: 100ch;
 }
+.pass-tier-value {
+  display: grid;
+  gap: 6px;
+}
 .pass-tier-card .plans-value p {
   margin: 0;
 }

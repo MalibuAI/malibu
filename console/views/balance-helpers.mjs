@@ -12,6 +12,7 @@ import {
 } from '../../src/plans-data.mjs';
 import {
   buildTierValue,
+  paintTierValue,
   refreshTierValue,
   renderTierValue,
   renderValueModelButtonsHtml,
@@ -687,9 +688,9 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
     const plansPreview = `<div class="panel" style="margin-top:14px;">
       <div class="billing-col-head"><h2>What you get with Member Tiers</h2><a href="/plans/" class="btn ghost sm">Compare rates ↗</a></div>
       <p class="hint" style="margin:0 0 10px;">Paid deposits (Stripe card, Base USDC, Tron USDT) over the last ${escapeBalanceHtml(memberStatus.windowDays)} days unlock Starter, Builder, Pro, or Max automatically. 100% stays spendable as non-expiring universal credits. Claude models and <code>-tee</code> routes stay on standard PAYG.</p>
-      ${renderTierValuePickerHtml(opts.tierValue)}
+      <div data-tier-value-slot>${renderTierValuePickerHtml(opts.tierValue)}</div>
       <div class="pass-tier-grid">${previewTiers}</div>
-      ${renderTierValueNoteHtml(opts.tierValue)}
+      <div data-tier-value-note-slot>${renderTierValueNoteHtml(opts.tierValue)}</div>
       <div class="pass-included-strip" style="margin-top:14px;">
         ${renderMemberTiersIncludedHtml(memberStatus)}
       </div>
@@ -724,10 +725,13 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
 /**
  * What each tier buys at the live pay-as-you-go prices, for the tier cards.
  * Null without a live price, and the cards then show the discount alone.
+ * unlimitedModel is the model a running Unlimited plan covers: a deposit does
+ * not pay for it, so it is not offered.
  */
-export function liveTierValue(memberTiers, rateCard, previous = null) {
+export function liveTierValue(memberTiers, rateCard, previous = null, unlimitedModel = '') {
   if (!memberTiers?.models?.length || !memberTiers.tiers?.length) return null;
-  const models = withLivePayg(memberTiers.models.map((m) => ({ ...m, payg: null })), rateCard);
+  const models = withLivePayg(memberTiers.models.map((m) => ({ ...m, payg: null })), rateCard)
+    .map((m) => (unlimitedModel && m.apiId.replace(/^deepseek\//i, '') === unlimitedModel ? { ...m, payg: null } : m));
   const next = buildTierValue(models, memberTiers.tiers, memberTiers.windowDays);
   return next && previous ? refreshTierValue(previous, next) : next;
 }
@@ -748,13 +752,36 @@ export function renderTierValueNoteHtml(value) {
   return value ? `<p id="value-note" class="hint tier-value-note">${renderTierValue(value).noteHtml}</p>` : '';
 }
 
-/** Price and benefit lines of one tier card. */
-export function renderTierCardValueHtml(tier, { value = null, windowDays, modelCount }) {
+function tierCardValueInnerHtml(tier, { value = null, windowDays, modelCount }) {
   const html = value ? renderTierValue(value).cards[tier.id] : '';
   if (html) return `<div class="plans-value" data-tier-value="${escapeBalanceHtml(tier.id)}">${html}</div>`;
   const price = formatUsd(tier.priceUsd, { minDecimals: Number.isInteger(tier.priceUsd) ? 0 : 2, maxDecimals: 2 });
   return `<div class="pass-tier-price">${escapeBalanceHtml(price)}<span style="font-size:11px;color:var(--color-ink-3);font-weight:400;"> / ${escapeBalanceHtml(windowDays)}d</span></div>
       <div class="pass-tier-tokens">${escapeBalanceHtml(tier.discountLabel)} off live PAYG on ${escapeBalanceHtml(modelCount)} models</div>`;
+}
+
+/** Price and benefit lines of one tier card. */
+export function renderTierCardValueHtml(tier, opts) {
+  return `<div class="pass-tier-value" data-tier-card-value="${escapeBalanceHtml(tier.id)}">${tierCardValueInnerHtml(tier, opts)}</div>`;
+}
+
+/**
+ * Updates only the value parts of the tier cards, so buttons and inputs around
+ * them keep their state. An existing picker keeps its buttons and focus.
+ */
+export function paintTierCardValues(root, { value, previous, tiers, windowDays, modelCount }) {
+  for (const tier of tiers) {
+    const region = root.querySelector(`[data-tier-card-value="${tier.id}"]`);
+    if (region) region.innerHTML = tierCardValueInnerHtml(tier, { value, windowDays, modelCount });
+  }
+  const slot = root.querySelector('[data-tier-value-slot]');
+  if (!slot) return;
+  if (value && previous && slot.firstElementChild) {
+    paintTierValue(root, value, previous);
+    return;
+  }
+  slot.innerHTML = renderTierValuePickerHtml(value);
+  root.querySelector('[data-tier-value-note-slot]').innerHTML = renderTierValueNoteHtml(value);
 }
 
 export function isMemberTiersEnabled(catalog) {
