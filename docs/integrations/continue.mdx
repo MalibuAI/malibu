@@ -17,4 +17,4 @@ models:
   - { name: DeepSeek V4.1 Flash 1214 Uncensored TEE, provider: openai, model: deepseek-v4.1-flash-1214-uncensored-tee, apiBase: http://127.0.0.1:8473/v1, apiKey: unused, roles: [chat, edit] }
 ```
 
-Keep `/v1` in `apiBase`, test via [Chat Completions](/api/chat-completions). `-tee` models require client-sealed RFC 9458 EHBP (plain HTTPS returns `400 ehbp_required`), so the TEE entry points at `http://127.0.0.1:8473/v1`; start `npx @malibu-ai/sdk proxy` first ([CLI: `malibu-proxy`](/cli/malibu-proxy), [Trust Center](https://malibu.tech/trust/)).
+Keep `/v1` in `apiBase`, test via [Chat Completions](/api/chat-completions). `-tee` models require client-sealed RFC 9458 EHBP (plain HTTPS returns `400 ehbp_required`), so the TEE entry points at `http://127.0.0.1:8473/v1`; start `npx @malibu-ai/sdk proxy` with `MALIBU_API_KEY` or `~/.config/malibu/api_key` configured first (otherwise replace `unused` with your `mp_*` key). See [CLI: `malibu-proxy`](/cli/malibu-proxy) and [Trust Center](https://malibu.tech/trust/).

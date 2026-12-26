@@ -68,7 +68,7 @@ In **Cursor Settings -> Models**, enable **Override OpenAI Base URL** and set it
 
 ### OpenCode
 
-Point `options.baseURL` at the local proxy in `opencode.json`:
+Point `options.baseURL` at the local proxy in `opencode.json` (the `"unused"` placeholder works when `MALIBU_API_KEY` or `~/.config/malibu/api_key` is set on the proxy; otherwise pass your `mp_...` key):
 
 ```json
 {
@@ -91,7 +91,7 @@ See [Using Malibu with OpenCode](/integrations/opencode).
 
 ## Using with Claude Code
 
-Set `ANTHROPIC_BASE_URL` to the proxy origin (without `/v1`) and point every model slot at a `-tee` model:
+Set `ANTHROPIC_BASE_URL` to the proxy origin (without `/v1`) and point every model slot at a `-tee` model (the `unused` placeholder requires `MALIBU_API_KEY` or `~/.config/malibu/api_key` on the proxy; otherwise pass your `mp_...` key):
 
 ```bash
 ANTHROPIC_BASE_URL=http://127.0.0.1:8473 ANTHROPIC_AUTH_TOKEN=unused \
