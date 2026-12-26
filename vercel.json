@@ -194,6 +194,8 @@
     { "source": "/signup/", "destination": "/console/keys/", "permanent": false },
     { "source": "/login", "destination": "/console/keys/", "permanent": false },
     { "source": "/login/", "destination": "/console/keys/", "permanent": false },
+    { "source": "/discord", "destination": "https://discord.gg/bqCUJAWJUq", "permanent": false },
+    { "source": "/discord/", "destination": "https://discord.gg/bqCUJAWJUq", "permanent": false },
     { "source": "/billing", "destination": "/console/?view=balance", "permanent": false },
     { "source": "/billing/", "destination": "/console/?view=balance", "permanent": false },
     { "source": "/network/proposal", "destination": "/network/", "permanent": true },

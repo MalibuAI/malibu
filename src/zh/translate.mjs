@@ -30,7 +30,7 @@ const KEEP = [
   /^[a-z][\w.\-/]*[\-/{][\w.\-/{}]*$/,
   /^(?:POST )?(?:https?:)?\/[\w./:{}-]+$/,
   /^(?:\[0\] )?(?:DeepSeek|GLM|GPT|Gemini|Qwen|Kimi|Claude|MiMo|Grok|Kling|MiniMax|Nano|Seedance|Wan|Llama|Astra|Sol|Starter|Builder|Pro|Max|OpenAI|Anthropic|Google|Meta|NVIDIA|Unlimited)(?:[ \-]?(?:(?:[VKHA]?\{\d+\}B?|Flash|Pro|Max|Uncensored|Fast|TEE|Neon|Fable|Sonnet|Opus|Highspeed|Astra|Sol|Argon|Carbon|Image|Edit|Banana|Prime|Instruct|Code|GPT|Claude|Gemini|Llama|adaptive|Adaptive|\+|\/|·)|\([^A-Za-z]*\)))*$/,
-  /^(?:Malibu(?: ?\[0\]| Unlimited| Unlimited Pro| Router)?|malibu\.tech\/\S+|@malibuonbase|Telegram|Trustpilot|GitHub|Instagram|Threads|Cursor|VS Code|IntelliJ IDEA|Windsurf|Zed|PyCharm|Visual Studio|Xcode|Android Studio|Neovim|Codex|OpenCode|Cline|Roo Code|Pi|Hermes|Account MCP|N|English|Unlimited Standard|UTC)$/,
+  /^(?:Malibu(?: ?\[0\]| Unlimited| Unlimited Pro| Router)?|malibu\.tech\/\S+|@malibuonbase|Telegram|Discord|Trustpilot|GitHub|Instagram|Threads|Cursor|VS Code|IntelliJ IDEA|Windsurf|Zed|PyCharm|Visual Studio|Xcode|Android Studio|Neovim|Codex|OpenCode|Cline|Roo Code|Pi|Hermes|Account MCP|N|English|Unlimited Standard|UTC)$/,
 ];
 const NUMBER = /\d+(?:[.,]\d+)*/g;
 
