@@ -679,11 +679,13 @@ export function mergeUnifiedFlopMiners(genesisView, flopView) {
 export function resolveRollingSprint(rawSprint, nowMs = Date.now()) {
   const anchorMs = Date.parse(SPRINT_ANCHOR_ISO);
   const raw = rawSprint && typeof rawSprint === 'object' ? rawSprint : null;
-  const prizePoolUsdc = toInt(raw?.prize_pool_usdc ?? raw?.prizePoolUsdc) || 250;
+  const rawPool = toInt(raw?.prize_pool_usdc ?? raw?.prizePoolUsdc);
   const rawPrizes = raw?.prizes_usdc ?? raw?.prizesUsdc;
-  const prizesUsdc = Array.isArray(rawPrizes) && rawPrizes.length
-    ? rawPrizes.map((p) => toInt(p))
-    : [125, 75, 50];
+  const parsedPrizes = Array.isArray(rawPrizes) ? rawPrizes.map((p) => toInt(p)).filter((p) => p > 0) : [];
+  const prizeSum = parsedPrizes.reduce((acc, p) => acc + p, 0);
+  const hasValidPrizes = parsedPrizes.length >= 3 && (rawPool === 0 || prizeSum === rawPool);
+  const prizesUsdc = hasValidPrizes ? parsedPrizes : [125, 75, 50];
+  const prizePoolUsdc = hasValidPrizes ? (rawPool || prizeSum) : 250;
 
   const rawEndIso = typeof (raw?.ends_at ?? raw?.endsAt) === 'string' ? (raw.ends_at ?? raw.endsAt).trim() : '';
   const rawStartIso = typeof (raw?.starts_at ?? raw?.startsAt) === 'string' ? (raw.starts_at ?? raw.startsAt).trim() : '';

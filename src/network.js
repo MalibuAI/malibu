@@ -1400,24 +1400,44 @@ function paintSprintHeader(sprint) {
     : [125, 75, 50];
 
   if (genesisEls.sprintEyebrow) {
-    const fallbackNote = sprint.rolledFallback ? ' (rolling schedule)' : '';
-    genesisEls.sprintEyebrow.textContent = dateRange
-      ? `Season 1 · ${sprint.name} · ${dateRange}${fallbackNote}`
-      : `Season 1 · ${sprint.name}${fallbackNote}`;
+    if (sprint.rolledFallback) {
+      genesisEls.sprintEyebrow.textContent = dateRange
+        ? `Season 1 · Estimated rolling window · ${dateRange}`
+        : 'Season 1 · Estimated rolling window';
+    } else {
+      genesisEls.sprintEyebrow.textContent = dateRange
+        ? `Season 1 · ${sprint.name} · ${dateRange}`
+        : `Season 1 · ${sprint.name}`;
+    }
   }
   if (genesisEls.sprintSub) {
-    genesisEls.sprintSub.innerHTML = sprint.rolledFallback
-      ? `Rolling 7-day sprints anchor from Dec 8 UTC. Top 3 in the active sprint split <strong>$${escHtml(prizePool)} Base USDC</strong> ($${escHtml(prizes[0])} / $${escHtml(prizes[1])} / $${escHtml(prizes[2])}); live window refreshes on next backend sync.`
-      : `Top 3 in <strong>${escHtml(sprint.name)}</strong> split <strong>$${escHtml(prizePool)} Base USDC</strong> ($${escHtml(prizes[0])} / $${escHtml(prizes[1])} / $${escHtml(prizes[2])}).`;
+    genesisEls.sprintSub.replaceChildren();
+    if (sprint.rolledFallback) {
+      genesisEls.sprintSub.appendChild(document.createTextNode(
+        'Estimated rolling 7-day window anchored from Dec 8 UTC. Prize amounts and exact cutoff times are confirmed when the live sprint payload refreshes.',
+      ));
+    } else {
+      genesisEls.sprintSub.appendChild(document.createTextNode('Top 3 in '));
+      const strongName = document.createElement('strong');
+      strongName.textContent = sprint.name;
+      genesisEls.sprintSub.appendChild(strongName);
+      genesisEls.sprintSub.appendChild(document.createTextNode(' split '));
+      const strongPool = document.createElement('strong');
+      strongPool.textContent = `$${prizePool} Base USDC`;
+      genesisEls.sprintSub.appendChild(strongPool);
+      genesisEls.sprintSub.appendChild(document.createTextNode(` ($${prizes[0]} / $${prizes[1]} / $${prizes[2]}).`));
+    }
   }
   if (genesisEls.raceEyebrow) {
-    genesisEls.raceEyebrow.textContent = dateRange
-      ? `${sprint.name} · ${dateRange} cumulative race`
-      : `${sprint.name} · 7-day cumulative race`;
+    genesisEls.raceEyebrow.textContent = sprint.rolledFallback
+      ? 'Estimated 7-day cumulative race'
+      : (dateRange
+        ? `${sprint.name} · ${dateRange} cumulative race`
+        : `${sprint.name} · 7-day cumulative race`);
   }
   for (const btn of genesisEls.windows) {
     if (btn.dataset.genesisWindow === 'weekly') {
-      btn.textContent = sprint.name;
+      btn.textContent = sprint.rolledFallback ? 'Current Window (est.)' : sprint.name;
     }
   }
 }
@@ -2215,6 +2235,7 @@ async function fetchGenesisLeaderboard({ manual = false } = {}) {
     });
     if (!genesisRes.ok) throw new Error('HTTP ' + genesisRes.status);
     const data = await genesisRes.json();
+    if (abortSignal.aborted) return;
     let view = normalizeGenesisPayload(data);
     if (!view) throw new Error('Invalid genesis leaderboard payload');
 
@@ -2235,6 +2256,7 @@ async function fetchGenesisLeaderboard({ manual = false } = {}) {
     }
 
     let flopView = await flopPromise;
+    if (abortSignal.aborted) return;
     if (!flopView) {
       flopView = await fetchFallbackFlopView(abortSignal, { manual, allowCc0Fallback: true });
     }
@@ -2247,7 +2269,7 @@ async function fetchGenesisLeaderboard({ manual = false } = {}) {
     latestGenesisView = view;
     paintGenesisLeaderboard(latestGenesisView);
   } catch (err) {
-    if (err && err.name === 'AbortError') return;
+    if (abortSignal.aborted || (err && err.name === 'AbortError')) return;
     console.warn('[network genesis] fetch failed', err);
     latestGenesisView = genesisErrorView(err, latestGenesisView);
     paintGenesisLeaderboard(latestGenesisView);
@@ -2597,20 +2619,17 @@ function submitClaimLookup() {
     openClaimModal(toFlopModalMiner(nodes[idx]), idx + 1);
     return;
   }
-  openClaimModal({
-    ss58Address: addr,
-    ss58Short: shortenSs58(addr),
-    handle: shortenSs58(addr),
-    displayHandle: '',
-    xHandle: '',
-    model: '',
-    gpuTier: 'FLOP GPU',
-    capGflops: 0,
-    ready24h: 1,
-    totalPoints: 0,
-    claimStatus: 'unclaimed',
-    activeTier: '',
-  }, 1);
+  const flopMiners = Array.isArray(latestFlopView?.miners) ? latestFlopView.miners : [];
+  const flopIdx = flopMiners.findIndex((m) => m.ss58Address === addr);
+  if (flopIdx !== -1) {
+    openClaimModal(flopMiners[flopIdx], flopMiners[flopIdx].rank || flopIdx + 1);
+    return;
+  }
+  setModalStatus(
+    claimModalEls.lookupStatus,
+    'Address not found in the indexed leaderboard yet. Check for typos or wait for the next index refresh.',
+    true,
+  );
 }
 
 function openClaimModal(miner, rank) {

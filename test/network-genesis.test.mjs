@@ -392,6 +392,19 @@ test('resolveRollingSprint uses live future sprint or rolls forward cleanly from
   assert.equal(staleOldApi.startsAt, '2026-12-22T00:00:00.000Z');
   assert.equal(staleOldApi.endsAt, '2026-12-29T00:00:00.000Z');
   assert.equal(formatSprintDateRange(staleOldApi.startsAt, staleOldApi.endsAt), 'Dec 22 to Dec 29 UTC');
+
+  const mismatchedPrizes = resolveRollingSprint(
+    {
+      name: 'Week 5 Sprint',
+      starts_at: '2027-01-05T00:00:00Z',
+      ends_at: '2027-01-12T00:00:00Z',
+      prize_pool_usdc: 500,
+      prizes_usdc: [100, 50],
+    },
+    Date.parse('2027-01-06T00:00:00Z'),
+  );
+  assert.deepEqual(mismatchedPrizes.prizesUsdc, [125, 75, 50]);
+  assert.equal(mismatchedPrizes.prizePoolUsdc, 250);
 });
 
 test('paginateRows, filterNetworkRows, extractAvailableModels, and enrichGenesisNodesFromFlop handle 2,000+ rows cleanly', () => {
