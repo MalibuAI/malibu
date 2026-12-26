@@ -227,6 +227,27 @@ export function refreshTierValue(state, next) {
   return kept ? { ...next, model: kept, workloadId: state.workloadId, picked: true } : next;
 }
 
+/**
+ * What a top-up buys at the tier it reaches, and the conditions behind it.
+ * Null when the maker's own price is not higher.
+ */
+export function topupValue({ model, workloadId, tiers, windowDays }, amountUsd, tierId) {
+  if (!beatsOfficialPrice(model, workloadId, tiers)) return null;
+  const official = OFFICIAL_BY_ID.get(model.apiId);
+  const res = computeMemberSavings({ tierId, workloadId, tiers, paygRates: model.payg });
+  const scale = amountUsd / res.budgetUsd;
+  const worth = wholeUsd(officialValue(model, workloadId, tierId, tiers) * scale);
+  const note = [
+    `* Estimate for ${VALUE_WORKLOADS.find((w) => w.id === workloadId).mix}, at the ${res.discountLabel} off member rate for ${windowDays} days.`,
+    official.offPeak ? `${official.maker}'s off-peak price is half.` : '',
+    official.regular ? `Compared with the regular ${official.regular}.` : '',
+  ].filter(Boolean).join(' ');
+  return {
+    text: `about ${formatCompactTokens(res.memberTokens * scale)} ${model.name} tokens, worth ${worth} at ${official.maker}'s ${official.offPeak ? 'peak ' : ''}price.* Credits never expire.`,
+    note,
+  };
+}
+
 /** The state after a click on a model or workload button, or null for any other click. */
 export function pickTierValue(state, target) {
   if (!state) return null;

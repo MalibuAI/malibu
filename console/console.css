@@ -2524,6 +2524,14 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   font-weight: 600;
   color: var(--color-ink);
 }
+.topup-note {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--color-ink-3);
+}
+
 .upgrade-402-copy {
   margin: 5px 0 10px;
   font-size: 12.5px;

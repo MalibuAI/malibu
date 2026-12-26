@@ -634,7 +634,7 @@
   import { extractPaidAlternative } from './free-access-helpers.mjs';
   import { UNLIMITED_PLAN } from '../src/plans-data.mjs';
   import { FREE_QUICKSTART_MODEL, renderInsufficientBalanceCtaHtml, renderQuotaExhaustedCtaHtml, renderRoutedBillingCtaHtml } from './keys-snippets.mjs';
-  import { SUGGESTED_TOPUP_LABEL, SUGGESTED_TOPUP_USD } from './topup-suggestion.mjs';
+  import { SUGGESTED_TOPUP_LABEL, SUGGESTED_TOPUP_USD, setTopupContext } from './topup-suggestion.mjs';
   import { runAgentLoop } from './agent.js';
   import { clearPendingPlan, savePendingPlan, startEmailOtpSignIn, startGitHubSignIn, startGoogleSignIn, takeReturnParams, takeSignInProvider, verifyEmailOtpSignIn } from './auth.js';
   import {
@@ -804,6 +804,7 @@
   function paintRailPill() {
     syncRailKey();
     const signedIn = authMode() === 'key';
+    setTopupContext({ signedIn, plan: rail.plan });
     const pill = (signedIn && unlimitedRailPill(rail.plan, rail.balanceText)) || {
       label: 'Balance',
       value: signedIn && rail.balanceText ? `${rail.balanceText} USDC` : 'Pay-As-You-Go',
@@ -2212,7 +2213,7 @@
 
   refreshStatus();
   refreshUsage();
-  getRateCard().then((rc) => { rateCard = rc; updateModelPrice(); }).catch(() => {});
+  getRateCard().then((rc) => { rateCard = rc; updateModelPrice(); setTopupContext({ rateCard: rc }); }).catch(() => {});
   getDisplayRateCard().then((rc) => { displayRateCard = rc; updateModelPrice(); }).catch(() => {});
   modelEl.addEventListener('change', () => {
     updateModelPrice();

@@ -13,13 +13,41 @@ import {
   SUGGESTED_TOPUP_HREF,
   SUGGESTED_TOPUP_TIER,
   SUGGESTED_TOPUP_USD,
+  suggestedTopupBenefit,
 } from '../console/topup-suggestion.mjs';
+import { MEMBER_RATE_CARD_SNAPSHOT } from '../src/tier-value.mjs';
 
 test('the suggested top-up is a card preset, opens prefilled and states the tier it reaches', () => {
   assert.ok(STRIPE_PRESET_AMOUNTS.includes(SUGGESTED_TOPUP_USD));
   assert.equal(parseTopupParam(new URL(SUGGESTED_TOPUP_HREF, 'https://malibu.tech').search), '25');
   assert.equal(SUGGESTED_TOPUP_TIER.id, 'builder');
   assert.equal(SUGGESTED_TOPUP_BENEFIT, '8% off member models for 30 days. Credits never expire.');
+});
+
+test('the suggested top-up shows tokens once live prices and the plan are known', () => {
+  const rateCard = {
+    usd_per_million_credits: 1,
+    rows: Object.fromEntries(Object.entries(MEMBER_RATE_CARD_SNAPSHOT).map(([id, r]) => [id, {
+      prompt_rate_per_mtok: r.in * 1e6, completion_rate_per_mtok: r.out * 1e6, prompt_cache_hit_rate_per_mtok: r.cached * 1e6,
+    }])),
+  };
+  assert.deepEqual(suggestedTopupBenefit({ rateCard, signedIn: false, plan: null }), {
+    text: "about 1.73B DeepSeek V4.1 Flash 1214 tokens, worth $82 at DeepSeek's peak price.* Credits never expire.",
+    note: "* Estimate for 95% cached input, 2% new input, 3% output, at the 8% off member rate for 30 days. DeepSeek's off-peak price is half.",
+  });
+  assert.match(suggestedTopupBenefit({ rateCard, signedIn: true, plan: {} }).text, /1214 tokens/);
+  // Chat names the model that was refused; one without a comparison keeps the default.
+  const guest = { rateCard, signedIn: false, plan: null };
+  assert.match(suggestedTopupBenefit(guest, 'gpt-6.2-astra').text, /GPT-6\.2 Astra tokens, worth \$\d+ at OpenAI's price/);
+  assert.match(suggestedTopupBenefit(guest, 'claude-opus-5.5').text, /1214 tokens/);
+  // No prices, or a signed-in account whose plan is not known yet.
+  assert.deepEqual(suggestedTopupBenefit({ rateCard: null, signedIn: false, plan: null }), { text: SUGGESTED_TOPUP_BENEFIT, note: '' });
+  assert.deepEqual(suggestedTopupBenefit({ rateCard, signedIn: true, plan: null }), { text: SUGGESTED_TOPUP_BENEFIT, note: '' });
+  // Unlimited already covers 1214, so its subscribers see another model.
+  const plan = { unlimited: { active: true, subscription_status: 'active', model: 'deepseek/deepseek-v4.1-flash-1214' } };
+  const covered = suggestedTopupBenefit({ rateCard, signedIn: true, plan }).text;
+  assert.match(covered, /GLM 5\.3 tokens, worth \$\d+ at Z\.ai's price\.\*/);
+  assert.doesNotMatch(covered, /1214/);
 });
 
 test('the member tier card offers the exact amounts for the next two tiers', () => {
