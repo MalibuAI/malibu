@@ -246,7 +246,7 @@ test('public pages, src modules, and docs contain zero forbidden supplier or res
   const hits = [];
   for (const f of files) {
     // The partner program is a public product, not a supplier.
-    if (/\/src\/(partner-program\.mjs|partners\.css|whats-new\.mjs)$/.test(f)) continue;
+    if (/\/src\/(partner-program\.mjs|partners\.css)$/.test(f)) continue;
     // The public Hop-2 evidence API route is a fixed name, not a supplier term.
     const text = withoutPartnerProgram(readFileSync(f, 'utf8')).replaceAll('/v1/ehbp/upstream-evidence/', '');
     const m = text.match(forbidden);

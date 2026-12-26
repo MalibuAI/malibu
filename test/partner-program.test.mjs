@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -122,6 +123,18 @@ test('the program launches as a whole', () => {
   assert.ok(read('terms/index.html').includes('href="/partners/terms/"'), 'terms/index.html: accepting the partner terms is our agreement to resale');
   assert.doesNotMatch(read('docs/integrations/new-api.mdx'), /Talk to us first/, 'docs/integrations/new-api.mdx: reselling');
   assert.doesNotMatch(read('docs/integrations/new-api-zh.mdx'), /请先联系我们/, 'docs/integrations/new-api-zh.mdx: reselling');
+});
+
+test('the partner terms cannot change without a new version', () => {
+  // Applicants accept a version, so each version must keep its exact text. After
+  // editing the terms: set a new version here, in src/partner-program.mjs, on the
+  // page and in the API, and add the hash this test prints.
+  const TERMS_SHA256 = { '2026-12-26': 'eef20d1a4c8b9e398b89e3531ee4a1c2a6d54425bd98bf5a15ced3239e4f3c90' };
+  const page = read('partners/terms/index.html');
+  const text = page.slice(page.indexOf('<div class="legal-prose"'), page.indexOf('</section>', page.indexOf('<div class="legal-prose"')))
+    .replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  assert.ok(text.length > 5000);
+  assert.equal(createHash('sha256').update(text).digest('hex'), TERMS_SHA256[PARTNER_TERMS_VERSION]);
 });
 
 test('the partner pages are built only after launch', () => {

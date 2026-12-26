@@ -241,7 +241,7 @@ export function mount(root, { toast, navigate, openSignIn }) {
     if (sending) return;
     // Another tab may have signed in to another account: never apply for that one.
     if (loadKey() !== accountKey) {
-      form.querySelector('[data-form-error]').textContent = 'You signed in to another account in this browser. Copy your text, then reload this page.';
+      form.querySelector('[data-form-error]').textContent = 'Your sign-in changed in another tab. Copy your text, then reload this page.';
       return;
     }
     const path = form.dataset.partnerForm;
@@ -258,7 +258,7 @@ export function mount(root, { toast, navigate, openSignIn }) {
       await submitPartnerApplication(built.payload);
     } catch (err) {
       if (closed) {
-        toast?.('Your partner application was not sent. Open the Partner page to try again.');
+        toast?.('We could not confirm your partner application. Open the Partner page to see its status.');
         return;
       }
       setSending(false);
