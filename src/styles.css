@@ -8958,6 +8958,7 @@ body.page-has-atmosphere > footer {
 }
 .home-picker--models { margin: 24px 0; }
 .home-picker-chart { display: block; width: 100%; height: auto; }
+.home-picker h2,
 .home-picker h3 {
   margin: 0 0 4px;
   font-family: 'Hanken Grotesk', sans-serif;

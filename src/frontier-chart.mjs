@@ -503,7 +503,7 @@ export function mountFrontierPanel(container, {
           <p>No calibrated models match the current search or filter.</p>
           <div class="fr-empty-actions">
             <button type="button" class="fr-action-btn" data-fr-reset>Reset filters</button>
-            <button type="button" class="fr-action-btn fr-action-btn--primary" data-fr-show-table>View Table</button>
+            <button type="button" class="fr-action-btn fr-action-btn--primary" data-fr-show-table>View price list</button>
           </div>
         </div>`;
       }

@@ -108,7 +108,7 @@ test('renderFrontierSvg renders accessible SVG, escapes XSS, and avoids retired 
   assert.equal(/#(?:143a45|0c3a45|0a2f38|103a45)/i.test(svg), false);
 });
 
-test('public /models/ and /console/models wire Table | Frontier toggle cleanly', () => {
+test('public /models/ and /console/models wire the Price list | Find best value toggle cleanly', () => {
   const modelsHtml = read('models/index.html');
   const modelsLive = read('src/models-live.mjs');
   const consoleModels = read('console/views/models.js');
@@ -123,6 +123,27 @@ test('public /models/ and /console/models wire Table | Frontier toggle cleanly',
   assert.match(consoleModels, /data-console-view="frontier"/);
   assert.match(consoleModels, /mountFrontierPanel/);
   assert.doesNotMatch(consoleCss, /#(?:143a45|0c3a45|0a2f38|103a45)/i);
+});
+
+test('homepage, /models/ and news entry points all open the picker section', () => {
+  const href = '/models/?view=frontier#pricing-table';
+  const card = (html) => html.match(/<aside class="home-picker[\s\S]*?<\/aside>/)?.[0] || '';
+  const homeCard = card(read('index.html'));
+  const modelsCard = card(read('models/index.html'));
+  const text = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+
+  assert.ok(homeCard.includes(`href="${href}"`));
+  assert.ok(modelsCard.includes(`href="${href}" data-open-model-picker`));
+  assert.equal(text(modelsCard), text(homeCard));
+  assert.match(read('models/index.html'), /id="pricing-table"/);
+
+  const news = JSON.parse(read('public/news.json')).items;
+  assert.equal(news.find((item) => item.id === 'best-value-model-picker-2026-12-27')?.cta_url, href);
+
+  const handler = read('src/models-live.mjs').match(/\[data-open-model-picker\][\s\S]*?\n  \}\);/)?.[0] || '';
+  assert.match(handler, /event\.altKey/);
+  assert.match(handler, /resetAllFilters\(\)/);
+  assert.match(handler, /replaceState/);
 });
 
 test('renderPricingTable emits every data attribute consumed by the public Frontier view', () => {

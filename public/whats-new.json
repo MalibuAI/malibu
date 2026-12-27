@@ -6,11 +6,11 @@
       "kind": "feature",
       "date": "2026-12-27",
       "title": "Find the best-value model for your budget",
-      "summary": "Compare models on Malibu by intelligence score and blended price per 1M tokens. Set a minimum score, a price cap, and cheapest, balanced or fastest to see the best match.",
+      "summary": "Compare models on Malibu by intelligence score and blended price per 1M tokens. Set a minimum score and a price cap to see the best match.",
       "badge": "NEW",
       "pill": "Best value",
       "cta": "Find my model",
-      "href": "/models/?view=frontier"
+      "href": "/models/?view=frontier#pricing-table"
     },
     {
       "id": "unlimited-5-streams-per-seat-2026-12-26",

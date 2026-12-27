@@ -509,11 +509,12 @@ function bindModelsDirectoryControls() {
   });
 
   document.querySelector('[data-open-model-picker]')?.addEventListener('click', (event) => {
-    if (!frontierWrap || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    if (!frontierWrap || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     modelsState.view = 'frontier';
-    syncButtons();
-    applyModelsDirectoryFilters();
+    // A leftover filter or search could open the picker with nothing plotted.
+    resetAllFilters();
+    window.history.replaceState(null, '', event.currentTarget.getAttribute('href'));
     document.querySelector('#pricing-table')?.scrollIntoView();
     document.querySelector('[data-models-mode="frontier"]')?.focus({ preventScroll: true });
   });
