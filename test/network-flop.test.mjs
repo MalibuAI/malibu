@@ -819,7 +819,7 @@ test('FLOP directory formatters, stats, sorting, filtering, highlights, and norm
 
   // Share URL includes human tokens & TFLOPS, no G_n jargon, no em dash, clean /network/
   const shareUrl = decodeURIComponent(buildFlopShareToXUrl(view.miners[0], 2));
-  assert.match(shareUrl, /7\.81M tokens/);
+  assert.match(shareUrl, /7\.81M tokens est\./);
   assert.doesNotMatch(shareUrl, /~7\.81M tokens/);
   assert.match(shareUrl, /200 TFLOPS/);
   assert.doesNotMatch(shareUrl, /G_n/);
@@ -835,6 +835,6 @@ test('FLOP directory formatters, stats, sorting, filtering, highlights, and norm
   assert.equal(rawStats.totalEstimatedTokens, 3_000_000);
   assert.deepEqual(sortFlopDirectoryMiners(rawOnlyGn, 'tokens').map((m) => m.handle), ['raw-b', 'raw-a']);
   assert.deepEqual(buildFlopDirectoryHighlights(rawOnlyGn).topTokens.map((m) => m.handle), ['raw-b', 'raw-a']);
-  assert.match(decodeURIComponent(buildFlopShareToXUrl(rawOnlyGn[1], 1)), /2\.00M tokens/);
+  assert.match(decodeURIComponent(buildFlopShareToXUrl(rawOnlyGn[1], 1)), /2\.00M tokens est\./);
   assert.doesNotMatch(decodeURIComponent(buildFlopShareToXUrl(rawOnlyGn[1], 1)), /~2\.00M tokens/);
 });
