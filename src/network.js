@@ -2111,7 +2111,7 @@ function paintGenesisLeaderboard(view) {
           const hit = dirMatches[0];
           const hitTok = resolveFlopEstimatedTokens(hit);
           const hitMetrics = [
-            hitTok > 0 ? formatFlopTokens(hitTok) : '',
+            hitTok > 0 ? `${formatFlopTokens(hitTok)} est.` : '',
             hit.capGflops > 0 ? formatTflopsClean(hit.capGflops) : '',
           ].filter(Boolean).join(' · ');
           const claimBtn = hit.claimStatus !== 'claimed' && hit.ss58Address
