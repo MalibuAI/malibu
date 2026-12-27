@@ -164,8 +164,11 @@ test('Withdraw card shows only for accounts with a node, a balance, a bound wall
     formatPayoutSummaryError(null),
     'Could not check node or affiliate withdrawals. Reload to try again.',
   );
-  assert.match(balanceJs, /shouldShowPayoutLoadError\(\{\s*withdrawShown,\s*hasSummaryActivity: hasWithdrawActivity\(lastSummary\),/);
-  assert.match(balanceJs, /if \(!lastSummary && lastSummaryError\) \{[\s\S]*?getPayoutSummary\(\)/);
+  assert.match(balanceJs, /shouldShowPayoutLoadError\(\{\s*withdrawShown,\s*hasSummaryActivity: Boolean\(lastSummary && hasWithdrawActivity\(lastSummary\)\),/);
+  assert.match(
+    balanceJs,
+    /if \(!lastSummary && lastSummaryError\) \{[\s\S]*?if \(summaryRetryInFlight\) return;[\s\S]*?showWithdrawBtn\.disabled = true;[\s\S]*?getPayoutSummary\(\)[\s\S]*?paintSummary\(sum\);[\s\S]*?\.catch\(\(err\) => \{[\s\S]*?if \(closed \|\| lastSummary\) return;[\s\S]*?lastSummaryError = err \|\| new Error\('Reload to try again\.'\);[\s\S]*?formatPayoutSummaryError\(lastSummaryError\);[\s\S]*?\.finally\(\(\) => \{[\s\S]*?summaryRetryInFlight = false;[\s\S]*?if \(!closed\) showWithdrawBtn\.disabled = false;/,
+  );
 });
 
 test('Affiliate payout banner shows only with a ready or pending commission', () => {

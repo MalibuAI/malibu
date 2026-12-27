@@ -2202,7 +2202,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       syncWithdrawPanel();
       el('payout-load-error').textContent = shouldShowPayoutLoadError({
         withdrawShown,
-        hasSummaryActivity: hasWithdrawActivity(lastSummary),
+        hasSummaryActivity: Boolean(lastSummary && hasWithdrawActivity(lastSummary)),
       })
         ? formatPayoutSummaryError(lastSummaryError)
         : '';
