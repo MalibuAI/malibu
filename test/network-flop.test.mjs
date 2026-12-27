@@ -363,6 +363,7 @@ test('network/index.html, network/flop/index.html, vite.config.js, and console F
   assert.match(netHtml, /data-net-view-panel="leaderboard" hidden/);
   assert.match(netHtml, /data-net-view-panel="flop">/);
   assert.match(netHtml, /data-net-view-panel="stats" hidden/);
+  assert.match(netHtml, /data-net-view-panel="verify" hidden/);
   assert.match(netHtml, /data-sprint-flop-callout/);
   assert.match(netHtml, /data-switch-net-tab="flop"/);
   assert.match(netHtml, /data-flop-tab-count/);
@@ -421,6 +422,9 @@ test('network/index.html, network/flop/index.html, vite.config.js, and console F
   assert.match(netJs, /mergeUnifiedFlopMiners\(/);
   assert.match(netJs, /estimateFlopTokens\(/);
   assert.match(netJs, /bindNetViewTabs\(/);
+  assert.match(netJs, /tabParam === 'leaderboard' \|\| tabParam === 'sprint' \|\| window\.location\.hash === '#genesis-leaderboard' \|\| window\.location\.hash === '#join-genesis'/);
+  assert.match(netJs, /hash === '#genesis-leaderboard' \|\| hash === '#join-genesis'/);
+  assert.match(netJs, /if \(active === 'stats' \|\| active === 'verify' \|\| active === 'leaderboard'\) url\.searchParams\.set\('tab', active\);/);
   assert.match(netJs, /filterSprintParticipants\(/);
   assert.match(netJs, /paintFlopDirectory\(/);
   assert.match(netJs, /cleanModelLabel\(/);
@@ -806,4 +810,15 @@ test('FLOP directory formatters, stats, sorting, filtering, highlights, and norm
   assert.doesNotMatch(shareUrl, /G_n/);
   assert.doesNotMatch(shareUrl, /—/);
   assert.match(shareUrl, /https:\/\/malibu\.tech\/network\//);
+
+  // Miners with only settledGn (no estimatedTokens) resolve tokens cleanly across stats, sort, highlights, and share URL
+  const rawOnlyGn = [
+    { ss58Address: '5RawA', handle: 'raw-a', model: 'Qwen/Qwen3-8B', settledGn: 17_000_000, capGflops: 100_000, settledCount: 10 },
+    { ss58Address: '5RawB', handle: 'raw-b', model: 'Qwen/Qwen3-14B', settledGn: 60_000_000, capGflops: 200_000, settledCount: 20 },
+  ];
+  const rawStats = computeFlopDirectoryStats(rawOnlyGn);
+  assert.equal(rawStats.totalEstimatedTokens, 3_000_000);
+  assert.deepEqual(sortFlopDirectoryMiners(rawOnlyGn, 'tokens').map((m) => m.handle), ['raw-b', 'raw-a']);
+  assert.deepEqual(buildFlopDirectoryHighlights(rawOnlyGn).topTokens.map((m) => m.handle), ['raw-b', 'raw-a']);
+  assert.match(decodeURIComponent(buildFlopShareToXUrl(rawOnlyGn[1], 1)), /~2\.00M tokens/);
 });
