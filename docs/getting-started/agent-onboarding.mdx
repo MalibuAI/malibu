@@ -18,6 +18,16 @@ Paste this:
 Read https://get.malibu.tech/skill.md and connect my project to Malibu's API at https://api.malibu.tech/v1.
 ```
 
+## Or set it up yourself in three commands
+
+```bash
+npm install -g @malibu-ai/sdk
+malibu login
+malibu connect claude-code   # or: codex, opencode, hermes, cursor
+```
+
+`malibu login` signs you in from your browser and saves a key to `~/.config/malibu/api_key`. `malibu connect` backs up and edits your tool's config, and `malibu disconnect` restores it. Flags, per-tool details and `-tee` models: [malibu login & connect](/cli/malibu-connect).
+
 ## Let your agent sign in
 
 [`https://malibu.tech/SETUP.md`](https://malibu.tech/SETUP.md) has one prompt for Claude Code, Cursor, Codex, Pi, OpenCode, or Hermes. The agent shows you a link and a code. You sign in and approve it in your browser, and the agent stores its new key in `~/.config/malibu/api_key` without printing it and writes its own provider config. It needs a macOS or Linux shell (WSL on Windows).

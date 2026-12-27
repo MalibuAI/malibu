@@ -57,7 +57,8 @@
           "getting-started/introduction",
           "getting-started/api-key",
           "getting-started/daily-free-models",
-          "getting-started/agent-onboarding"
+          "getting-started/agent-onboarding",
+          "cli/malibu-connect"
         ]
       },
       {

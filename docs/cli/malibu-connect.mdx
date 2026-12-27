@@ -1,0 +1,102 @@
+---
+title: "CLI: malibu login & connect"
+description: "Set up Claude Code, Codex CLI, OpenCode, Hermes, or Cursor for Malibu in three commands (npm install, malibu login, malibu connect), and undo it with malibu disconnect."
+icon: terminal
+---
+
+The `malibu` command in `@malibu-ai/sdk` signs you in from your browser and writes the Malibu settings into your coding tool. It needs Node.js 20 or later and `@malibu-ai/sdk` 0.5.0 or later.
+
+## Three steps
+
+<Tabs>
+  <Tab title="Claude Code">
+    ```bash
+    npm install -g @malibu-ai/sdk
+    malibu login
+    malibu connect claude-code --model deepseek-v4.1-flash-1214
+    ```
+
+    Sets `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN` and every model slot in the `env` block of `~/.claude/settings.json`. Leave out `--model` to keep Claude Code's own model names. Then run `claude`.
+  </Tab>
+  <Tab title="Codex CLI">
+    ```bash
+    npm install -g @malibu-ai/sdk
+    malibu login
+    malibu connect codex --model deepseek-v4.1-flash-1214
+    ```
+
+    Adds a `malibu` model provider (Responses API) to `~/.codex/config.toml`. Codex reads the key from `MALIBU_API_KEY`, so add `export MALIBU_API_KEY="$(cat ~/.config/malibu/api_key 2>/dev/null)"` to your shell startup file. Then run `codex`.
+  </Tab>
+  <Tab title="OpenCode">
+    ```bash
+    npm install -g @malibu-ai/sdk
+    malibu login
+    malibu connect opencode --model deepseek-v4.1-flash-1214
+    ```
+
+    Adds a `malibu` provider to `~/.config/opencode/opencode.json` that reads the key from `~/.config/malibu/api_key`. Then run `opencode`.
+  </Tab>
+  <Tab title="Hermes">
+    ```bash
+    npm install -g @malibu-ai/sdk
+    malibu login
+    malibu connect hermes --model deepseek-v4.1-flash-1214
+    ```
+
+    Writes `MALIBU_API_KEY` and `MALIBU_BASE_URL` to `~/.hermes/.env` and sets `model.provider: malibu` in `~/.hermes/config.yaml`. Install the plugin first if you have not: `hermes plugins install malibu`. Then run `hermes`.
+  </Tab>
+  <Tab title="Cursor">
+    ```bash
+    npm install -g @malibu-ai/sdk
+    malibu login
+    malibu connect cursor --model deepseek-v4.1-flash-1214
+    ```
+
+    Cursor stores its model settings in an internal database, so `malibu connect cursor` changes no files. It prints the base URL, the model, and a command that copies your key, to enter in **Cursor Settings -> Models** ([details](/integrations/cursor)).
+  </Tab>
+</Tabs>
+
+`deepseek-v4.1-flash-1214` is covered by the [Unlimited Plan](https://malibu.tech/unlimited/); with a [balance](https://malibu.tech/console/balance/) you can pick any chat model from [`GET /v1/models`](/api/models). Without `--model`, `malibu connect` uses `auto`, which lets Malibu's router pick a model for each request (Cursor gets `malibu/auto`, the same router, because Cursor has its own "Auto").
+
+You can run every command with `npx @malibu-ai/sdk` in place of `malibu`, for example `npx @malibu-ai/sdk login`.
+
+## `malibu login`
+
+Prints a link and a short code and opens your browser. Sign in, check that the page shows the same code, and approve it within 10 minutes. The new key is saved to `~/.config/malibu/api_key` (or `$XDG_CONFIG_HOME/malibu/api_key`) with mode `0600` and is never printed. It is listed as `malibu-cli` in [Console API keys](https://malibu.tech/console/keys/), where you can revoke it.
+
+| Flag | Description |
+| :--- | :--- |
+| `--key-stdin` | Save a key you already have, read from stdin: `malibu login --key-stdin < keyfile` |
+| `--no-browser` | Print the link only. Over SSH the browser is never opened. |
+| `--force` | Replace a key that is already saved |
+
+With `MALIBU_API_KEY` set, `malibu login` saves that key without opening a browser. `malibu logout` deletes the saved key file; revoke the key itself in the Console.
+
+## `malibu connect <harness>`
+
+| Flag | Description |
+| :--- | :--- |
+| `--model <id>` | Model to use. Default `auto`. For `claude-code`, leaving it out keeps Claude Code's own model slots. |
+| `--tee` | Route through the local [EHBP proxy](/cli/malibu-proxy) on `http://127.0.0.1:8473` (see below) |
+| `--dry-run` | Show which files and settings would change, without writing anything |
+
+- Before the first change, every file is backed up under `~/.config/malibu/connect/`.
+- Edits are merged into your existing config and keep your other settings and providers.
+- Running `malibu connect` again gives the same result. Run it with another `--model` to switch models.
+- A file it cannot edit safely (invalid JSON, `opencode.jsonc`, or an existing hand-written `[model_providers.malibu]` table in Codex) is left alone and reported.
+- `claude-code` and `hermes` keep the key in their own config files, which are written with mode `0600`. `codex` and `opencode` refer to it instead of copying it.
+
+## `malibu disconnect <harness>`
+
+Restores each file exactly as it was before `malibu connect`, or deletes it if `malibu connect` created it. If you edited a file after connecting, your edited version is kept next to the backups as `*.before-disconnect`. For Cursor it prints the settings to turn off by hand.
+
+## `-tee` models (`--tee`)
+
+`-tee` models need client-sealed RFC 9458 EHBP, which the local proxy adds. Connect with `--tee` and keep the proxy running in another terminal:
+
+```bash
+malibu connect claude-code --tee --model deepseek-v4.1-flash-1214-uncensored-tee
+malibu proxy
+```
+
+`--tee` accepts only `-tee` models (default `deepseek-v4.1-flash-1214-uncensored-tee`) and works with `claude-code`, `opencode`, and `hermes`. Codex is not supported because it only uses the Responses API, which the proxy does not seal. Cursor is not supported because it calls custom base URLs from its own servers, which cannot reach `127.0.0.1`.

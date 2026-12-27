@@ -6,6 +6,16 @@ icon: terminal
 
 Malibu ships in the official [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent) plugin catalog (`malibu`, Hermes `>= 0.22.5`, backed by [`malibu-integrations/hermes-malibu`](https://github.com/malibu-integrations/hermes-malibu)). Paste `https://malibu.tech/SETUP.md` into Hermes to sign in from your browser and save a key, or install and run the catalog plugin below.
 
+## Three-command setup
+
+```bash theme={null}
+npm install -g @malibu-ai/sdk
+malibu login
+malibu connect hermes --model deepseek-v4.1-flash-1214
+```
+
+It writes `MALIBU_API_KEY` to `~/.hermes/.env` and selects the `malibu` provider in `~/.hermes/config.yaml`; `malibu disconnect hermes` restores both. Install the plugin below first. See [malibu login & connect](/cli/malibu-connect).
+
 ## Install & quick start
 
 ```bash theme={null}

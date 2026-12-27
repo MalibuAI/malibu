@@ -6,6 +6,16 @@ icon: terminal
 
 OpenCode integrates with Malibu via `@ai-sdk/openai-compatible` in `opencode.json`. Paste `https://malibu.tech/SETUP.md` into OpenCode for automatic setup, or copy the config below. Both use `deepseek-v4.1-flash-1214`, which needs the [Unlimited Plan](https://malibu.tech/unlimited/) or a [balance](https://malibu.tech/console/balance/).
 
+## Three-command setup
+
+```bash theme={null}
+npm install -g @malibu-ai/sdk
+malibu login
+malibu connect opencode --model deepseek-v4.1-flash-1214
+```
+
+It merges the provider below into `~/.config/opencode/opencode.json`; `malibu disconnect opencode` restores the file. See [malibu login & connect](/cli/malibu-connect).
+
 ## `opencode.json`
 
 ```json theme={null}

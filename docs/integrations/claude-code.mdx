@@ -8,6 +8,16 @@ Malibu exposes a native Anthropic Messages facade at `https://api.malibu.tech` (
 
 The setup below adds a separate `claude-malibu` command. Your normal `claude` command and its settings stay as they are.
 
+## Three-command setup
+
+```bash theme={null}
+npm install -g @malibu-ai/sdk
+malibu login
+malibu connect claude-code --model deepseek-v4.1-flash-1214
+```
+
+It edits the `env` block of `~/.claude/settings.json`, so it changes your normal `claude` command; `malibu disconnect claude-code` restores the file. To keep `claude` unchanged, use the `claude-malibu` launcher below instead. See [malibu login & connect](/cli/malibu-connect).
+
 ## Automatic setup
 
 Paste `https://malibu.tech/SETUP.md` into Claude Code. It signs you in, saves your key, and creates the `claude-malibu` command. It uses `deepseek-v4.1-flash-1214` unless you name another model, so your account needs the [Unlimited Plan](https://malibu.tech/unlimited/) or a [balance](https://malibu.tech/console/balance/).

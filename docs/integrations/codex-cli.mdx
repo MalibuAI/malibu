@@ -6,6 +6,16 @@ icon: terminal
 
 Codex CLI connects over `/v1/responses` and `/v1/chat/completions` at `https://api.malibu.tech/v1`.
 
+## Three-command setup
+
+```bash theme={null}
+npm install -g @malibu-ai/sdk
+malibu login
+malibu connect codex --model deepseek-v4.1-flash-1214
+```
+
+It adds a `malibu` model provider to `~/.codex/config.toml`; `malibu disconnect codex` restores the file. See [malibu login & connect](/cli/malibu-connect).
+
 ## Zero-touch setup (`SETUP.md`)
 
 Paste `https://malibu.tech/SETUP.md` into Codex CLI to mint an `mp_*` key and save an alias. It uses `deepseek-v4.1-flash-1214` unless you name another model.

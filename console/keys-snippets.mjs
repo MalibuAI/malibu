@@ -38,6 +38,7 @@ function modelForTier(tier, paidModel) {
 }
 // Where each unlimited-tier config goes, for tools that need a file or a setting.
 const UNLIMITED_SETUP_HINTS = {
+  'malibu-cli': 'Swap claude-code for codex, opencode, hermes or cursor. ',
   opencode: 'Save as opencode.json in your project or ~/.config/opencode/opencode.json. ',
   cursor: 'Enable Override OpenAI Base URL and add the model. ',
   cline: 'Select OpenAI Compatible in Cline provider settings. ',
@@ -58,6 +59,21 @@ export const RAW_AGENT_SNIPPETS = [
         '  -H "Authorization: Bearer $MALIBU_API_KEY" \\',
         '  -H "Content-Type: application/json" \\',
         `  -d '{"model":"${model}","messages":[{"role":"user","content":"Say hi"}]}'`,
+      ].join('\n');
+    },
+  },
+  {
+    id: 'malibu-cli',
+    label: 'Malibu CLI',
+    endpoint: 'npm install, login, connect',
+    freeNote: 'Three commands: malibu login signs you in from your browser and saves a key, then malibu connect writes the config for claude-code, codex, opencode or hermes (cursor prints the settings). malibu disconnect restores it. Free pool model: glm-5.3-flash-uncensored.',
+    paidNote: 'Three commands: malibu login signs you in from your browser and saves a key, then malibu connect writes the config for claude-code, codex, opencode or hermes (cursor prints the settings). malibu disconnect restores it. Any model from GET /v1/models works with --model.',
+    codeForTier(tier) {
+      const model = modelForTier(tier, CANONICAL_SNIPPET_MODELS.openCodePrimary);
+      return [
+        'npm install -g @malibu-ai/sdk',
+        'malibu login   # browser sign-in; saves a key for https://api.malibu.tech',
+        `malibu connect claude-code --model ${model}`,
       ].join('\n');
     },
   },
@@ -446,7 +462,9 @@ export function mountAgentSnippetsPanel(
     const active = AGENT_SNIPPETS.find((s) => s.id === activeId) || AGENT_SNIPPETS[0];
     const key = normalizeSessionKey(getApiKey?.());
     const code = renderAgentSnippet(active.id, { apiKey: key, tier: activeTier });
-    const keyHint = key
+    const keyHint = active.id === 'malibu-cli'
+      ? 'malibu login creates and saves a key for you, so this snippet holds none.'
+      : key
       ? 'Pre-filled with your current session key. Never commit raw keys to git.'
       : 'Using $MALIBU_API_KEY placeholder. Sign in or paste a key to pre-fill.';
     const noteText = activeTier === 'unlimited'
