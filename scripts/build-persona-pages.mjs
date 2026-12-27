@@ -141,6 +141,11 @@ export function renderPersonaPageHtml({ shellHtml, page, catalog, memberTiers = 
     variantNotes: page.variantNotes || {},
   };
 
+  const bottomCta = page.bottomCta;
+  if (!bottomCta?.title || !bottomCta?.body || !bottomCta?.primary?.href || !bottomCta?.primary?.label || !bottomCta?.secondary?.href || !bottomCta?.secondary?.label) {
+    throw new Error(`build-persona-pages: incomplete bottomCta on /${page.slug}/`);
+  }
+
   const mainInner = `
   <section class="seo-hero">
     <div class="seo-hero-media" aria-hidden="true">
@@ -199,12 +204,12 @@ export function renderPersonaPageHtml({ shellHtml, page, catalog, memberTiers = 
 
       <section class="seo-cta-box" aria-label="Get started on Malibu">
         <div class="seo-cta-copy">
-          <h2>${escapeHtml(page.ctaTitle)}</h2>
-          <p>${escapeHtml(page.ctaBody)}</p>
+          <h2>${escapeHtml(bottomCta.title)}</h2>
+          <p>${escapeHtml(bottomCta.body)}</p>
         </div>
         <div class="seo-cta-actions">
-          <a href="${attr(page.ctaPrimary.href)}" class="seo-btn-primary">${escapeHtml(page.ctaPrimaryLabel)} &rarr;</a>
-          <a href="${attr(page.ctaSecondaryHref)}" class="seo-btn-ghost">${escapeHtml(page.ctaSecondaryLabel)}</a>
+          <a href="${attr(bottomCta.primary.href)}" class="seo-btn-primary">${escapeHtml(bottomCta.primary.label)} &rarr;</a>
+          <a href="${attr(bottomCta.secondary.href)}" class="seo-btn-ghost">${escapeHtml(bottomCta.secondary.label)}</a>
         </div>
       </section>
 

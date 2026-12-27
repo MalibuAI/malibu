@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { buildPricingCatalog } from '../src/models-data.mjs';
-import { FREE_DAILY_TOKENS, UNLIMITED_PLAN } from '../src/plans-data.mjs';
+import { FREE_DAILY_TOKENS, MEMBER_COVERED_MODELS, UNLIMITED_PLAN } from '../src/plans-data.mjs';
 import { DEEPSEEK_BENCHMARK_CHECKED_DATE } from '../src/pricing-benchmarks.mjs';
 import { MODEL_LANDING_PAGES } from '../src/model-landing-data.mjs';
 import { PERSONA_PAGES, PERSONA_UPDATED } from '../src/persona-pages-data.mjs';
@@ -186,4 +186,38 @@ test('PR #603 follow-ups: derived TrustedRouter seat price and DeepSeek Official
     codingPlanHtml.includes(`DeepSeek Official API`) && codingPlanHtml.includes(`checked ${DEEPSEEK_BENCHMARK_CHECKED_DATE}`),
     'deepseek-coding-plan matrix must show the Dec 22 checked date for DeepSeek Official API',
   );
+});
+
+test('persona variantNotes, relative links, factual references, and llms.txt stay tied to sources of truth', () => {
+  const coveredSlugs = new Set(MEMBER_COVERED_MODELS.map((m) => m.slug));
+  for (const page of PERSONA_PAGES) {
+    // Internal links use root-relative paths so staging/preview builds work.
+    for (const link of [page.ctaPrimary, page.ctaSecondary, page.bottomCta.primary, page.bottomCta.secondary, ...page.related]) {
+      assert.doesNotMatch(link.href, /^https:\/\/malibu\.tech(\/|$)/, `${page.slug}: use root-relative path instead of ${link.href}`);
+    }
+    // Every Member Tiers / Unlimited note must match plans-data.
+    for (const [id, note] of Object.entries(page.variantNotes)) {
+      assert.equal(note.includes('Covered by Member Tiers.'), coveredSlugs.has(id), `${page.slug}: Member Tiers note mismatch for ${id}`);
+      assert.equal(note.includes('Unlimited Plan.'), id === UNLIMITED_PLAN.model, `${page.slug}: Unlimited Plan note mismatch for ${id}`);
+    }
+  }
+
+  // llms.txt coding-agents line must match UNLIMITED_PLAN.
+  const llmsTxt = readFileSync(join(ROOT, 'public', 'llms.txt'), 'utf8');
+  assert.ok(
+    llmsTxt.includes(`Unlimited ($${UNLIMITED_PLAN.priceUsd}/seat/mo, ${UNLIMITED_PLAN.maxConcurrentSlots} streams)`),
+    'public/llms.txt coding-agents line must match UNLIMITED_PLAN',
+  );
+
+  // Confirm key factual claims against their canonical docs/modules.
+  const dailyFreeDocs = readFileSync(join(ROOT, 'docs', 'getting-started', 'daily-free-models.mdx'), 'utf8');
+  for (const token of ['25 reqs/day', '100 reqs/day', '250 reqs/day', 'X-Malibu-Paid-Alternative']) {
+    assert.ok(dailyFreeDocs.includes(token), `daily-free-models.mdx missing ${token}`);
+  }
+  const claudeCodeDoc = readFileSync(join(ROOT, 'docs', 'integrations', 'claude-code.mdx'), 'utf8');
+  assert.ok(claudeCodeDoc.includes('malibu connect claude-code --model deepseek-v4.1-flash-1214'));
+  const modelLandingSrc = readFileSync(join(ROOT, 'src', 'model-landing.mjs'), 'utf8');
+  assert.ok(modelLandingSrc.includes('/api/model-verify'));
+  const buildModelLandingSrc = readFileSync(join(ROOT, 'scripts', 'build-model-landing.mjs'), 'utf8');
+  assert.ok(buildModelLandingSrc.includes('http://127.0.0.1:8473/v1'));
 });
