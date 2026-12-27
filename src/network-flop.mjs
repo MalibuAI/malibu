@@ -107,6 +107,20 @@ export function resolveFlopEstimatedTokens(miner) {
   return estimateFlopTokens(toNonNegNumber(miner.settledGn), miner.model, toNonNegNumber(miner.gflopsPerToken));
 }
 
+export function resolveNetworkInitialView(search = '', hash = '') {
+  const tabParam = new URLSearchParams(String(search || '')).get('tab');
+  const t = tabParam ? tabParam.trim().toLowerCase() : '';
+  if (t === 'stats') return 'stats';
+  if (t === 'verify') return 'verify';
+  if (t === 'leaderboard' || t === 'sprint') return 'leaderboard';
+  if (t === 'flop') return 'flop';
+  const h = String(hash || '').trim().toLowerCase();
+  if (h === '#stats') return 'stats';
+  if (h === '#verify') return 'verify';
+  if (h === '#genesis-leaderboard' || h === '#join-genesis') return 'leaderboard';
+  return 'flop';
+}
+
 export function formatPct(val) {
   const num = Number(val);
   if (!Number.isFinite(num) || num < 0) return '—';

@@ -50,6 +50,7 @@ import {
   normalizeFlopPayload,
   requestFlopChallenge,
   resolveFlopEstimatedTokens,
+  resolveNetworkInitialView,
   shortenSs58,
   signWithInjectedWeb3,
   sortFlopDirectoryMiners,
@@ -3567,21 +3568,17 @@ function bindNetViewTabs() {
       const url = new URL(window.location.href);
       if (active === 'stats' || active === 'verify' || active === 'leaderboard') url.searchParams.set('tab', active);
       else url.searchParams.delete('tab');
+      const tabHashes = ['#stats', '#verify', '#flop-directory', '#flop', '#genesis-leaderboard', '#join-genesis'];
+      if (tabHashes.includes(url.hash.toLowerCase())) url.hash = '';
       history.replaceState(null, '', url.toString());
     }
   };
 
-  const resolveInitialView = () => {
-    const p = new URLSearchParams(window.location.search).get('tab');
-    const h = window.location.hash;
-    if (p === 'stats' || h === '#stats') return 'stats';
-    if (p === 'verify' || h === '#verify') return 'verify';
-    if (p === 'leaderboard' || p === 'sprint' || h === '#genesis-leaderboard' || h === '#join-genesis') return 'leaderboard';
-    return 'flop';
-  };
+  const resolveInitialView = () => resolveNetworkInitialView(window.location.search, window.location.hash);
   const scrollToHashIfSprint = () => {
-    if (window.location.hash === '#join-genesis' || window.location.hash === '#genesis-leaderboard') {
-      const target = document.getElementById(window.location.hash.slice(1));
+    const h = window.location.hash;
+    if (h === '#join-genesis' || h === '#genesis-leaderboard') {
+      const target = document.getElementById(h.slice(1));
       if (target && typeof target.scrollIntoView === 'function') {
         target.scrollIntoView({ behavior: 'auto', block: 'start' });
       }

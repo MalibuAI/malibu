@@ -21,6 +21,7 @@ import {
   normalizeFlopHighlights,
   normalizeFlopPayload,
   requestFlopChallenge,
+  resolveNetworkInitialView,
   signWithInjectedWeb3,
   sortFlopDirectoryMiners,
   submitFlopClaim,
@@ -423,10 +424,17 @@ test('network/index.html, network/flop/index.html, vite.config.js, and console F
   assert.match(netJs, /estimateFlopTokens\(/);
   assert.match(netJs, /bindNetViewTabs\(/);
   assert.match(netJs, /resolveFlopEstimatedTokens\(/);
-  assert.match(netJs, /window\.addEventListener\('hashchange'/);
-  assert.match(netJs, /p === 'leaderboard' \|\| p === 'sprint' \|\| h === '#genesis-leaderboard' \|\| h === '#join-genesis'/);
-  assert.match(netJs, /hash === '#genesis-leaderboard' \|\| hash === '#join-genesis'/);
-  assert.match(netJs, /if \(active === 'stats' \|\| active === 'verify' \|\| active === 'leaderboard'\) url\.searchParams\.set\('tab', active\);/);
+  assert.match(netJs, /resolveNetworkInitialView\(/);
+  assert.equal(resolveNetworkInitialView('', ''), 'flop');
+  assert.equal(resolveNetworkInitialView('?tab=flop', '#stats'), 'flop');
+  assert.equal(resolveNetworkInitialView('?tab=stats', ''), 'stats');
+  assert.equal(resolveNetworkInitialView('?tab=verify', ''), 'verify');
+  assert.equal(resolveNetworkInitialView('?tab=leaderboard', ''), 'leaderboard');
+  assert.equal(resolveNetworkInitialView('?tab=sprint', ''), 'leaderboard');
+  assert.equal(resolveNetworkInitialView('', '#stats'), 'stats');
+  assert.equal(resolveNetworkInitialView('', '#verify'), 'verify');
+  assert.equal(resolveNetworkInitialView('', '#genesis-leaderboard'), 'leaderboard');
+  assert.equal(resolveNetworkInitialView('', '#join-genesis'), 'leaderboard');
   assert.match(netJs, /filterSprintParticipants\(/);
   assert.match(netJs, /paintFlopDirectory\(/);
   assert.match(netJs, /cleanModelLabel\(/);
