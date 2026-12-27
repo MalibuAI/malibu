@@ -566,8 +566,8 @@ test('api/tee-reference returns parsed compose provenance at the exact main comm
 // Live api.malibu.tech capture: DCAP + static pins + event log replay.
 // ---------------------------------------------------------------------------
 
-const LIVE_NOW = Date.UTC(2026, 11, 12);
-const LIVE_COMPOSE_HASH = '83cfb97277a52de05bd8013ee37428ee15d47c67c6b236ec74a5d789eea5d7a0';
+const LIVE_NOW = Date.UTC(2026, 11, 27);
+const LIVE_COMPOSE_HASH = '863059ca586f6adb6417f3e745b164548b79f2a7bb509d146ee5f9716fcee350';
 
 async function liveFixture() {
   const fs = await import('node:fs');
@@ -620,7 +620,7 @@ test('event log replays to the DCAP-verified RTMR0-3 and yields the real compose
   }
   assert.equal(ev.compose_hash, LIVE_COMPOSE_HASH);
   assert.equal(ev.mrconfigid_layout, '03');
-  assert.match(ev.mrconfigid_document, /^\{"app_id":"[0-9a-f]{40}","compose_hash":"83cfb972[0-9a-f]{56}","init_script_hashes":\[\],"instance_id":"[0-9a-f]{40}","key_provider":"kms","key_provider_id":"[0-9a-f]+","version":3\}$/);
+  assert.match(ev.mrconfigid_document, /^\{"app_id":"[0-9a-f]{40}","compose_hash":"863059ca[0-9a-f]{56}","init_script_hashes":\[\],"instance_id":"[0-9a-f]{40}","key_provider":"kms","key_provider_id":"[0-9a-f]+","version":3\}$/);
   // The old MRCONFIGID[1..33] slice is NOT the compose_hash on dstack v3.
   assert.notEqual(res.tdx_measurements.mrconfigid.slice(2, 66), LIVE_COMPOSE_HASH);
 });
@@ -700,7 +700,7 @@ test('release cross-check compares compose pins with the live quote and bundle',
   const { crossCheckRelease } = await import('../src/tee-reference.mjs');
   const fx = await liveFixture();
   const res = await verifyLive(fx);
-  const reference = parseComposeProdMetadata(SAMPLE_COMPOSE_PROD);
+  const reference = parseComposeProdMetadata(SAMPLE_COMPOSE_PROD_ATTESTED);
   const live = { quoteVerified: true, reportDataHex: res.report_data_hex, binaryZdrProofSha256: fx.bundle.binary_zdr_proof_sha256 };
   const ok = crossCheckRelease(reference, live);
   assert.deepEqual(ok.map((c) => [c.name, c.passed]), [['compose_confinement_hash_vs_quote', true], ['binary_zdr_proof_sha256', true]]);
