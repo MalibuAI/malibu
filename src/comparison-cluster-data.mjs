@@ -16,7 +16,7 @@ import { UNLIMITED_FUNNEL_CONFIG } from './unlimited-config.mjs';
 
 export const CODING_PLAN_SLUG = 'deepseek-coding-plan';
 export const CLUSTER_UPDATED = '2026-12-27';
-export const CLUSTER_VERIFIED_LABEL = 'Verified December 27, 2026';
+export const CLUSTER_VERIFIED_LABEL = 'Checked December 27, 2026';
 
 const U_PRICE = UNLIMITED_PLAN.priceUsd;
 const U_STREAMS = UNLIMITED_PLAN.maxConcurrentSlots;

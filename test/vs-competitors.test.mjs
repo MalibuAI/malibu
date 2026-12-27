@@ -469,7 +469,7 @@ test('Phase 2 comparison cluster and /deepseek-coding-plan/ hub compile with liv
     assert.deepEqual(warnings, [], `${page.slug}: unexpected missing/mismatched model warnings: ${warnings.join('; ')}`);
     assert.ok(pHtml.includes(`href="https://malibu.tech/vs/${page.slug}/"`), `${page.slug} missing canonical`);
     assert.ok(pHtml.includes(page.competitor), `${page.slug} missing competitor name`);
-    assert.ok(pHtml.includes('Verified December 27, 2026'), `${page.slug} missing verified date`);
+    assert.ok(pHtml.includes('Checked December 27, 2026'), `${page.slug} missing checked date`);
     assert.ok(pHtml.includes('"@type":"FAQPage"'), `${page.slug} missing FAQPage JSON-LD`);
     assert.ok(vsIndexHtml.includes(`href="/vs/${page.slug}/"`), `vs/index.html missing card for ${page.slug}`);
     assert.ok(llmsTxt.includes(`https://malibu.tech/vs/${page.slug}/`), `llms.txt missing ${page.slug}`);
@@ -479,8 +479,11 @@ test('Phase 2 comparison cluster and /deepseek-coding-plan/ hub compile with liv
       assert.ok(pHtml.includes(href), `${page.slug} missing cross-link ${href}`);
     }
   }
+  const freeShort = `${FREE_DAILY_TOKENS / 1_000_000}M`;
   assert.ok(vsIndexHtml.includes(`$${UNLIMITED_PLAN.priceUsd}/mo, ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent streams`), 'vs/index.html OpenCode Go card must match UNLIMITED_PLAN');
+  assert.ok(vsIndexHtml.includes(`${freeShort} free GLM tokens/day`), 'vs/index.html GLM card must match FREE_DAILY_TOKENS');
   assert.ok(llmsTxt.includes(`$${UNLIMITED_PLAN.priceUsd}/mo, ${UNLIMITED_PLAN.maxConcurrentSlots} streams`), 'llms.txt OpenCode Go line must match UNLIMITED_PLAN');
+  assert.ok(llmsTxt.includes(`${freeShort} free tokens/day on GLM 5.3 Flash Uncensored`), 'llms.txt GLM line must match FREE_DAILY_TOKENS');
 
   const routerplusPage = COMPARISON_PAGES.find((p) => p.slug === 'routerplus-pass');
   const teeModel = catalog.find((m) => m.id === 'deepseek-v4.1-flash-1214-uncensored-tee');
