@@ -7638,6 +7638,15 @@ html:has(#genesis-leaderboard) {
   display: none !important;
 }
 
+.net-flop-dir-footnote {
+  margin: 12px 0 0;
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: left;
+  color: rgba(250, 251, 255, 0.58);
+}
+
 .net-page-btn {
   appearance: none;
   display: inline-flex;
