@@ -88,6 +88,7 @@
       <a href="/unlimited/">Unlimited</a>
       <a href="/affiliate/">Affiliate</a>
       <a href="/network/">Network</a>
+      <a href="/verify/" aria-current="page">Verify</a>
       <a href="https://malibu.tech/docs">Docs</a>
     </div>
     <a href="/console/keys/" class="nav-cta">
@@ -112,8 +113,32 @@
   <div class="verify-kicker">Intel TDX · RFC 9458 EHBP · Confined ZDR</div>
   <h1 class="verify-title">Verify Malibu&rsquo;s TEE</h1>
   <p class="verify-lead">
-    Check that <code>api.malibu.tech</code> runs in an Intel TDX enclave and that the key your requests are encrypted to was made there. Your browser verifies the live quote below; the CLI and the offline form repeat the same checks without trusting this page.
+    Check that <code>api.malibu.tech</code> runs in an Intel TDX enclave and that the key your requests are encrypted to was made there. Your browser verifies the live quote below; the CLI and the offline form repeat the same checks without trusting this page. Procurement documents and execution boundaries are in the <a href="/trust/">Trust Center</a>.
   </p>
+
+  <section class="verify-card verify-agent-card" id="agent-verify" aria-labelledby="agent-verify-heading">
+    <div class="verify-card-head">
+      <div>
+        <h2 id="agent-verify-heading">Ask your agent to verify Malibu</h2>
+        <div class="verify-meta">Claude Code · Codex · Cursor · OpenCode · any agent with a shell</div>
+      </div>
+      <div class="verify-card-actions">
+        <button id="copy-agent-prompt-btn" type="button" class="verify-btn">Copy prompt</button>
+      </div>
+    </div>
+    <p class="verify-summary">Paste this into a coding agent. It runs the checks on your machine against keys pinned in the prompt, not against this page, and reports what it could not verify.</p>
+    <div class="verify-code-box verify-code-box-multi verify-agent-prompt">
+      <pre><code id="agent-prompt-text">Verify Malibu's enclave, release and model receipts yourself. Do not rely on the malibu.tech/verify page. Report each check as passed, failed or not checked, with the values you saw.
+
+1. Enclave: run `npx @malibu-ai/sdk verify --json` (Node 20+). Report valid, quoteSignatureVerified, nonDebugPolicyVerified, ramOnlyKey, eventLog.verified, eventLog.composeHash, tcbStatus and codeIdentityPinned. A non-zero exit or a non-empty reasons list is a failure.
+
+2. Release: download https://malibu.tech/.well-known/malibu-enclave-releases.json and https://malibu.tech/.well-known/malibu-enclave-denylist.json, and each file's .sig (a raw 64-byte Ed25519 signature over the exact file bytes). Verify the releases file under public key 966402915431ac02a93f58a7ad8020b4820e293a473006412c7a06ae307a8e60 and the deny list under d6a4a97b15bee4f3e7a723e5dc6f1dc757070739905325576b542f2f6140f00a (raw Ed25519, hex). Then check that eventLog.composeHash from step 1 is a compose_hash in releases and is not in the deny list's revoked list.
+
+3. Models: fetch https://malibu.tech/api/model-verify. For each receipt, check public_key equals 642msr2zT868ArNDH5fUgF8i4LFK/rlZGl7Gym183ls= (base64), recompute SHA-256 of the RFC 8785 canonical JSON of payload and compare it with payload_sha256, and verify signature (base64 Ed25519) over those canonical bytes. Report the aggregate counts and every receipt that fails.
+
+4. Limits: say plainly what this does not prove. tcbStatus "not_evaluated" means Intel TCB level and PCK revocation were not checked. codeIdentityPinned false means genuine TDX hardware holds the key, but the code is identified only by the compose hash in step 2. Model receipts are signed by Malibu's routing relay, outside the enclave.</code></pre>
+    </div>
+  </section>
 
   <section class="verify-card" aria-labelledby="live-heading">
     <div class="verify-card-head">
@@ -231,6 +256,20 @@
     <p class="verify-summary">
       dstack measures <code>app_compose.json</code> into <code>RTMR3</code> as a <code>compose-hash</code> event. The live check replays the event log to the quoted <code>RTMR3</code>, reads that <code>compose_hash</code>, and rebuilds <code>MRCONFIGID</code> from the same measured values. During rolling gateway deploys, the app authorizes two reviewed compose files on <code>main</code>: <code>docker-compose.prod.yaml</code> for the serving primary and <code>docker-compose.standby.yaml</code> for the warm standby replica (which holds no public port). To tie either hash to reviewed source, run <code>verify_app_compose.py</code> on the deployed <code>app_compose.json</code>.
     </p>
+    <h3 class="verify-subhead">Signed release list and deny list</h3>
+    <p class="verify-summary">
+      Malibu publishes every <code>compose_hash</code> it has deployed in a release list, and every hash it has withdrawn in a deny list. Each file has a detached Ed25519 signature (raw 64 bytes over the exact file bytes), made with its own key. The deny list overrides the release list. Malibu apps check both before they trust an enclave; the <a href="/verify/#agent-verify">agent prompt</a> shows how to check them yourself.
+    </p>
+    <ul class="verify-link-list">
+      <li><a href="/.well-known/malibu-enclave-releases.json"><code>malibu-enclave-releases.json</code></a> · <a href="/.well-known/malibu-enclave-releases.json.sig"><code>.sig</code></a> · key <code class="verify-hex">966402915431ac02a93f58a7ad8020b4820e293a473006412c7a06ae307a8e60</code></li>
+      <li><a href="/.well-known/malibu-enclave-denylist.json"><code>malibu-enclave-denylist.json</code></a> · <a href="/.well-known/malibu-enclave-denylist.json.sig"><code>.sig</code></a> · key <code class="verify-hex">d6a4a97b15bee4f3e7a723e5dc6f1dc757070739905325576b542f2f6140f00a</code></li>
+    </ul>
+    <h3 class="verify-subhead">What this proves beyond the router</h3>
+    <ul class="verify-steps">
+      <li><strong>The key is bound to the enclave, not the TLS connection.</strong> With RFC 9458 EHBP your client encrypts each request body to an HPKE key whose hash is in the TDX quote. The body stays encrypted through any CDN, load balancer or proxy until it reaches the enclave. An enclave that only terminates TLS loses that guarantee as soon as something else terminates TLS first.</li>
+      <li><strong>The model machine is attested too.</strong> For private replies, the <a href="#hop2">Hop 2</a> card checks the GPU host&rsquo;s own Intel TDX quote and NVIDIA NRAS GPU attestation, so the evidence covers the machine that ran the model, not only the router in front of it.</li>
+      <li><strong>The model is checked, not just the hardware.</strong> <a href="#models">KBF receipts</a> signed with Ed25519 record whether each route serves the model on its label.</li>
+    </ul>
     <h3 class="verify-subhead">Measured by the live quote</h3>
     <div class="verify-kv-grid">
       <div class="verify-kv">

@@ -7,12 +7,18 @@ body.verify-body {
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
 }
-.verify-summary a {
+.verify-summary a,
+.verify-lead a,
+.verify-steps a,
+.verify-link-list a {
   color: #FFC7B8;
   border-bottom: 1px solid rgba(255, 198, 41, 0.35);
   text-decoration: none;
 }
-.verify-summary a:hover {
+.verify-summary a:hover,
+.verify-lead a:hover,
+.verify-steps a:hover,
+.verify-link-list a:hover {
   color: #FAFBFF;
   border-color: #F76B57;
 }
@@ -120,3 +126,7 @@ body.verify-body {
 .verify-form .verify-check-label { display: flex; text-transform: none; letter-spacing: 0; font-family: inherit; font-size: 13.5px; }
 .verify-form .verify-check-label input { width: auto; margin-top: 2px; flex-shrink: 0; }
 .verify-details textarea { width: 100%; box-sizing: border-box; background: rgba(10, 31, 38, 0.72); border: 1px solid rgba(250, 251, 255, 0.15); border-radius: 10px; padding: 10px 12px; color: #FAFBFF; font-family: 'JetBrains Mono', monospace; font-size: 12px; margin-top: 10px; }
+/* Agent-verify prompt: wrap long lines and cap the height so the live check stays near the fold. */
+.verify-agent-prompt > pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow-y: auto; color: rgba(250, 251, 255, 0.86); font-size: 12.5px; line-height: 1.55; }
+.verify-link-list { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 8px; font-size: 13.5px; color: rgba(250, 251, 255, 0.7); }
+.verify-link-list .verify-hex { overflow-wrap: anywhere; }
