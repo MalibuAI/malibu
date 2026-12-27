@@ -16,7 +16,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { MODEL_LANDING_PAGES, MODEL_LANDING_UPDATED } from '../src/model-landing-data.mjs';
-import { CODING_PLAN_SLUG, CODING_PLAN_UPDATED } from './build-coding-plan.mjs';
+import { CLUSTER_UPDATED as CODING_PLAN_UPDATED, CODING_PLAN_SLUG } from '../src/comparison-cluster-data.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://malibu.tech';

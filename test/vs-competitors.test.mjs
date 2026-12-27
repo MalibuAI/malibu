@@ -471,6 +471,20 @@ test('Phase 2 comparison cluster and /deepseek-coding-plan/ hub compile with liv
     }
   }
 
+  const routerplusPage = COMPARISON_PAGES.find((p) => p.slug === 'routerplus-pass');
+  const teeModel = catalog.find((m) => m.id === 'deepseek-v4.1-flash-1214-uncensored-tee');
+  const baseModel = catalog.find((m) => m.id === 'deepseek-v4.1-flash-1214-uncensored');
+  assert.ok(teeModel && baseModel, 'snapshot must include both TEE and non-TEE DeepSeek 1214 Uncensored');
+  const routerplusHtml = renderComparisonPageHtml({ shellHtml: shell, page: routerplusPage, catalog });
+  assert.ok(routerplusHtml.includes(teeModel.price.prompt), 'TEE row must show TEE price');
+  assert.ok(routerplusHtml.includes('TEE (EHBP required)'), 'TEE row must be labeled TEE');
+  const withoutTee = renderComparisonPageHtml({
+    shellHtml: shell,
+    page: routerplusPage,
+    catalog: catalog.filter((m) => m.id !== 'deepseek-v4.1-flash-1214-uncensored-tee'),
+  });
+  assert.doesNotMatch(withoutTee, /TEE \(EHBP required\)/, 'missing TEE entry must drop the TEE row rather than substituting non-TEE');
+
   const dist = mkdtempSync(join(tmpdir(), 'malibu-cp-'));
   try {
     const routes = compileCodingPlanPage({ distDir: dist, catalog, shellHtml: shell });

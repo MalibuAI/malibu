@@ -16,8 +16,10 @@ import { OFFICIAL_MODEL_BENCHMARKS, formatBenchmarkUsd } from '../src/pricing-be
 import {
   CLUSTER_UPDATED,
   CLUSTER_VERIFIED_LABEL,
+  CODING_PLAN_SLUG,
   COMPARISON_PAGES,
   HARNESS_LINKS,
+  TIER_RANGE,
 } from '../src/comparison-cluster-data.mjs';
 import {
   buildTokenMixData,
@@ -29,7 +31,7 @@ import {
 } from './build-model-landing.mjs';
 
 const SITE = 'https://malibu.tech';
-export const CODING_PLAN_SLUG = 'deepseek-coding-plan';
+export { CODING_PLAN_SLUG };
 export const CODING_PLAN_UPDATED = CLUSTER_UPDATED;
 
 const jsonForScript = (obj) =>
@@ -69,7 +71,7 @@ const CODING_PLAN_FAQ = Object.freeze([
   }),
   Object.freeze({
     q: 'Should I pick pay-as-you-go or the Unlimited Plan?',
-    a: `Use the token-mix calculator on this page. If your monthly spend on ${UNLIMITED_PLAN.modelName} stays below $${UNLIMITED_PLAN.priceUsd}, non-expiring pay-as-you-go credits cost less, and deposits over the last ${MEMBER_TIER_WINDOW_DAYS} days automatically apply 5% to 12% Member Tier discounts on 11 covered models. Once sustained agent loops push past $${UNLIMITED_PLAN.priceUsd} per month, Unlimited caps your spend at a flat fee.`,
+    a: `Use the token-mix calculator on this page. If your monthly spend on ${UNLIMITED_PLAN.modelName} stays below $${UNLIMITED_PLAN.priceUsd}, non-expiring pay-as-you-go credits cost less, and deposits over the last ${MEMBER_TIER_WINDOW_DAYS} days automatically apply ${TIER_RANGE} discounts. Once sustained agent loops push past $${UNLIMITED_PLAN.priceUsd} per month, Unlimited caps your spend at a flat fee.`,
   }),
   Object.freeze({
     q: 'Are uncensored and TEE DeepSeek routes included in Unlimited?',
@@ -79,7 +81,7 @@ const CODING_PLAN_FAQ = Object.freeze([
 
 const COMPARISON_ROWS = Object.freeze([
   ['Malibu Unlimited Plan', '/unlimited/', `$${UNLIMITED_PLAN.priceUsd} / seat / mo`, UNLIMITED_PLAN.modelName, `${UNLIMITED_PLAN.maxConcurrentSlots} concurrent streams; no monthly cap (slower lane on heavy days)`, 'Subscription seat; PAYG balance on same key never expires', 'Ed25519 KBF verification + optional Intel TDX TEE/EHBP', true],
-  ['Malibu PAYG + Member Tiers', '/plans/', 'Live rate card (below)', '50+ models (DeepSeek, GLM, Kimi, Qwen, Claude, GPT, uncensored)', 'No rolling 5h or weekly cap; 5% to 12% off 11 covered models', 'Deposited credits never expire; tiers last 30 days', 'Ed25519 KBF verification + optional Intel TDX TEE/EHBP', true],
+  ['Malibu PAYG + Member Tiers', '/plans/', 'Live rate card (below)', '50+ models (DeepSeek, GLM, Kimi, Qwen, Claude, GPT, uncensored)', `No rolling 5h or weekly cap; ${TIER_RANGE}`, `Deposited credits never expire; tiers last ${MEMBER_TIER_WINDOW_DAYS} days`, 'Ed25519 KBF verification + optional Intel TDX TEE/EHBP', true],
   ['DeepSeek Official API', 'https://api-docs.deepseek.com/quick_start/pricing', (() => {
     const b = OFFICIAL_MODEL_BENCHMARKS['deepseek-v4.1-flash'];
     return `${formatBenchmarkUsd(b.in)}/${formatBenchmarkUsd(b.out)} peak (${formatBenchmarkUsd(b.offPeak.in)}/${formatBenchmarkUsd(b.offPeak.out)} off-peak)`;
@@ -87,9 +89,9 @@ const COMPARISON_ROWS = Object.freeze([
   ['OpenCode Go', '/vs/opencode-go/', '$10 / mo ($20 Teams, $40 Plus)', 'Rotating ~30 to 40 coding models (DeepSeek, GLM, Kimi, Qwen)', '20% per 5 hours; 50% per week rolling caps', 'Monthly allowance resets each cycle', 'Standard gateway routing', false],
   ['Vercel Token Pass', '/vs/vercel-token-pass/', '$5 / team / mo ($20 Plus)', 'Rotating open-weight roster on Vercel AI Gateway', '$100 list ($5, 20% 5h cap) or $200 list ($20, no 5h cap)', 'Unused monthly allowance expires', 'Policy-level ZDR (no hardware TEE)', false],
   ['GLM Coding Plan (Z.ai)', '/vs/glm-coding-plan/', '$18 Lite / $80 Pro / $168 Max', 'Stock GLM-5.4, GLM-5.3, GLM-5.3-Flash only', 'Dual 5h & weekly credit caps; separate key from PAYG API', 'Unused credits expire each cycle', 'Standard Z.ai cloud policy', false],
-  ['Baudwell Standard', '/vs/baudwell/', '$25 / stream / mo ($125 for 5)', 'DeepSeek V4.1 Flash 1017 default', '1 concurrent stream per subscription', 'Monthly subscription', 'No-training policy (no hardware TEE)', false],
+  ['Baudwell Standard', '/vs/baudwell/', '$25 / stream / mo ($125 for 5)', 'DeepSeek V4.1 Flash 1017 default', '1 concurrent stream per subscription', 'Monthly subscription', 'No-training policy (hardware TEE not documented in sources checked)', false],
   ['OpenScale Lite', '/vs/openscale/', '$29 / mo', 'DeepSeek V4.1 Flash 1214 (separate key for 19 PAYG IDs)', '2 concurrent agents', 'Monthly subscription', 'Default 30-day body retention unless ZDR toggled on', false],
-  ['TrustedRouter', '/vs/trustedrouter/', 'Base provider + 5.5% (12% signed receipts)', 'Multi-provider routed catalog', 'Metered PAYG (no developer flat-rate pass)', 'Prepaid credits', 'Confidential Space TEE + JWS receipts', false],
+  ['TrustedRouter', '/vs/trustedrouter/', 'Base provider + 5.5% (12% signed receipts)', 'Multi-provider routed catalog', 'Metered PAYG (flat-rate pass not documented in sources checked)', 'Prepaid credits', 'Confidential Space TEE + JWS receipts', false],
   ['RouterPlus', '/vs/routerplus-pass/', 'Prepaid marketplace credits (0% BYOK)', 'Multi-provider marketplace + BYOK', 'Metered marketplace or vendor key limits', 'Prepaid credits', 'Standard gateway routing', false],
 ]);
 
@@ -213,11 +215,11 @@ export function renderCodingPlanHtml({ shellHtml, catalog, memberTiers = null, w
     <div class="seo-container">
       <section class="ml-section" aria-labelledby="cp-matrix-heading">
         <h2 id="cp-matrix-heading">Coding passes and PAYG routers side by side</h2>
-        <p class="ml-section-intro">Competitor pricing and limits were checked December 27, 2026 against public documentation. Malibu pay-as-you-go prices below come from the live rate card at the last site build.</p>
+        <p class="ml-section-intro">Competitor pricing and limits: ${escapeHtml(CLUSTER_VERIFIED_LABEL)} against public documentation. Malibu pay-as-you-go prices below come from the live rate card at the last site build.</p>
         <div class="seo-table-wrap ml-variant-wrap">
           <table class="ml-variant-table">
-            <caption class="seo-sr-only">DeepSeek coding plans, passes, and pay-as-you-go routers compared as of ${CLUSTER_UPDATED}</caption>
-            <thead><tr><th scope="col">Provider / Plan</th><th scope="col">Pricing (Dec 2026)</th><th scope="col">Model Coverage</th><th scope="col">Caps &amp; Concurrency</th><th scope="col">Expiration</th><th scope="col">Privacy &amp; Verification</th></tr></thead>
+            <caption class="seo-sr-only">DeepSeek coding plans, passes, and pay-as-you-go routers compared (${escapeHtml(CLUSTER_UPDATED)})</caption>
+            <thead><tr><th scope="col">Provider / Plan</th><th scope="col">Pricing (${escapeHtml(CLUSTER_UPDATED)})</th><th scope="col">Model Coverage</th><th scope="col">Caps &amp; Concurrency</th><th scope="col">Expiration</th><th scope="col">Privacy &amp; Verification</th></tr></thead>
             <tbody>${matrixRows}</tbody>
           </table>
         </div>
@@ -266,10 +268,16 @@ export function renderComparisonPageHtml({ shellHtml, page, catalog, memberTiers
   const canonicalUrl = `${SITE}/vs/${page.slug}/`;
   const rateRows = page.modelIds.map((id) => {
     const entry = findCatalogEntry(catalog, id);
+    const wantsTee = /-tee$/i.test(id);
+    // Strict TEE isolation: never substitute a non-TEE entry for a -tee ID (or vice versa).
+    if (!entry || Boolean(entry.tee) !== wantsTee) return '';
     const p = paygPrice(entry?.price);
-    if (!entry || !p?.prompt || !p?.completion) return '';
+    if (!p?.prompt || !p?.completion) return '';
     return `<tr><th scope="row"><a href="${attr(modelPageHref(entry.id))}">${escapeHtml(entry.name || entry.id)}</a></th><td>${escapeHtml(p.prompt)}</td><td>${escapeHtml(p.cached || '—')}</td><td>${escapeHtml(p.completion)}</td><td>${entry.tee ? 'TEE (EHBP required)' : (entry.source === 'apple_silicon' ? 'Apple Silicon pool' : 'Standard route')}</td></tr>`;
   }).filter(Boolean).join('\n            ');
+  const sourceHtml = Array.isArray(page.sourceLinks) && page.sourceLinks.length
+    ? page.sourceLinks.map((s) => `<a href="${attr(s.href)}" target="_blank" rel="noopener">${escapeHtml(s.label)}</a>`).join(', ')
+    : escapeHtml(page.sources);
 
   const sibLinks = [
     { href: '/deepseek-coding-plan/', title: 'DeepSeek coding plan hub' },
@@ -293,7 +301,7 @@ export function renderComparisonPageHtml({ shellHtml, page, catalog, memberTiers
       </section>
       <section class="seo-section-block ml-section" aria-labelledby="cmp-table-heading">
         <h2 id="cmp-table-heading">Malibu vs. ${escapeHtml(page.competitor)}</h2>
-        <p class="ml-section-intro">Sources checked December 27, 2026: ${escapeHtml(page.sources)}. Competitor pricing and limits may change without notice.</p>
+        <p class="ml-section-intro">${escapeHtml(CLUSTER_VERIFIED_LABEL)}. Sources: ${sourceHtml}. Competitor pricing and limits may change without notice.</p>
         <div class="seo-table-wrap ml-variant-wrap">
           <table class="ml-variant-table">
             <caption class="seo-sr-only">Feature comparison of Malibu and ${escapeHtml(page.competitor)} (${CLUSTER_VERIFIED_LABEL})</caption>
@@ -304,7 +312,7 @@ export function renderComparisonPageHtml({ shellHtml, page, catalog, memberTiers
       </section>
       ${rateRows ? `<section class="seo-section-block ml-section" aria-labelledby="cmp-rates-heading">
         <h2 id="cmp-rates-heading">Live Malibu reference rates</h2>
-        <p class="ml-section-intro">Pay-as-you-go USD per 1M tokens from the live rate card at build time. Deposited credits never expire; Member Tiers discount 11 covered models for ${MEMBER_TIER_WINDOW_DAYS} days.</p>
+        <p class="ml-section-intro">Pay-as-you-go USD per 1M tokens from the live rate card at build time. Deposited credits never expire; Member Tiers apply ${TIER_RANGE} for ${MEMBER_TIER_WINDOW_DAYS} days.</p>
         <div class="seo-table-wrap ml-variant-wrap">
           <table class="ml-variant-table">
             <thead><tr><th scope="col">Model</th><th scope="col">Input / 1M</th><th scope="col">Cached / 1M</th><th scope="col">Output / 1M</th><th scope="col">Route</th></tr></thead>

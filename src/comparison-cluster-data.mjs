@@ -14,6 +14,7 @@ import {
 } from './plans-data.mjs';
 import { UNLIMITED_FUNNEL_CONFIG } from './unlimited-config.mjs';
 
+export const CODING_PLAN_SLUG = 'deepseek-coding-plan';
 export const CLUSTER_UPDATED = '2026-12-27';
 export const CLUSTER_VERIFIED_LABEL = 'Verified December 27, 2026';
 
@@ -28,10 +29,10 @@ const U_TRIAL = UNLIMITED_FUNNEL_CONFIG.pricing.trialUsd;
 const U_TRIAL_HRS = UNLIMITED_FUNNEL_CONFIG.pricing.trialHours;
 const FREE_TOKENS = FREE_DAILY_TOKENS.toLocaleString('en-US');
 const FREE_SHORT = `${FREE_DAILY_TOKENS / 1_000_000}M`;
-const COVERED_COUNT = MEMBER_COVERED_MODELS.length;
+export const COVERED_COUNT = MEMBER_COVERED_MODELS.length;
 const MIN_DISC = MEMBER_TIERS[0].discountLabel;
 const MAX_DISC = MEMBER_TIERS[MEMBER_TIERS.length - 1].discountLabel;
-const TIER_RANGE = `${MIN_DISC} to ${MAX_DISC} off ${COVERED_COUNT} covered models`;
+export const TIER_RANGE = `${MIN_DISC} to ${MAX_DISC} off ${COVERED_COUNT} covered models`;
 const UNLIMITED_SUMMARY = `$${U_PRICE}/seat/mo (${U_STREAMS} concurrent streams, up to ${U_TOTAL_STREAMS} with ${U_SEATS} seats)`;
 
 export const HARNESS_LINKS = Object.freeze([
@@ -53,6 +54,11 @@ export const COMPARISON_PAGES = Object.freeze([
     description: `Compare Malibu Unlimited ($${U_PRICE}/mo, ${U_STREAMS} streams), Member Tiers, Ed25519 KBF verification, and Intel TDX TEE privacy against RouterPlus prepaid marketplace credits and BYOK routing.`,
     lede: `RouterPlus focuses on prepaid marketplace credits and zero-fee Bring-Your-Own-Key routing across existing cloud providers. Malibu pairs published live pay-as-you-go rates and a flat-rate $${U_PRICE}/mo Unlimited Plan with uncensored models, Ed25519 weight verification, and hardware-attested Intel TDX TEE routes.`,
     sources: 'routerplus.com public site and marketplace notes, api.malibu.tech/v1/rate-card, and malibu.tech/verify/',
+    sourceLinks: Object.freeze([
+      Object.freeze({ label: 'routerplus.com', href: 'https://routerplus.com' }),
+      Object.freeze({ label: 'api.malibu.tech/v1/rate-card', href: 'https://api.malibu.tech/v1/rate-card' }),
+      Object.freeze({ label: 'malibu.tech/verify/', href: 'https://malibu.tech/verify/' }),
+    ]),
     ctaPrimary: Object.freeze({ href: '/console/keys/', label: 'Get API key' }),
     ctaSecondary: Object.freeze({ href: '/deepseek-coding-plan/', label: 'Compare coding plans' }),
     modelIds: Object.freeze([
@@ -69,10 +75,10 @@ export const COMPARISON_PAGES = Object.freeze([
     ]),
     rows: Object.freeze([
       ['Core billing model', `Non-expiring PAYG credits, Member Tiers (${TIER_RANGE} for ${MEMBER_TIER_WINDOW_DAYS} days), and $${U_PRICE}/mo Unlimited Plan`, 'Prepaid marketplace credits per model plus zero-fee BYOK routing; community posts mention bundled passes, while core public docs list prepaid credits or BYOK'],
-      ['Free daily tier', `${FREE_TOKENS} free tokens/day on Apple Silicon pool models (no card)`, `No documented standing ${FREE_SHORT}/day free uncensored API quota`],
+      ['Free daily tier', `${FREE_TOKENS} free tokens/day on Apple Silicon pool models (no card)`, `No standing ${FREE_SHORT}/day free uncensored API quota documented in the sources checked`],
       ['Bring Your Own Key', 'Unified Malibu key (no external vendor accounts required)', 'Zero platform inference fee when routing existing OpenAI, Anthropic, Bedrock, or Azure keys'],
-      ['Model verification', 'Live Ed25519 signed receipts and KBF weight checks at /verify/', 'Not documented publicly'],
-      ['Hardware TEE privacy', 'Intel TDX and NVIDIA TEE routes with RFC 9458 EHBP encryption via npx @malibu-ai/sdk proxy', 'Standard gateway routing (no public Intel TDX attestation or EHBP encryption)'],
+      ['Model verification', 'Live Ed25519 signed receipts and KBF weight checks at /verify/', 'Not documented in the sources checked'],
+      ['Hardware TEE privacy', 'Intel TDX and NVIDIA TEE routes with RFC 9458 EHBP encryption via npx @malibu-ai/sdk proxy', 'Intel TDX attestation and EHBP client sealing not documented in the sources checked'],
       ['Uncensored weights', 'DeepSeek, GLM, Kimi, and Qwen abliterated variants with instant access', 'Curated marketplace roster (not focused on uncensored weights)'],
       ['Payment rails', 'Card, Base USDC (0 gas), Tron USDT, and x402 HTTP 402', 'Prepaid marketplace credits and direct vendor billing on BYOK'],
     ]),
@@ -98,6 +104,11 @@ export const COMPARISON_PAGES = Object.freeze([
     description: `Compare Malibu's built-in Ed25519 KBF verification, Intel TDX + EHBP enclaves, and $${U_PRICE}/mo Unlimited Plan against TrustedRouter's 5.5% standard and 12% signed-receipt fees.`,
     lede: `Both routers back privacy claims with hardware attestation and signed receipts instead of policy text alone. TrustedRouter charges 5.5% above base provider cost (12% for signed receipts). Malibu includes Ed25519 KBF verification at no extra surcharge, adds RFC 9458 EHBP sealing on Intel TDX routes, and pairs PAYG credits with Member Tiers and a $${U_PRICE}/mo Unlimited Plan.`,
     sources: 'TrustedRouter public pricing and receipt SDK docs, api.malibu.tech/v1/rate-card, and malibu.tech/verify/',
+    sourceLinks: Object.freeze([
+      Object.freeze({ label: 'TrustedRouter Rust SDK docs', href: 'https://docs.rs/trustedrouter' }),
+      Object.freeze({ label: 'api.malibu.tech/v1/rate-card', href: 'https://api.malibu.tech/v1/rate-card' }),
+      Object.freeze({ label: 'malibu.tech/verify/', href: 'https://malibu.tech/verify/' }),
+    ]),
     ctaPrimary: Object.freeze({ href: '/verify/', label: 'Inspect /verify/' }),
     ctaSecondary: Object.freeze({ href: '/console/keys/', label: 'Get API key' }),
     modelIds: Object.freeze([
@@ -115,8 +126,8 @@ export const COMPARISON_PAGES = Object.freeze([
       ['Platform fee structure', `All-in live PAYG rates (no receipt surcharge), Member Tiers (${TIER_RANGE} for ${MEMBER_TIER_WINDOW_DAYS} days), and $${U_PRICE}/mo Unlimited Plan`, 'Base provider cost + 5.5% on standard prepaid text and embeddings; ~20% markup on video; custom enterprise subscriptions'],
       ['Signed receipts fee', 'Included (Ed25519 receipts and KBF weight verification at /verify/)', '12% total managed fee for signed JWS inference receipts'],
       ['TEE & encryption design', 'Intel TDX and NVIDIA TEE routes with client-sealed RFC 9458 EHBP via npx @malibu-ai/sdk proxy; Confined ZDR proofs', 'Gateway runs inside Confidential Space TEEs with signed JWS proofs (Python, Rust, Go, Swift SDKs)'],
-      ['Flat-rate coding plan', `Unlimited Plan: ${UNLIMITED_SUMMARY} on ${U_MODEL}`, 'No developer flat-rate coding subscription (enterprise plans custom)'],
-      ['Free daily allowance', `${FREE_TOKENS} free tokens/day on Apple Silicon pool models (no card)`, `No documented ${FREE_SHORT}/day free API quota`],
+      ['Flat-rate coding plan', `Unlimited Plan: ${UNLIMITED_SUMMARY} on ${U_MODEL}`, 'Developer flat-rate coding subscription not documented in the sources checked (enterprise plans custom)'],
+      ['Free daily allowance', `${FREE_TOKENS} free tokens/day on Apple Silicon pool models (no card)`, `Standing ${FREE_SHORT}/day free API quota not documented in the sources checked`],
       ['Uncensored models', 'Abliterated DeepSeek, GLM, Kimi, and Qwen routes alongside frontier APIs', 'Focuses on compliance-oriented frontier and open-weight routing'],
       ['Billing & settlement', 'Non-expiring credits by card, Base USDC (0 gas), Tron USDT, and x402 HTTP 402', 'Prepaid developer credits and custom enterprise contracts'],
     ]),
@@ -142,6 +153,10 @@ export const COMPARISON_PAGES = Object.freeze([
     description: `Compare Malibu Unlimited ($${U_PRICE}/mo, ${U_STREAMS} streams, no 5-hour cap) and non-expiring PAYG credits against OpenCode Go ($10), Teams ($20/member), and Plus ($40) rolling caps.`,
     lede: `OpenCode Go bundles a rotating roster of coding models at $10/mo (Teams $20/member, Plus $40/mo) with 20% 5-hour and 50% weekly rolling caps. Malibu Unlimited runs ${U_STREAMS} concurrent streams of ${U_MODEL} for $${U_PRICE}/mo with no hard weekly stop, plus non-expiring PAYG credits, uncensored models, and Intel TDX TEE routes on one key.`,
     sources: 'opencode.ai public Go subscription docs and api.malibu.tech/v1/rate-card',
+    sourceLinks: Object.freeze([
+      Object.freeze({ label: 'opencode.ai', href: 'https://opencode.ai' }),
+      Object.freeze({ label: 'api.malibu.tech/v1/rate-card', href: 'https://api.malibu.tech/v1/rate-card' }),
+    ]),
     ctaPrimary: Object.freeze({ href: '/unlimited/', label: 'See Malibu Unlimited' }),
     ctaSecondary: Object.freeze({ href: 'https://malibu.tech/docs/integrations/opencode', label: 'OpenCode guide' }),
     modelIds: Object.freeze([
@@ -161,8 +176,8 @@ export const COMPARISON_PAGES = Object.freeze([
       ['Concurrent streams', `${U_STREAMS} concurrent streams per $${U_PRICE} seat (up to ${U_TOTAL_STREAMS} with ${U_SEATS} seats)`, 'Metered against monthly model dollar allowance pool'],
       ['Models covered', `Unlimited covers ${U_MODEL}; same key reaches 50+ models (Claude, GPT, Gemini, GLM, Kimi, Qwen, uncensored, TEE) on PAYG`, 'Rotating ~30 to 40 coding models (DeepSeek, GLM, Kimi, Qwen, MiniMax); flagship Claude/OpenAI require separate Console PAYG'],
       ['Credit expiration', `Deposited PAYG credits never expire; Member Tiers last ${MEMBER_TIER_WINDOW_DAYS} days (${MIN_DISC} to ${MAX_DISC} off)`, 'Monthly subscription pools reset each billing cycle'],
-      ['Privacy & verification', 'Ed25519 KBF verification (/verify/) + Intel TDX / NVIDIA TEE routes with RFC 9458 EHBP', 'Standard gateway routing (no public Intel TDX attestation or EHBP encryption)'],
-      ['Free tier & payments', `${FREE_SHORT} free tokens/day (no card); card, Base USDC, Tron USDT, and x402`, `No standing ${FREE_SHORT}/day free uncensored pool; standard subscription billing`],
+      ['Privacy & verification', 'Ed25519 KBF verification (/verify/) + Intel TDX / NVIDIA TEE routes with RFC 9458 EHBP', 'Intel TDX attestation and EHBP client sealing not documented in the sources checked'],
+      ['Free tier & payments', `${FREE_SHORT} free tokens/day (no card); card, Base USDC, Tron USDT, and x402`, `Standing ${FREE_SHORT}/day free uncensored pool not documented in the sources checked`],
     ]),
     highlights: Object.freeze([
       ['01 · Burst Without Lockouts', 'Keep shipping past a 5-hour sprint', `A 20% 5-hour ceiling stops heavy afternoon sessions cold. Malibu Unlimited ($${U_PRICE}/mo) gives ${U_DAILY_UNITS} weighted full-speed units per rolling 24h across ${U_STREAMS} streams, then uses a slower lane without lockouts.`],
@@ -186,6 +201,10 @@ export const COMPARISON_PAGES = Object.freeze([
     description: `Compare Malibu's non-expiring credits, $${U_PRICE}/mo Unlimited Plan (${U_STREAMS} streams), Intel TDX + EHBP enclaves, and uncensored models against Vercel Token Pass ($5 and $20/team/mo).`,
     lede: `Vercel Token Pass adds a shared $100 ($5/team/mo) or $200 ($20/team/mo) monthly expiring allowance with policy ZDR for Vercel AI Gateway teams. Malibu pairs non-expiring PAYG credits and a $${U_PRICE}/mo Unlimited Plan with hardware-attested Intel TDX TEE enclaves, Ed25519 KBF verification, uncensored models, and crypto billing.`,
     sources: 'vercel.com AI Gateway Token Pass docs and api.malibu.tech/v1/rate-card',
+    sourceLinks: Object.freeze([
+      Object.freeze({ label: 'vercel.com AI Gateway', href: 'https://vercel.com/docs/ai-gateway' }),
+      Object.freeze({ label: 'api.malibu.tech/v1/rate-card', href: 'https://api.malibu.tech/v1/rate-card' }),
+    ]),
     ctaPrimary: Object.freeze({ href: '/console/keys/', label: 'Get API key' }),
     ctaSecondary: Object.freeze({ href: '/deepseek-coding-plan/', label: 'Compare coding plans' }),
     modelIds: Object.freeze([
@@ -203,8 +222,8 @@ export const COMPARISON_PAGES = Object.freeze([
       ['Pricing tiers', `Unlimited Plan: ${UNLIMITED_SUMMARY}; PAYG from $0 minimum with Member Tiers (${TIER_RANGE})`, 'Token Pass: $5/team/mo ($100 list) · Plus: $20/team/mo ($200 list); requires Vercel Hobby or Pro team'],
       ['5-hour & monthly limits', 'Unlimited has no 5h or monthly token cap (slower lane on heavy days); PAYG runs until balance reaches $0', 'Token Pass ($5): 20% 5-hour cap (429 on scoped keys); Plus ($20): no 5h cap; both return 403 once monthly allowance ends'],
       ['Expiration & rollover', 'Deposited PAYG credits never expire', 'Unused allowance expires each billing period (no rollover)'],
-      ['Privacy architecture', 'Intel TDX and NVIDIA TEE routes with client-sealed RFC 9458 EHBP + Ed25519 KBF verification (/verify/)', 'Policy-level Zero Data Retention (ZDR) across Vercel AI Gateway and upstream providers'],
-      ['Uncensored weights', 'DeepSeek, GLM, Kimi, and Qwen abliterated variants with instant access', 'Rotating curated selection of stock open-weight and partner models'],
+      ['Privacy architecture', 'Intel TDX and NVIDIA TEE routes with client-sealed RFC 9458 EHBP + Ed25519 KBF verification (/verify/)', 'Policy-level Zero Data Retention (ZDR) across Vercel AI Gateway and model providers'],
+      ['Uncensored weights', 'DeepSeek, GLM, Kimi, and Qwen abliterated variants with instant access', 'Rotating curated selection of stock open-weight models'],
       ['SDK & coding agents', '@malibu-ai/ai-sdk-provider, OpenAI/Anthropic compatible; Claude Code, Codex, Cline, OpenCode, Cursor, Hermes, DeepSeek Harness', 'Native Vercel AI Gateway / CLI integration; Claude Code, Codex, Pi, Cline, Command Code'],
       ['Free tier & payments', `${FREE_SHORT} free tokens/day (no card); card, Base USDC, Tron USDT, and x402`, 'Add-on to Vercel Hobby or Pro team billing'],
     ]),
@@ -230,6 +249,10 @@ export const COMPARISON_PAGES = Object.freeze([
     description: `Compare Malibu's ${FREE_SHORT}/day free GLM 5.3 Flash Uncensored, Member Tiers, $${U_PRICE}/mo Unlimited Plan, and TEE routes against Z.ai GLM Coding Plan Lite ($18), Pro ($80), and Max ($168).`,
     lede: `Z.ai GLM Coding Plan sells GLM-only monthly subscriptions at $18 (Lite), $80 (Pro), and $168 (Max) with dual 5-hour and weekly credit caps and a key separate from its PAYG API. Malibu gives you ${FREE_SHORT} free tokens/day on GLM 5.3 Flash Uncensored, one key for GLM plus DeepSeek, Kimi, Qwen, Claude, and TEE routes, and non-expiring credits.`,
     sources: 'z.ai public GLM Coding Plan docs and api.malibu.tech/v1/rate-card',
+    sourceLinks: Object.freeze([
+      Object.freeze({ label: 'z.ai', href: 'https://z.ai' }),
+      Object.freeze({ label: 'api.malibu.tech/v1/rate-card', href: 'https://api.malibu.tech/v1/rate-card' }),
+    ]),
     ctaPrimary: Object.freeze({ href: '/uncensored-glm/', label: 'See Uncensored GLM' }),
     ctaSecondary: Object.freeze({ href: '/console/keys/', label: 'Get API key' }),
     modelIds: Object.freeze([
@@ -250,7 +273,7 @@ export const COMPARISON_PAGES = Object.freeze([
       ['Off-peak pricing', 'Flat published live rates around the clock (no timezone window to track)', '50% credit discount outside Mon-Fri 14:00-18:00 UTC+8; optional add-on credit packs'],
       ['API key separation', 'Single mp_* key for coding tools, app API traffic, PAYG, and Unlimited', 'Coding-plan subscription key is separate from standard metered Z.ai developer API balance'],
       ['MCP & extra tools', 'Standard OpenAI/Anthropic tools and function calling across coding tools', 'Includes Z.ai MCP tools (Web Search, Vision Understanding, Web Reader, Zread)'],
-      ['Privacy & verification', 'Ed25519 KBF verification (/verify/) + Intel TDX / NVIDIA TEE routes with RFC 9458 EHBP', 'Standard Z.ai cloud policy (no public Intel TDX attestation or EHBP client sealing)'],
+      ['Privacy & verification', 'Ed25519 KBF verification (/verify/) + Intel TDX / NVIDIA TEE routes with RFC 9458 EHBP', 'Intel TDX attestation and EHBP client sealing not documented in the sources checked'],
       ['Free tier & payments', `${FREE_SHORT} free tokens/day (no card); card, Base USDC, Tron USDT, and x402`, 'Paid plans only; optional credit packs'],
     ]),
     highlights: Object.freeze([
