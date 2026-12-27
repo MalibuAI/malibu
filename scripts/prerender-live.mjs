@@ -347,7 +347,9 @@ export function transformLiveHtml(html, data) {
   }
   out = replaceModelRates(out, rateCard);
   out = replaceModelSavings(out, rateCard);
-  out = replaceRegion(out, 'unlimited-seat-price', `$${UNLIMITED_PLAN.priceUsd}/mo`);
+  if (out.includes('<!--live:unlimited-seat-price-->')) {
+    out = replaceRegion(out, 'unlimited-seat-price', `$${UNLIMITED_PLAN.priceUsd}/mo`);
+  }
   // The note explains the "*": only on a page whose price list has one.
   out = replaceRegion(out, 'member-price-note', out.includes('class="pricing-member-mark"') ? escapeHtml(memberDisplayNoteText(rateCard)) : '');
   if (out.includes('<!--live:models-') || out.includes('<!--live:agent-cost-bar-->') || out.includes('<!--live:popular-models-->')) {

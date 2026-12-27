@@ -13,9 +13,10 @@ import {
   UNLIMITED_PLAN,
 } from './plans-data.mjs';
 import { UNLIMITED_FUNNEL_CONFIG } from './unlimited-config.mjs';
+import { CLUSTER_UPDATED, CLUSTER_VERIFIED_LABEL } from './comparison-cluster-data.mjs';
 
-export const PERSONA_UPDATED = '2026-12-27';
-export const PERSONA_VERIFIED_LABEL = 'Updated December 27, 2026';
+export const PERSONA_UPDATED = CLUSTER_UPDATED;
+export const PERSONA_VERIFIED_LABEL = `Updated ${CLUSTER_VERIFIED_LABEL.replace(/^Checked\s+/i, '')}`;
 
 const U_PRICE = UNLIMITED_PLAN.priceUsd;
 const U_STREAMS = UNLIMITED_PLAN.maxConcurrentSlots;
@@ -270,7 +271,7 @@ wire_api = "responses"
       Object.freeze({
         tag: '02 · Skip Fixed Passes',
         heading: 'Credits survive quiet exam weeks',
-        body: `Fixed $10 to $20 monthly passes expire when you stop coding during midterms. On Malibu, a $${STARTER_USD} deposit unlocks Starter (${MIN_DISC} off ${COVERED_COUNT} covered models for ${MEMBER_TIER_WINDOW_DAYS} days) and keeps every dollar spendable indefinitely.`,
+        body: `Fixed monthly coding passes expire when you stop coding during midterms. On Malibu, a $${STARTER_USD} deposit unlocks Starter (${MIN_DISC} off ${COVERED_COUNT} covered models for ${MEMBER_TIER_WINDOW_DAYS} days) and keeps every dollar spendable indefinitely.`,
       }),
       Object.freeze({
         tag: '03 · Drop-In Libraries',
@@ -398,7 +399,7 @@ console.log(resp.choices[0].message.content);`,
     mixIntro: `Model product traffic before committing budget. Member Tiers scale automatically from ${MIN_DISC} to ${MAX_DISC} off across ${COVERED_COUNT} covered models based on deposits over the last ${MEMBER_TIER_WINDOW_DAYS} days.`,
     proof: Object.freeze([
       Object.freeze({ metric: 'Full catalog', desc: 'Frontier, open-weight, uncensored, and TEE models on one OpenAI and Anthropic-compatible endpoint.' }),
-      Object.freeze({ metric: 'Ed25519 + KBF', desc: 'Live signed receipts and weight verification at malibu.tech/verify/ with no extra receipt fee.' }),
+      Object.freeze({ metric: 'Ed25519 + KBF', desc: 'Live signed receipts and weight verification at malibu.tech/verify/, included on every route.' }),
       Object.freeze({ metric: 'Intel TDX + EHBP', desc: 'Client-sealed RFC 9458 requests bound to 64-byte hardware report_data on -tee routes.' }),
       Object.freeze({ metric: 'Predictable spend', desc: `Non-expiring credits, ${MAX_DISC} off at Max ($${MAX_USD}/30d deposit), or flat $${U_PRICE}/seat/mo Unlimited.` }),
     ]),
@@ -485,7 +486,7 @@ print(resp.choices[0].message.content)`,
     faq: Object.freeze([
       Object.freeze({
         q: 'How does Malibu prove a route is serving the weights it advertises?',
-        a: 'Malibu probes live routes, signs results with Ed25519, and publishes KBF weight checks at malibu.tech/verify/. You can verify signatures directly in the browser or with npx @malibu-ai/sdk verify with zero extra surcharge.',
+        a: 'Malibu probes live routes, signs results with Ed25519, and publishes KBF weight checks at malibu.tech/verify/. You can verify signatures directly in the browser or with npx @malibu-ai/sdk verify, included on every route.',
       }),
       Object.freeze({
         q: 'Are -tee routes isolated from standard routes?',
@@ -564,8 +565,8 @@ print(resp.choices[0].message.content)`,
       }),
       Object.freeze({
         tag: '03 · Verifiable Receipts',
-        heading: 'Audit routes without a receipt surcharge',
-        body: 'Malibu exposes Ed25519-signed receipts and KBF weight proofs at /api/model-verify and malibu.tech/verify/. Check integrity in CI with npx @malibu-ai/sdk verify.',
+        heading: 'Audit routes from your browser or CI',
+        body: 'Malibu exposes Ed25519-signed receipts and KBF weight proofs at /api/model-verify and malibu.tech/verify/, included on every route. Check integrity in CI with npx @malibu-ai/sdk verify.',
       }),
       Object.freeze({
         tag: '04 · Programmatic Billing',

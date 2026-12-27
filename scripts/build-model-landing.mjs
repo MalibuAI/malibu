@@ -369,14 +369,19 @@ function renderFaqHtml(faq) {
 </section>`;
 }
 
-/** Links to every landing page except `currentSlug`, plus persona pages and cluster hubs. */
-export function renderLandingClusterNavHtml(currentSlug = null, { heading = 'Uncensored model guides' } = {}) {
+/** Links to every landing page except `currentSlug`, plus persona pages (optional) and cluster hubs. */
+export function renderLandingClusterNavHtml(currentSlug = null, { heading = 'Uncensored model guides', showPersonas = true } = {}) {
   const links = MODEL_LANDING_PAGES
     .filter((p) => p.slug !== currentSlug)
     .map((p) => `<a class="uhub-guide-pill" href="${attr(modelLandingHref(p.slug))}">${escapeHtml(p.breadcrumb)}</a>`);
-  const personaLinks = PERSONA_LINKS
-    .filter((p) => p.slug !== currentSlug)
-    .map((p) => `<a class="uhub-guide-pill" href="${attr(p.href)}">${escapeHtml(p.title)}</a>`);
+  const personaLinks = showPersonas
+    ? PERSONA_LINKS
+      .filter((p) => p.slug !== currentSlug)
+      .map((p) => `<a class="uhub-guide-pill" href="${attr(p.href)}">${escapeHtml(p.title)}</a>`)
+    : [];
+  const personaRow = personaLinks.length
+    ? `\n    <span class="uhub-guides-label">Guides by use case</span>\n    <div class="uhub-guides-row">\n      ${personaLinks.join('\n      ')}\n    </div>`
+    : '';
   return `<nav class="ml-cluster" aria-label="${attr(heading)}">
     <span class="uhub-guides-label">${escapeHtml(heading)}</span>
     <div class="uhub-guides-row">
@@ -385,11 +390,7 @@ export function renderLandingClusterNavHtml(currentSlug = null, { heading = 'Unc
       <a class="uhub-guide-pill" href="/models/">Model catalog</a>
       <a class="uhub-guide-pill" href="/plans/">Pricing</a>
       <a class="uhub-guide-pill" href="/verify/">Verify</a>
-    </div>
-    <span class="uhub-guides-label">Guides by use case</span>
-    <div class="uhub-guides-row">
-      ${personaLinks.join('\n      ')}
-    </div>
+    </div>${personaRow}
   </nav>`;
 }
 

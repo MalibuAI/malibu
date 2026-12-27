@@ -251,6 +251,13 @@ test('persona variantNotes, relative links, factual references, and llms.txt sta
   const buildModelLandingSrc = readFileSync(join(ROOT, 'scripts', 'build-model-landing.mjs'), 'utf8');
   assert.ok(buildModelLandingSrc.includes('http://127.0.0.1:8473/v1'));
   assert.ok(buildModelLandingSrc.includes('400 ehbp_required'));
+  // Confirm students pool models are actually apple_silicon in the snapshot catalog.
+  const snapshot = JSON.parse(readFileSync(join(ROOT, 'src', 'data', 'live-snapshot.json'), 'utf8'));
+  const byId = new Map(buildPricingCatalog(snapshot).map((m) => [m.id, m]));
+  for (const id of ['glm-5.3-flash-uncensored', 'llama-3.2-3b-instruct', 'qwen3-8b']) {
+    assert.equal(byId.get(id)?.source, 'apple_silicon', `${id} must be apple_silicon`);
+  }
+
   // Zero key-like placeholder strings in persona snippets.
   const personaDataSrc = readFileSync(join(ROOT, 'src', 'persona-pages-data.mjs'), 'utf8');
   assert.doesNotMatch(personaDataSrc, /mp_your_key_here/);
