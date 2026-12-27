@@ -164,6 +164,7 @@ test('Withdraw card shows only for accounts with a node, a balance, a bound wall
     formatPayoutSummaryError(null),
     'Could not check node or affiliate withdrawals. Reload to try again.',
   );
+  assert.match(balanceJs, /function paintSummary\(sum\) \{[\s\S]*?lastSummaryError = null;[\s\S]*?el\('payout-load-error'\)\.textContent = '';/);
   assert.match(balanceJs, /shouldShowPayoutLoadError\(\{\s*withdrawShown,\s*hasSummaryActivity: Boolean\(lastSummary && hasWithdrawActivity\(lastSummary\)\),/);
   assert.match(
     balanceJs,

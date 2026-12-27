@@ -2040,10 +2040,10 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   function paintSummary(sum) {
     lastSummary = sum;
     lastSummaryError = null;
+    el('payout-load-error').textContent = '';
     const hasActivity = hasWithdrawActivity(sum);
     if (hasActivity) withdrawShown = true;
     syncWithdrawPanel();
-    el('payout-load-error').textContent = '';
     const nodeReady = Number(sum.node_withdrawable_usdc || 0);
     const affReady = Number(sum.affiliate_available_usdc || 0);
     const totalReady = Number(sum.total_withdrawable_usdc || 0);
