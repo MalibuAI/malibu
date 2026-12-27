@@ -2600,8 +2600,9 @@ function renderFlopDirRowHtml(m, rank, isMatched = false) {
   const cleanModel = cleanModelLabel(m.model) || m.model || 'Unknown model';
   const rigParts = [
     m.capGflops > 0 ? formatTflopsClean(m.capGflops) : '',
-    m.estimatedVramGb > 0 ? `${m.estimatedVramGb} GB+` : '',
+    m.estimatedVramGb > 0 ? `~${m.estimatedVramGb} GB` : '',
   ].filter(Boolean);
+  const rigTitle = m.estimatedVramGb > 0 ? ' title="Estimated VRAM from model and calibrated speed"' : '';
 
   const relTop = m.ready24h > 0 ? `${formatPct(m.ready24h)} 24h` : '—';
   const relSubParts = [];
@@ -2638,7 +2639,7 @@ function renderFlopDirRowHtml(m, rank, isMatched = false) {
         <span class="net-hw-dot is-flop" aria-hidden="true" title="FLOP GPU"></span>
         <span title="${escHtml(m.model)}">${escHtml(cleanModel)}</span>
       </div>
-      ${rigParts.length ? `<div class="net-genesis-meta-sub">${escHtml(rigParts.join(' · '))}</div>` : ''}
+      ${rigParts.length ? `<div class="net-genesis-meta-sub"${rigTitle}>${escHtml(rigParts.join(' · '))}</div>` : ''}
     </td>
     <td>
       <div class="net-mono">${escHtml(relTop)}</div>
@@ -2723,7 +2724,8 @@ function paintFlopDirectory(flopView) {
         const rank = i + 1;
         const primary = flopPrimaryMetricDisplay(m);
         const dotClass = m.online !== false ? 'is-online' : 'is-offline';
-        const hwLine = [cleanModelLabel(m.model) || m.model, m.estimatedVramGb > 0 ? `${m.estimatedVramGb} GB+` : ''].filter(Boolean).join(' · ');
+        const hwLine = [cleanModelLabel(m.model) || m.model, m.estimatedVramGb > 0 ? `~${m.estimatedVramGb} GB` : ''].filter(Boolean).join(' · ');
+        const hwTitle = m.estimatedVramGb > 0 ? ' title="Estimated VRAM from model and calibrated speed"' : '';
         const subMetrics = primary.subMetrics || [];
         const scoreTitle = primary.title ? ` title="${escHtml(primary.title)}"` : '';
         const actionHtml = m.claimStatus !== 'claimed' && m.ss58Address
@@ -2742,7 +2744,7 @@ function paintFlopDirectory(flopView) {
               ${renderXHandleLinkHtml(m.xHandle)}
               ${flopStatusPillHtml(m)}
             </div>
-            <div class="net-podium-hw">${escHtml(hwLine || 'FLOP GPU')}</div>
+            <div class="net-podium-hw"${hwTitle}>${escHtml(hwLine || 'FLOP GPU')}</div>
           </div>
           <div class="net-podium-score-block">
             <div class="net-podium-pts"${scoreTitle}>${escHtml(primary.value)}${primary.unit ? ` <span>${escHtml(primary.unit)}</span>` : ''}</div>
@@ -3557,7 +3559,7 @@ function bindNetViewTabs() {
   const setView = (viewName, { updateUrl = true } = {}) => {
     const active = normalizeView(viewName);
     for (const tab of genesisEls.viewTabs) {
-      tab.setAttribute('aria-selected', String(tab.dataset.netViewTab === active));
+      tab.setAttribute('aria-selected', String(!tab.hidden && tab.dataset.netViewTab === active));
     }
     for (const panel of genesisEls.viewPanels) {
       panel.hidden = panel.dataset.netViewPanel !== active;
@@ -3568,8 +3570,10 @@ function bindNetViewTabs() {
       const url = new URL(window.location.href);
       if (active === 'stats' || active === 'verify' || active === 'leaderboard') url.searchParams.set('tab', active);
       else url.searchParams.delete('tab');
+      const currentHash = url.hash.toLowerCase();
       const tabHashes = ['#stats', '#verify', '#flop-directory', '#flop', '#genesis-leaderboard', '#join-genesis'];
-      if (tabHashes.includes(url.hash.toLowerCase())) url.hash = '';
+      const keepSprintHash = active === 'leaderboard' && (currentHash === '#genesis-leaderboard' || currentHash === '#join-genesis');
+      if (tabHashes.includes(currentHash) && !keepSprintHash) url.hash = '';
       history.replaceState(null, '', url.toString());
     }
   };
@@ -3588,8 +3592,9 @@ function bindNetViewTabs() {
   scrollToHashIfSprint();
 
   window.addEventListener('hashchange', () => {
-    setView(resolveInitialView(), { updateUrl: false });
-    scrollToHashIfSprint();
+    const next = resolveInitialView();
+    setView(next, { updateUrl: false });
+    if (next === 'leaderboard') scrollToHashIfSprint();
   });
 
   for (const tab of genesisEls.viewTabs) {
@@ -3617,13 +3622,13 @@ function bindNetViewTabs() {
     if (!link) return;
     const hash = link.getAttribute('href');
     if (hash === '#genesis-leaderboard' || hash === '#join-genesis') {
-      setView('leaderboard');
+      setView('leaderboard', { updateUrl: false });
     } else if (hash === '#flop-directory' || hash === '#flop') {
-      setView('flop');
+      setView('flop', { updateUrl: false });
     } else if (hash === '#stats') {
-      setView('stats');
+      setView('stats', { updateUrl: false });
     } else if (hash === '#verify') {
-      setView('verify');
+      setView('verify', { updateUrl: false });
     }
   });
 }

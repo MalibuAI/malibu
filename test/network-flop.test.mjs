@@ -367,6 +367,9 @@ test('network/index.html, network/flop/index.html, vite.config.js, and console F
   assert.match(netHtml, /data-net-view-panel="verify" hidden/);
   assert.match(netHtml, /data-sprint-flop-callout/);
   assert.match(netHtml, /data-switch-net-tab="flop"/);
+  const sprintSectionMatch = netHtml.match(/<section id="genesis-leaderboard"[\s\S]*?<\/section>/);
+  assert.ok(sprintSectionMatch, 'Expected #genesis-leaderboard section');
+  assert.match(sprintSectionMatch[0], /data-switch-net-tab="flop"[^>]*>← Back to FLOP Network<\/button>/);
   assert.match(netHtml, /data-flop-tab-count/);
   assert.match(netHtml, /data-genesis-pagination/);
   assert.match(netHtml, /data-genesis-page-prev/);
