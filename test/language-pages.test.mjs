@@ -284,3 +284,19 @@ test('a language is suggested only until the visitor chooses one', () => {
   assert.equal(visit({ path: '/', browser: ['es-MX'], stored: 'en' }).suggested, false);
   assert.equal(visit({ path: '/', browser: ['en-US'] }).suggested, false);
 });
+
+test('each language home page shows its own sea lion, in the holiday season too', () => {
+  const hero = (html) => html.match(/<img class="home-hero-mascot"[^>]*>/)[0];
+  assert.match(hero(english['/']), /src="\/images\/brand\/sea-lion-hero-neutral\.webp" width="712" height="756"/);
+  for (const lang of LANGUAGES) {
+    const html = buildPage(english['/'], '/', lang);
+    assert.ok(hero(html).includes(`src="${lang.mascot}" width="712" height="756"`), lang.dir);
+    assert.match(hero(html), /data-holiday="off"/, 'src/holiday.mjs skips a marked hero');
+    assert.doesNotMatch(html, /data-holiday-season|data-holiday-hero|sea-lion-hero-(?:neutral|christmas)/, lang.dir);
+    // VP8X header: 24-bit canvas width and height, minus one.
+    const file = readFileSync(new URL(`../public${lang.mascot}`, import.meta.url));
+    assert.deepEqual([file.readUIntLE(24, 3) + 1, file.readUIntLE(27, 3) + 1], [712, 756], lang.dir);
+  }
+  const plain = buildPage(english['/'], '/', { ...LANGUAGES[0], mascot: undefined });
+  assert.ok(plain.includes('sea-lion-hero-neutral.webp') && plain.includes('data-holiday-hero'), 'no picture: same as English');
+});

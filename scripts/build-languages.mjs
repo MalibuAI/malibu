@@ -84,6 +84,14 @@ export function buildPage(html, page, lang, onMissing = null) {
   // Structured data stays with the English page it describes.
   for (const el of find((node) => node.name === 'script' && node.attribs.type === 'application/ld+json')) DomUtils.removeElement(el);
 
+  // The language's own sea lion, all year: without these scripts and with data-holiday set, the Santa-hat swap leaves it alone.
+  const mascot = lang.mascot && find((el) => el.name === 'img' && el.attribs.class === 'home-hero-mascot')[0];
+  if (mascot) {
+    mascot.attribs.src = lang.mascot;
+    mascot.attribs['data-holiday'] = 'off';
+    for (const el of find((node) => node.name === 'script' && ('data-holiday-season' in node.attribs || 'data-holiday-hero' in node.attribs))) DomUtils.removeElement(el);
+  }
+
   const entityDom = {
     ...dom,
     text: (node) => decodeEntities(node.data),

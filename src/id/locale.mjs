@@ -6,6 +6,7 @@ export default {
   name: 'Bahasa Indonesia',
   short: 'ID',
   menuLabel: 'Bahasa',
+  mascot: '/images/brand/sea-lion-hero-id.webp', // batik shirt
   suggest: 'Lihat halaman ini dalam bahasa Indonesia',
   suggestHome: 'Lihat Malibu dalam bahasa Indonesia',
   suggestClose: 'Tutup',

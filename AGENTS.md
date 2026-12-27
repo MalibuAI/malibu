@@ -74,6 +74,8 @@ only source; the build writes the others into `dist/`.
 - To add a language: create `src/<language>/` with `locale.mjs`, `runtime.mjs`
   and `text.json`, then register it in `LANGUAGES`, `src/nav.js` and
   `scripts/build-sitemaps.mjs`. Tests catch a missed step.
+- `mascot` in `locale.mjs` is that language's sea lion on the home page: 712x756,
+  framed like `sea-lion-hero-neutral.webp`. It replaces the Santa-hat one too.
 
 ## Generated Files
 

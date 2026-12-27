@@ -6,6 +6,7 @@ export default {
   name: '简体中文',
   short: '中文',
   menuLabel: '语言',
+  mascot: '/images/brand/sea-lion-hero-zh.webp', // Tang-style jacket
   suggest: '查看中文版页面',
   suggestHome: '查看 Malibu 中文版',
   suggestClose: '关闭',

@@ -6,6 +6,7 @@ export default {
   name: 'Tiếng Việt',
   short: 'VI',
   menuLabel: 'Ngôn ngữ',
+  mascot: '/images/brand/sea-lion-hero-vi.webp', // nón lá
   suggest: 'Xem trang này bằng tiếng Việt',
   suggestHome: 'Xem Malibu bằng tiếng Việt',
   suggestClose: 'Đóng',

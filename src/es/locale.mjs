@@ -6,6 +6,7 @@ export default {
   name: 'Español',
   short: 'ES',
   menuLabel: 'Idioma',
+  mascot: '/images/brand/sea-lion-hero-es.webp', // football scarf
   suggest: 'Ver esta página en español',
   suggestHome: 'Ver Malibu en español',
   suggestClose: 'Cerrar',
