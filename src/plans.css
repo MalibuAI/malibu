@@ -242,26 +242,39 @@ body.has-news-banner .plans-hero { padding-top: 152px; }
 /* Section 2B: Unlimited Plan Split Panel */
 .plans-unlimited-card {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(22px, 3vw, 38px);
-  padding: clamp(24px, 3vw, 36px); border-radius: 20px; background: var(--ink-blue);
-  border: 1px solid rgba(247, 107, 87, 0.42);
-  box-shadow: 0 28px 64px -32px rgba(6, 18, 26, 0.72);
+  padding: 0 clamp(24px, 3vw, 36px) clamp(24px, 3vw, 36px); border-radius: 20px; overflow: hidden; background: var(--ice-white); color: var(--ink-blue);
+  border: 2px solid var(--sunset-coral);
+  box-shadow: 0 28px 64px -24px rgba(6, 18, 26, 0.72);
 }
+.plans-unlimited-card code { color: var(--ink-blue); }
+.plans-unlimited-card :focus-visible { outline: 2px solid var(--ocean-night); outline-offset: 2px; }
+.plans-unlimited-card .home-btn-ghost { border-color: var(--ocean-night); color: var(--ocean-night); }
+.plans-unlimited-card .home-btn-ghost:hover { background: var(--ocean-night); color: var(--ice-white); }
+.plans-plate--unlimited {
+  grid-column: 1 / -1; height: 96px; margin: 0 calc(-1 * clamp(24px, 3vw, 36px));
+  background: radial-gradient(42% 120% at 50% 100%, rgba(255, 224, 130, 0.98) 0%, rgba(255, 198, 41, 0.78) 34%, transparent 74%),
+    linear-gradient(180deg, #143A45 0%, #6E4A4B 34%, #F76B57 78%, #FF9A6B 100%);
+}
+.plans-unlimited-facts { list-style: none; margin: 4px 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.plans-unlimited-facts li { padding: 14px; border-radius: 12px; background: rgba(255, 198, 41, 0.14); border: 1px solid rgba(201, 148, 0, 0.28); }
+.plans-unlimited-facts p { margin: 0; font-size: 13px; line-height: 1.4; color: #465F69; }
+.plans-unlimited-facts p:first-child { font-size: 17px; font-weight: 650; line-height: 1.25; letter-spacing: -0.01em; color: var(--ink-blue); }
 .plans-unlimited-main { display: flex; flex-direction: column; gap: 14px; }
-.plans-unlimited-kicker { font-size: 12.5px; font-weight: 600; color: var(--malibu-gold); }
+.plans-unlimited-kicker { font-size: 12.5px; font-weight: 600; color: #C63F2D; }
 .plans-unlimited-price-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .plans-unlimited-price {
-  font-size: clamp(36px, 4vw, 48px); font-weight: 600; line-height: 1;
-  letter-spacing: -0.03em; color: var(--ice-white); font-variant-numeric: tabular-nums;
+  font-size: clamp(48px, 5vw, 64px); font-weight: 700; line-height: 1;
+  letter-spacing: -0.03em; color: var(--ink-blue); font-variant-numeric: tabular-nums;
 }
-.plans-unlimited-unit { font-size: 14px; color: var(--ice-white-72); }
-.plans-unlimited-desc { margin: 0; font-size: 15px; line-height: 1.55; color: var(--ice-white-82); max-width: 52ch; }
+.plans-unlimited-unit { font-size: 14px; color: #465F69; }
+.plans-unlimited-desc { margin: 0; font-size: 15px; line-height: 1.55; color: #334E58; max-width: 52ch; }
 .plans-unlimited-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; padding-top: 6px; }
 .plans-unlimited-specs { margin: 0; display: flex; flex-direction: column; }
-.plans-unlimited-specs > div { padding: 12px 0; border-bottom: 1px solid rgba(250, 251, 255, 0.10); }
+.plans-unlimited-specs > div { padding: 12px 0; border-bottom: 1px solid rgba(20, 58, 69, 0.12); }
 .plans-unlimited-specs > div:first-child { padding-top: 0; }
 .plans-unlimited-specs > div:last-child { border-bottom: none; padding-bottom: 0; }
-.plans-unlimited-specs dt { font-size: 12.5px; font-weight: 600; color: var(--malibu-gold); margin-bottom: 4px; }
-.plans-unlimited-specs dd { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ice-white-82); }
+.plans-unlimited-specs dt { font-size: 12.5px; font-weight: 600; color: var(--ink-blue); margin-bottom: 4px; }
+.plans-unlimited-specs dd { margin: 0; font-size: 13.5px; line-height: 1.5; color: #334E58; }
 
 /* Section 3: Member Rate Card Table */
 .plans-table-wrap {
@@ -332,6 +345,7 @@ body.has-news-banner .plans-hero { padding-top: 152px; }
 @media (max-width: 640px) {
   .plans-tier-grid { grid-template-columns: 1fr; }
   .plans-icp { min-height: 0; }
+  .plans-unlimited-facts { grid-template-columns: 1fr; }
 }
 .plans-footnote-link {
   color: var(--malibu-breeze);
