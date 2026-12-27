@@ -19,6 +19,7 @@ import {
   CODING_PLAN_SLUG,
   COMPARISON_PAGES,
   HARNESS_LINKS,
+  HUB_COMPARISON_ROWS,
   TIER_RANGE,
 } from '../src/comparison-cluster-data.mjs';
 import {
@@ -79,21 +80,10 @@ const CODING_PLAN_FAQ = Object.freeze([
   }),
 ]);
 
-const COMPARISON_ROWS = Object.freeze([
-  ['Malibu Unlimited Plan', '/unlimited/', `$${UNLIMITED_PLAN.priceUsd} / seat / mo`, UNLIMITED_PLAN.modelName, `${UNLIMITED_PLAN.maxConcurrentSlots} concurrent streams; no monthly cap (slower lane on heavy days)`, 'Subscription seat; PAYG balance on same key never expires', 'Ed25519 KBF verification + optional Intel TDX TEE/EHBP', true],
-  ['Malibu PAYG + Member Tiers', '/plans/', 'Live rate card (below)', '50+ models (DeepSeek, GLM, Kimi, Qwen, Claude, GPT, uncensored)', `No rolling 5h or weekly cap; ${TIER_RANGE}`, `Deposited credits never expire; tiers last ${MEMBER_TIER_WINDOW_DAYS} days`, 'Ed25519 KBF verification + optional Intel TDX TEE/EHBP', true],
-  ['DeepSeek Official API', 'https://api-docs.deepseek.com/quick_start/pricing', (() => {
-    const b = OFFICIAL_MODEL_BENCHMARKS['deepseek-v4.1-flash'];
-    return `${formatBenchmarkUsd(b.in)}/${formatBenchmarkUsd(b.out)} peak (${formatBenchmarkUsd(b.offPeak.in)}/${formatBenchmarkUsd(b.offPeak.out)} off-peak)`;
-  })(), 'Stock DeepSeek V4.1 Flash', 'Metered per token (no flat-rate pass)', 'Prepaid API balance', 'Standard vendor cloud policy', false],
-  ['OpenCode Go', '/vs/opencode-go/', '$10 / mo ($20 Teams, $40 Plus)', 'Rotating ~30 to 40 coding models (DeepSeek, GLM, Kimi, Qwen)', '20% per 5 hours; 50% per week rolling caps', 'Monthly allowance resets each cycle', 'Standard gateway routing', false],
-  ['Vercel Token Pass', '/vs/vercel-token-pass/', '$5 / team / mo ($20 Plus)', 'Rotating open-weight roster on Vercel AI Gateway', '$100 list ($5, 20% 5h cap) or $200 list ($20, no 5h cap)', 'Unused monthly allowance expires', 'Policy-level ZDR (no hardware TEE)', false],
-  ['GLM Coding Plan (Z.ai)', '/vs/glm-coding-plan/', '$18 Lite / $80 Pro / $168 Max', 'Stock GLM-5.4, GLM-5.3, GLM-5.3-Flash only', 'Dual 5h & weekly credit caps; separate key from PAYG API', 'Unused credits expire each cycle', 'Standard Z.ai cloud policy', false],
-  ['Baudwell Standard', '/vs/baudwell/', '$25 / stream / mo ($125 for 5)', 'DeepSeek V4.1 Flash 1017 default', '1 concurrent stream per subscription', 'Monthly subscription', 'No-training policy (hardware TEE not documented in sources checked)', false],
-  ['OpenScale Lite', '/vs/openscale/', '$29 / mo', 'DeepSeek V4.1 Flash 1214 (separate key for 19 PAYG IDs)', '2 concurrent agents', 'Monthly subscription', 'Default 30-day body retention unless ZDR toggled on', false],
-  ['TrustedRouter', '/vs/trustedrouter/', 'Base provider + 5.5% (12% signed receipts)', 'Multi-provider routed catalog', 'Metered PAYG (flat-rate pass not documented in sources checked)', 'Prepaid credits', 'Confidential Space TEE + JWS receipts', false],
-  ['RouterPlus', '/vs/routerplus-pass/', 'Prepaid marketplace credits (0% BYOK)', 'Multi-provider marketplace + BYOK', 'Metered marketplace or vendor key limits', 'Prepaid credits', 'Standard gateway routing', false],
-]);
+const deepseekOfficialRow = () => {
+  const b = OFFICIAL_MODEL_BENCHMARKS['deepseek-v4.1-flash'];
+  return ['DeepSeek Official API', 'https://api-docs.deepseek.com/quick_start/pricing', `${formatBenchmarkUsd(b.in)}/${formatBenchmarkUsd(b.out)} peak (${formatBenchmarkUsd(b.offPeak.in)}/${formatBenchmarkUsd(b.offPeak.out)} off-peak)`, 'Stock DeepSeek V4.1 Flash', 'Metered per token (no flat-rate pass)', 'Prepaid API balance', 'Standard vendor cloud policy', false];
+};
 
 function applyShell(shellHtml, { canonicalUrl, pageTitle, description, image, jsonLd, mainInner }) {
   const metaTags = `<link rel="canonical" href="${attr(canonicalUrl)}" />
@@ -189,8 +179,9 @@ export function renderCodingPlanHtml({ shellHtml, catalog, memberTiers = null, w
     memberTiers,
   });
 
-  const matrixRows = COMPARISON_ROWS.map(([provider, href, price, model, limits, exp, privacy, hl]) => {
-    const ext = /^https:\/\//.test(href) ? ' target="_blank" rel="noopener"' : '';
+  const hubRows = [...HUB_COMPARISON_ROWS.slice(0, 2), deepseekOfficialRow(), ...HUB_COMPARISON_ROWS.slice(2)];
+  const matrixRows = hubRows.map(([provider, href, price, model, limits, exp, privacy, hl]) => {
+    const ext = /^https:\/\//.test(href) ? ' target="_blank" rel="noopener nofollow"' : '';
     return `<tr${hl ? ' class="cp-row-malibu"' : ''}><th scope="row"><a href="${attr(href)}"${ext}>${escapeHtml(provider)}</a></th><td>${escapeHtml(price)}</td><td>${escapeHtml(model)}</td><td>${escapeHtml(limits)}</td><td>${escapeHtml(exp)}</td><td>${escapeHtml(privacy)}</td></tr>`;
   }).join('\n        ');
 
@@ -282,7 +273,7 @@ export function renderComparisonPageHtml({ shellHtml, page, catalog, memberTiers
     return `<tr><th scope="row"><a href="${attr(modelPageHref(entry.id))}">${escapeHtml(entry.name || entry.id)}</a></th><td>${escapeHtml(p.prompt)}</td><td>${escapeHtml(p.cached || '—')}</td><td>${escapeHtml(p.completion)}</td><td>${entry.tee ? 'TEE (EHBP required)' : (entry.source === 'apple_silicon' ? 'Apple Silicon pool' : 'Standard route')}</td></tr>`;
   }).filter(Boolean).join('\n            ');
   const sourceHtml = Array.isArray(page.sourceLinks) && page.sourceLinks.length
-    ? page.sourceLinks.map((s) => `<a href="${attr(s.href)}" target="_blank" rel="noopener">${escapeHtml(s.label)}</a>`).join(', ')
+    ? page.sourceLinks.map((s) => `<a href="${attr(s.href)}" target="_blank" rel="noopener${/malibu\.tech/.test(s.href) ? '' : ' nofollow'}">${escapeHtml(s.label)}</a>`).join(', ')
     : escapeHtml(page.sources);
 
   const sibLinks = [
