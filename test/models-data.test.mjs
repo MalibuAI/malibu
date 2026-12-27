@@ -249,10 +249,10 @@ test('public pages, src modules, and docs contain zero forbidden supplier or res
     if (/\/src\/(partner-program\.mjs|partners\.css)$/.test(f)) continue;
     // The public Hop-2 evidence API route is a fixed name, not a supplier term.
     let text = withoutPartnerProgram(readFileSync(f, 'utf8')).replaceAll('/v1/ehbp/upstream-evidence/', '');
-    // Exact exceptions, so any other use in the same file still fails.
+    // Exceptions for one file each: exact phrases, or the word as a code token.
     for (const [file, allowed] of [
       // The `?partner=` parameter of our own partner links.
-      [/\/src\/(referral-attribution|unlimited-config)\.mjs$/, /\bpartner\b/g],
+      [/\/src\/(referral-attribution|unlimited-config)\.mjs$/, /\bpartner(?=['=:,;)]| =| &&| \?\?)/g],
       // The public comparison page title and the cookie notice.
       [/\/src\/zh\/text\.json$/, /"Malibu vs\. OpenRouter": "Malibu 与 OpenRouter 对比"|our advertising partners \(Google, Meta, Reddit\)/g],
       // The button label in New API.

@@ -268,7 +268,7 @@ test('a GPU token replaced after the overall token fails the submods check', asy
   const ev = await evidence({
     mutate: (e) => {
       const parts = e.gpu[1].token.split('.');
-      e.gpu[1].token = `${parts[0]}.${parts[1]}.${parts[2].slice(0, -2)}AA`;
+      e.gpu[1].token = `${parts[0]}.${parts[1]}.${parts[2].slice(0, -2)}${parts[2].endsWith('AA') ? 'BB' : 'AA'}`;
     },
   });
   assertInvalid(await run(ev), 'nvidia_nras', /submods/);

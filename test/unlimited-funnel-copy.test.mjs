@@ -31,6 +31,8 @@ test('/unlimited/ concurrency spec matches /plans/ and UNLIMITED_FUNNEL_CONFIG p
     assert.ok(snippet.includes(phrase), `unlimited/index.html missing: ${phrase}`);
     assert.ok(plansHtml.includes(phrase), `plans/index.html missing: ${phrase}`);
   }
+  // The whole phrase, so 18M or 48 hours fails.
+  assert.ok(snippet.includes('<strong>8M weighted full-speed units</strong> per rolling 24 hours per $29 seat'));
   assert.ok(snippet.includes('up to 2 in-flight requests per seat'));
   assert.ok(snippet.includes('Stack multiple seats on one account'));
   assert.equal(/[\u2014\u2013]/.test(snippet), false, 'updated section must not contain em/en dashes');

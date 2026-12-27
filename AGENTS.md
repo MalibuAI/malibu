@@ -165,7 +165,7 @@ After merge, delete the remote branch and sync local `main`.
     conflicts with `main` or push a new commit.
   - Fix a real failure in a new commit and re-run a temporary one; never bypass either.
   - Only when GitHub Actions itself is down and a live vulnerability fix cannot wait, an admin may review the head
-    commit by hand and run that job's steps (`npm ci`, `npm run test:referral`, `npm run build`) on it in a clean
+    commit by hand and run that job's steps (`npm ci`, `npm test`, `npm run build`) on it in a clean
     checkout without GitHub credentials. Then save the current list of required checks, disable auto-merge on every
     other open PR (`gh pr list --json number,autoMergeRequest`, then `gh pr merge <n> --disable-auto`), remove the
     check, merge with `gh pr merge <num> --squash --match-head-commit <reviewed sha>`, and restore the check
