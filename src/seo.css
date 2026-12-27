@@ -1776,3 +1776,285 @@ html:has([data-uncensored-hub]) nav[data-nav-pill] {
     justify-content: center;
   }
 }
+
+/* Model landing pages (/uncensored-deepseek/ ...) and the token-mix calculator
+   they share with the /uncensored/ hub (scripts/build-model-landing.mjs). */
+.ml-lede {
+  max-width: 68ch;
+  margin: 18px 0 0;
+  font-size: 1.08rem;
+  line-height: 1.6;
+  color: rgba(250, 251, 255, 0.88);
+}
+
+.ml-hero-note {
+  margin: 14px 0 0;
+  font-size: 0.9rem;
+  color: rgba(250, 251, 255, 0.7);
+}
+
+.ml-section h2,
+.ml-mix h2,
+.ml-snippets h2 {
+  margin: 0 0 10px;
+  font-size: 1.55rem;
+  color: var(--ice-white, #FAFBFF);
+}
+
+.ml-section-intro,
+.ml-mix-intro {
+  max-width: 78ch;
+  margin: 0 0 18px;
+  line-height: 1.6;
+  color: rgba(250, 251, 255, 0.78);
+}
+
+.ml-section-intro code,
+.ml-mix-intro code {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.88em;
+  color: #DDF7FC;
+  overflow-wrap: anywhere;
+}
+
+.ml-variant-table {
+  width: 100%;
+  min-width: 860px;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ml-variant-table th,
+.ml-variant-table td {
+  padding: 12px 14px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid rgba(250, 251, 255, 0.09);
+}
+
+.ml-variant-table thead th {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: rgba(250, 251, 255, 0.72);
+  background: rgba(12, 41, 51, 0.9);
+}
+
+.ml-variant-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.ml-variant-table .ml-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ml-variant-model {
+  min-width: 240px;
+}
+
+.ml-variant-name {
+  display: block;
+  font-weight: 600;
+  color: var(--ice-white, #FAFBFF);
+}
+
+.ml-variant-name:hover {
+  color: var(--ocean-breeze, #4BB8D0);
+}
+
+.ml-variant-model code {
+  display: block;
+  margin-top: 4px;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.8rem;
+  color: #DDF7FC;
+}
+
+.ml-variant-note {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: rgba(250, 251, 255, 0.7);
+}
+
+.ml-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.ml-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(250, 251, 255, 0.2);
+  font-size: 0.74rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: rgba(250, 251, 255, 0.86);
+}
+
+.ml-badge--member { border-color: rgba(255, 198, 41, 0.5); color: var(--malibu-gold, #FFC629); }
+.ml-badge--free { border-color: rgba(75, 184, 208, 0.55); color: var(--ocean-breeze, #4BB8D0); }
+.ml-badge--tee { border-color: rgba(199, 239, 247, 0.4); color: #C7EFF7; }
+.ml-badge--off { border-color: rgba(247, 107, 87, 0.5); color: var(--sunset-coral, #F76B57); }
+
+.ml-muted {
+  color: rgba(250, 251, 255, 0.5);
+}
+
+.ml-verify {
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--ocean-breeze, #4BB8D0);
+}
+
+.ml-verify:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ml-verify.is-pass { color: #7FE0A8; }
+.ml-verify.is-warn { color: var(--malibu-gold, #FFC629); }
+.ml-verify.is-fail { color: var(--sunset-coral, #F76B57); }
+.ml-verify.is-muted { color: rgba(250, 251, 255, 0.7); }
+
+.ml-mix-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.ml-mix-controls,
+.ml-mix-results {
+  min-width: 0;
+  padding: 20px;
+  border-radius: 16px;
+  background: rgba(10, 31, 38, 0.72);
+  border: 1px solid rgba(250, 251, 255, 0.12);
+}
+
+.ml-mix-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 18px;
+}
+
+.ml-mix-field:last-child { margin-bottom: 0; }
+
+.ml-mix-field label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: rgba(250, 251, 255, 0.86);
+}
+
+.ml-mix-field input[type="range"] {
+  grid-column: 1 / -1;
+  width: 100%;
+  accent-color: var(--ocean-breeze, #4BB8D0);
+}
+
+.ml-mix-field output {
+  grid-row: 1;
+  grid-column: 2;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ice-white, #FAFBFF);
+}
+
+.ml-mix-field--model select {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(250, 251, 255, 0.2);
+  background: #0A1E25;
+  color: var(--ice-white, #FAFBFF);
+  font: inherit;
+}
+
+.ml-mix-single {
+  margin: 0 0 18px;
+  color: rgba(250, 251, 255, 0.86);
+}
+
+.ml-mix-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.ml-mix-table th,
+.ml-mix-table td {
+  padding: 10px 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid rgba(250, 251, 255, 0.09);
+}
+
+.ml-mix-table th {
+  padding-right: 12px;
+  font-weight: 600;
+  color: rgba(250, 251, 255, 0.9);
+}
+
+.ml-mix-table tr:last-child th,
+.ml-mix-table tr:last-child td { border-bottom: 0; }
+
+.ml-mix-row--payg th,
+.ml-mix-row--payg td { color: var(--ice-white, #FAFBFF); font-size: 1.05rem; }
+
+.ml-mix-note {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.8rem;
+  font-weight: 400;
+  line-height: 1.4;
+  color: rgba(250, 251, 255, 0.62);
+}
+
+.ml-mix-cost {
+  text-align: right;
+  white-space: nowrap;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  color: rgba(250, 251, 255, 0.92);
+}
+
+.ml-mix-save {
+  display: block;
+  width: fit-content;
+  margin: 4px 0 0 auto;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(127, 224, 168, 0.14);
+  font-family: inherit;
+  font-size: 0.74rem;
+  color: #7FE0A8;
+}
+
+.ml-mix-foot {
+  margin: 14px 0 0;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: rgba(250, 251, 255, 0.66);
+}
+
+.ml-mix-foot a { color: var(--ocean-breeze, #4BB8D0); }
+
+.ml-cluster {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 40px;
+}
+
+@media (max-width: 820px) {
+  .ml-mix-grid { grid-template-columns: minmax(0, 1fr); }
+  .ml-mix-cost { white-space: normal; }
+}

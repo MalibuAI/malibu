@@ -24,12 +24,18 @@ import {
   renderHomeModelRow,
 } from '../src/models-data.mjs';
 import { formatContextWindow } from '../console/catalog-helpers.mjs';
-import { FREE_DAILY_TOKENS, MEMBER_COVERED_MODELS, MEMBER_TIERS, WHOLESALE_MODELS } from '../src/plans-data.mjs';
+import { FREE_DAILY_TOKENS, MEMBER_COVERED_MODELS, MEMBER_TIERS, WHOLESALE_MODELS, normalizeMemberTiersCatalog } from '../src/plans-data.mjs';
 import { applyTopTierDisplayPrices } from '../src/member-display-prices.mjs';
 import { loadLiveData } from './prerender-live.mjs';
 import { DOCS_EXCLUDED_TERM } from './sync-verified-catalog.mjs';
 import { lintSeoDocument, parseSeoMarkdown } from './seo-lint.mjs';
 import { selectDemoPoolModels } from '../src/uncensored-try-helpers.mjs';
+import {
+  buildTokenMixData,
+  compileModelLandingPages,
+  renderLandingClusterNavHtml,
+  renderTokenMixHtml,
+} from './build-model-landing.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://malibu.tech';
@@ -728,7 +734,23 @@ export function hubFlagshipContext(catalog, id = 'deepseek-v4.1-flash-uncensored
   return formatted && formatted !== '-' ? formatted : null;
 }
 
-function renderUncensoredHubHtml({ meta, catalog, body }) {
+/** Token-mix calculator on the hub, over the uncensored models live at build time. */
+export function renderHubTokenMixHtml(catalog, memberTiers = null) {
+  const ids = selectUncensoredCatalogRows(catalog).filter((m) => m.status === 'live').map((m) => m.id);
+  const html = renderTokenMixHtml(buildTokenMixData({ catalog, modelIds: ids, memberTiers }), {
+    heading: 'Price your monthly token mix',
+    intro: 'Pick a model and set your monthly token mix. Prices come from the live rate card at the last site build.',
+  });
+  if (!html) return '';
+  return `<section class="uhub-section uhub-mix" aria-label="Token-mix calculator">
+    <div class="uhub-container">
+      ${html}
+      ${renderLandingClusterNavHtml(null, { heading: 'Guides by model family' })}
+    </div>
+  </section>`;
+}
+
+function renderUncensoredHubHtml({ meta, catalog, body, memberTiers = null }) {
   const HUB_PRICING = getHubPricing(catalog);
   const flagshipContext = hubFlagshipContext(catalog);
   for (const id of missingHubModelLinks(catalog)) {
@@ -828,6 +850,8 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
     </div>
   </section>
 
+  ${renderHubTokenMixHtml(catalog, memberTiers)}
+
   <section class="uhub-section uhub-pricing" aria-label="Free quota and Member Tiers">
     <div class="uhub-container">
       <div class="uhub-section-head">
@@ -904,7 +928,7 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
 </div>`;
 }
 
-export function renderSeoPageHtml({ shellHtml, slug, meta, body, catalog }) {
+export function renderSeoPageHtml({ shellHtml, slug, meta, body, catalog, memberTiers = null }) {
   const isHub = slug === 'index';
   if (meta?.ctaHref) {
     assertSafeHref(meta.ctaHref, 'ctaHref');
@@ -915,7 +939,7 @@ export function renderSeoPageHtml({ shellHtml, slug, meta, body, catalog }) {
 
   let mainInner = '';
   if (isHub) {
-    mainInner = renderUncensoredHubHtml({ meta: meta || {}, catalog, body });
+    mainInner = renderUncensoredHubHtml({ meta: meta || {}, catalog, body, memberTiers });
   } else {
     const tableHtml = renderUncensoredTableHtml(catalog);
     const tryHtml = renderInstantTryHtml(catalog);
@@ -1048,6 +1072,7 @@ export function compileSeoPages({
   nowMs = Date.now(),
   skipLint = false,
   validateModelLinks = catalog.length > 0,
+  memberTiers = null,
 } = {}) {
   const srcDir = join(rootDir, 'content', 'uncensored');
   if (!existsSync(srcDir)) {
@@ -1092,7 +1117,7 @@ export function compileSeoPages({
         }
       }
     }
-    const html = renderSeoPageHtml({ shellHtml: resolvedShellHtml, slug, meta, body, catalog });
+    const html = renderSeoPageHtml({ shellHtml: resolvedShellHtml, slug, meta, body, catalog, memberTiers });
     const renderedMd = rawMd
       .replace(/<!--\s*live:uncensored-table\s*-->/gi, tableMd)
       .replace(
@@ -1124,7 +1149,10 @@ async function main() {
     throw new Error(`Circuit breaker: only ${catalog.length} models in catalog (minimum 15 required).`);
   }
   const distDir = join(ROOT, 'dist');
-  const compiled = compileSeoPages({ distDir, catalog });
+  const memberTiers = normalizeMemberTiersCatalog(data.plansCatalog)?.tiers || null;
+  const compiled = compileSeoPages({ distDir, catalog, memberTiers });
+  const shellHtml = readFileSync(join(distDir, 'uncensored', 'shell', 'index.html'), 'utf8');
+  compiled.push(...compileModelLandingPages({ distDir, catalog, shellHtml, memberTiers }));
   const shellDir = join(distDir, 'uncensored', 'shell');
   if (existsSync(shellDir)) {
     rmSync(shellDir, { recursive: true, force: true });

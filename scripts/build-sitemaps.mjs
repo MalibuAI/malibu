@@ -15,6 +15,8 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from '
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { MODEL_LANDING_PAGES, MODEL_LANDING_UPDATED } from '../src/model-landing-data.mjs';
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://malibu.tech';
 
@@ -221,6 +223,14 @@ export function buildSitemapSets({ distDir, postsDir, contentDir }) {
       loc: `${SITE}/uncensored/${encodeURIComponent(slug)}/`,
       ...(lastmod ? { lastmod } : {}),
     });
+  }
+
+  // Model landing pages (/uncensored-deepseek/ ...) belong to the uncensored cluster.
+  for (const page of MODEL_LANDING_PAGES) {
+    const htmlPath = join(distDir, page.slug, 'index.html');
+    if (!existsSync(htmlPath)) continue;
+    if (/<meta\s+name="robots"\s+content="[^"]*noindex/i.test(readFileSync(htmlPath, 'utf8'))) continue;
+    uncensored.push({ loc: `${SITE}/${page.slug}/`, lastmod: MODEL_LANDING_UPDATED });
   }
 
   const docs = collectDocsRoutes(join(distDir, 'docs')).map((loc) => ({ loc }));

@@ -8,6 +8,9 @@ const boot = async () => {
     bindCopyButtons();
     bindRowNavigation();
   }
+  if (document.querySelector('[data-token-mix], [data-ml-verify]')) {
+    import('./model-landing.mjs').then((m) => m.initModelLanding(document)).catch(() => {});
+  }
   if (!hasTry && !hasTabs) {
     return null;
   }
