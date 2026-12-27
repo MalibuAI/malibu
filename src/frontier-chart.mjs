@@ -517,14 +517,10 @@ export function mountFrontierPanel(container, {
       objective: state.objective,
     });
 
+    // selectedId is only set when the user opens a dot; otherwise the card
+    // follows the top pick for the current controls.
     const active = evaluated.points.find((p) => p.id === state.selectedId)
-      || evaluated.recommended
-      || frontier[frontier.length - 1]
-      || evaluated.points[0];
-
-    if (active && state.selectedId !== active.id && !evaluated.points.some((p) => p.id === state.selectedId)) {
-      state.selectedId = active.id;
-    }
+      || evaluated.recommended;
 
     if (matchEl) {
       matchEl.textContent = evaluated.eligibleCount === 0
@@ -549,6 +545,10 @@ export function mountFrontierPanel(container, {
           try { match.focus(); } finally { restoringFocus = false; }
         }
       }
+    }
+
+    if (inspector && !active) {
+      inspector.innerHTML = '<p>No model matches these settings. Lower the minimum intelligence or raise the price cap.</p>';
     }
 
     if (inspector && active) {
@@ -604,6 +604,7 @@ export function mountFrontierPanel(container, {
   function onInput(e) {
     if (e.target.matches('[data-fr-floor]')) {
       state.floor = Math.round(Number(e.target.value) || 45);
+      state.selectedId = '';
       renderChartAndInspector();
     }
   }
@@ -611,6 +612,7 @@ export function mountFrontierPanel(container, {
   function onChange(e) {
     if (e.target.matches('[data-fr-cap]')) {
       state.cap = e.target.value || '';
+      state.selectedId = '';
       renderChartAndInspector();
     }
   }
@@ -619,6 +621,7 @@ export function mountFrontierPanel(container, {
     const objBtn = e.target.closest('[data-fr-objective]');
     if (objBtn) {
       state.objective = objBtn.dataset.frObjective || 'balanced';
+      state.selectedId = '';
       renderChartAndInspector();
       return;
     }

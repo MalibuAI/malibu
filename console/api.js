@@ -192,6 +192,18 @@ export async function listModels() {
 }
 
 /**
+ * The public model list, without the visitor's session. A demo session only
+ * lists the models it can call, which is too few for the Frontier chart.
+ */
+export async function listPublicModels() {
+  return sharedFetch('models public', async () => {
+    const r = await fetch(`${BASE}/v1/models`, { headers: { Accept: 'application/json' } });
+    if (!r.ok) throw new Error(`models ${r.status}`);
+    return r.json();
+  });
+}
+
+/**
  * Sends a minimal 1-token-prompt smoke request using the active device API key.
  * Returns structured status without throwing on 402/401/5xx so Console Keys
  * can render inline activation feedback and Malibu Plans upgrade links.

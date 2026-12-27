@@ -10,6 +10,7 @@ import {
   computeParetoFrontier,
   evaluateFrontierSelection,
   renderFrontierSvg,
+  mountFrontierPanel,
 } from '../src/frontier-chart.mjs';
 import { canonicalCatalogId, renderPricingTable } from '../src/models-data.mjs';
 
@@ -173,4 +174,57 @@ test('renderPricingTable emits every data attribute consumed by the public Front
     { id: 'deepseek-v4.1-flash-1214-tee', name: 'DeepSeek V4.1 Flash TEE', modality: 'text', status: 'live', inRate: 0.5, outRate: 2.0 },
   ], { canonicalize: canonicalCatalogId });
   assert.deepEqual(withTee.points.map((p) => p.id), ['deepseek/deepseek-v4.1-flash-1214']);
+});
+
+function mountFakePanel() {
+  const handlers = {};
+  const nodes = new Map();
+  const container = {
+    innerHTML: '',
+    addEventListener: (type, fn) => { handlers[type] = fn; },
+    removeEventListener: () => {},
+    querySelectorAll: () => [],
+    querySelector: (sel) => {
+      if (!nodes.has(sel)) nodes.set(sel, { innerHTML: '', textContent: '', contains: () => false, querySelectorAll: () => [] });
+      return nodes.get(sel);
+    },
+  };
+  const panel = mountFrontierPanel(container);
+  panel.update({
+    items: [
+      { id: 'claude-sonnet-5.5', name: 'Claude Sonnet 5.5', modality: 'text', inRate: 1.59, outRate: 7.97 },
+      { id: 'gemini-4-neon', name: 'Gemini 4 Neon', modality: 'text', inRate: 1.86, outRate: 9.3 },
+    ],
+  });
+  return {
+    card: () => container.querySelector('[data-fr-inspector]').innerHTML,
+    click: (attr, dataset) => handlers.click({ target: { closest: (sel) => (sel === `[${attr}]` ? { dataset } : null) } }),
+    input: (attr, value) => handlers.input({ target: { value, matches: (sel) => sel === `[${attr}]` } }),
+    change: (attr, value) => handlers.change({ target: { value, matches: (sel) => sel === `[${attr}]` } }),
+  };
+}
+
+test('detail card follows the top pick until a dot is opened', (t) => {
+  const hadDocument = 'document' in globalThis;
+  if (!hadDocument) {
+    globalThis.document = { activeElement: null };
+    t.after(() => { delete globalThis.document; });
+  }
+  const p = mountFakePanel();
+  assert.match(p.card(), /Gemini 4 Neon/);
+  p.click('data-fr-objective', { frObjective: 'cheapest' });
+  assert.match(p.card(), /Claude Sonnet 5\.5/);
+  p.click('data-frontier-id', { frontierId: 'gemini-4-neon' });
+  assert.match(p.card(), /Gemini 4 Neon/);
+  p.input('data-fr-floor', '50');
+  assert.match(p.card(), /Claude Sonnet 5\.5/);
+  p.change('data-fr-cap', '1');
+  assert.match(p.card(), /No model matches these settings/);
+  assert.doesNotMatch(p.card(), /Claude|Gemini/);
+});
+
+test('console Frontier uses the public catalog when no API key is in use', () => {
+  const consoleModels = read('console/views/models.js');
+  assert.match(consoleModels, /authMode\(\) === 'key' \? null : listPublicModels\(\)/);
+  assert.match(consoleModels, /activeView === 'frontier' && publicItems \? publicItems : liveItems/);
 });

@@ -4889,7 +4889,8 @@ dialog.key-once .key-once-foot { margin: 16px 0 0; }
   outline-offset: 2px;
 }
 
-@media (max-width: 960px) {
+/* The sidebar narrows the panel, so wrap the controls earlier than the public page. */
+@media (max-width: 1360px) {
   .fr-toolbar {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
