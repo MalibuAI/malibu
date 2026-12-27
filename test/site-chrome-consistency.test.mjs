@@ -56,6 +56,7 @@ const EXPECTED_NAV_LINKS = [
   ['/unlimited/', 'Unlimited'],
   ['/affiliate/', 'Affiliate'],
   ['/network/', 'Network'],
+  ['/verify/', 'Verify'],
   ['https://malibu.tech/docs', 'Docs'],
 ];
 
@@ -105,7 +106,7 @@ function extractLinks(fragment) {
   );
 }
 
-test('all public HTML pages share canonical 6-link floating pill nav and Pacific Night footer', () => {
+test('all public HTML pages share canonical 7-link floating pill nav and Pacific Night footer', () => {
   for (const rel of [...PUBLIC_PAGES, ...OWN_HERO_PAGES]) {
     const html = readFileSync(resolve(ROOT, rel), 'utf8');
 
