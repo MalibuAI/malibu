@@ -19,7 +19,8 @@ test('model1214Live comes from the plan data, so both switch together', () => {
   assert.equal(UNLIMITED_PLAN.model, shipped.id);
   assert.equal(UNLIMITED_PLAN.modelName, shipped.name);
   assert.deepEqual(UNLIMITED_PLAN.excludedVariants, unlimitedExcludedVariants());
-  assert.ok(UNLIMITED_PLAN.summary.startsWith(`Flat-rate $${UNLIMITED_SEAT_PRICE_USD}/month per seat subscription fee for ${shipped.name} `));
+  assert.ok(UNLIMITED_PLAN.summary.startsWith(`Flat-rate $${UNLIMITED_SEAT_PRICE_USD}/month per seat subscription fee (`));
+  assert.ok(UNLIMITED_PLAN.summary.includes(`on one account) for ${shipped.name} coding-agent calls`));
 });
 
 test('flag off: v4.1 Flash at $0.042 / $0.175, and -1214 is excluded', () => {

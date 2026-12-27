@@ -28,8 +28,7 @@ test('Save key is a button click and does not clear the key after a usage 401', 
   assert.match(consoleSource, /refreshUsage\(\{ userJustSaved: true \}\)/);
   assert.match(consoleSource, /shouldClearInvalidKeyAfterUsageFailure/);
   assert.match(consoleSource, /Paste an API key first/);
-  assert.match(consoleSource, /fetchNetworkOverview/);
-  assert.match(consoleSource, /gateway unreachable/);
+  assert.match(consoleSource, /API key saved on this device, but the gateway rejected it\./);
 });
 
 test('API key field is copyable text, not a password input', async () => {

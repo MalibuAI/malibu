@@ -1819,6 +1819,7 @@ export function renderModelCards(routability, rateCard, routerStats = null, live
     const pageHref = modelPageHref(item);
     return `<article class="model-card" id="${escapeHtml(item.id.replace(/[^a-z0-9]+/gi, '-'))}"`
       + ` data-model-slug="${escapeHtml(item.id)}"`
+      + ` data-model-name="${escapeHtml(item.name)}"`
       + ` data-source="${escapeHtml(item.source)}"`
       + ` data-kind="${escapeHtml(item.kind)}"`
       + ` data-tee="${item.tee ? 'true' : 'false'}"`

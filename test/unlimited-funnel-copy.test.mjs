@@ -19,18 +19,19 @@ test('/unlimited/ concurrency spec matches /plans/ and UNLIMITED_FUNNEL_CONFIG p
 
   const start = html.indexOf('02 · concurrency');
   assert.ok(start > 0, 'missing 02 · concurrency section');
-  const snippet = html.slice(start, start + 900);
+  const snippet = html.slice(start, html.indexOf('</dd>', start));
   for (const phrase of [
     '8M weighted full-speed units',
     '1x output and reasoning',
     '0.25x uncached input',
     '0.005x cached input',
-    '400k to 200k units/hr per seat',
+    '400k to 200k units/hr',
     'Retry-After',
   ]) {
     assert.ok(snippet.includes(phrase), `unlimited/index.html missing: ${phrase}`);
     assert.ok(plansHtml.includes(phrase), `plans/index.html missing: ${phrase}`);
   }
+  assert.ok(snippet.includes('up to 2 in-flight requests per seat'));
   assert.ok(snippet.includes('Stack multiple seats on one account'));
   assert.equal(/[\u2014\u2013]/.test(snippet), false, 'updated section must not contain em/en dashes');
 });

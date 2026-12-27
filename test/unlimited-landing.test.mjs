@@ -262,13 +262,16 @@ test('calculator makes no official-API price comparison', () => {
   assert.doesNotMatch(js, /initCalculator/);
 });
 
-test('daily-allowance FAQ states the slow lane and no overage billing, without the unit allowance', () => {
+test('daily-allowance FAQ states the slow lane and no overage billing, without retired allowance wording', () => {
   const html = read('unlimited/index.html');
   assert.doesNotMatch(html, /data-overage-rate|fall back transparently to standard PAYG/);
   assert.match(html, /There is no monthly token cap and no overage bill\. On very heavy days requests keep running in a slower lane/);
-  // The per-24h unit allowance is not published on /unlimited/ (business decision).
-  assert.doesNotMatch(html, /\b8M\b|output-equivalent|output-eq units|rolling 24/i);
-  assert.doesNotMatch(html, /100M output|15M rolling|0\.025x|00:00 UTC/);
+  // The current unit allowance is published since #506 (test/unlimited-funnel-copy.test.mjs).
+  assert.doesNotMatch(html, /output-equivalent|output-eq units/i);
+  // Only the Daily FREE Models request count resets at 00:00 UTC, never the Unlimited allowance.
+  const freeModels = /<strong>Daily FREE Models:<\/strong> 250 reqs\/day included \(resets at 00:00 UTC, never bills balance\)/;
+  assert.match(html, freeModels);
+  assert.doesNotMatch(html.replace(freeModels, ''), /100M output|15M rolling|0\.025x|00:00 UTC/);
 });
 
 // Strip elements hidden under these flags, then return the visible markup.

@@ -1065,7 +1065,7 @@ test('replies for an ended session are dropped, and sign-in resets the old ident
   for (const field of ['sessionGen += 1', 'clearTimeout(autoJumpTimeout)', "payoutAddress: ''", 'payoutLocked: false', 'offers: []']) {
     assert.ok(reset.includes(field), field);
   }
-  assert.match(js, /function finishSignIn\(wallet, payoutBound, walletName = ''\) \{\n\s*resetIdentity\(\);/);
+  assert.match(js, /function finishSignIn\(wallet, payoutBound, walletName = '', isNewAccount = false\) \{\n\s*resetIdentity\(\);/);
   assert.match(js, /startedAt = null;\n\s*resetIdentity\(\);/);
 });
 

@@ -248,7 +248,16 @@ test('public pages, src modules, and docs contain zero forbidden supplier or res
     // The partner program is a public product, not a supplier.
     if (/\/src\/(partner-program\.mjs|partners\.css)$/.test(f)) continue;
     // The public Hop-2 evidence API route is a fixed name, not a supplier term.
-    const text = withoutPartnerProgram(readFileSync(f, 'utf8')).replaceAll('/v1/ehbp/upstream-evidence/', '');
+    let text = withoutPartnerProgram(readFileSync(f, 'utf8')).replaceAll('/v1/ehbp/upstream-evidence/', '');
+    // Exact exceptions, so any other use in the same file still fails.
+    for (const [file, allowed] of [
+      // The `?partner=` parameter of our own partner links.
+      [/\/src\/(referral-attribution|unlimited-config)\.mjs$/, /\bpartner\b/g],
+      // The public comparison page title and the cookie notice.
+      [/\/src\/zh\/text\.json$/, /"Malibu vs\. OpenRouter": "Malibu 与 OpenRouter 对比"|our advertising partners \(Google, Meta, Reddit\)/g],
+      // The button label in New API.
+      [/\/docs\/integrations\/new-api\.mdx$/, /\*\*Fetch from Upstream\*\*/g],
+    ]) if (file.test(f)) text = text.replace(allowed, '');
     const m = text.match(forbidden);
     if (m) hits.push(`${f}: ${m[0]}`);
   }

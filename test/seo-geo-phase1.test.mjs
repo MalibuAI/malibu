@@ -100,7 +100,7 @@ test('renderModelPageHtml injects canonical, markdown alternate, escaped JSON-LD
   const offItem = models[1];
 
   const liveHtml = renderModelPageHtml(shellHtml, liveItem, models);
-  assert.match(liveHtml, /<title>DeepSeek V4\.1 Flash Uncensored · API &amp; Pricing · Malibu<\/title>/);
+  assert.match(liveHtml, /<title>DeepSeek V4\.1 Flash Uncensored · Pricing, Context &amp; API · Malibu<\/title>/);
   assert.match(liveHtml, /<link rel="canonical" href="https:\/\/malibu\.tech\/models\/deepseek-v4\.1-flash-uncensored\/" \/>/);
   assert.match(liveHtml, /<link rel="alternate" type="text\/markdown" href="https:\/\/malibu\.tech\/models\/deepseek-v4\.1-flash-uncensored\.md" \/>/);
   assert.match(liveHtml, /data-model-detail-root data-prerendered="true"/);
@@ -158,7 +158,9 @@ test('renderLlmsFullTxt stays under 100 KB and excludes forbidden terms', () => 
   assert.match(txt, /https:\/\/malibu\.tech\/model-health\.json/);
   assert.match(txt, /deepseek-v4\.1-flash-uncensored/);
   assert.match(txt, /Starter.*Builder.*Pro.*Max/s);
-  assert.doesNotMatch(txt, /Wholesale Pass|streamvc|\bvenice\b/i);
+  // The public comparison page may name the competitor; model entries may not.
+  const withoutCompareLink = txt.replace('- [Malibu vs. Venice AI](https://malibu.tech/vs/venice/)', '');
+  assert.doesNotMatch(withoutCompareLink, /Wholesale Pass|streamvc|\bvenice\b/i);
 
   // Verify line-safe UTF-8 byte truncation when catalog exceeds 100 KB
   const bigModels = Array.from({ length: 1200 }, (_, idx) => ({
