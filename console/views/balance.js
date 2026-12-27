@@ -119,7 +119,9 @@ import {
   applyStripeReturnPlanState,
   buildAutoRechargePatch,
   canWithdrawSummary,
+  formatPayoutSummaryError,
   hasWithdrawActivity,
+  shouldShowPayoutLoadError,
   computeMemberTierDepositUsd,
   describeAcceptedDepositRails,
   encodeErc20TransferCalldata,
@@ -1046,6 +1048,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   let unlReturnTimers = [];
   let lastBalance = null;
   let lastSummary = null;
+  let lastSummaryError = null;
+  let summaryRetryInFlight = false;
   // Stays true once shown: a later summary can miss a node without an error.
   let withdrawShown = false;
   let lastPlan = null;
@@ -2030,11 +2034,12 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   function syncWithdrawPanel() {
     el('withdraw-panel').hidden = !withdrawShown;
     el('billing-cols').classList.toggle('is-single', !withdrawShown);
-    el('show-withdraw-row').hidden = withdrawShown || !lastSummary;
+    el('show-withdraw-row').hidden = withdrawShown || (!lastSummary && !lastSummaryError);
   }
 
   function paintSummary(sum) {
     lastSummary = sum;
+    lastSummaryError = null;
     const hasActivity = hasWithdrawActivity(sum);
     if (hasActivity) withdrawShown = true;
     syncWithdrawPanel();
@@ -2193,8 +2198,14 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
 
     if (sumRes.status === 'fulfilled') paintSummary(sumRes.value);
     else {
-      // The withdraw card may be hidden, so report the failure outside it.
-      el('payout-load-error').textContent = `Could not check for withdrawable earnings. ${sumRes.reason?.message || 'Reload to try again.'}`;
+      lastSummaryError = sumRes.reason || new Error('Reload to try again.');
+      syncWithdrawPanel();
+      el('payout-load-error').textContent = shouldShowPayoutLoadError({
+        withdrawShown,
+        hasSummaryActivity: hasWithdrawActivity(lastSummary),
+      })
+        ? formatPayoutSummaryError(lastSummaryError)
+        : '';
     }
 
     if (stakeRes.status === 'fulfilled') {
@@ -2994,7 +3005,32 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       handleCreatePrepaid();
       return;
     }
-    if (e.target.closest('[data-show-withdraw]')) {
+    const showWithdrawBtn = e.target.closest('[data-show-withdraw]');
+    if (showWithdrawBtn) {
+      if (!lastSummary && lastSummaryError) {
+        if (summaryRetryInFlight) return;
+        summaryRetryInFlight = true;
+        showWithdrawBtn.disabled = true;
+        getPayoutSummary()
+          .then((sum) => {
+            if (closed) return;
+            paintSummary(sum);
+            withdrawShown = true;
+            syncWithdrawPanel();
+            root.querySelector('#withdraw-title').focus();
+          })
+          .catch((err) => {
+            if (closed || lastSummary) return;
+            lastSummaryError = err || new Error('Reload to try again.');
+            syncWithdrawPanel();
+            el('payout-load-error').textContent = formatPayoutSummaryError(lastSummaryError);
+          })
+          .finally(() => {
+            summaryRetryInFlight = false;
+            if (!closed) showWithdrawBtn.disabled = false;
+          });
+        return;
+      }
       withdrawShown = true;
       syncWithdrawPanel();
       root.querySelector('#withdraw-title').focus();

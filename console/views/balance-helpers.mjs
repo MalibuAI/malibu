@@ -135,6 +135,14 @@ export function hasWithdrawActivity(summary) {
     || (summary.recent_withdrawals || []).length > 0;
 }
 
+export function formatPayoutSummaryError(err) {
+  return `Could not check node or affiliate withdrawals. ${err?.message || 'Reload to try again.'}`;
+}
+
+export function shouldShowPayoutLoadError({ withdrawShown = false, hasSummaryActivity = false } = {}) {
+  return Boolean(withdrawShown || hasSummaryActivity);
+}
+
 export function isBaseHDRailEnabled(balance, intent = null) {
   return Boolean(intent?.dedicated_address || balance?.base_hd?.enabled);
 }

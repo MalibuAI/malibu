@@ -15,8 +15,10 @@ import {
 import { encodeQRMatrix, renderQRSvg } from '../src/qr-svg.mjs';
 import {
   canWithdrawSummary,
+  formatPayoutSummaryError,
   hasAffiliatePayoutBalance,
   hasWithdrawActivity,
+  shouldShowPayoutLoadError,
   encodeErc20TransferCalldata,
   formatUsd,
   usdcToUnits,
@@ -143,15 +145,27 @@ test('Withdraw card shows only for accounts with a node, a balance, a bound wall
   const balanceJs = readFileSync(resolve(root, 'console/views/balance.js'), 'utf8');
   assert.match(balanceJs, /data-withdraw-panel hidden>/);
   assert.match(balanceJs, /el\('withdraw-panel'\)\.hidden = !withdrawShown;/);
-  // Owners the summary misses can still open the card.
+  // Owners the summary misses can still open the card, including after a transient summary failure.
   assert.match(balanceJs, /data-show-withdraw>Show withdrawals</);
-  assert.match(balanceJs, /el\('show-withdraw-row'\)\.hidden = withdrawShown \|\| !lastSummary;/);
+  assert.match(balanceJs, /el\('show-withdraw-row'\)\.hidden = withdrawShown \|\| \(!lastSummary && !lastSummaryError\);/);
   assert.equal(balanceJs.match(/data-payouts-only>/g)?.length, 3);
   assert.match(balanceJs, /\[data-payouts-only\]'\)\.forEach\(\(node\) => \{ node\.hidden = !payoutsEnabled; \}\)/);
   assert.match(balanceJs, /classList\.toggle\('is-single', !withdrawShown\)/);
   assert.match(balanceJs, /if \(hasActivity\) withdrawShown = true;/);
   assert.doesNotMatch(balanceJs, /Which balance is spent first/);
-  assert.match(balanceJs, /el\('payout-load-error'\)\.textContent = `Could not check/);
+  assert.equal(shouldShowPayoutLoadError({ withdrawShown: false, hasSummaryActivity: false }), false);
+  assert.equal(shouldShowPayoutLoadError({ withdrawShown: true, hasSummaryActivity: false }), true);
+  assert.equal(shouldShowPayoutLoadError({ withdrawShown: false, hasSummaryActivity: true }), true);
+  assert.equal(
+    formatPayoutSummaryError(new Error('HTTP 503')),
+    'Could not check node or affiliate withdrawals. HTTP 503',
+  );
+  assert.equal(
+    formatPayoutSummaryError(null),
+    'Could not check node or affiliate withdrawals. Reload to try again.',
+  );
+  assert.match(balanceJs, /shouldShowPayoutLoadError\(\{\s*withdrawShown,\s*hasSummaryActivity: hasWithdrawActivity\(lastSummary\),/);
+  assert.match(balanceJs, /if \(!lastSummary && lastSummaryError\) \{[\s\S]*?getPayoutSummary\(\)/);
 });
 
 test('Affiliate payout banner shows only with a ready or pending commission', () => {
