@@ -68,6 +68,45 @@ export function formatGflops(gflops) {
   return `${num.toLocaleString('en-US', { maximumFractionDigits: 1 })} GFLOPS`;
 }
 
+export function formatTflopsClean(gflops) {
+  const num = Number(gflops);
+  if (!Number.isFinite(num) || num <= 0) return '—';
+  if (num >= 100000) return `${Math.round(num / 1000).toLocaleString('en-US')} TFLOPS`;
+  if (num >= 1000) return `${(num / 1000).toFixed(1).replace(/\.0$/, '')} TFLOPS`;
+  return `${Math.round(num).toLocaleString('en-US')} GFLOPS`;
+}
+
+export function formatFlopTokens(tokens, { approx = true, unit = 'tok' } = {}) {
+  const num = Number(tokens);
+  if (!Number.isFinite(num) || num <= 0) return '—';
+  let body = '';
+  if (num >= 1e12) {
+    const v = num / 1e12;
+    body = `${v >= 100 ? Math.round(v) : v >= 10 ? v.toFixed(1) : v.toFixed(2)}T`;
+  } else if (num >= 1e9) {
+    const v = num / 1e9;
+    body = `${v >= 100 ? Math.round(v) : v >= 10 ? v.toFixed(1) : v.toFixed(2)}B`;
+  } else if (num >= 1e6) {
+    const v = num / 1e6;
+    body = `${v >= 100 ? Math.round(v) : v >= 10 ? v.toFixed(1) : v.toFixed(2)}M`;
+  } else if (num >= 1e3) {
+    const v = num / 1e3;
+    body = `${v >= 10 ? Math.round(v) : v.toFixed(1)}K`;
+  } else {
+    body = Math.round(num).toLocaleString('en-US');
+  }
+  const prefix = approx ? '~' : '';
+  const suffix = unit ? ` ${unit}` : '';
+  return `${prefix}${body}${suffix}`;
+}
+
+function resolveFlopEstimatedTokens(miner) {
+  if (!miner || typeof miner !== 'object') return 0;
+  const direct = toNonNegNumber(miner.estimatedTokens);
+  if (direct > 0) return Math.round(direct);
+  return estimateFlopTokens(toNonNegNumber(miner.settledGn), miner.model, toNonNegNumber(miner.gflopsPerToken));
+}
+
 export function formatPct(val) {
   const num = Number(val);
   if (!Number.isFinite(num) || num < 0) return '—';
@@ -746,6 +785,7 @@ export function filterFlopMiners(miners, { filter = 'all', model = 'all', query 
 export function computeFlopDirectoryStats(miners) {
   const list = Array.isArray(miners) ? miners.filter((m) => m && typeof m === 'object') : [];
   let totalSettledGn = 0;
+  let totalEstimatedTokens = 0;
   let totalCapGflops = 0;
   let totalSessions = 0;
   let claimedCount = 0;
@@ -754,6 +794,7 @@ export function computeFlopDirectoryStats(miners) {
 
   for (const m of list) {
     totalSettledGn += toNonNegNumber(m.settledGn);
+    totalEstimatedTokens += resolveFlopEstimatedTokens(m);
     totalCapGflops += toNonNegNumber(m.capGflops);
     totalSessions += toInt(m.settledCount);
     if (m.claimStatus === 'claimed') claimedCount += 1;
@@ -769,6 +810,7 @@ export function computeFlopDirectoryStats(miners) {
   return {
     totalMiners: list.length,
     totalSettledGn,
+    totalEstimatedTokens,
     totalCapGflops,
     totalSessions,
     claimedCount,
@@ -777,9 +819,9 @@ export function computeFlopDirectoryStats(miners) {
   };
 }
 
-export function sortFlopDirectoryMiners(miners, sortBy = 'settled_gn') {
+export function sortFlopDirectoryMiners(miners, sortBy = 'tokens') {
   if (!Array.isArray(miners)) return [];
-  const mode = String(sortBy || 'settled_gn').toLowerCase();
+  const mode = String(sortBy || 'tokens').toLowerCase();
   const byAddr = (a, b) => String(a.ss58Address || a.handle || '').localeCompare(String(b.ss58Address || b.handle || ''));
 
   return miners.filter((m) => m && typeof m === 'object').slice().sort((a, b) => {
@@ -801,7 +843,16 @@ export function sortFlopDirectoryMiners(miners, sortBy = 'settled_gn') {
       if (b.settledGn !== a.settledGn) return b.settledGn - a.settledGn;
       return byAddr(a, b);
     }
-    // Default: 'settled_gn'
+    if (mode === 'settled_gn') {
+      if (b.settledGn !== a.settledGn) return b.settledGn - a.settledGn;
+      if (b.capGflops !== a.capGflops) return b.capGflops - a.capGflops;
+      if (b.settledCount !== a.settledCount) return b.settledCount - a.settledCount;
+      return byAddr(a, b);
+    }
+    // Default: 'tokens'
+    const aTok = resolveFlopEstimatedTokens(a);
+    const bTok = resolveFlopEstimatedTokens(b);
+    if (bTok !== aTok) return bTok - aTok;
     if (b.settledGn !== a.settledGn) return b.settledGn - a.settledGn;
     if (b.capGflops !== a.capGflops) return b.capGflops - a.capGflops;
     if (b.settledCount !== a.settledCount) return b.settledCount - a.settledCount;
@@ -855,6 +906,7 @@ export function filterFlopDirectoryMiners(miners, { filter = 'all', model = 'all
 export function buildFlopDirectoryHighlights(miners) {
   const list = Array.isArray(miners) ? miners.filter((m) => m && typeof m === 'object') : [];
   return {
+    topTokens: sortFlopDirectoryMiners(list.filter((m) => resolveFlopEstimatedTokens(m) > 0), 'tokens').slice(0, 3),
     topSettledGn: sortFlopDirectoryMiners(list.filter((m) => m.settledGn > 0), 'settled_gn').slice(0, 3),
     fastestRigs: sortFlopDirectoryMiners(list.filter((m) => m.capGflops > 0), 'capacity').slice(0, 3),
     topSessions: sortFlopDirectoryMiners(list.filter((m) => m.settledCount > 0), 'sessions').slice(0, 3),
@@ -866,11 +918,12 @@ export function buildFlopShareToXUrl(miner, rank) {
   const r = toInt(rank || miner?.rank) || 1;
   const model = typeof miner?.model === 'string' && miner.model.trim() ? ` (${miner.model.trim()})` : '';
   const metrics = [];
-  if (toNonNegNumber(miner?.settledGn) > 0) metrics.push(formatGn(miner.settledGn));
-  if (toNonNegNumber(miner?.capGflops) > 0) metrics.push(formatGflops(miner.capGflops));
+  const estTok = resolveFlopEstimatedTokens(miner);
+  if (estTok > 0) metrics.push(formatFlopTokens(estTok, { unit: 'tokens' }));
+  if (toNonNegNumber(miner?.capGflops) > 0) metrics.push(formatTflopsClean(miner.capGflops));
   if (!metrics.length && toNonNegNumber(miner?.totalPoints) > 0) metrics.push(`${formatPoints(miner.totalPoints)} pts`);
   const metricStr = metrics.length ? ` · ${metrics.join(' · ')}` : '';
-  const text = `Ranked #${r} on the Malibu FLOP Network Directory: ${name}${model}${metricStr}. Claiming for 2× Malibu routing priority & 5× active points: https://malibu.tech/network/?tab=flop`;
+  const text = `Ranked #${r} on the Malibu FLOP Network Directory: ${name}${model}${metricStr}. Claiming unlocks 2× Malibu routing priority and 5× active points: https://malibu.tech/network/`;
   return `https://x.com/intent/tweet?text=${encodeURIComponent(text)}`;
 }
 

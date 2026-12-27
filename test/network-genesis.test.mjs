@@ -291,8 +291,13 @@ test('displayNodeName, shouldShowUsdcBucket, formatRankDelta, and buildShareToXU
   assert.match(decoded, /https:\/\/malibu\.tech\/network\/#genesis-leaderboard/);
 });
 
-test('network/index.html renders Genesis leaderboard & onboarding without forbidden or ROI copy', () => {
+test('network/index.html renders FLOP default tab, hidden Sprint panel, and onboarding without forbidden or ROI copy', () => {
   const html = readFileSync(join(process.cwd(), 'network', 'index.html'), 'utf8');
+  assert.match(html, /data-net-view-tab="flop" aria-selected="true"/);
+  assert.match(html, /data-net-view-tab="leaderboard" aria-selected="false" hidden/);
+  assert.match(html, /data-net-view-panel="leaderboard" hidden/);
+  assert.match(html, /data-net-view-panel="flop">/);
+  assert.doesNotMatch(html, /G_n/);
   assert.match(html, /id="genesis-leaderboard"/);
   assert.match(html, /id="join-genesis"/);
   assert.match(html, /data-genesis-countdown/);

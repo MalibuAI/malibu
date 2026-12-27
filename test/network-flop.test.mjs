@@ -14,7 +14,9 @@ import {
   filterFlopMiners,
   flopErrorView,
   formatAggregateCapacity,
+  formatFlopTokens,
   formatGn,
+  formatTflopsClean,
   normalizeFlopCatalogSnapshot,
   normalizeFlopHighlights,
   normalizeFlopPayload,
@@ -228,10 +230,11 @@ test('displayFlopMinerName, filterFlopMiners, buildFlopShareToXUrl, and flopErro
   assert.match(decoded, /#1/);
   assert.match(decoded, /coastal-h100/);
   assert.match(decoded, /989 TFLOPS/);
+  assert.doesNotMatch(decoded, /G_n/);
   assert.doesNotMatch(decoded, /—/);
   assert.match(decoded, /2× Malibu routing priority/);
   assert.match(decoded, /5× active points/);
-  assert.match(decoded, /https:\/\/malibu\.tech\/network\/\?tab=flop/);
+  assert.match(decoded, /https:\/\/malibu\.tech\/network\//);
 
   const errView = flopErrorView(new Error('HTTP 503'), null);
   assert.equal(errView.status, 'error');
@@ -353,13 +356,13 @@ test('network/index.html, network/flop/index.html, vite.config.js, and console F
   assert.doesNotMatch(netHtml, /data-leaderboard-tab=/);
   assert.doesNotMatch(netHtml, /id="flop-leaderboard"/);
   assert.doesNotMatch(netHtml, /data-genesis-filter=/);
-  assert.match(netHtml, /data-net-view-tab="leaderboard"/);
-  assert.match(netHtml, /data-net-view-tab="flop"/);
-  assert.match(netHtml, /data-net-view-tab="stats"/);
-  assert.match(netHtml, /data-net-view-tab="verify"/);
-  assert.match(netHtml, /data-net-view-panel="leaderboard"/);
-  assert.match(netHtml, /data-net-view-panel="flop"/);
-  assert.match(netHtml, /data-net-view-panel="stats"/);
+  assert.match(netHtml, /data-net-view-tab="flop" aria-selected="true"/);
+  assert.match(netHtml, /data-net-view-tab="stats" aria-selected="false"/);
+  assert.match(netHtml, /data-net-view-tab="verify" aria-selected="false"/);
+  assert.match(netHtml, /data-net-view-tab="leaderboard" aria-selected="false" hidden/);
+  assert.match(netHtml, /data-net-view-panel="leaderboard" hidden/);
+  assert.match(netHtml, /data-net-view-panel="flop">/);
+  assert.match(netHtml, /data-net-view-panel="stats" hidden/);
   assert.match(netHtml, /data-sprint-flop-callout/);
   assert.match(netHtml, /data-switch-net-tab="flop"/);
   assert.match(netHtml, /data-flop-tab-count/);
@@ -377,10 +380,16 @@ test('network/index.html, network/flop/index.html, vite.config.js, and console F
   assert.match(netHtml, /data-flop-dir-panel/);
   assert.match(netHtml, /data-flop-dir-podium/);
   assert.match(netHtml, /data-flop-dir-highlights/);
-  assert.match(netHtml, /data-flop-dir-sort="settled_gn"/);
+  assert.match(netHtml, /data-flop-dir-sort="tokens" aria-pressed="true"/);
   assert.match(netHtml, /data-flop-dir-sort="capacity"/);
   assert.match(netHtml, /data-flop-dir-sort="sessions"/);
   assert.match(netHtml, /data-flop-dir-sort="uptime"/);
+  assert.doesNotMatch(netHtml, /data-flop-dir-sort="settled_gn"/);
+  assert.doesNotMatch(netHtml, /Settled G_n/);
+  const flopPanelMatch = netHtml.match(/<div class="net-view-panel" data-net-view-panel="flop">[\s\S]*?<!-- \/data-net-view-panel="flop" -->/);
+  assert.ok(flopPanelMatch, 'Expected FLOP Network directory panel');
+  assert.doesNotMatch(flopPanelMatch[0], /G_n/);
+  assert.doesNotMatch(netHtml, /G_n/);
   assert.match(netHtml, /data-flop-dir-filter="all"/);
   assert.match(netHtml, /data-flop-dir-filter="active_bridge"/);
   assert.match(netHtml, /data-flop-dir-filter="claimed"/);
@@ -425,7 +434,9 @@ test('network/index.html, network/flop/index.html, vite.config.js, and console F
   assert.match(stylesCss, /\.net-modal-backdrop\s*\{[^}]*z-index:\s*1200/s);
 
   const flopHtml = readFileSync(join(root, 'network', 'flop', 'index.html'), 'utf8');
-  assert.match(flopHtml, /\/network\/\?tab=flop/);
+  assert.match(flopHtml, /url=\/network\//);
+  assert.match(flopHtml, /window\.location\.replace\('\/network\/'\)/);
+  assert.doesNotMatch(flopHtml, /G_n/);
   assert.match(flopHtml, /https:\/\/malibu\.tech\/network\/flop\//);
   assert.match(flopHtml, /og:title/);
   assert.match(flopHtml, /twitter:card/);
@@ -650,6 +661,24 @@ test('FLOP directory formatters, stats, sorting, filtering, highlights, and norm
   assert.equal(formatAggregateCapacity(42_500), '42.5 TF/s');
   assert.equal(formatAggregateCapacity(2_450_000), '2.45 PF/s');
 
+  assert.equal(formatFlopTokens(0), '—');
+  assert.equal(formatFlopTokens(-10), '—');
+  assert.equal(formatFlopTokens(NaN), '—');
+  assert.equal(formatFlopTokens(1400), '~1.4K tok');
+  assert.equal(formatFlopTokens(84_200_000), '~84.2M tok');
+  assert.equal(formatFlopTokens(3_600_000_000), '~3.60B tok');
+  assert.equal(formatFlopTokens(427_000_000_000), '~427B tok');
+  assert.equal(formatFlopTokens(3_600_000_000, { unit: '' }), '~3.60B');
+  assert.equal(formatFlopTokens(3_600_000_000, { approx: false, unit: 'tokens' }), '3.60B tokens');
+
+  assert.equal(formatTflopsClean(0), '—');
+  assert.equal(formatTflopsClean(-5), '—');
+  assert.equal(formatTflopsClean(820), '820 GFLOPS');
+  assert.equal(formatTflopsClean(42_500), '42.5 TFLOPS');
+  assert.equal(formatTflopsClean(649_123), '649 TFLOPS');
+  assert.equal(formatTflopsClean(1_627_400), '1,627 TFLOPS');
+  assert.equal(formatTflopsClean(3_569_000), '3,569 TFLOPS');
+
   const dirPayload = {
     generated_at: '2026-12-27T01:00:00Z',
     stale_after: '2026-12-27T01:02:00Z',
@@ -723,6 +752,9 @@ test('FLOP directory formatters, stats, sorting, filtering, highlights, and norm
   const stats = computeFlopDirectoryStats(view.miners);
   assert.equal(stats.totalMiners, 4);
   assert.equal(stats.totalSettledGn, 1_900_000_000);
+  const expectedTotalTokens = view.miners.reduce((sum, m) => sum + m.estimatedTokens, 0);
+  assert.equal(stats.totalEstimatedTokens, expectedTotalTokens);
+  assert.ok(stats.totalEstimatedTokens > 0);
   assert.equal(stats.totalCapGflops, 1_100_000);
   assert.equal(stats.totalSessions, 575);
   assert.equal(stats.claimedCount, 2);
@@ -732,6 +764,11 @@ test('FLOP directory formatters, stats, sorting, filtering, highlights, and norm
 
   // Sorting does not mutate input array
   const origFirst = view.miners[0].handle;
+  const byTokensDefault = sortFlopDirectoryMiners(view.miners);
+  const byTokens = sortFlopDirectoryMiners(view.miners, 'tokens');
+  // beta (900M / 17 ≈ 52.9M tok) > gamma (500M / 64 ≈ 7.81M, higher capGflops) = alpha (500M / 64 ≈ 7.81M) > delta (0)
+  assert.deepEqual(byTokensDefault.map((m) => m.handle), ['beta', 'gamma', 'alpha', 'delta']);
+  assert.deepEqual(byTokens.map((m) => m.handle), ['beta', 'gamma', 'alpha', 'delta']);
   const byGn = sortFlopDirectoryMiners(view.miners, 'settled_gn');
   assert.deepEqual(byGn.map((m) => m.handle), ['beta', 'gamma', 'alpha', 'delta']); // gamma beats alpha on capGflops tie-break
   assert.equal(view.miners[0].handle, origFirst);
@@ -757,14 +794,16 @@ test('FLOP directory formatters, stats, sorting, filtering, highlights, and norm
 
   // Highlights (top 3, excluding zero)
   const hl = buildFlopDirectoryHighlights(view.miners);
+  assert.deepEqual(hl.topTokens.map((m) => m.handle), ['beta', 'gamma', 'alpha']);
   assert.deepEqual(hl.topSettledGn.map((m) => m.handle), ['beta', 'gamma', 'alpha']);
   assert.deepEqual(hl.fastestRigs.map((m) => m.handle), ['gamma', 'alpha', 'beta']);
   assert.deepEqual(hl.topSessions.map((m) => m.handle), ['beta', 'alpha', 'gamma']);
 
-  // Share URL includes native G_n & TFLOPS, no em dash, ?tab=flop
+  // Share URL includes human tokens & TFLOPS, no G_n jargon, no em dash, clean /network/
   const shareUrl = decodeURIComponent(buildFlopShareToXUrl(view.miners[0], 2));
-  assert.match(shareUrl, /500M G_n/);
+  assert.match(shareUrl, /~7\.81M tokens/);
   assert.match(shareUrl, /200 TFLOPS/);
+  assert.doesNotMatch(shareUrl, /G_n/);
   assert.doesNotMatch(shareUrl, /—/);
-  assert.match(shareUrl, /https:\/\/malibu\.tech\/network\/\?tab=flop/);
+  assert.match(shareUrl, /https:\/\/malibu\.tech\/network\//);
 });
