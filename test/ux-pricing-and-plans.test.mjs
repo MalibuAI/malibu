@@ -35,11 +35,11 @@ test('resolvePriceComparison computes official API benchmarks, live-rate guard, 
     { prompt: '$0.042', completion: '$0.175', cached: '$0.006' },
     canonicalCatalogId,
   );
-  assert.equal(ds.officialPrompt, '$0.15');
-  assert.equal(ds.officialCompletion, '$0.60');
-  assert.equal(ds.benchmarkLabel, 'DeepSeek API off-peak');
-  // (0.45 - 0.1295) / 0.45 = 71.2% -> 71%
-  assert.equal(ds.discountPct, 71);
+  assert.equal(ds.officialPrompt, '$0.30');
+  assert.equal(ds.officialCompletion, '$1.20');
+  assert.equal(ds.benchmarkLabel, 'DeepSeek API peak');
+  // (0.90 - 0.1295) / 0.90 = 85.6% -> 86%
+  assert.equal(ds.discountPct, 86);
   // DeepSeek V4.1 Flash is not a member-covered model: no plan pill, no retired Tier 2 rate.
   assert.equal(ds.planBest, false);
   assert.equal(ds.planBestPrompt, null);
@@ -268,11 +268,11 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
       },
     },
   );
-  assert.match(cards, /pricing-price-orig">\$0\.15 \/ \$0\.60<\/s>/);
-  assert.match(cards, /-71% vs DeepSeek API, off-peak, uncached/);
+  assert.match(cards, /pricing-price-orig">\$0\.30 \/ \$1\.20<\/s>/);
+  assert.match(cards, /-86% vs DeepSeek API, peak, uncached/);
   // DeepSeek V4.1 Flash is not a member-covered model, so its card carries no plan pill.
   const dsCard = cards.match(/<article class="model-card" id="deepseek-v4-1-flash"[\s\S]*?<\/article>/)?.[0] || '';
-  assert.match(dsCard, /-71% vs DeepSeek API, off-peak, uncached/);
+  assert.match(dsCard, /-86% vs DeepSeek API, peak, uncached/);
   assert.doesNotMatch(dsCard, /on Plans|pricing-plan-pill|-93%/);
 
   const indexHtml = read('index.html');
@@ -346,7 +346,7 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   assert.match(homeDemandHtml, /pricing-discount-pill">-89%</);
   assert.match(homeDemandHtml, /pricing-discount-pill">-25%</);
   assert.match(homeDemandHtml, /pricing-discount-pill">-67%</);
-  assert.match(homeDemandHtml, /pricing-discount-pill">-71%</);
+  assert.match(homeDemandHtml, /pricing-discount-pill">-86%</);
   assert.match(homeDemandHtml, /pricing-neutral-pill">NVIDIA TEE</);
   assert.match(homeDemandHtml, /pricing-neutral-pill">Uncensored</);
   assert.match(homeDemandHtml, /pricing-neutral-pill">Direct rate</);
@@ -489,7 +489,7 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   // Member tiers replaced the legacy T2 rate, so the legacy T2 discount must not be advertised.
   const legacyInOffPct = Math.round(((flashBench.in - flashPlan.t2.in) / flashBench.in) * 100);
   // The site-wide "up to N%" claim compares V4.1 Flash input with DeepSeek's peak input price.
-  const peakInOffPct = Math.round((1 - flashPlan.payg.in / flashBench.peak.in) * 100);
+  const peakInOffPct = Math.round((1 - flashPlan.payg.in / flashBench.in) * 100);
   assert.ok(modelsHtml.includes(`Up to ${peakInOffPct}% off`));
   assert.ok(modelsHtml.includes(`Save up to ${peakInOffPct}% on DeepSeek V4.1 Flash compared to DeepSeek's peak API price.`));
   const heroTitle = `<h1 class="hero-title">One API. Up to ${peakInOffPct}% cheaper tokens.</h1>`;
@@ -670,12 +670,10 @@ test('DeepSeek comparison names off-peak and peak prices and shows cached input'
   }
   assert.equal(deepseekComparisonHtml({ id: 'deepseek-v4.1-flash', price: { ...price, cached: null } }), '', 'needs every live price');
   // Pages that claim "up to 86%" say it is measured against the peak price.
-  for (const page of ['index.html', 'models/index.html', 'network/index.html']) {
-    assert.match(read(page), /Up to 86% compares DeepSeek V4\.1 Flash with DeepSeek's peak (API )?price/, page);
-  }
+  assert.match(read('network/index.html'), /Up to 86% compares DeepSeek V4\.1 Flash with DeepSeek's peak API price/);
   assert.match(read('console/views/dashboard.js'), /Up to 86% cheaper tokens<\/div>\s*<div class="val">DeepSeek V4\.1 Flash<\/div>\s*<div class="hint">Compared with DeepSeek's peak API price\./);
   for (const page of ['models/index.html', 'console/views/models.js']) {
-    assert.ok(read(page).includes("Up to 86% compares DeepSeek V4.1 Flash with DeepSeek's peak API price. Other DeepSeek savings on this page compare against its off-peak price, both uncached."), page);
+    assert.ok(read(page).includes("DeepSeek V4.1 Flash savings, up to 86%, compare with DeepSeek's peak API price, uncached. Its off-peak price is half."), page);
   }
-  assert.ok(read('index.html').includes("Up to 86% compares DeepSeek V4.1 Flash with DeepSeek's peak price; other DeepSeek savings compare against its off-peak price, both uncached."));
+  assert.ok(read('index.html').includes("DeepSeek V4.1 Flash savings, up to 86%, compare with DeepSeek's peak API price, uncached. Its off-peak price is half."));
 });

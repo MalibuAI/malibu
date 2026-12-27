@@ -536,13 +536,20 @@ export function formatTierTokensLine(tier) {
   return `${cached} Flash tokens with caching · ${uncached} without`;
 }
 
+// These legacy plan rates are compared with DeepSeek's off-peak price.
+function planBenchmark(modelId) {
+  const bench = OFFICIAL_MODEL_BENCHMARKS[modelId];
+  if (!bench?.offPeak) return bench;
+  return { ...bench.offPeak, basis: 'DeepSeek API, off-peak, uncached', refLabel: 'DeepSeek off-peak' };
+}
+
 export function formatFlashTierSummary(rateTier) {
   const flash = WHOLESALE_MODELS[0];
   const r = rateTier === 't1' ? flash.t1 : flash.t2;
-  const bench = OFFICIAL_MODEL_BENCHMARKS[flash.id];
+  const bench = planBenchmark(flash.id);
   const inPct = pctOff(bench?.in, r.in);
   const outPct = pctOff(bench?.out, r.out);
-  const pctLabel = inPct > 0 && outPct > 0 ? `(-${inPct}% in / -${outPct}% out vs ${bench.peak ? 'DeepSeek off-peak' : 'official'})` : '';
+  const pctLabel = inPct > 0 && outPct > 0 ? `(-${inPct}% in / -${outPct}% out vs ${bench.refLabel || 'official'})` : '';
   return `DeepSeek Flash $${r.in.toFixed(3)}/$${r.out.toFixed(3)}${pctLabel ? ` ${pctLabel}` : ''}`;
 }
 
@@ -563,7 +570,7 @@ export function renderPlanIncludedRowsHtml() {
     const t1 = `$${m.t1.in.toFixed(3)} / $${m.t1.out.toFixed(3)}`;
     const t2 = `$${m.t2.in.toFixed(3)} / $${m.t2.out.toFixed(3)}`;
     const hasPayg = Boolean(m?.payg && m.payg.in != null && m.payg.out != null);
-    const bench = m.openMarket === false ? null : OFFICIAL_MODEL_BENCHMARKS[m.id];
+    const bench = m.openMarket === false ? null : planBenchmark(m.id);
     const hasBench = Boolean(bench && bench.in != null && bench.out != null);
     const refIn = hasBench ? bench.in : (hasPayg ? m.payg.in : m.t2.in);
     const refOut = hasBench ? bench.out : (hasPayg ? m.payg.out : m.t2.out);
@@ -572,7 +579,7 @@ export function renderPlanIncludedRowsHtml() {
     const origHtml = hasBench
       ? ` <s class="c-orig-price" title="${escapeBalanceHtml(bench.basis || 'Official API rate')}">${escapeBalanceHtml(formatBenchmarkUsd(bench.in))}/${escapeBalanceHtml(formatBenchmarkUsd(bench.out))}</s>`
       : '';
-    const refLabel = hasBench ? (bench.peak ? 'DeepSeek off-peak' : 'official') : 'PAYG';
+    const refLabel = hasBench ? (bench.refLabel || 'official') : 'PAYG';
     const badgeText = (hasBench || hasPayg)
       ? (inPct > 0 && outPct > 0
         ? `-${inPct}% in / -${outPct}% out vs ${refLabel}`

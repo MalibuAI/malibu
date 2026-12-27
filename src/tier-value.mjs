@@ -16,12 +16,12 @@ import { isFallbackRateCard } from './rate-card-source.mjs';
 export const OFFICIAL_PRICES_CHECKED = 'December 26, 2026';
 export const DEFAULT_VALUE_MODEL = 'deepseek/deepseek-v4.1-flash-1214';
 
-const { in: dsIn, out: dsOut, cached: dsCached, peak: dsPeak } = OFFICIAL_MODEL_BENCHMARKS['deepseek-v4.1-flash'];
+const { in: dsIn, out: dsOut, cached: dsCached, offPeak: dsOffPeak } = OFFICIAL_MODEL_BENCHMARKS['deepseek-v4.1-flash'];
 const DEEPSEEK = {
   maker: 'DeepSeek',
   source: 'https://api-docs.deepseek.com/quick_start/pricing',
-  price: dsPeak,
-  offPeak: { in: dsIn, out: dsOut, cached: dsCached },
+  price: { in: dsIn, out: dsOut, cached: dsCached },
+  offPeak: dsOffPeak,
 };
 const ZAI = {
   maker: 'Z.ai',
