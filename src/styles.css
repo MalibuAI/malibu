@@ -8706,6 +8706,11 @@ body.page-has-atmosphere > footer {
   stroke: var(--fr-focus);
 }
 
+.fr-point:focus-visible .fr-hit {
+  stroke: var(--fr-focus);
+  stroke-width: 2;
+}
+
 .fr-inspector {
   display: flex;
   flex-wrap: wrap;

@@ -218,6 +218,10 @@ test('detail card follows the top pick until a dot is opened', (t) => {
   assert.match(p.card(), /Gemini 4 Neon/);
   p.input('data-fr-floor', '50');
   assert.match(p.card(), /Claude Sonnet 5\.5/);
+  p.click('data-frontier-id', { frontierId: 'gemini-4-neon' });
+  p.click('data-fr-objective', { frObjective: 'cheapest' });
+  assert.match(p.card(), /Claude Sonnet 5\.5/);
+  p.click('data-frontier-id', { frontierId: 'gemini-4-neon' });
   p.change('data-fr-cap', '1');
   assert.match(p.card(), /No model matches these settings/);
   assert.doesNotMatch(p.card(), /Claude|Gemini/);
@@ -226,5 +230,20 @@ test('detail card follows the top pick until a dot is opened', (t) => {
 test('console Frontier uses the public catalog when no API key is in use', () => {
   const consoleModels = read('console/views/models.js');
   assert.match(consoleModels, /authMode\(\) === 'key' \? null : listPublicModels\(\)/);
+  // The table must never wait for the public list.
+  const all = consoleModels.slice(consoleModels.indexOf('await Promise.all(['));
+  assert.doesNotMatch(all.slice(0, all.indexOf(']);')), /[pP]ublicModels/);
   assert.match(consoleModels, /activeView === 'frontier' && publicItems \? publicItems : liveItems/);
+});
+
+test('opening a dot does not change the keyboard order of the dots', () => {
+  const { points, frontier } = computeParetoFrontier([
+    { id: 'a', name: 'A', x: 1, y: 40 },
+    { id: 'b', name: 'B', x: 2, y: 50 },
+    { id: 'c', name: 'C', x: 3, y: 45 },
+  ]);
+  const order = (selectedId) => [...renderFrontierSvg({ points, frontier, selectedId })
+    .matchAll(/data-frontier-id="([^"]+)"/g)].map((m) => m[1]);
+  for (const id of ['a', 'b', 'c']) assert.deepEqual(order(id), order(''));
+  assert.doesNotMatch(read('src/frontier-chart.mjs'), /focusin/);
 });

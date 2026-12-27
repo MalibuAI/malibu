@@ -237,9 +237,10 @@ export function renderFrontierSvg(
       + `<text class="fr-threshold-label" x="${Math.min(pad.left + plotW - 6, capX - 6).toFixed(1)}" y="${pad.top + 13}" text-anchor="${capX > pad.left + 80 ? 'end' : 'start'}">Cap: ${escapeHtml(formatFrontierUsd(numericCap))}</text>`
     : '';
 
-  // Draw dots with non-Pareto behind Pareto behind recommended/selected.
+  // Draw dots with non-Pareto behind Pareto behind recommended. Opening a dot
+  // must not reorder them, or keyboard users lose their place.
   const drawOrder = [...points].sort((a, b) => {
-    const rank = (p) => (p.id === selectedId ? 3 : (p.isRecommended ? 2 : (p.isPareto ? 1 : 0)));
+    const rank = (p) => (p.isRecommended ? 2 : (p.isPareto ? 1 : 0));
     return rank(a) - rank(b);
   });
 
@@ -406,7 +407,6 @@ export function mountFrontierPanel(container, {
   };
 
   let shellRendered = false;
-  let restoringFocus = false;
 
   function ensureShell() {
     if (shellRendered) return;
@@ -540,10 +540,7 @@ export function mountFrontierPanel(container, {
         const match = [...canvas.querySelectorAll('[data-frontier-id]')].find(
           (el) => el.dataset.frontierId === effectiveFocusId,
         );
-        if (match?.focus) {
-          restoringFocus = true;
-          try { match.focus(); } finally { restoringFocus = false; }
-        }
+        match?.focus?.();
       }
     }
 
@@ -662,22 +659,10 @@ export function mountFrontierPanel(container, {
     renderChartAndInspector(state.selectedId);
   }
 
-  function onFocusIn(e) {
-    if (restoringFocus) return;
-    const pt = e.target.closest?.('[data-frontier-id]');
-    if (!pt) return;
-    const nextId = pt.dataset.frontierId || '';
-    if (nextId && nextId !== state.selectedId) {
-      state.selectedId = nextId;
-      renderChartAndInspector(nextId);
-    }
-  }
-
   container.addEventListener('input', onInput);
   container.addEventListener('change', onChange);
   container.addEventListener('click', onClick);
   container.addEventListener('keydown', onKeydown);
-  container.addEventListener('focusin', onFocusIn);
 
   return {
     update({ items, telemetry } = {}) {
@@ -690,7 +675,6 @@ export function mountFrontierPanel(container, {
       container.removeEventListener('change', onChange);
       container.removeEventListener('click', onClick);
       container.removeEventListener('keydown', onKeydown);
-      container.removeEventListener('focusin', onFocusIn);
     },
   };
 }

@@ -4693,6 +4693,11 @@ dialog.key-once .key-once-foot { margin: 16px 0 0; }
   stroke: var(--fr-focus);
 }
 
+.fr-point:focus-visible .fr-hit {
+  stroke: var(--fr-focus);
+  stroke-width: 2;
+}
+
 .fr-inspector {
   display: flex;
   flex-wrap: wrap;

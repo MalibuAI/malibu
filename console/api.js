@@ -197,7 +197,7 @@ export async function listModels() {
  */
 export async function listPublicModels() {
   return sharedFetch('models public', async () => {
-    const r = await fetch(`${BASE}/v1/models`, { headers: { Accept: 'application/json' } });
+    const r = await fetch(`${BASE}/v1/models`, { headers: { Accept: 'application/json' }, credentials: 'omit' });
     if (!r.ok) throw new Error(`models ${r.status}`);
     return r.json();
   });

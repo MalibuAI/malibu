@@ -458,8 +458,9 @@ export function mount(root, { navigate, esc, toast }) {
           else applyTelemetry(el, modelStats);
         }
       });
+      const publicModels = authMode() === 'key' ? null : listPublicModels().catch(() => null);
       let modelsFetchErr = null;
-      const [routability, routerStats, rateCard, status, modelsResp, publicResp] = await Promise.all([
+      const [routability, routerStats, rateCard, status, modelsResp] = await Promise.all([
         fetch('/v1/stats/routability', { headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
         fetch('/v1/stats/router.json', { headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
         getDisplayRateCard().catch(() => null),
@@ -468,7 +469,6 @@ export function mount(root, { navigate, esc, toast }) {
           modelsFetchErr = err || new Error('Could not load live models.');
           return null;
         }),
-        authMode() === 'key' ? null : listPublicModels().catch(() => null),
       ]);
       if (disposed) return;
       if (modelsFetchErr) throw modelsFetchErr;
@@ -486,7 +486,7 @@ export function mount(root, { navigate, esc, toast }) {
         if (canon) visionIds.add(canon);
       };
       visionIds.clear();
-      for (const m of [...rawLiveModels, ...(Array.isArray(publicResp?.data) ? publicResp.data : [])]) {
+      for (const m of rawLiveModels) {
         if (m?.capabilities?.vision === true && m.id) addVisionId(m.id);
       }
       for (const m of (Array.isArray(status?.models) ? status.models : [])) {
@@ -531,10 +531,15 @@ export function mount(root, { navigate, esc, toast }) {
         }).filter((item) => item && item.status !== 'off');
       };
       liveItems = buildItems(modelsResp);
-      const fullCatalog = publicResp ? buildItems(publicResp) : [];
-      publicItems = fullCatalog.length ? fullCatalog : null;
       loaded = true;
       draw();
+      // Loads on its own so a slow public list never holds the table.
+      publicModels?.then((resp) => {
+        if (disposed || !resp) return;
+        const fullCatalog = buildItems(resp);
+        publicItems = fullCatalog.length ? fullCatalog : null;
+        if (activeView === 'frontier') draw();
+      }).catch(() => {});
     } catch (e) {
       if (disposed) return;
       el.className = 'c-models-empty err';
