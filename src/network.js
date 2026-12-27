@@ -2600,7 +2600,7 @@ function renderFlopDirRowHtml(m, rank, isMatched = false) {
   const cleanModel = cleanModelLabel(m.model) || m.model || 'Unknown model';
   const rigParts = [
     m.capGflops > 0 ? formatTflopsClean(m.capGflops) : '',
-    m.estimatedVramGb > 0 ? `~${m.estimatedVramGb} GB` : '',
+    m.estimatedVramGb > 0 ? `${m.estimatedVramGb} GB` : '',
   ].filter(Boolean);
   const rigTitle = m.estimatedVramGb > 0 ? ' title="Estimated VRAM from model and calibrated speed"' : '';
 
@@ -2724,7 +2724,7 @@ function paintFlopDirectory(flopView) {
         const rank = i + 1;
         const primary = flopPrimaryMetricDisplay(m);
         const dotClass = m.online !== false ? 'is-online' : 'is-offline';
-        const hwLine = [cleanModelLabel(m.model) || m.model, m.estimatedVramGb > 0 ? `~${m.estimatedVramGb} GB` : ''].filter(Boolean).join(' · ');
+        const hwLine = [cleanModelLabel(m.model) || m.model, m.estimatedVramGb > 0 ? `${m.estimatedVramGb} GB` : ''].filter(Boolean).join(' · ');
         const hwTitle = m.estimatedVramGb > 0 ? ' title="Estimated VRAM from model and calibrated speed"' : '';
         const subMetrics = primary.subMetrics || [];
         const scoreTitle = primary.title ? ` title="${escHtml(primary.title)}"` : '';

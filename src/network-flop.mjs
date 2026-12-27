@@ -76,7 +76,7 @@ export function formatTflopsClean(gflops) {
   return `${Math.round(num).toLocaleString('en-US')} GFLOPS`;
 }
 
-export function formatFlopTokens(tokens, { approx = true, unit = 'tok' } = {}) {
+export function formatFlopTokens(tokens, { approx = false, unit = 'tok' } = {}) {
   const num = Number(tokens);
   if (!Number.isFinite(num) || num <= 0) return '—';
   let body = '';

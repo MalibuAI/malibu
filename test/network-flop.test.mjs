@@ -681,12 +681,13 @@ test('FLOP directory formatters, stats, sorting, filtering, highlights, and norm
   assert.equal(formatFlopTokens(0), '—');
   assert.equal(formatFlopTokens(-10), '—');
   assert.equal(formatFlopTokens(NaN), '—');
-  assert.equal(formatFlopTokens(1400), '~1.4K tok');
-  assert.equal(formatFlopTokens(84_200_000), '~84.2M tok');
-  assert.equal(formatFlopTokens(3_600_000_000), '~3.60B tok');
-  assert.equal(formatFlopTokens(427_000_000_000), '~427B tok');
-  assert.equal(formatFlopTokens(3_600_000_000, { unit: '' }), '~3.60B');
+  assert.equal(formatFlopTokens(1400), '1.4K tok');
+  assert.equal(formatFlopTokens(84_200_000), '84.2M tok');
+  assert.equal(formatFlopTokens(3_600_000_000), '3.60B tok');
+  assert.equal(formatFlopTokens(427_000_000_000), '427B tok');
+  assert.equal(formatFlopTokens(3_600_000_000, { unit: '' }), '3.60B');
   assert.equal(formatFlopTokens(3_600_000_000, { approx: false, unit: 'tokens' }), '3.60B tokens');
+  assert.equal(formatFlopTokens(3_600_000_000, { approx: true, unit: 'tokens' }), '~3.60B tokens');
 
   assert.equal(formatTflopsClean(0), '—');
   assert.equal(formatTflopsClean(-5), '—');
@@ -818,7 +819,8 @@ test('FLOP directory formatters, stats, sorting, filtering, highlights, and norm
 
   // Share URL includes human tokens & TFLOPS, no G_n jargon, no em dash, clean /network/
   const shareUrl = decodeURIComponent(buildFlopShareToXUrl(view.miners[0], 2));
-  assert.match(shareUrl, /~7\.81M tokens/);
+  assert.match(shareUrl, /7\.81M tokens/);
+  assert.doesNotMatch(shareUrl, /~7\.81M tokens/);
   assert.match(shareUrl, /200 TFLOPS/);
   assert.doesNotMatch(shareUrl, /G_n/);
   assert.doesNotMatch(shareUrl, /—/);
@@ -833,5 +835,6 @@ test('FLOP directory formatters, stats, sorting, filtering, highlights, and norm
   assert.equal(rawStats.totalEstimatedTokens, 3_000_000);
   assert.deepEqual(sortFlopDirectoryMiners(rawOnlyGn, 'tokens').map((m) => m.handle), ['raw-b', 'raw-a']);
   assert.deepEqual(buildFlopDirectoryHighlights(rawOnlyGn).topTokens.map((m) => m.handle), ['raw-b', 'raw-a']);
-  assert.match(decodeURIComponent(buildFlopShareToXUrl(rawOnlyGn[1], 1)), /~2\.00M tokens/);
+  assert.match(decodeURIComponent(buildFlopShareToXUrl(rawOnlyGn[1], 1)), /2\.00M tokens/);
+  assert.doesNotMatch(decodeURIComponent(buildFlopShareToXUrl(rawOnlyGn[1], 1)), /~2\.00M tokens/);
 });
