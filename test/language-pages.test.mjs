@@ -205,7 +205,7 @@ test('every language has the same entries and is loaded by nav.js', () => {
 });
 
 /** Just enough browser for initLanguageMenu: a page at `path` in `lang`, with `stored` as the earlier choice. */
-function visit({ path, lang = 'en', stored = null, browser = ['en'] }) {
+function visit({ path, lang = 'en', stored = null, browser = ['en'], menuType = 'page' }) {
   const store = new Map(stored ? [['malibu_language', stored]] : []);
   const node = (attrs = {}) => {
     const on = {};
@@ -223,7 +223,7 @@ function visit({ path, lang = 'en', stored = null, browser = ['en'] }) {
   const links = ['en', 'zh-CN', 'es'].map((code) => node({ href: at(code), hreflang: code, switch: true, dataset: { suggest: code === 'en' ? undefined : code } }));
   const notice = node({ href: path, hreflang: 'en', switch: true });
   const bar = node();
-  const menu = node({ dataset: { languageMenu: 'page', translatedPages: PAGES.join(' ') } });
+  const menu = node({ dataset: { languageMenu: menuType, translatedPages: PAGES.join(' ') } });
   Object.assign(menu, { querySelectorAll: () => links, contains: () => false, closest: () => bar });
   const doc = node({ documentElement: { lang } });
   Object.assign(doc, { querySelector: () => menu, querySelectorAll: () => [...links, notice], createElement: () => node() });
@@ -236,10 +236,10 @@ function visit({ path, lang = 'en', stored = null, browser = ['en'] }) {
   return {
     notice, links, suggested: bar.children.length > 0,
     chosen: () => store.get('malibu_language') ?? null,
-    click(href) {
+    click(href, type = 'click') {
       const url = new URL(href, 'https://malibu.tech');
       const a = Object.assign(url, { matches: () => false });
-      doc.on.click.forEach((run) => run({ target: { closest: () => a } }));
+      (doc.on[type] || []).forEach((run) => run({ target: { closest: () => a } }));
       return url.origin === 'https://malibu.tech' ? url.pathname + url.search + url.hash : url.href;
     },
   };
@@ -261,9 +261,17 @@ test('language links and the notice link store the choice and keep the query and
   assert.equal(page.links[1].href, '/zh/plans/?ref=a#b');
 });
 
+test('an English-only page does not pass its query and hash to another home page', () => {
+  const page = visit({ path: '/', menuType: 'home' });
+  page.links[2].on.click.forEach((run) => run());
+  assert.equal(page.chosen(), 'es');
+  assert.equal(page.links[2].href, '/es/');
+});
+
 test('links on English pages follow the chosen language to translated pages only', () => {
   const page = visit({ path: '/', stored: 'es' });
   assert.equal(page.click('/plans/?ref=a#calculator'), '/es/plans/?ref=a#calculator');
+  assert.equal(page.click('/plans/', 'auxclick'), '/es/plans/');
   assert.equal(page.click('/models/'), '/models/');
   assert.equal(page.click('/#top'), '/#top');
   assert.equal(page.click('https://example.com/plans/'), 'https://example.com/plans/');

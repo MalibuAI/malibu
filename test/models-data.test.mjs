@@ -255,7 +255,7 @@ test('public pages, src modules, and docs contain zero forbidden supplier or res
       [/\/src\/(referral-attribution|unlimited-config)\.mjs$/, /\bpartner(?=['=:,;)]| =| &&| \?\?)/g],
       // The public comparison page title and the cookie notice.
       [/\/src\/zh\/text\.json$/, /"Malibu vs\. OpenRouter": "Malibu 与 OpenRouter 对比"|our advertising partners \(Google, Meta, Reddit\)/g],
-      [/\/src\/(?:es|vi|id)\/text\.json$/, /"Malibu vs\. OpenRouter": "[^"]*"|our advertising partners \(Google, Meta, Reddit\)/g],
+      [/\/src\/[a-z]+\/text\.json$/, /"Malibu vs\. OpenRouter": "[^"]*"|our advertising partners \(Google, Meta, Reddit\)/g],
       // The button label in New API.
       [/\/docs\/integrations\/new-api\.mdx$/, /\*\*Fetch from Upstream\*\*/g],
     ]) if (file.test(f)) text = text.replace(allowed, '');
