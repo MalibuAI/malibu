@@ -247,7 +247,7 @@ body.has-news-banner .plans-hero { padding-top: 152px; }
   box-shadow: 0 28px 64px -24px rgba(6, 18, 26, 0.72);
 }
 .plans-unlimited-card code { color: var(--ink-blue); }
-.plans-unlimited-card :focus-visible { outline: 2px solid var(--ocean-night); outline-offset: 2px; }
+.plans-unlimited-card .home-btn:focus-visible { outline: 2px solid var(--ocean-night); outline-offset: 2px; }
 .plans-unlimited-card .home-btn-ghost { border-color: var(--ocean-night); color: var(--ocean-night); }
 .plans-unlimited-card .home-btn-ghost:hover { background: var(--ocean-night); color: var(--ice-white); }
 .plans-plate--unlimited {
@@ -258,7 +258,7 @@ body.has-news-banner .plans-hero { padding-top: 152px; }
 .plans-unlimited-facts { list-style: none; margin: 4px 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .plans-unlimited-facts li { padding: 14px; border-radius: 12px; background: rgba(255, 198, 41, 0.14); border: 1px solid rgba(201, 148, 0, 0.28); }
 .plans-unlimited-facts p { margin: 0; font-size: 13px; line-height: 1.4; color: #465F69; }
-.plans-unlimited-facts p:first-child { font-size: 17px; font-weight: 650; line-height: 1.25; letter-spacing: -0.01em; color: var(--ink-blue); }
+.plans-unlimited-facts p:first-child { font-size: 17px; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; color: var(--ink-blue); }
 .plans-unlimited-main { display: flex; flex-direction: column; gap: 14px; }
 .plans-unlimited-kicker { font-size: 12.5px; font-weight: 600; color: #C63F2D; }
 .plans-unlimited-price-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
