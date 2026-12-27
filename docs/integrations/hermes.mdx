@@ -63,3 +63,9 @@ curl -sS https://api.malibu.tech/v1/chat/completions \
 ## Security boundary
 
 The catalog plugin registers a single `malibu` model-provider profile and adds no tools, hooks, middleware, commands, or background daemons. It disables HTTP redirects on `GET /v1/models` lookups so `MALIBU_API_KEY` never leaves `https://api.malibu.tech/v1` (or your explicit `MALIBU_BASE_URL`), collects no telemetry, performs no self-updates, and uses only the Python standard library.
+
+## Compare pricing and uncensored models
+
+- [DeepSeek coding plan hub](https://malibu.tech/deepseek-coding-plan/) (live token-mix calculator)
+- Comparisons: [OpenCode Go](https://malibu.tech/vs/opencode-go/), [Vercel Token Pass](https://malibu.tech/vs/vercel-token-pass/), [GLM Coding Plan](https://malibu.tech/vs/glm-coding-plan/), [TrustedRouter](https://malibu.tech/vs/trustedrouter/), [RouterPlus Pass](https://malibu.tech/vs/routerplus-pass/)
+- Uncensored guides: [DeepSeek](https://malibu.tech/uncensored-deepseek/), [GLM](https://malibu.tech/uncensored-glm/), [Kimi](https://malibu.tech/uncensored-kimi/), [Qwen](https://malibu.tech/uncensored-qwen/)

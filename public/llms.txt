@@ -107,6 +107,12 @@
 - [Malibu vs. Direct Cloud APIs](https://malibu.tech/vs/cloud-apis/): Claude and GPT savings, uncensored models, unified OpenAI and Anthropic endpoints, and zero card or KYC barriers.
 - [Malibu vs. OpenScale](https://malibu.tech/vs/openscale/): One key for Unlimited ($29/mo, 5 streams) plus 50+ models including Claude, GPT, Gemini, and Intel TDX TEE routes vs 19 open-weight IDs, separate plan/PAYG keys, and default 30-day body retention.
 - [Malibu vs. Baudwell](https://malibu.tech/vs/baudwell/): Malibu Unlimited Plan ($29/mo, 5 concurrent streams of DeepSeek V4.1 Flash 1214, plus 50+ PAYG models on one key) vs Baudwell Standard ($25/mo per stream on 1017).
+- [DeepSeek Coding Plan Hub](https://malibu.tech/deepseek-coding-plan/): Side-by-side comparison of flat-rate coding passes and PAYG routers with a live token-mix calculator.
+- [Malibu vs. OpenCode Go](https://malibu.tech/vs/opencode-go/): Malibu Unlimited ($29/mo, 5 streams, no 5h/weekly hard stops) and non-expiring PAYG credits vs OpenCode Go ($10), Teams ($20/member), and Plus ($40).
+- [Malibu vs. Vercel Token Pass](https://malibu.tech/vs/vercel-token-pass/): Non-expiring credits, Unlimited Plan, Intel TDX + EHBP, and uncensored models vs Vercel Token Pass ($5 and $20/team/mo) expiring monthly allowances.
+- [Malibu vs. GLM Coding Plan](https://malibu.tech/vs/glm-coding-plan/): 1M free tokens/day on GLM 5.3 Flash Uncensored and one key for 50+ models vs Z.ai Lite ($18), Pro ($80), and Max ($168) GLM-only plans.
+- [Malibu vs. TrustedRouter](https://malibu.tech/vs/trustedrouter/): Built-in Ed25519 receipts, KBF weight verification, and Intel TDX + EHBP vs TrustedRouter's 5.5% standard and 12% signed-receipt fees.
+- [Malibu vs. RouterPlus Pass](https://malibu.tech/vs/routerplus-pass/): Flat-rate Unlimited Plan, live Ed25519 verification, uncensored models, and Intel TDX TEE vs RouterPlus prepaid marketplace credits and BYOK routing.
 
 ## Feeds
 

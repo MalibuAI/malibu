@@ -36,6 +36,7 @@ import {
   renderLandingClusterNavHtml,
   renderTokenMixHtml,
 } from './build-model-landing.mjs';
+import { compileCodingPlanPage } from './build-coding-plan.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://malibu.tech';
@@ -1157,6 +1158,7 @@ async function main() {
   }
   const shellHtml = readFileSync(shellPath, 'utf8');
   compiled.push(...compileModelLandingPages({ distDir, catalog, shellHtml, memberTiers }));
+  compiled.push(...compileCodingPlanPage({ distDir, catalog, shellHtml, memberTiers }));
   const shellDir = join(distDir, 'uncensored', 'shell');
   if (existsSync(shellDir)) {
     rmSync(shellDir, { recursive: true, force: true });

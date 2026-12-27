@@ -16,6 +16,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { MODEL_LANDING_PAGES, MODEL_LANDING_UPDATED } from '../src/model-landing-data.mjs';
+import { CODING_PLAN_SLUG, CODING_PLAN_UPDATED } from './build-coding-plan.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://malibu.tech';
@@ -188,6 +189,10 @@ export function buildSitemapSets({ distDir, postsDir, contentDir }) {
       ...(lastmod ? { lastmod } : {}),
     };
   });
+  const codingPlanPath = join(distDir, CODING_PLAN_SLUG, 'index.html');
+  if (existsSync(codingPlanPath) && !/<meta\s+name="robots"\s+content="[^"]*noindex/i.test(readFileSync(codingPlanPath, 'utf8'))) {
+    vs.push({ loc: `${SITE}/${CODING_PLAN_SLUG}/`, lastmod: CODING_PLAN_UPDATED });
+  }
 
   const blogDir = join(distDir, 'blog');
   const blogSlugs = collectDirHtmlSlugs(blogDir, new Set(['posts']));
