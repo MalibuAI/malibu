@@ -30,8 +30,8 @@ const MESSAGES = {
       + 'read your GitHub profile.',
   },
   account_blocked: {
-    title: 'This account is closed',
-    message: 'This account is blocked or was deleted, so you cannot sign in to it. No key was created. '
+    title: 'You cannot sign in to this account',
+    message: 'It is blocked or was deleted. No key was created. '
       + 'If you think this is a mistake, write to team@malibu.tech.',
   },
   account_create_failed: { title: 'Sign-in failed', message: TRY_AGAIN_SOON },
