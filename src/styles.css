@@ -221,7 +221,7 @@ nav[data-nav-pill] .nav-cta:active { transform: scale(0.97); }
      out — a shrink-to-fit fixed element gives the width:100% menu no basis to
      resolve against, collapsing it to a sliver at some viewport widths. */
   nav[data-nav-pill].nav-open {
-    z-index: 1201; /* above the cookie notice, which would cover the end of the menu */
+    z-index: 100000; /* above the cookie notice (99999), which would cover the end of the menu */
     width: min(340px, calc(100vw - 24px));
     /* Override the inline border-radius:9999px — on the tall open box that
        resolves to ~166px and clips the opaque background at the corners. */
