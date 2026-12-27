@@ -44,6 +44,7 @@ export const RUNTIME_TEXT = [
   ...tryMetrics.map((line) => `No visible reply returned (${line}).`),
   ...tryStatus,
   'Live PAYG',
+  ...['M', 'B', 'T'].flatMap((unit) => [`~4.5${unit}/mo pace · 900,000 req`, `~4.5${unit}/mo pace · 1.5M req`]),
   ...Object.values(CTA_LABELS).flatMap((label) => [label.full, label.short]),
   ...flags.flatMap((f) => [
     ...['hero-micro', 'pricing-intro', 'closing', 'sticky', 'std-summary'].map((key) => flagCopy(key, f)),

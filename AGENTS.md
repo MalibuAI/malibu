@@ -63,6 +63,18 @@ Run the narrowest command that proves your change while iterating, then
 `npm run build` before opening a PR when generated output or public pages are
 affected.
 
+## Translated Pages
+
+`/`, `/plans/`, `/unlimited/` and `/uncensored/` also exist in the languages
+listed in `LANGUAGES` (`scripts/build-languages.mjs`). The English pages are the
+only source; the build writes the others into `dist/`.
+
+- Changing English text on these pages needs a new entry in every
+  `src/<language>/text.json`, or `npm test` fails and names the missing text.
+- To add a language: create `src/<language>/` with `locale.mjs`, `runtime.mjs`
+  and `text.json`, then register it in `LANGUAGES`, `src/nav.js` and
+  `scripts/build-sitemaps.mjs`. Tests catch a missed step.
+
 ## Generated Files
 
 Do not hand-edit generated files:

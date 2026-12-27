@@ -310,7 +310,7 @@
   "[0] included per ${0} seat. No monthly token cap, no {1}-hour or weekly walls, and never an overage bill. Heavy days shift to a paced slower lane instead of cutting you off.": "每个 ${0} 席位包含 [0]。无每月 Token 上限，没有 {1} 小时或每周限制，绝无超额账单。用量很大的日子会转入限速的慢速通道，而不是中断服务。",
   "{0} concurrent agent streams": "{0} 路 Agent 并发",
   "{0} · protocols": "{0} · 协议",
-  "Direct tri-protocol API ([0], [1], [2]) with no app lock-in[3].[4]": "直接支持三种 API 协议（[0]、\u200b[1]、\u200b[2]），不绑定任何应用[3]。[4]",
+  "Direct tri-protocol API ([0], [1], [2]) with no app lock-in[3].[4]": "直接支持三种 API 协议（[0]、​[1]、​[2]），不绑定任何应用[3]。[4]",
   "+ opt-in wildcard model aliasing": "，可选开启通配模型别名",
   "Image input: PNG, JPEG, WebP and GIF.": "支持图片输入：PNG、JPEG、WebP 和 GIF。",
   "{0} · built-in tools": "{0} · 内置工具",
@@ -807,5 +807,15 @@
   "DeepSeek Uncensored": "DeepSeek 无审查版",
   "GLM Uncensored": "GLM 无审查版",
   "Kimi Uncensored": "Kimi 无审查版",
-  "Qwen Uncensored": "Qwen 无审查版"
+  "Qwen Uncensored": "Qwen 无审查版",
+  "NVIDIA TEE attested. EHBP required: use npx @malibu-ai/sdk proxy, @malibu-ai/sdk, or the Malibu iOS App. Plain HTTPS returns {0} ehbp_required.": "已通过 NVIDIA TEE 证明。需要 EHBP：请使用 npx @malibu-ai/sdk proxy、@malibu-ai/sdk 或 Malibu iOS 应用。普通 HTTPS 会返回 {0} ehbp_required。",
+  "Requires an RFC {0} EHBP client (npx @malibu-ai/sdk proxy, @malibu-ai/sdk, or the Malibu iOS App). Plain HTTPS returns {1} ehbp_required.": "需要符合 RFC {0} 的 EHBP 客户端（npx @malibu-ai/sdk proxy、@malibu-ai/sdk 或 Malibu iOS 应用）。普通 HTTPS 会返回 {1} ehbp_required。",
+  "EHBP required": "需要 EHBP",
+  "From ${0} / s": "${0} / 秒起",
+  "Free {0}M/day": "每天免费 {0}M",
+  "pay-as-you-go": "按量付费",
+  "~{0}M/mo pace · {1}M req": "约 {0}M/月 · {1}M 次请求",
+  "~{0}B/mo pace · {1}M req": "约 {0}B/月 · {1}M 次请求",
+  "~{0}T/mo pace · {1}M req": "约 {0}T/月 · {1}M 次请求",
+  "[0] with promo [1] (checked at checkout). Cancel in {0} click anytime.": "[0]，使用优惠码 [1]（结账时验证）。随时可点击 {0} 次取消。"
 }

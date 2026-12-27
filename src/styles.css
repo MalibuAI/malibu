@@ -221,6 +221,7 @@ nav[data-nav-pill] .nav-cta:active { transform: scale(0.97); }
      out — a shrink-to-fit fixed element gives the width:100% menu no basis to
      resolve against, collapsing it to a sliver at some viewport widths. */
   nav[data-nav-pill].nav-open {
+    z-index: 1201; /* above the cookie notice, which would cover the end of the menu */
     width: min(340px, calc(100vw - 24px));
     /* Override the inline border-radius:9999px — on the tall open box that
        resolves to ~166px and clips the opaque background at the corners. */
@@ -241,7 +242,15 @@ nav[data-nav-pill] .nav-cta:active { transform: scale(0.97); }
     padding: 8px 0 4px;
     border-top: 1px solid rgba(250, 251, 255, 0.12);
   }
-  nav[data-nav-pill].nav-open .nav-menu { display: flex; }
+  /* The nav is fixed, so a menu taller than a small phone must scroll itself.
+     140px is the most that sits above and below it (with the news banner). */
+  nav[data-nav-pill].nav-open .nav-menu {
+    display: flex;
+    max-height: calc(100vh - 140px);
+    max-height: calc(100dvh - 140px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
   nav[data-nav-pill] .nav-links {
     flex-direction: column;
     align-items: stretch !important;
@@ -299,7 +308,7 @@ nav:has(.language-menu[open]) .language-suggestion { display: none; }
   .language-menu summary { padding: 14px 8px; border-radius: 8px; }
   .language-menu-short { display: none; }
   .language-menu-name { display: inline; }
-  .language-menu-list { position: static; width: auto; padding: 0 0 6px 16px; max-height: 240px; border: 0; box-shadow: none; background: none; }
+  .language-menu-list { position: static; width: auto; padding: 0 0 6px 16px; max-height: none; border: 0; box-shadow: none; background: none; }
 }
 
 .home-agent-inner {
@@ -2114,6 +2123,9 @@ nav:has(.language-menu[open]) .language-suggestion { display: none; }
 nav[data-nav-pill] .nav-links a { white-space: nowrap; }
 @media (min-width: 821px) and (max-width: 1000px) {
   nav[data-nav-pill] .nav-links { gap: 14px !important; font-size: 13px !important; }
+}
+@media (min-width: 961px) and (max-width: 1060px) {
+  .language-menu-short { display: none; } /* the globe alone, or long languages overflow */
 }
 .home-model-chip { gap: 10px; padding: 18px 20px 16px; }
 .home-model-chip .meta { color: rgba(250, 251, 255, 0.7); letter-spacing: 0.1em; }

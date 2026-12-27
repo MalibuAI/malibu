@@ -32,12 +32,14 @@ export function initLanguageMenu({ doc = document, win = window } = {}) {
   if (!menu) return;
   const links = [...menu.querySelectorAll('a[hreflang]')];
   const translated = menu.dataset.languageMenu === 'page';
+  const chosen = () => links.find((link) => link.hreflang === remembered(win))?.hreflang; // ignores languages we no longer have
   const go = (link) => {
     remember(win, link.hreflang);
     if (!translated) return; // the home page has other sections
     link.href = link.getAttribute('href').split(/[?#]/)[0] + win.location.search + win.location.hash;
   };
-  links.forEach((link) => link.addEventListener('click', () => go(link)));
+  // The notice on translated pages links to the English version too.
+  doc.querySelectorAll('a[data-lang-switch]').forEach((link) => link.addEventListener('click', () => go(link)));
   doc.addEventListener('click', (e) => { if (!menu.contains(e.target)) menu.open = false; });
   doc.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !menu.open) return;
@@ -46,13 +48,13 @@ export function initLanguageMenu({ doc = document, win = window } = {}) {
   });
 
   if (doc.documentElement.lang !== 'en') {
-    remember(win, doc.documentElement.lang);
+    if (!chosen()) remember(win, doc.documentElement.lang); // opening a shared link never overrides a choice
     return;
   }
 
   // Many pages are English only, so their links lead back to the chosen language.
   const follow = (e) => {
-    const home = links.find((link) => link.hreflang === remembered(win) && link.hreflang !== 'en');
+    const home = links.find((link) => link.hreflang === chosen() && link.hreflang !== 'en');
     const target = e.target.closest?.('a[href]');
     if (!home || !target || target.origin !== win.location.origin || target.matches('[data-lang-switch]')) return;
     const path = pathInLanguage(target.pathname, menu.dataset.translatedPages.split(' '), `/${home.getAttribute('href').split('/')[1]}/`);
@@ -62,7 +64,7 @@ export function initLanguageMenu({ doc = document, win = window } = {}) {
   doc.addEventListener('auxclick', follow, true);
 
   // Suggest only on English pages, and never again after any choice.
-  if (remembered(win)) return;
+  if (chosen()) return;
   const code = preferredLanguage(win.navigator.languages, links.map((link) => link.hreflang));
   const link = links.find((item) => item.hreflang === code);
   if (!link?.dataset.suggest) return;

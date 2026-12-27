@@ -6,7 +6,7 @@ import { parseDocument, DomUtils } from 'htmlparser2';
 import { addHomeLanguageMenu, addLanguageLinks, buildPage, LANGUAGES } from '../scripts/build-languages.mjs';
 import { renderSeoPageHtml } from '../scripts/build-seo.mjs';
 import { parseSeoMarkdown } from '../scripts/seo-lint.mjs';
-import { pathInLanguage, preferredLanguage } from '../src/language-menu.mjs';
+import { initLanguageMenu, pathInLanguage, preferredLanguage } from '../src/language-menu.mjs';
 import { CORE_ROUTES } from '../scripts/build-sitemaps.mjs';
 import { RUNTIME_TEXT } from './i18n-runtime-text.mjs';
 import { unlimitedStandardModel } from '../src/unlimited-config.mjs';
@@ -192,4 +192,87 @@ test('the copied setup prompt is the same on every Unlimited page and names the 
       assert.equal(copied(), expected(id));
     }
   }
+});
+
+test('every language has the same entries and is loaded by nav.js', () => {
+  const nav = source('src/nav.js');
+  const keys = (lang) => Object.keys(lang.dict).sort();
+  for (const lang of LANGUAGES) {
+    assert.deepEqual(keys(lang), keys(LANGUAGES[0]), lang.dir);
+    assert.ok(nav.includes(`import('./${lang.dir}/runtime.mjs')`), `add ${lang.dir} to src/nav.js`);
+    assert.match(nav, new RegExp(`(?:'${lang.code}'|\\b${lang.code}): \\(\\) => import\\('\\./${lang.dir}/`));
+  }
+});
+
+/** Just enough browser for initLanguageMenu: a page at `path` in `lang`, with `stored` as the earlier choice. */
+function visit({ path, lang = 'en', stored = null, browser = ['en'] }) {
+  const store = new Map(stored ? [['malibu_language', stored]] : []);
+  const node = (attrs = {}) => {
+    const on = {};
+    return {
+      dataset: {}, ...attrs, on, children: [],
+      addEventListener: (type, run) => { (on[type] ||= []).push(run); },
+      setAttribute() {},
+      getAttribute: (name) => attrs[name],
+      append(...items) { this.children.push(...items); },
+      matches: () => attrs.switch === true,
+      closest: () => null,
+    };
+  };
+  const at = (code) => (code === 'en' ? path : `/${LANGUAGES.find((l) => l.code === code).dir}${path}`);
+  const links = ['en', 'zh-CN', 'es'].map((code) => node({ href: at(code), hreflang: code, switch: true, dataset: { suggest: code === 'en' ? undefined : code } }));
+  const notice = node({ href: path, hreflang: 'en', switch: true });
+  const bar = node();
+  const menu = node({ dataset: { languageMenu: 'page', translatedPages: PAGES.join(' ') } });
+  Object.assign(menu, { querySelectorAll: () => links, contains: () => false, closest: () => bar });
+  const doc = node({ documentElement: { lang } });
+  Object.assign(doc, { querySelector: () => menu, querySelectorAll: () => [...links, notice], createElement: () => node() });
+  const win = {
+    location: { origin: 'https://malibu.tech', pathname: lang === 'en' ? path : at(lang), search: '?ref=a', hash: '#b' },
+    navigator: { languages: browser },
+    localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
+  };
+  initLanguageMenu({ doc, win });
+  return {
+    notice, links, suggested: bar.children.length > 0,
+    chosen: () => store.get('malibu_language') ?? null,
+    click(href) {
+      const url = new URL(href, 'https://malibu.tech');
+      const a = Object.assign(url, { matches: () => false });
+      doc.on.click.forEach((run) => run({ target: { closest: () => a } }));
+      return url.origin === 'https://malibu.tech' ? url.pathname + url.search + url.hash : url.href;
+    },
+  };
+}
+
+test('opening a translated page is remembered, but never overrides a choice', () => {
+  assert.equal(visit({ path: '/plans/', lang: 'es' }).chosen(), 'es');
+  assert.equal(visit({ path: '/plans/', lang: 'es', stored: 'en' }).chosen(), 'en');
+  assert.equal(visit({ path: '/plans/', lang: 'es', stored: 'removed' }).chosen(), 'es');
+});
+
+test('language links and the notice link store the choice and keep the query and hash', () => {
+  const page = visit({ path: '/plans/', lang: 'es', stored: 'es' });
+  page.notice.on.click.forEach((run) => run());
+  assert.equal(page.chosen(), 'en');
+  assert.equal(page.notice.href, '/plans/?ref=a#b');
+  page.links[1].on.click.forEach((run) => run());
+  assert.equal(page.chosen(), 'zh-CN');
+  assert.equal(page.links[1].href, '/zh/plans/?ref=a#b');
+});
+
+test('links on English pages follow the chosen language to translated pages only', () => {
+  const page = visit({ path: '/', stored: 'es' });
+  assert.equal(page.click('/plans/?ref=a#calculator'), '/es/plans/?ref=a#calculator');
+  assert.equal(page.click('/models/'), '/models/');
+  assert.equal(page.click('/#top'), '/#top');
+  assert.equal(page.click('https://example.com/plans/'), 'https://example.com/plans/');
+  assert.equal(visit({ path: '/', stored: 'en' }).click('/plans/'), '/plans/');
+});
+
+test('a language is suggested only until the visitor chooses one', () => {
+  assert.equal(visit({ path: '/', browser: ['es-MX'] }).suggested, true);
+  assert.equal(visit({ path: '/', browser: ['es-MX'], stored: 'removed' }).suggested, true);
+  assert.equal(visit({ path: '/', browser: ['es-MX'], stored: 'en' }).suggested, false);
+  assert.equal(visit({ path: '/', browser: ['en-US'] }).suggested, false);
 });

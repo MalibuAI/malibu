@@ -4,7 +4,7 @@
  * every version. Runs after `vite build` and `seo:pages`; nothing is committed.
  *
  * Text lives in src/<language>/text.json. A new or reworded English block shows
- * in English until it gets an entry, and this script lists it.
+ * in English until it gets an entry; this script lists it and `npm test` fails.
  * Pages without a translation get the language menu as well.
  * It edits the built English pages too, so each run needs a fresh `npm run build`.
  */
