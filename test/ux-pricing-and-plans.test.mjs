@@ -479,7 +479,7 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   // Directory filter count spans in models/index.html stay in sync with src/models-live.mjs counts and null-safe querySelectorAll.
   const modelsLiveJs = read('src/models-live.mjs');
   const htmlCountKeys = [...modelsHtml.matchAll(/data-dir-count="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(htmlCountKeys, ['all', 'discounted', 'uncensored', 'tee', 'router', 'text', 'image', 'video']);
+  assert.deepEqual(htmlCountKeys, ['all', 'free', 'discounted', 'uncensored', 'tee', 'router', 'text', 'image', 'video']);
   assert.doesNotMatch(modelsLiveJs, /counts\.apple_silicon|filter === 'apple_silicon'/);
   assert.match(modelsLiveJs, /document\.querySelectorAll\(`\[data-dir-count="\$\{k\}"\]`\)\.forEach/);
 
@@ -507,11 +507,12 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
     'src/network.js',
     'console/index.html',
     'console/views/dashboard.js',
+    'console/views/models.js',
   ];
   let headlineCount = 0;
   const maxMemberPct = Math.max(...MEMBER_TIERS.map((t) => t.discountPct));
   for (const rel of headlineFiles) {
-    for (const m of read(rel).replace(heroTitle, '').matchAll(/\bup to (\d+)% (?:off|cheaper|below|compared)/gi)) {
+    for (const m of read(rel).replace(heroTitle, '').matchAll(/\bup to (\d+)% (?:off|cheaper|below|compares?|compared|on)\b/gi)) {
       // "up to 12% off" is the Malibu Plans member discount, a separate claim.
       if (Number(m[1]) === maxMemberPct) continue;
       headlineCount += 1;
@@ -672,7 +673,9 @@ test('DeepSeek comparison names off-peak and peak prices and shows cached input'
   for (const page of ['index.html', 'models/index.html', 'network/index.html']) {
     assert.match(read(page), /Up to 86% compares DeepSeek V4\.1 Flash with DeepSeek's peak (API )?price/, page);
   }
-  assert.match(read('console/views/dashboard.js'), /DeepSeek V4\.1 Flash compared with DeepSeek's peak API price\./);
-  assert.ok(read('models/index.html').includes('DeepSeek savings in the table compare against its off-peak price, both uncached.'));
+  assert.match(read('console/views/dashboard.js'), /Up to 86% cheaper tokens<\/div>\s*<div class="val">DeepSeek V4\.1 Flash<\/div>\s*<div class="hint">Compared with DeepSeek's peak API price\./);
+  for (const page of ['models/index.html', 'console/views/models.js']) {
+    assert.ok(read(page).includes("Up to 86% compares DeepSeek V4.1 Flash with DeepSeek's peak API price. Other DeepSeek savings on this page compare against its off-peak price, both uncached."), page);
+  }
   assert.ok(read('index.html').includes("Up to 86% compares DeepSeek V4.1 Flash with DeepSeek's peak price; other DeepSeek savings compare against its off-peak price, both uncached."));
 });
