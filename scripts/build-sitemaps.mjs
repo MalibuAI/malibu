@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 
 import { MODEL_LANDING_PAGES, MODEL_LANDING_UPDATED } from '../src/model-landing-data.mjs';
 import { CLUSTER_UPDATED as CODING_PLAN_UPDATED, CODING_PLAN_SLUG } from '../src/comparison-cluster-data.mjs';
+import { PERSONA_PAGES, PERSONA_UPDATED } from '../src/persona-pages-data.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://malibu.tech';
@@ -171,6 +172,14 @@ export function parseHtmlDateModified(htmlPath, { fallbackVerified = false } = {
  */
 export function buildSitemapSets({ distDir, postsDir, contentDir }) {
   const core = CORE_ROUTES.map((route) => ({ loc: `${SITE}${route}` }));
+
+  // Persona landing pages (/coding-agents/, /students/, /founders/, /api-developers/).
+  for (const page of PERSONA_PAGES) {
+    const htmlPath = join(distDir, page.slug, 'index.html');
+    if (!existsSync(htmlPath)) continue;
+    if (/<meta\s+name="robots"\s+content="[^"]*noindex/i.test(readFileSync(htmlPath, 'utf8'))) continue;
+    core.push({ loc: `${SITE}/${page.slug}/`, lastmod: PERSONA_UPDATED });
+  }
 
   const modelsDir = join(distDir, 'models');
   const modelSlugs = collectDirHtmlSlugs(modelsDir, new Set(['detail']));

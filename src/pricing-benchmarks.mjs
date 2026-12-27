@@ -9,6 +9,8 @@ import { MEMBER_COVERED_MODELS, WHOLESALE_MODELS, discountedRate } from './plans
 // feeds the detail page comparison, the tier cards (src/tier-value.mjs) and the
 // Console's legacy plan rows. No saving is shown if off-peak is not above ours.
 // Checked 2026-12-22: https://api-docs.deepseek.com/quick_start/pricing
+export const DEEPSEEK_BENCHMARK_CHECKED_DATE = 'December 22, 2026';
+
 export const OFFICIAL_MODEL_BENCHMARKS = Object.freeze({
   'deepseek-v4.1-flash': {
     in: 0.30,
@@ -204,7 +206,7 @@ export function deepseekComparisonHtml(item) {
   return `
     <section class="model-detail-section" aria-label="Price compared with the DeepSeek API">
       <h2>Compared with the DeepSeek API</h2>
-      <p class="hint" style="margin:0 0 12px;">USD per 1M tokens. ${DEEPSEEK_PEAK_HOURS_NOTE} <a href="https://api-docs.deepseek.com/quick_start/pricing" target="_blank" rel="noopener" style="color:#FFC629;">DeepSeek prices</a>, checked December 22, 2026.</p>
+      <p class="hint" style="margin:0 0 12px;">USD per 1M tokens. ${DEEPSEEK_PEAK_HOURS_NOTE} <a href="https://api-docs.deepseek.com/quick_start/pricing" target="_blank" rel="noopener" style="color:#FFC629;">DeepSeek prices</a>, checked ${DEEPSEEK_BENCHMARK_CHECKED_DATE}.</p>
       <div class="pricing-table-wrap">
         <table class="pricing-table">
           <thead>

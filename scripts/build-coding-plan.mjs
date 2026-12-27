@@ -12,7 +12,8 @@ import { join } from 'node:path';
 
 import { escapeHtml, modelPageHref, paygPrice } from '../src/models-data.mjs';
 import { FREE_DAILY_TOKENS, MEMBER_TIER_WINDOW_DAYS, UNLIMITED_PLAN } from '../src/plans-data.mjs';
-import { DEEPSEEK_PEAK_HOURS_NOTE, OFFICIAL_MODEL_BENCHMARKS, formatBenchmarkUsd } from '../src/pricing-benchmarks.mjs';
+import { DEEPSEEK_BENCHMARK_CHECKED_DATE, DEEPSEEK_PEAK_HOURS_NOTE, OFFICIAL_MODEL_BENCHMARKS, formatBenchmarkUsd } from '../src/pricing-benchmarks.mjs';
+import { PERSONA_LINKS } from '../src/persona-pages-data.mjs';
 import {
   CLUSTER_UPDATED,
   CLUSTER_VERIFIED_LABEL,
@@ -82,7 +83,7 @@ const CODING_PLAN_FAQ = Object.freeze([
 
 const deepseekOfficialRow = () => {
   const b = OFFICIAL_MODEL_BENCHMARKS['deepseek-v4.1-flash'];
-  return ['DeepSeek Official API', 'https://api-docs.deepseek.com/quick_start/pricing', `${formatBenchmarkUsd(b.in)}/${formatBenchmarkUsd(b.out)} peak (${formatBenchmarkUsd(b.offPeak.in)}/${formatBenchmarkUsd(b.offPeak.out)} off-peak)`, 'Stock DeepSeek V4.1 Flash', 'Metered per token (no flat-rate pass)', 'Prepaid API balance', 'Standard vendor cloud policy', false];
+  return ['DeepSeek Official API', 'https://api-docs.deepseek.com/quick_start/pricing', `${formatBenchmarkUsd(b.in)}/${formatBenchmarkUsd(b.out)} peak (${formatBenchmarkUsd(b.offPeak.in)}/${formatBenchmarkUsd(b.offPeak.out)} off-peak; checked ${DEEPSEEK_BENCHMARK_CHECKED_DATE})`, 'Stock DeepSeek V4.1 Flash', 'Metered per token (no flat-rate pass)', 'Prepaid API balance', 'Standard vendor cloud policy', false];
 };
 
 function applyShell(shellHtml, { canonicalUrl, pageTitle, description, image, jsonLd, mainInner }) {
@@ -206,7 +207,7 @@ export function renderCodingPlanHtml({ shellHtml, catalog, memberTiers = null, w
     <div class="seo-container">
       <section class="ml-section" aria-labelledby="cp-matrix-heading">
         <h2 id="cp-matrix-heading">Coding passes and PAYG routers side by side</h2>
-        <p class="ml-section-intro">Competitor pricing and limits: ${escapeHtml(CLUSTER_VERIFIED_LABEL)} against public documentation. Malibu pay-as-you-go prices below come from the live rate card at the last site build.</p>
+        <p class="ml-section-intro">Competitor pricing and limits: ${escapeHtml(CLUSTER_VERIFIED_LABEL)} against public documentation. DeepSeek Official API benchmark rates were checked ${escapeHtml(DEEPSEEK_BENCHMARK_CHECKED_DATE)}. Malibu pay-as-you-go prices below come from the live rate card at the last site build.</p>
         <div class="seo-table-wrap ml-variant-wrap">
           <table class="ml-variant-table">
             <caption class="seo-sr-only">DeepSeek coding plans, passes, and pay-as-you-go routers compared (${escapeHtml(CLUSTER_UPDATED)})</caption>
@@ -226,6 +227,7 @@ export function renderCodingPlanHtml({ shellHtml, catalog, memberTiers = null, w
       </section>
       ${renderFaqSection(CODING_PLAN_FAQ, 'cp-faq-heading')}
       ${renderRelatedCards('Head-to-head comparisons', vsLinks)}
+      ${renderRelatedCards('Guides by use case', PERSONA_LINKS)}
       ${renderRelatedCards('Use Malibu in your coding tool', HARNESS_LINKS)}
       <section class="seo-cta-box" aria-label="Start on Malibu">
         <div class="seo-cta-copy">

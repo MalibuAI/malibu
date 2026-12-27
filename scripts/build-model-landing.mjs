@@ -22,6 +22,7 @@ import { FREE_DAILY_TOKENS, MEMBER_TIER_WINDOW_DAYS, MEMBER_TIERS, UNLIMITED_PLA
 import { OFFICIAL_MODEL_BENCHMARKS, parseUsdPrice, resolvePriceComparison } from '../src/pricing-benchmarks.mjs';
 import { candidateSlugs } from '../src/model-verify.mjs';
 import { MODEL_LANDING_PAGES, MODEL_LANDING_UPDATED, modelLandingHref } from '../src/model-landing-data.mjs';
+import { PERSONA_LINKS } from '../src/persona-pages-data.mjs';
 import {
   TOKEN_MIX_DEFAULTS,
   TOKEN_MIX_RANGES,
@@ -368,15 +369,19 @@ function renderFaqHtml(faq) {
 </section>`;
 }
 
-/** Links to every landing page except `currentSlug`, plus the cluster hubs. */
+/** Links to every landing page except `currentSlug`, plus persona pages and cluster hubs. */
 export function renderLandingClusterNavHtml(currentSlug = null, { heading = 'Uncensored model guides' } = {}) {
   const links = MODEL_LANDING_PAGES
     .filter((p) => p.slug !== currentSlug)
     .map((p) => `<a class="uhub-guide-pill" href="${attr(modelLandingHref(p.slug))}">${escapeHtml(p.breadcrumb)}</a>`);
+  const personaLinks = PERSONA_LINKS
+    .filter((p) => p.slug !== currentSlug)
+    .map((p) => `<a class="uhub-guide-pill" href="${attr(p.href)}">${escapeHtml(p.title)}</a>`);
   return `<nav class="ml-cluster" aria-label="${attr(heading)}">
     <span class="uhub-guides-label">${escapeHtml(heading)}</span>
     <div class="uhub-guides-row">
       ${links.join('\n      ')}
+      ${personaLinks.join('\n      ')}
       <a class="uhub-guide-pill" href="/uncensored/">All uncensored models</a>
       <a class="uhub-guide-pill" href="/models/">Model catalog</a>
       <a class="uhub-guide-pill" href="/plans/">Pricing</a>

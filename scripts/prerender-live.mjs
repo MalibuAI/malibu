@@ -51,7 +51,7 @@ import {
   withLivePayg,
 } from '../src/tier-value.mjs';
 import { applyTopTierDisplayPrices, memberDisplayNoteText, PLANS_CATALOG_API_PATH } from '../src/member-display-prices.mjs';
-import { DEFAULT_MEMBER_TIERS_CATALOG, normalizeMemberTiersCatalog } from '../src/plans-data.mjs';
+import { DEFAULT_MEMBER_TIERS_CATALOG, UNLIMITED_PLAN, normalizeMemberTiersCatalog } from '../src/plans-data.mjs';
 import {
   renderMemberRateRowsHtml,
   renderTierCardModelsSectionHtml,
@@ -347,6 +347,7 @@ export function transformLiveHtml(html, data) {
   }
   out = replaceModelRates(out, rateCard);
   out = replaceModelSavings(out, rateCard);
+  out = replaceRegion(out, 'unlimited-seat-price', `$${UNLIMITED_PLAN.priceUsd}/mo`);
   // The note explains the "*": only on a page whose price list has one.
   out = replaceRegion(out, 'member-price-note', out.includes('class="pricing-member-mark"') ? escapeHtml(memberDisplayNoteText(rateCard)) : '');
   if (out.includes('<!--live:models-') || out.includes('<!--live:agent-cost-bar-->') || out.includes('<!--live:popular-models-->')) {
