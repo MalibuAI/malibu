@@ -482,3 +482,28 @@ test('no retired 2-stream Unlimited concurrency copy on active surfaces', () => 
     assert.equal(hit, null, `${file} still advertises 2-stream Unlimited concurrency: ${hit?.[0]}`);
   }
 });
+
+test('unlimited/index.html FAQ and JSON-LD state slow-lane in-flight concurrency accurately', () => {
+  const html = readFileSync(join(process.cwd(), 'unlimited/index.html'), 'utf8');
+  assert.equal(html.includes('Your 5 concurrent streams per seat are yours at any hour, all month'), false);
+  assert.match(html, /<p>Yes\. There are no 5-hour windows, no weekly lockouts, no monthly token cap, and you are never billed extra\. Each seat runs up to 5 requests in parallel at full speed\. On very heavy days, requests stay live in a paced slower lane \(up to 2 in-flight requests per seat\) instead of cutting you off\.<\/p>/);
+  assert.match(html, /<p>There is no monthly token cap and no overage bill\. On very heavy days requests keep running in a slower lane \(up to 2 in-flight requests per seat\) instead of stopping; a paced request may wait or get HTTP 429 with <code>Retry-After<\/code>\.<\/p>/);
+  assert.match(html, /\(400k to 200k units\/hr and up to 2 in-flight requests per seat, with retryable HTTP 429/);
+
+  const ldBlocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
+  assert.ok(ldBlocks.length > 0, 'unlimited/index.html must contain JSON-LD');
+  const faqItems = [];
+  for (const [, raw] of ldBlocks) {
+    const parsed = JSON.parse(raw);
+    const graph = Array.isArray(parsed['@graph']) ? parsed['@graph'] : [parsed];
+    for (const node of graph) {
+      if (node['@type'] === 'FAQPage' && Array.isArray(node.mainEntity)) {
+        faqItems.push(...node.mainEntity);
+      }
+    }
+  }
+  const byName = new Map(faqItems.map((q) => [q.name, q.acceptedAnswer?.text || '']));
+  assert.match(byName.get('Is the Unlimited Plan really unlimited?') || '', /up to 2 in-flight requests per seat/);
+  assert.match(byName.get('How many concurrent streams are included per $29?') || '', /up to 2 in-flight requests per seat/);
+  assert.match(byName.get('What happens on very heavy days?') || '', /up to 2 in-flight requests per seat/);
+});

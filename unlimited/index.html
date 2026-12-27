@@ -70,7 +70,7 @@
             "name": "Is the Unlimited Plan really unlimited?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes. There are no 5-hour windows, no weekly lockouts, no monthly token cap, and you are never billed extra. Your 5 concurrent streams per seat are yours at any hour, all month. On very heavy days, requests stay live in a paced slower lane instead of cutting you off. What sets how much runs at once is your streams: 5 requests in parallel per seat."
+              "text": "Yes. There are no 5-hour windows, no weekly lockouts, no monthly token cap, and you are never billed extra. Each seat runs up to 5 requests in parallel at full speed. On very heavy days, requests stay live in a paced slower lane (up to 2 in-flight requests per seat) instead of cutting you off."
             }
           },
           {
@@ -86,7 +86,7 @@
             "name": "How many concurrent streams are included per $29?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Every $29 Unlimited Plan seat includes 5 concurrent agent streams. A 6th in-flight request waits briefly for an open slot, or returns HTTP 429 immediately if you send X-Wait-For-Slot: false."
+              "text": "Every $29 Unlimited Plan seat includes 5 concurrent agent streams at full speed (and up to 2 in-flight requests per seat in the slower lane on very heavy days). An extra in-flight request waits briefly for an open slot, or returns HTTP 429 immediately if you send X-Wait-For-Slot: false."
             }
           },
           {
@@ -94,7 +94,7 @@
             "name": "What happens on very heavy days?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "There is no monthly token cap and no overage bill. On very heavy days requests keep running in a slower lane instead of stopping; a paced request may wait or get HTTP 429 with Retry-After."
+              "text": "There is no monthly token cap and no overage bill. On very heavy days requests keep running in a slower lane (up to 2 in-flight requests per seat) instead of stopping; a paced request may wait or get HTTP 429 with Retry-After."
             }
           },
           {
@@ -250,7 +250,7 @@
           </div>
           <div class="unl-spec-row">
             <dt>02 · concurrency</dt>
-            <dd><strong>5 concurrent agent streams</strong> and <strong>8M weighted full-speed units</strong> per rolling 24 hours per $29 seat (1x output and reasoning, 0.25x uncached input, 0.005x cached input). Stack multiple seats on one account and the same API key for more full-speed allowance and concurrency. Past the 24h full-speed allowance, requests move to a server-side queued slow lane (400k to 200k units/hr per seat, with retryable HTTP 429 and <code>Retry-After</code> when sustained MAX-reasoning load exceeds the buffer) with no monthly token cap or overage bills.</dd>
+            <dd><strong>5 concurrent agent streams</strong> and <strong>8M weighted full-speed units</strong> per rolling 24 hours per $29 seat (1x output and reasoning, 0.25x uncached input, 0.005x cached input). Stack multiple seats on one account and the same API key for more full-speed allowance and concurrency. Past the 24h full-speed allowance, requests move to a server-side queued slow lane (400k to 200k units/hr and up to 2 in-flight requests per seat, with retryable HTTP 429 and <code>Retry-After</code> when sustained MAX-reasoning load exceeds the buffer) with no monthly token cap or overage bills.</dd>
           </div>
           <div class="unl-spec-row">
             <dt>03 · protocols</dt>
@@ -656,7 +656,7 @@
         </details>
         <details name="unl-faq">
           <summary>Is the Unlimited Plan really unlimited?</summary>
-          <p>Yes. There are no 5-hour windows, no weekly lockouts, no monthly token cap, and you are never billed extra. Your 5 concurrent streams per seat are yours at any hour, all month. On very heavy days, requests stay live in a paced slower lane instead of cutting you off. What sets how much runs at once is your streams: 5 requests in parallel per seat.</p>
+          <p>Yes. There are no 5-hour windows, no weekly lockouts, no monthly token cap, and you are never billed extra. Each seat runs up to 5 requests in parallel at full speed. On very heavy days, requests stay live in a paced slower lane (up to 2 in-flight requests per seat) instead of cutting you off.</p>
         </details>
         <details name="unl-faq">
           <summary>Can I share or resell my Unlimited seat?</summary>
@@ -664,11 +664,11 @@
         </details>
         <details name="unl-faq">
           <summary>How do 5 concurrent streams work when running subagents?</summary>
-          <p>Each $29 Unlimited seat runs 5 requests in parallel under the same API key. If your coding tool sends a 6th concurrent request, it waits briefly for a free slot so parallel subagents do not crash. Send <code>X-Wait-For-Slot: false</code> if you prefer an immediate HTTP 429.</p>
+          <p>Each $29 Unlimited seat runs up to 5 requests in parallel at full speed under the same API key (or up to 2 in-flight requests per seat when paced in the slower lane on very heavy days). If your coding tool sends another concurrent request, it waits briefly for a free slot so parallel subagents do not crash. Send <code>X-Wait-For-Slot: false</code> if you prefer an immediate HTTP 429.</p>
         </details>
         <details name="unl-faq">
           <summary>What happens on very heavy days?</summary>
-          <p>There is no monthly token cap and no overage bill. On very heavy days requests keep running in a slower lane instead of stopping; a paced request may wait or get HTTP 429 with <code>Retry-After</code>.</p>
+          <p>There is no monthly token cap and no overage bill. On very heavy days requests keep running in a slower lane (up to 2 in-flight requests per seat) instead of stopping; a paced request may wait or get HTTP 429 with <code>Retry-After</code>.</p>
         </details>
         <details name="unl-faq">
           <summary>How do I keep a 24/7 agent loop fast?</summary>
