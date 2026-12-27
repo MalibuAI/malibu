@@ -3585,6 +3585,12 @@ function bindNetViewTabs() {
         ? 'leaderboard'
         : 'flop';
   setView(initial, { updateUrl: false });
+  if (window.location.hash === '#join-genesis' || window.location.hash === '#genesis-leaderboard') {
+    const target = document.getElementById(window.location.hash.slice(1));
+    if (target && typeof target.scrollIntoView === 'function') {
+      target.scrollIntoView({ behavior: 'auto', block: 'start' });
+    }
+  }
 
   for (const tab of genesisEls.viewTabs) {
     tab.addEventListener('click', () => setView(tab.dataset.netViewTab || 'flop'));
