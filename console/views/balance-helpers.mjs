@@ -536,11 +536,11 @@ export function formatTierTokensLine(tier) {
   return `${cached} Flash tokens with caching · ${uncached} without`;
 }
 
-// These legacy plan rates are compared with DeepSeek's off-peak price.
+// Legacy plan rates keep the off-peak comparison: against the peak price they
+// would show more than the site-wide "up to" figure.
 function planBenchmark(modelId) {
   const bench = OFFICIAL_MODEL_BENCHMARKS[modelId];
-  if (!bench?.offPeak) return bench;
-  return { ...bench.offPeak, basis: 'DeepSeek API, off-peak, uncached', refLabel: 'DeepSeek off-peak' };
+  return bench?.offPeak || bench;
 }
 
 export function formatFlashTierSummary(rateTier) {

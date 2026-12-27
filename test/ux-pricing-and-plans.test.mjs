@@ -40,6 +40,8 @@ test('resolvePriceComparison computes official API benchmarks, live-rate guard, 
   assert.equal(ds.benchmarkLabel, 'DeepSeek API peak');
   // (0.90 - 0.1295) / 0.90 = 85.6% -> 86%
   assert.equal(ds.discountPct, 86);
+  // No saving is shown once DeepSeek's off-peak price is lower than ours.
+  assert.equal(resolvePriceComparison('deepseek-v4.1-flash', { prompt: '$0.20', completion: '$0.70' }).discountPct, 0);
   // DeepSeek V4.1 Flash is not a member-covered model: no plan pill, no retired Tier 2 rate.
   assert.equal(ds.planBest, false);
   assert.equal(ds.planBestPrompt, null);
@@ -487,7 +489,8 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   const flashBench = OFFICIAL_MODEL_BENCHMARKS['deepseek-v4.1-flash'];
   const flashPlan = WHOLESALE_MODELS.find((m) => m.apiId === 'deepseek-v4.1-flash');
   // Member tiers replaced the legacy T2 rate, so the legacy T2 discount must not be advertised.
-  const legacyInOffPct = Math.round(((flashBench.in - flashPlan.t2.in) / flashBench.in) * 100);
+  const legacyInOffPcts = [flashBench, flashBench.offPeak].map((ref) => Math.round((1 - flashPlan.t2.in / ref.in) * 100));
+  assert.deepEqual(legacyInOffPcts, [95, 91]);
   // The site-wide "up to N%" claim compares V4.1 Flash input with DeepSeek's peak input price.
   const peakInOffPct = Math.round((1 - flashPlan.payg.in / flashBench.in) * 100);
   assert.ok(modelsHtml.includes(`Up to ${peakInOffPct}% off`));
@@ -495,8 +498,10 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   const heroTitle = `<h1 class="hero-title">One API. Up to ${peakInOffPct}% cheaper tokens.</h1>`;
   assert.ok(indexHtml.includes(heroTitle));
   assert.ok(indexHtml.includes(`up to ${peakInOffPct}% below the official peak API price`));
-  assert.equal(modelsHtml.includes(`${legacyInOffPct}%`), false);
-  assert.equal(indexHtml.includes(`${legacyInOffPct}%`), false);
+  for (const pct of legacyInOffPcts) {
+    assert.equal(modelsHtml.includes(`${pct}%`), false);
+    assert.equal(indexHtml.includes(`${pct}%`), false);
+  }
   // Every other hardcoded "up to N%" claim (static pages, runtime repaints and
   // Console) must equal the same computed discount against DeepSeek's peak price.
   const headlineFiles = [
@@ -512,7 +517,7 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   let headlineCount = 0;
   const maxMemberPct = Math.max(...MEMBER_TIERS.map((t) => t.discountPct));
   for (const rel of headlineFiles) {
-    for (const m of read(rel).replace(heroTitle, '').matchAll(/\bup to (\d+)% (?:off|cheaper|below|compares?|compared|on)\b/gi)) {
+    for (const m of read(rel).replace(heroTitle, '').matchAll(/\bup to (\d+)%,? (?:off|cheaper|below|compares?|compared|on)\b/gi)) {
       // "up to 12% off" is the Malibu Plans member discount, a separate claim.
       if (Number(m[1]) === maxMemberPct) continue;
       headlineCount += 1;

@@ -6,7 +6,8 @@ import { MEMBER_COVERED_MODELS, WHOLESALE_MODELS, discountedRate } from './plans
 
 // DeepSeek charges half price outside its peak hours. Savings are measured
 // against the peak, uncached price, and pages that show them say so. `offPeak`
-// feeds the detail page comparison and the tier cards (src/tier-value.mjs).
+// feeds the detail page comparison, the tier cards (src/tier-value.mjs) and the
+// Console's legacy plan rows. No saving is shown if off-peak is not above ours.
 // Checked 2026-12-22: https://api-docs.deepseek.com/quick_start/pricing
 export const OFFICIAL_MODEL_BENCHMARKS = Object.freeze({
   'deepseek-v4.1-flash': {
@@ -15,7 +16,13 @@ export const OFFICIAL_MODEL_BENCHMARKS = Object.freeze({
     cached: 0.006,
     label: 'DeepSeek API peak',
     basis: 'DeepSeek API, peak, uncached',
-    offPeak: { in: 0.15, out: 0.60, cached: 0.003 },
+    offPeak: {
+      in: 0.15,
+      out: 0.60,
+      cached: 0.003,
+      refLabel: 'DeepSeek off-peak',
+      basis: 'DeepSeek API, off-peak, uncached',
+    },
   },
   'claude-sonnet-5.5': { in: 2.00, out: 10.00, label: 'Official API' },
   'claude-opus-5.5': { in: 4.00, out: 20.00, label: 'Official API' },
@@ -114,7 +121,8 @@ export function resolvePriceComparison(slug, price, canonicalize = null) {
     : 0;
 
   if (!officialPrompt && !officialCompletion && bench && bench.in != null && bench.out != null) {
-    if (Number.isFinite(curIn) && Number.isFinite(curOut) && bench.in > curIn && bench.out > curOut) {
+    const lowest = bench.offPeak || bench;
+    if (Number.isFinite(curIn) && Number.isFinite(curOut) && lowest.in > curIn && lowest.out > curOut) {
       officialPrompt = formatBenchmarkUsd(bench.in);
       officialCompletion = formatBenchmarkUsd(bench.out);
       benchmarkLabel = bench.label || 'Official API';
