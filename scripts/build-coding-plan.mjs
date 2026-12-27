@@ -12,7 +12,7 @@ import { join } from 'node:path';
 
 import { escapeHtml, modelPageHref, paygPrice } from '../src/models-data.mjs';
 import { FREE_DAILY_TOKENS, MEMBER_TIER_WINDOW_DAYS, UNLIMITED_PLAN } from '../src/plans-data.mjs';
-import { OFFICIAL_MODEL_BENCHMARKS, formatBenchmarkUsd } from '../src/pricing-benchmarks.mjs';
+import { DEEPSEEK_PEAK_HOURS_NOTE, OFFICIAL_MODEL_BENCHMARKS, formatBenchmarkUsd } from '../src/pricing-benchmarks.mjs';
 import {
   CLUSTER_UPDATED,
   CLUSTER_VERIFIED_LABEL,
@@ -63,7 +63,7 @@ const CODING_PLAN_VARIANT_NOTES = Object.freeze({
 const CODING_PLAN_FAQ = Object.freeze([
   Object.freeze({
     q: 'Does DeepSeek offer an official flat-rate coding plan?',
-    a: 'No. DeepSeek charges peak prices from 01:00 to 04:00 and 06:00 to 10:00 UTC, Monday to Friday, except Chinese public holidays. All other hours, including weekends and Chinese public holidays, are off-peak at half price. Flat-rate coding passes come from third-party routers and subscriptions such as Malibu Unlimited, OpenCode Go, Vercel Token Pass, Baudwell, and OpenScale.',
+    a: `No. ${DEEPSEEK_PEAK_HOURS_NOTE} Off-peak rates are half the peak price. Flat-rate coding passes come from third-party routers and subscriptions such as Malibu Unlimited, OpenCode Go, Vercel Token Pass, Baudwell, and OpenScale.`,
   }),
   Object.freeze({
     q: 'How does Malibu Unlimited compare to 5-hour or weekly capped coding passes?',
@@ -264,15 +264,21 @@ export function renderCodingPlanHtml({ shellHtml, catalog, memberTiers = null, w
   });
 }
 
-export function renderComparisonPageHtml({ shellHtml, page, catalog, memberTiers = null }) {
+export function renderComparisonPageHtml({ shellHtml, page, catalog, memberTiers = null, warn = console.warn }) {
   const canonicalUrl = `${SITE}/vs/${page.slug}/`;
   const rateRows = page.modelIds.map((id) => {
     const entry = findCatalogEntry(catalog, id);
     const wantsTee = /-tee$/i.test(id);
     // Strict TEE isolation: never substitute a non-TEE entry for a -tee ID (or vice versa).
-    if (!entry || Boolean(entry.tee) !== wantsTee) return '';
+    if (!entry || Boolean(entry.tee) !== wantsTee) {
+      warn?.(`build-coding-plan: "${id}" is missing or TEE flag mismatched in catalog; left off /vs/${page.slug}/`);
+      return '';
+    }
     const p = paygPrice(entry?.price);
-    if (!p?.prompt || !p?.completion) return '';
+    if (!p?.prompt || !p?.completion) {
+      warn?.(`build-coding-plan: "${id}" lacks live prompt/completion rates; left off /vs/${page.slug}/`);
+      return '';
+    }
     return `<tr><th scope="row"><a href="${attr(modelPageHref(entry.id))}">${escapeHtml(entry.name || entry.id)}</a></th><td>${escapeHtml(p.prompt)}</td><td>${escapeHtml(p.cached || '—')}</td><td>${escapeHtml(p.completion)}</td><td>${entry.tee ? 'TEE (EHBP required)' : (entry.source === 'apple_silicon' ? 'Apple Silicon pool' : 'Standard route')}</td></tr>`;
   }).filter(Boolean).join('\n            ');
   const sourceHtml = Array.isArray(page.sourceLinks) && page.sourceLinks.length
@@ -351,7 +357,7 @@ export function renderComparisonPageHtml({ shellHtml, page, catalog, memberTiers
   });
 }
 
-export function compileCodingPlanPage({ distDir, catalog, shellHtml, memberTiers = null, warn = null }) {
+export function compileCodingPlanPage({ distDir, catalog, shellHtml, memberTiers = null, warn = console.warn }) {
   const routes = [];
   const cpDir = join(distDir, CODING_PLAN_SLUG);
   mkdirSync(cpDir, { recursive: true });
@@ -360,7 +366,7 @@ export function compileCodingPlanPage({ distDir, catalog, shellHtml, memberTiers
   for (const page of COMPARISON_PAGES) {
     const dir = join(distDir, 'vs', page.slug);
     mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, 'index.html'), renderComparisonPageHtml({ shellHtml, page, catalog, memberTiers }));
+    writeFileSync(join(dir, 'index.html'), renderComparisonPageHtml({ shellHtml, page, catalog, memberTiers, warn }));
     routes.push(`/vs/${page.slug}/`);
   }
   return routes;

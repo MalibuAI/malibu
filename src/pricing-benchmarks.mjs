@@ -182,6 +182,8 @@ export function resolvePriceComparison(slug, price, canonicalize = null) {
   };
 }
 
+export const DEEPSEEK_PEAK_HOURS_NOTE = 'DeepSeek charges peak prices from 01:00 to 04:00 and 06:00 to 10:00 UTC, Monday to Friday, except Chinese public holidays. All other hours are off-peak.';
+
 /**
  * Per-token comparison with DeepSeek's off-peak and peak prices, including
  * cached input. Empty for models without an off-peak price or a full live price.
@@ -202,7 +204,7 @@ export function deepseekComparisonHtml(item) {
   return `
     <section class="model-detail-section" aria-label="Price compared with the DeepSeek API">
       <h2>Compared with the DeepSeek API</h2>
-      <p class="hint" style="margin:0 0 12px;">USD per 1M tokens. DeepSeek charges peak prices from 01:00 to 04:00 and 06:00 to 10:00 UTC, Monday to Friday, except Chinese public holidays. All other hours are off-peak. <a href="https://api-docs.deepseek.com/quick_start/pricing" target="_blank" rel="noopener" style="color:#FFC629;">DeepSeek prices</a>, checked December 22, 2026.</p>
+      <p class="hint" style="margin:0 0 12px;">USD per 1M tokens. ${DEEPSEEK_PEAK_HOURS_NOTE} <a href="https://api-docs.deepseek.com/quick_start/pricing" target="_blank" rel="noopener" style="color:#FFC629;">DeepSeek prices</a>, checked December 22, 2026.</p>
       <div class="pricing-table-wrap">
         <table class="pricing-table">
           <thead>

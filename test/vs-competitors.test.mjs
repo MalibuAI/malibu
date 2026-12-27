@@ -418,6 +418,8 @@ test('Phase 2 comparison cluster and /deepseek-coding-plan/ hub compile with liv
   const { tmpdir } = await import('node:os');
   const { compileCodingPlanPage, renderCodingPlanHtml, renderComparisonPageHtml } = await import('../scripts/build-coding-plan.mjs');
   const { COMPARISON_PAGES } = await import('../src/comparison-cluster-data.mjs');
+  const { DEEPSEEK_PEAK_HOURS_NOTE } = await import('../src/pricing-benchmarks.mjs');
+  const { findCatalogEntry } = await import('../scripts/build-model-landing.mjs');
   const { writeSitemaps } = await import('../scripts/build-sitemaps.mjs');
 
   const snapshot = JSON.parse(readFileSync(join(ROOT, 'src', 'data', 'live-snapshot.json'), 'utf8'));
@@ -445,7 +447,7 @@ test('Phase 2 comparison cluster and /deepseek-coding-plan/ hub compile with liv
   assert.ok(html.includes('id="token-mix"'), 'missing #token-mix anchor for hero CTA');
   assert.ok(html.includes('data-token-mix-data'), 'missing token-mix calculator');
   assert.ok(html.includes(`$${UNLIMITED_PLAN.priceUsd}/mo, ${UNLIMITED_PLAN.maxConcurrentSlots} streams`), 'description must derive UNLIMITED_PLAN');
-  assert.ok(html.includes('01:00 to 04:00 and 06:00 to 10:00 UTC, Monday to Friday, except Chinese public holidays'), 'missing explicit DeepSeek peak window');
+  assert.ok(html.includes(DEEPSEEK_PEAK_HOURS_NOTE), 'DeepSeek peak hours must come from src/pricing-benchmarks.mjs');
   assert.ok(html.includes('"@type":"FAQPage"'), 'missing FAQPage JSON-LD');
   assert.ok(html.includes('"@type":"BreadcrumbList"'), 'missing BreadcrumbList JSON-LD');
   const proseHtml = html.replace(/<(?:td|span)[^>]*>—<\/(?:td|span)>/g, '');
@@ -457,7 +459,14 @@ test('Phase 2 comparison cluster and /deepseek-coding-plan/ hub compile with liv
   }
 
   for (const page of COMPARISON_PAGES) {
-    const pHtml = renderComparisonPageHtml({ shellHtml: shell, page, catalog });
+    for (const id of page.modelIds) {
+      const entry = findCatalogEntry(catalog, id);
+      assert.ok(entry, `${page.slug}: declared modelId ${id} missing from snapshot catalog`);
+      assert.equal(Boolean(entry.tee), /-tee$/i.test(id), `${page.slug}: TEE flag mismatch for ${id}`);
+    }
+    const warnings = [];
+    const pHtml = renderComparisonPageHtml({ shellHtml: shell, page, catalog, warn: (m) => warnings.push(m) });
+    assert.deepEqual(warnings, [], `${page.slug}: unexpected missing/mismatched model warnings: ${warnings.join('; ')}`);
     assert.ok(pHtml.includes(`href="https://malibu.tech/vs/${page.slug}/"`), `${page.slug} missing canonical`);
     assert.ok(pHtml.includes(page.competitor), `${page.slug} missing competitor name`);
     assert.ok(pHtml.includes('Verified December 27, 2026'), `${page.slug} missing verified date`);
@@ -470,20 +479,25 @@ test('Phase 2 comparison cluster and /deepseek-coding-plan/ hub compile with liv
       assert.ok(pHtml.includes(href), `${page.slug} missing cross-link ${href}`);
     }
   }
+  assert.ok(vsIndexHtml.includes(`$${UNLIMITED_PLAN.priceUsd}/mo, ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent streams`), 'vs/index.html OpenCode Go card must match UNLIMITED_PLAN');
+  assert.ok(llmsTxt.includes(`$${UNLIMITED_PLAN.priceUsd}/mo, ${UNLIMITED_PLAN.maxConcurrentSlots} streams`), 'llms.txt OpenCode Go line must match UNLIMITED_PLAN');
 
   const routerplusPage = COMPARISON_PAGES.find((p) => p.slug === 'routerplus-pass');
   const teeModel = catalog.find((m) => m.id === 'deepseek-v4.1-flash-1214-uncensored-tee');
   const baseModel = catalog.find((m) => m.id === 'deepseek-v4.1-flash-1214-uncensored');
   assert.ok(teeModel && baseModel, 'snapshot must include both TEE and non-TEE DeepSeek 1214 Uncensored');
-  const routerplusHtml = renderComparisonPageHtml({ shellHtml: shell, page: routerplusPage, catalog });
+  const routerplusHtml = renderComparisonPageHtml({ shellHtml: shell, page: routerplusPage, catalog, warn: null });
   assert.ok(routerplusHtml.includes(teeModel.price.prompt), 'TEE row must show TEE price');
   assert.ok(routerplusHtml.includes('TEE (EHBP required)'), 'TEE row must be labeled TEE');
+  const missingWarnings = [];
   const withoutTee = renderComparisonPageHtml({
     shellHtml: shell,
     page: routerplusPage,
     catalog: catalog.filter((m) => m.id !== 'deepseek-v4.1-flash-1214-uncensored-tee'),
+    warn: (m) => missingWarnings.push(m),
   });
   assert.doesNotMatch(withoutTee, /TEE \(EHBP required\)/, 'missing TEE entry must drop the TEE row rather than substituting non-TEE');
+  assert.ok(missingWarnings.some((w) => w.includes('deepseek-v4.1-flash-1214-uncensored-tee')), 'missing TEE entry must emit a warning');
 
   const dist = mkdtempSync(join(tmpdir(), 'malibu-cp-'));
   try {
