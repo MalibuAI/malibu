@@ -510,6 +510,32 @@ export function createUnlimitedPortalSession({ returnUrl = '' } = {}) {
   return postUnlimited('portal', returnUrl ? { return_url: returnUrl } : {}, 'Could not open the billing portal.');
 }
 
+/**
+ * Unlimited busy behavior (what a covered request does when every slot is
+ * busy). Returns { busy_behavior: 'wait' | 'fail_fast' | 'payg_overflow',
+ * slow_lane_overflow }. An API that predates the route answers 405.
+ */
+export async function getUnlimitedBusyBehavior() {
+  const r = await fetch(`${BASE}/v1/plans/unlimited/busy-behavior`, {
+    headers: { Accept: 'application/json', ...authHeaders() },
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not load the busy behavior.');
+  return j;
+}
+
+/** body: { busy_behavior, slow_lane_overflow? } (slow_lane_overflow only with payg_overflow). */
+export async function updateUnlimitedBusyBehavior(body) {
+  const r = await fetch(`${BASE}/v1/plans/unlimited/busy-behavior`, {
+    method: 'PUT',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify(body || {}),
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not save the busy behavior.');
+  return j;
+}
+
 export async function createPrepaidAccount() {
   const ref = readStoredReferral();
   const opts = {

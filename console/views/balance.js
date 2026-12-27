@@ -36,6 +36,8 @@ import {
   claimCryptoPromo,
   getActivePromos,
   cancelCryptoPromoClaim,
+  getUnlimitedBusyBehavior,
+  updateUnlimitedBusyBehavior,
 } from '../api.js';
 import { CREATE_KEY_LABEL, createNoLoginKey } from '../no-login-key.mjs';
 import {
@@ -173,6 +175,7 @@ import {
   validateStripeTopupAmount,
 } from './balance-helpers.mjs';
 import { evaluateUpgradePromptState, renderUpgradePromptHtml } from './upgrade-prompt.mjs';
+import { createBusyBehaviorPanel } from './unlimited-busy-behavior.mjs';
 import { SUGGESTED_TOPUP_USD } from '../topup-suggestion.mjs';
 import { paintTierValue, pickTierValue } from '../../src/tier-value.mjs';
 
@@ -457,6 +460,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         </div>
       </div>
       <div class="pass-unlimited-wrap" data-unlimited-wrap></div>
+      <section class="unl-busy" data-unlimited-busy aria-labelledby="unl-busy-title" hidden></section>
       <div class="pass-confirm-bar" data-pass-confirm hidden role="region" aria-label="Confirm plan activation">
         <div class="pass-confirm-copy" data-pass-confirm-copy></div>
         <div class="pass-confirm-actions">
@@ -1023,6 +1027,12 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   }
 
   let closed = false;
+  // Unlimited busy behavior (wait / fail fast / PAYG overflow). Shown only
+  // while an Unlimited Plan is active; hidden if the API lacks the route.
+  const busyMount = el('unlimited-busy');
+  const busyPanel = busyMount
+    ? createBusyBehaviorPanel(busyMount, { load: getUnlimitedBusyBehavior, save: updateUnlimitedBusyBehavior })
+    : null;
   // Unlimited card subscriptions. Everything below that reads unl* is inert
   // while unlFeatures.cardSubscriptionEnabled is false (today's production).
   const unlFeatures = currentUnlimitedFeatures();
@@ -1343,6 +1353,9 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       el('pass-confirm').before(wrap);
       el('unlimited-top-status').textContent = '';
     }
+    // The busy-behavior panel follows the Unlimited card wherever it sits.
+    const busy = el('unlimited-busy');
+    if (busy && wrap.nextElementSibling !== busy) wrap.after(busy);
   }
 
   // Paying from the balance is confirmed in Pricing. A card at the top of the
@@ -1396,6 +1409,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     panel.hidden = false;
     const unlContext = currentUnlimitedContext();
     placeUnlimitedCard(unlContext.pinTop || unlState.offerPinned);
+    if (forKey === loadKey()) busyPanel?.update({ active: parseUnlimitedPlanSummary(planData, lastPlanCatalog).active, key: forKey });
     paintUsdcHint();
 
     const planSummary = parsePlanSummary(planData);
@@ -3989,6 +4003,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     closed = true;
     removeAutoCheckoutOverlay();
     window.removeEventListener('pageshow', onPageShow);
+    busyPanel?.destroy();
     autoCheckoutOverlay?.removeEventListener('click', onAutoCheckoutPromoClick);
     root.removeEventListener('click', onRootClick);
     root.removeEventListener('keydown', onRootKeyDown);

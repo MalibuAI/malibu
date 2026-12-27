@@ -2094,6 +2094,73 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   }
 }
 
+/* Unlimited busy behavior (wait / fail fast / PAYG overflow) */
+.unl-busy[hidden] { display: none; }
+.unl-busy {
+  margin-top: 10px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--color-canvas);
+  border: 1px solid var(--color-line);
+}
+.unl-busy-head { font-size: 13.5px; color: var(--color-ink); margin-bottom: 10px; }
+.unl-busy-head strong { font-weight: 600; }
+.unl-busy-options { display: grid; gap: 6px; }
+.unl-busy-opt,
+.unl-busy-sub {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+.unl-busy-opt.is-selected { border-color: var(--color-warning-line); background: var(--color-inset); }
+.unl-busy-opt:focus-within,
+.unl-busy-sub:focus-within { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.unl-busy-opt input,
+.unl-busy-sub input { margin: 3px 0 0; flex: none; accent-color: var(--color-accent); }
+.unl-busy-opt input:focus-visible,
+.unl-busy-sub input:focus-visible { outline: none; }
+.unl-busy-opt input:disabled { cursor: progress; }
+.unl-busy-opt-body,
+.unl-busy-sub > span { display: grid; gap: 2px; min-width: 0; }
+.unl-busy-opt-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  font-size: 13px;
+  color: var(--color-ink);
+}
+.unl-busy-opt-desc { font-size: 12px; line-height: 1.5; color: var(--color-ink-3); }
+.unl-busy-current {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-ink-3);
+}
+.unl-busy-sub { margin: 6px 0 0 24px; }
+.unl-busy-confirm {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--color-warning-tint);
+  border: 1px solid var(--color-warning-line);
+}
+.unl-busy-confirm p { margin: 0; font-size: 12.5px; line-height: 1.55; color: var(--color-ink-2); }
+.unl-busy-confirm strong { color: var(--color-ink); font-weight: 600; }
+.unl-busy-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.unl-busy-note { margin: 10px 0 0; font-size: 12px; }
+.unl-busy-status { margin: 4px 0 0; font-size: 12px; min-height: 1.2em; }
+.unl-busy-status:empty { min-height: 0; margin: 0; }
+.unl-busy-status.ok { color: var(--color-positive); }
+.unl-busy-status.err { color: var(--color-danger); }
+.unl-busy-unavailable { margin: 0; font-size: 12.5px; }
+
 /* Unlimited Plan card subscription (offer + active subscription) */
 .unl-offer-controls,
 .unl-sub-seats {
@@ -2936,6 +3003,10 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
 .badge.kind {
   background: var(--color-info-tint);
   color: var(--color-info);
+}
+.badge.overflow {
+  background: var(--color-warning-tint);
+  color: var(--color-warning);
 }
 .cell-sub {
   margin-top: 2px;

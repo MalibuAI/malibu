@@ -102,7 +102,17 @@ export function normalizeActivityRow(row) {
     status: String(row.status || ''),
     httpStatus: row.http_status != null && Number.isFinite(Number(row.http_status)) ? Number(row.http_status) : null,
     failureReason: row.failure_reason ? String(row.failure_reason) : null,
+    billingMode: row.billing_mode ? String(row.billing_mode).trim().toLowerCase() : null,
   };
+}
+
+/**
+ * Billing label for an activity row: 'PAYG overflow' for an Unlimited Plan
+ * request that busy slots or slow-lane pacing moved to PAYG billing
+ * (billing_mode "payg_overflow"), else ''.
+ */
+export function activityBillingModeLabel(row) {
+  return String(row?.billing_mode || '').trim().toLowerCase() === 'payg_overflow' ? 'PAYG overflow' : '';
 }
 
 export function filterActivityRequests(
@@ -316,6 +326,7 @@ export function buildActivityCsv(rows, { rateCard = null, estimateUsdFn = null }
     'completion_tokens',
     'cost_usd',
     'cache_savings_usd',
+    'billing_mode',
   ];
   const lines = [header.join(',')];
   for (const r of list) {
@@ -341,6 +352,7 @@ export function buildActivityCsv(rows, { rateCard = null, estimateUsdFn = null }
       r?.completion_tokens ?? '',
       cost != null ? cost.toFixed(6) : '',
       savingsMicros != null ? savingsMicros.toFixed(6) : '',
+      r?.billing_mode || '',
     ].map(csvCell);
     lines.push(cells.join(','));
   }

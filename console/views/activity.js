@@ -6,6 +6,7 @@ import { invalidLocalKeyRecovery, clearFailedRecovery } from '../credential-stat
 import { isThisDeviceKey, keysView } from '../budget-alerts.mjs';
 import { modelDisplayName } from '../../j/network-routability.mjs';
 import {
+  activityBillingModeLabel,
   aggregateActivityByModel,
   aggregateActivitySummary,
   buildActivityCsv,
@@ -270,6 +271,7 @@ export function mount(root, { navigate, esc, toast, openSignIn, openAccount, onA
               <div><span class="lbl">Lane Kind</span><span>${esc(n.kind)}</span></div>
               <div><span class="lbl">Model</span><span>${esc(n.model || 'Unknown model')}</span></div>
               <div><span class="lbl">API Key</span><span>${esc(n.keyPrefix || n.keyId || 'Allowance / Plan')}</span></div>
+              ${activityBillingModeLabel(rawRow) ? `<div><span class="lbl">Billing</span><span>${esc(activityBillingModeLabel(rawRow))} (credit balance, PAYG rates)</span></div>` : ''}
               <div><span class="lbl">TTFT</span><span>${esc(formatLatencyMs(n.ttftMs))}</span></div>
               <div><span class="lbl">Total Latency</span><span>${esc(formatLatencyMs(n.totalLatencyMs))}</span></div>
               <div><span class="lbl">Decode Speed</span><span>${esc(formatDecodeSpeed(n.decodeTokPerS))}</span></div>
@@ -386,6 +388,7 @@ export function mount(root, { navigate, esc, toast, openSignIn, openAccount, onA
                   <div class="activity-cell-main">
                     <strong>${esc(modelDisplayName(n.model || 'Unknown model'))}</strong>
                     ${n.kind !== 'text' ? `<span class="badge kind">${esc(n.kind)}</span>` : ''}
+                    ${activityBillingModeLabel(r) ? `<span class="badge overflow" title="Unlimited Plan slots were busy or slow-lane paced, so this request was billed to your credit balance at PAYG rates.">${esc(activityBillingModeLabel(r))}</span>` : ''}
                   </div>
                   ${reqId ? `<span class="req-id">${esc(reqId)}</span>` : ''}
                 </td>
