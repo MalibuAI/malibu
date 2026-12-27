@@ -247,7 +247,7 @@ function paintOverview(data) {
   paintMetric('models_total_count', totalModels > 0 ? nfmt(totalModels) : '—');
   const splitSub = document.querySelector('[data-metric="models_split_sub"]');
   if (splitSub && totalModels > 0) {
-    splitSub.textContent = 'Up to 71% off · 1M/day free';
+    splitSub.textContent = 'Up to 86% off · 1M/day free';
   }
 
   paintMetric('tokens_in_total', nfmt(n.tokens_in_total));
@@ -778,7 +778,7 @@ function renderPoolCapacity() {
   if (totalCount > 0) {
     paintMetric('models_total_count', nfmt(totalCount));
     const splitSub = document.querySelector('[data-metric="models_split_sub"]');
-    if (splitSub) splitSub.textContent = 'Up to 71% off · 1M/day free';
+    if (splitSub) splitSub.textContent = 'Up to 86% off · 1M/day free';
   }
 
   if (!els.healthSlotsList) return;

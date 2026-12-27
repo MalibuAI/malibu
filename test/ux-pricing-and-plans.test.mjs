@@ -486,24 +486,19 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   // Guard hardcoded headline discount figures in models/index.html against canonical benchmarks & plans data.
   const flashBench = OFFICIAL_MODEL_BENCHMARKS['deepseek-v4.1-flash'];
   const flashPlan = WHOLESALE_MODELS.find((m) => m.apiId === 'deepseek-v4.1-flash');
-  const flashCmp = resolvePriceComparison(
-    'deepseek/deepseek-v4.1-flash',
-    { prompt: `$${flashPlan.payg.in.toFixed(3)}`, completion: `$${flashPlan.payg.out.toFixed(3)}` },
-    canonicalCatalogId,
-  );
   // Member tiers replaced the legacy T2 rate, so the legacy T2 discount must not be advertised.
   const legacyInOffPct = Math.round(((flashBench.in - flashPlan.t2.in) / flashBench.in) * 100);
-  assert.ok(modelsHtml.includes(`Up to ${flashCmp.discountPct}% off`));
-  assert.ok(modelsHtml.includes(`Save up to ${flashCmp.discountPct}% compared to official API rates.`));
-  // The homepage headline compares V4.1 Flash input with DeepSeek's peak input price.
+  // The site-wide "up to N%" claim compares V4.1 Flash input with DeepSeek's peak input price.
   const peakInOffPct = Math.round((1 - flashPlan.payg.in / flashBench.peak.in) * 100);
+  assert.ok(modelsHtml.includes(`Up to ${peakInOffPct}% off`));
+  assert.ok(modelsHtml.includes(`Save up to ${peakInOffPct}% on DeepSeek V4.1 Flash compared to DeepSeek's peak API price.`));
   const heroTitle = `<h1 class="hero-title">One API. Up to ${peakInOffPct}% cheaper tokens.</h1>`;
   assert.ok(indexHtml.includes(heroTitle));
-  assert.ok(indexHtml.includes(`up to ${flashCmp.discountPct}% below the official off-peak API price`));
+  assert.ok(indexHtml.includes(`up to ${peakInOffPct}% below the official peak API price`));
   assert.equal(modelsHtml.includes(`${legacyInOffPct}%`), false);
   assert.equal(indexHtml.includes(`${legacyInOffPct}%`), false);
   // Every other hardcoded "up to N%" claim (static pages, runtime repaints and
-  // Console) must equal the computed DeepSeek V4.1 Flash discount.
+  // Console) must equal the same computed discount against DeepSeek's peak price.
   const headlineFiles = [
     'index.html',
     'models/index.html',
@@ -520,7 +515,7 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
       // "up to 12% off" is the Malibu Plans member discount, a separate claim.
       if (Number(m[1]) === maxMemberPct) continue;
       headlineCount += 1;
-      assert.equal(Number(m[1]), flashCmp.discountPct, `${rel}: "${m[0]}" must use the computed ${flashCmp.discountPct}%`);
+      assert.equal(Number(m[1]), peakInOffPct, `${rel}: "${m[0]}" must use the computed ${peakInOffPct}%`);
     }
   }
   assert.ok(headlineCount >= 9, `expected the headline figure in every surface, found ${headlineCount}`);
@@ -673,11 +668,11 @@ test('DeepSeek comparison names off-peak and peak prices and shows cached input'
     assert.equal(deepseekComparisonHtml({ id, price }), '', `${id} does not inherit the comparison`);
   }
   assert.equal(deepseekComparisonHtml({ id: 'deepseek-v4.1-flash', price: { ...price, cached: null } }), '', 'needs every live price');
-  for (const page of ['index.html', 'models/index.html', 'network/index.html', 'console/index.html', 'console/views/dashboard.js', 'src/main.js', 'src/network.js']) {
-    // The homepage headline is the one claim measured against the peak price.
-    const copy = read(page).replace(/<h1 class="hero-title">.*?<\/h1>/, '');
-    assert.doesNotMatch(copy, /86% (off|below|cheaper|compared|against)/, page);
+  // Pages that claim "up to 86%" say it is measured against the peak price.
+  for (const page of ['index.html', 'models/index.html', 'network/index.html']) {
+    assert.match(read(page), /Up to 86% compares DeepSeek V4\.1 Flash with DeepSeek's peak (API )?price/, page);
   }
-  assert.match(read('models/index.html'), /DeepSeek savings compare against its off-peak, uncached API price\./);
-  assert.ok(read('index.html').includes("The headline compares against DeepSeek's peak price; other DeepSeek savings compare against its off-peak price, both uncached."));
+  assert.match(read('console/views/dashboard.js'), /DeepSeek V4\.1 Flash compared with DeepSeek's peak API price\./);
+  assert.ok(read('models/index.html').includes('DeepSeek savings in the table compare against its off-peak price, both uncached.'));
+  assert.ok(read('index.html').includes("Up to 86% compares DeepSeek V4.1 Flash with DeepSeek's peak price; other DeepSeek savings compare against its off-peak price, both uncached."));
 });
