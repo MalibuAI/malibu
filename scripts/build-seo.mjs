@@ -1151,7 +1151,11 @@ async function main() {
   const distDir = join(ROOT, 'dist');
   const memberTiers = normalizeMemberTiersCatalog(data.plansCatalog)?.tiers || null;
   const compiled = compileSeoPages({ distDir, catalog, memberTiers });
-  const shellHtml = readFileSync(join(distDir, 'uncensored', 'shell', 'index.html'), 'utf8');
+  const shellPath = join(distDir, 'uncensored', 'shell', 'index.html');
+  if (!existsSync(shellPath)) {
+    throw new Error(`Missing built shell at ${shellPath} for the model landing pages. Run vite build first.`);
+  }
+  const shellHtml = readFileSync(shellPath, 'utf8');
   compiled.push(...compileModelLandingPages({ distDir, catalog, shellHtml, memberTiers }));
   const shellDir = join(distDir, 'uncensored', 'shell');
   if (existsSync(shellDir)) {

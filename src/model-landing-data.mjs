@@ -3,7 +3,11 @@
 // from the live catalog at build time (scripts/build-model-landing.mjs), so no
 // token rate may be written here. Keep FAQ answers free of dollar amounts.
 
+import { FREE_DAILY_TOKENS, MEMBER_TIER_WINDOW_DAYS } from './plans-data.mjs';
+
 export const MODEL_LANDING_UPDATED = '2026-12-27';
+
+const FREE_TOKENS = FREE_DAILY_TOKENS.toLocaleString('en-US');
 
 export const MODEL_LANDING_PAGES = Object.freeze([
   Object.freeze({
@@ -86,7 +90,7 @@ export const MODEL_LANDING_PAGES = Object.freeze([
     faq: Object.freeze([
       Object.freeze({
         q: 'Which GLM model is free to try?',
-        a: 'GLM 5.3 Flash Uncensored. Signed-in accounts get 1,000,000 free tokens per UTC day on Apple Silicon pool models, with no card required. GLM 5.3 and GLM 5.4 Uncensored bill from prepaid credits.',
+        a: `GLM 5.3 Flash Uncensored. Signed-in accounts get ${FREE_TOKENS} free tokens per UTC day on Apple Silicon pool models, with no card required. GLM 5.3 and GLM 5.4 Uncensored bill from prepaid credits.`,
       }),
       Object.freeze({
         q: 'Where do the GLM 5.3 Flash Uncensored weights come from?',
@@ -98,7 +102,7 @@ export const MODEL_LANDING_PAGES = Object.freeze([
       }),
       Object.freeze({
         q: 'Which GLM model gets a Member Tier discount?',
-        a: 'GLM 5.3 Uncensored. Deposits made in the last 30 days set your tier and its discount; the calculator shows the price at each tier.',
+        a: `GLM 5.3 Uncensored. Deposits made in the last ${MEMBER_TIER_WINDOW_DAYS} days set your tier and its discount; the calculator shows the price at each tier.`,
       }),
     ]),
   }),
