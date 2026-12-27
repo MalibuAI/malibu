@@ -73,9 +73,12 @@ test('all 4 persona pages compile with live catalog rates, strict TEE isolation,
     for (const entry of entries) {
       assert.ok(html.includes(`<code>${entry.id}</code>`), `${page.slug}: missing row for ${entry.id}`);
     }
-    // Cross-links to sibling persona pages.
+    // Cross-links to sibling persona pages (self omitted from cluster nav).
+    const clusterNav = html.match(/<nav class="ml-cluster"[\s\S]*?<\/nav>/)?.[0] || '';
+    assert.ok(clusterNav.includes('Guides by use case'), `${page.slug}: missing separate use-case nav row`);
+    assert.doesNotMatch(clusterNav, new RegExp(`href="/${page.slug}/"`), `${page.slug}: cluster nav should omit self`);
     for (const sibling of PERSONA_PAGES.filter((p) => p.slug !== page.slug)) {
-      assert.ok(html.includes(`href="/${sibling.slug}/"`), `${page.slug}: missing sibling link to /${sibling.slug}/`);
+      assert.ok(clusterNav.includes(`href="/${sibling.slug}/"`), `${page.slug}: missing sibling link to /${sibling.slug}/`);
     }
   }
 
@@ -247,4 +250,8 @@ test('persona variantNotes, relative links, factual references, and llms.txt sta
   assert.ok(modelLandingSrc.includes('/api/model-verify'));
   const buildModelLandingSrc = readFileSync(join(ROOT, 'scripts', 'build-model-landing.mjs'), 'utf8');
   assert.ok(buildModelLandingSrc.includes('http://127.0.0.1:8473/v1'));
+  assert.ok(buildModelLandingSrc.includes('400 ehbp_required'));
+  // Zero key-like placeholder strings in persona snippets.
+  const personaDataSrc = readFileSync(join(ROOT, 'src', 'persona-pages-data.mjs'), 'utf8');
+  assert.doesNotMatch(personaDataSrc, /mp_your_key_here/);
 });

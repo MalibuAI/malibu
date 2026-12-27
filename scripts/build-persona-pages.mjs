@@ -129,6 +129,9 @@ export function renderPersonaPageHtml({ shellHtml, page, catalog, memberTiers = 
   const canonicalUrl = `${SITE}${personaPageHref(page.slug)}`;
   const pageTitle = `${page.metaTitle || page.title} · Malibu`;
   const entries = personaEntries(page, catalog, { warn });
+  if (!entries.length) {
+    throw new Error(`build-persona-pages: no catalog entries matched for /${page.slug}/`);
+  }
   const mixData = buildTokenMixData({
     catalog,
     modelIds: entries.map((e) => e.id),

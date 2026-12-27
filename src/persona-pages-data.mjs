@@ -444,7 +444,7 @@ curl -s https://api.malibu.tech/v1/rate-card | head -c 400`,
         label: 'TEE via EHBP proxy',
         code: `# Plain HTTPS calls to -tee routes return 400 ehbp_required.
 # The local proxy checks the Intel TDX quote and seals payloads with HPKE.
-export MALIBU_API_KEY="mp_your_key_here"
+# Ensure MALIBU_API_KEY is exported in your shell before starting the proxy.
 npx @malibu-ai/sdk proxy
 
 # Send customer-sensitive traffic to the local sealed endpoint:
@@ -626,7 +626,7 @@ console.log(resp.output_text);`,
         id: 'tee',
         label: 'TEE via proxy',
         code: `# -tee routes require client-sealed RFC 9458 EHBP.
-export MALIBU_API_KEY="mp_your_key_here"
+# Ensure MALIBU_API_KEY is exported in your shell before starting the proxy.
 npx @malibu-ai/sdk proxy
 
 curl http://127.0.0.1:8473/v1/chat/completions \\
