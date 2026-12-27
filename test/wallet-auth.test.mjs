@@ -87,10 +87,12 @@ test('discoverWalletProviders detects Phantom Solana, Phantom EVM, MetaMask, Rab
 });
 
 test('signInWithWallet completes Solana SIWS, binds referral, and persists wallet session', async () => {
+  // Yesterday, inside the 90-day referral window.
+  const firstClickAt = new Date(Date.now() - 86_400_000).toISOString();
   const storage = makeMemoryStorage();
   storage.setItem(REFERRAL_STORAGE_KEY, JSON.stringify({
     code: 'creator7',
-    firstClickAt: '2026-12-08T10:00:00Z',
+    firstClickAt,
     attributed: false,
   }));
 
@@ -129,7 +131,7 @@ test('signInWithWallet completes Solana SIWS, binds referral, and persists walle
     }
     if (url.endsWith('/verify')) {
       assert.equal(body.ref, 'creator7');
-      assert.equal(body.first_click_at, '2026-12-08T10:00:00Z');
+      assert.equal(body.first_click_at, firstClickAt);
       assert.equal(body.signature, encodeSolanaSignature(new Uint8Array(64).fill(9)));
       return {
         ok: true,

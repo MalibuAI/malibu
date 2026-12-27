@@ -14,7 +14,7 @@
  *   npm run news:banner -- <id>
  *   npm run news:add -- --title "..." --summary "..." --cta-url "/plans/" [options]
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -29,6 +29,13 @@ import {
 
 const DEFAULT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
+// Every generated post page (npm run blog:build), so a new post needs no edit here.
+const BLOG_POST_PAGES = readdirSync(join(DEFAULT_ROOT, 'blog'), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => `blog/${entry.name}/index.html`)
+  .filter((rel) => existsSync(join(DEFAULT_ROOT, rel)))
+  .sort();
+
 export const PUBLIC_HTML_PAGES = Object.freeze([
   'index.html',
   'models/index.html',
@@ -40,9 +47,7 @@ export const PUBLIC_HTML_PAGES = Object.freeze([
   'host/index.html',
   'host/troubleshoot/index.html',
   'blog/index.html',
-  'blog/meet-the-first-providers/index.html',
-  'blog/signed-inference-receipt/index.html',
-  'blog/turning-on-the-worlds-biggest-ai-cloud/index.html',
+  ...BLOG_POST_PAGES,
   'vs/index.html',
   'vs/maple/index.html',
   'vs/boundless/index.html',

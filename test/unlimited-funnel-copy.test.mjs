@@ -33,6 +33,7 @@ test('/unlimited/ concurrency spec matches /plans/ and UNLIMITED_FUNNEL_CONFIG p
   }
   // The whole phrase, so 18M or 48 hours fails.
   assert.ok(snippet.includes('<strong>8M weighted full-speed units</strong> per rolling 24 hours per $29 seat'));
+  assert.ok(plansHtml.includes('<dd>8M weighted full-speed units per rolling 24 hours per seat (1x output and reasoning, 0.25x uncached input, 0.005x cached input)'));
   assert.ok(snippet.includes('up to 2 in-flight requests per seat'));
   assert.ok(snippet.includes('Stack multiple seats on one account'));
   assert.equal(/[\u2014\u2013]/.test(snippet), false, 'updated section must not contain em/en dashes');

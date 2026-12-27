@@ -244,7 +244,17 @@ test('sillytavern-janitor-ai guide links resolve against real docs pages and sna
   assert.match(stGuide, /Custom \(OpenAI-compatible\)/);
   assert.match(jaGuide, /Custom Proxy \/ Other OpenAI API/);
 
-  const liveData = await loadLiveData({ allowNetwork: false });
+  // Offline, so an API outage or a catalog change cannot fail this test. The
+  // snapshot has no /v1/models feed, so the context lengths come from here.
+  const liveData = await loadLiveData({ offline: true });
+  liveData.liveModels = {
+    data: [
+      { id: 'glm-5.3-flash-uncensored', context_length: 200000 },
+      { id: 'deepseek-v4.1-flash-uncensored', context_length: 1000000 },
+      { id: 'qwen-4-35b-uncensored', context_length: 1000000 },
+      { id: 'deepseek-v4.1-flash-1214-uncensored-tee', context_length: 1000000 },
+    ],
+  };
   const catalog = buildPricingCatalog(liveData);
   const byId = new Map(catalog.map((m) => [m.id, m]));
   assert.ok(byId.get('glm-5.3-flash-uncensored')?.price?.cached);

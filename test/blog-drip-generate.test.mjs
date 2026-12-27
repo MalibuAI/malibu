@@ -21,8 +21,10 @@ import { lintSeoDocument } from '../scripts/seo-lint.mjs';
 import { assertSingleGuideNavAddition } from '../scripts/validate-docs-guide-diff.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+// The linter rejects a verifiedAt older than 45 days.
+const TODAY = new Date().toISOString().slice(0, 10);
 
-function makeValidUncensoredMarkdown(today = '2026-12-13') {
+function makeValidUncensoredMarkdown(today = TODAY) {
   const words = Array.from({ length: 400 }, (_, i) => `token${i}`).join(' ');
   return `---
 title: Uncensored Coding Agents Setup Guide
@@ -114,7 +116,7 @@ test('runDripGeneration writes uncensored draft and metadata on first pass and h
       calls += 1;
       const content = calls === 1
         ? '---\ntitle: Too Short\n---\nNot enough words.\n'
-        : makeValidUncensoredMarkdown('2026-12-13');
+        : makeValidUncensoredMarkdown(TODAY);
       return {
         ok: true,
         async json() {
@@ -143,7 +145,7 @@ test('runDripGeneration writes uncensored draft and metadata on first pass and h
       model: 'deepseek-v4.1-flash',
       contentType: 'uncensored',
       topicHint: 'Uncensored coding models',
-      todayIso: '2026-12-13',
+      todayIso: TODAY,
       fetchImpl: mockFetch,
     });
 
@@ -171,7 +173,7 @@ test('runDripGeneration never deletes an existing file on slug collision', async
       apiKey: 'mp_test_key',
       model: 'deepseek-v4.1-flash',
       contentType: 'uncensored',
-      todayIso: '2026-12-13',
+      todayIso: TODAY,
       fetchImpl: async () => {
         calls += 1;
         return {
@@ -185,7 +187,7 @@ test('runDripGeneration never deletes an existing file on slug collision', async
                     action: 'post',
                     slug: calls === 1 ? 'existing-guide' : 'fresh-guide',
                     title: 'Uncensored Fresh Guide Title',
-                    content: makeValidUncensoredMarkdown('2026-12-13'),
+                    content: makeValidUncensoredMarkdown(TODAY),
                   }),
                 },
               }],
@@ -209,7 +211,7 @@ test('runDripGeneration supports skip outcome and guide docs.json registration',
       apiKey: 'mp_test_key',
       model: 'deepseek-v4.1-flash',
       contentType: 'blog',
-      todayIso: '2026-12-13',
+      todayIso: TODAY,
       fetchImpl: async () => ({
         ok: true,
         async json() {
@@ -231,7 +233,7 @@ test('runDripGeneration supports skip outcome and guide docs.json registration',
       apiKey: 'mp_test_key',
       model: 'deepseek-v4.1-flash',
       contentType: 'guide',
-      todayIso: '2026-12-13',
+      todayIso: TODAY,
       runValidators: false,
       fetchImpl: async () => ({
         ok: true,
@@ -348,7 +350,7 @@ test('runDripGeneration advertises and rejects in-flight open draft PR slugs', a
       apiKey: 'mp_test_key',
       model: 'deepseek-v4.1-flash',
       contentType: 'uncensored',
-      todayIso: '2026-12-20',
+      todayIso: TODAY,
       inFlightSlugs: ['already-open-draft'],
       fetchImpl: async (_url, opts) => {
         calls += 1;
@@ -367,7 +369,7 @@ test('runDripGeneration advertises and rejects in-flight open draft PR slugs', a
                     action: 'post',
                     slug: calls === 1 ? 'already-open-draft' : 'fresh-non-duplicate',
                     title: 'Uncensored Fresh Guide Title',
-                    content: makeValidUncensoredMarkdown('2026-12-20'),
+                    content: makeValidUncensoredMarkdown(TODAY),
                   }),
                 },
               }],
