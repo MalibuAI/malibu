@@ -14,6 +14,7 @@ import {
   formatUnlimitedPromoSummary,
   normalizePromoInput,
 } from './promo-helpers.mjs';
+import { cardPaymentsPausedCopy } from './balance-helpers.mjs';
 
 /** One sentence on image input when the flag is on, else ''. Text from constants only. */
 export function unlimitedImageInputNote(features = UNLIMITED_FUNNEL_CONFIG.features) {
@@ -272,6 +273,7 @@ export function parseUnlimitedSubscription(planData, nowMs = Date.now()) {
   // A live subscription without a paid period: the payment failed (pastDue) or
   // is not in yet (Stripe can already report the subscription as active).
   const unpaid = hasSubscription && !trialActive && (pastDue ? !raw.active : raw.active === false);
+  const trialCardRefused = Boolean(raw.trial_card_refused_utc);
   const trialEligibleKnown = typeof raw.trial_eligible === 'boolean';
   const renewalIso = String(raw.renewal_date_utc || raw.paid_through_utc || raw.period_end_utc || '').trim();
   const resetIso = String(raw.daily_reset_utc || '').trim();
@@ -286,8 +288,14 @@ export function parseUnlimitedSubscription(planData, nowMs = Date.now()) {
     trialEnded: mode === 'trial' && !trialActive && status !== 'incomplete',
     trialEndsIso: String(raw.trial_ends_utc || '').trim(),
     trialEligible: trialEligibleKnown ? raw.trial_eligible : null,
+    // Set for an hour after Stripe refused a trial payment on a used card.
+    trialCardRefused,
+    // The refused payment's own subscription, which Stripe keeps open until its
+    // Checkout page ends. Nothing was charged and no plan started.
+    refusedTrialOpen: unpaid && trialCardRefused && mode === 'trial' && status === 'incomplete',
     cancelAtPeriodEnd: Boolean(raw.cancel_at_period_end),
     renewalIso,
+    renewalPassed: Date.parse(renewalIso) <= nowMs,
     interval,
     seats,
     entitledSeats,
@@ -350,6 +358,8 @@ export const UNLIMITED_IN_APP_BROWSER_HINT = 'You are in an app\u2019s built-in 
 
 export const UNLIMITED_CHECKOUT_SUCCESS_MESSAGE = 'Checkout complete. Your Unlimited Plan turns on once Stripe confirms the payment, usually within a few seconds; refresh this page if it has not appeared. Your API key is in Console \u2192 Keys, tied to the GitHub, Google or wallet sign-in you used, so you can sign in on any browser to get it.';
 
+export const UNLIMITED_TRIAL_CARD_REFUSED_MESSAGE = 'This card was already used for a trial. You can start the monthly plan or top up.';
+
 function inAppHintHtml(show) {
   return show ? `<p class="hint unl-warn" data-unl-inapp>${esc(UNLIMITED_IN_APP_BROWSER_HINT)}</p>` : '';
 }
@@ -376,12 +386,19 @@ export function formatUnlimitedSubscriptionError(err, fallback) {
       return `Choose between 1 and ${PRICING.maxSeats} seats.`;
     case 'card_payments_disabled':
       return 'Card payments are not available for this account. Crypto top-ups still work.';
+    case 'card_payments_paused':
+      return `${cardPaymentsPausedCopy(err)} To start now, top up with crypto and pay from your balance.`;
     case 'stripe_account_frozen':
       return 'Card billing is paused on this account while a payment dispute is open.';
     case 'unlimited_sign_in_required':
       return 'Sign in with GitHub, Google, or a crypto wallet to subscribe. Keys created without signing in cannot buy the Unlimited Plan, because a lost key cannot be recovered.';
     case 'plan_not_found':
       return 'No card subscription was found on this account. Refresh the page.';
+    case 'not_found':
+      // The API does not serve this route (yet): its text says nothing useful.
+      return fallback;
+    case 'plan_not_resumable':
+      return 'Renewal cannot be turned back on for this plan. Refresh the page to see its latest status.';
     case 'billing_portal_unavailable':
       return 'The billing portal is available after your first card payment.';
     case 'stripe_upstream_error':
@@ -411,7 +428,7 @@ function seatStepperHtml({ seats, min = 1, max = PRICING.maxSeats, disabled = fa
 /**
  * The buy card while the account has no card subscription.
  * state: { kind, seats, note, features, busy, highlighted, unavailableReason,
- *          signInRequired, inAppBrowser }
+ *          signInRequired, inAppBrowser, trialCardRefused }
  * signInRequired (a key with no recoverable login) swaps every way to pay for
  * a "Sign in to subscribe" button.
  */
@@ -507,6 +524,7 @@ export function renderUnlimitedOfferHtml(state = {}) {
         <button type="button" class="btn" data-unl-checkout="${esc(kind)}" ${state.busy || blocked ? 'disabled' : ''}>${esc(ctaLabel)}</button>
         <span class="unl-offer-secure">Secure checkout by Stripe</span>
       </div>`}
+      ${state.trialCardRefused ? `<p class="hint unl-warn" role="status" data-unl-card-refused>${esc(UNLIMITED_TRIAL_CARD_REFUSED_MESSAGE)}</p>` : ''}
       ${blocked ? `<p class="hint unl-warn">${esc(state.unavailableReason)}</p>` : ''}
       ${inAppHintHtml(state.inAppBrowser)}
       ${altLinks.length && !state.signInRequired ? `<div class="unl-alt">${altLinks.join('')}</div>` : ''}
@@ -525,7 +543,10 @@ function laneMeterHtml(sub) {
     : 'Full speed';
   const when = [];
   if (sub.slowLane && sub.nextAdmitIso) when.push(`next request admitted ${formatUtcClock(sub.nextAdmitIso)}`);
-  if (sub.resetIso) when.push(`full speed resets ${formatUtcClock(sub.resetIso)}`);
+  if (sub.resetIso) {
+    const resetLabel = sub.slowLane || sub.metered ? 'full speed returns' : 'next hourly usage rolls off';
+    when.push(`${resetLabel} ${formatUtcClock(sub.resetIso)}`);
+  }
   return `<div class="unl-lane ${sub.slowLane || sub.metered ? 'is-slow' : ''}" data-unl-lane>
       <div class="unl-lane-head">
         <strong>${esc(status)}</strong>
@@ -539,12 +560,80 @@ function laneMeterHtml(sub) {
 }
 
 /**
+ * Card for a trial that Stripe refused because of a used card, while that
+ * payment is still open. The button closes it and shows the monthly offer,
+ * whose terms the buyer reads before paying.
+ */
+function renderRefusedTrialHtml(state) {
+  return `<div class="pass-unlimited-card unl-sub" data-unl-refused-trial>
+      <div class="pass-unlimited-top">
+        <div>
+          <div class="pass-unlimited-kicker">Flat-rate subscription · ${esc(unlimitedStandardModel().name)}</div>
+          <div class="pass-unlimited-title-row"><strong>${esc(UNLIMITED_FUNNEL_CONFIG.brand.planName)}</strong><span class="badge">Card declined</span></div>
+          <p class="pass-unlimited-sub unl-warn" role="status" data-unl-card-refused>${esc(UNLIMITED_TRIAL_CARD_REFUSED_MESSAGE)}</p>
+        </div>
+        <div class="pass-unlimited-action">
+          <div class="pass-unlimited-price">${money(PRICING.monthlyUsd)}<span> / month</span></div>
+        </div>
+      </div>
+      <div class="unl-sub-actions">
+        <button type="button" class="btn" data-unl-refused-monthly ${state.busy ? 'disabled' : ''}>Start monthly plan</button>
+      </div>
+      <p class="hint">The trial did not start and nothing was charged. You see the full terms before you pay.</p>
+    </div>`;
+}
+
+/** What Console says after a cancel. after: parseUnlimitedSubscription() of the answer. */
+export function unlimitedCancelledMessage(after = {}) {
+  // An unpaid subscription ends at once: it has no paid time left to run.
+  if (!after.hasSubscription) return 'Plan cancelled. There are no further charges.';
+  const endLabel = formatUtc(after.renewalIso);
+  return `Renewal cancelled. No further charges; the plan keeps working until ${endLabel || 'the end of the paid period'}.`;
+}
+
+export async function loadPlan(getPlan) {
+  const plan = await getPlan();
+  if (!plan || plan.unavailable) throw new Error('Could not load your plan. Reload the page and try again.');
+  return plan;
+}
+
+/**
+ * Ends the open payment of a refused trial, which blocks a new checkout, and
+ * returns the plan after it. The buyer may have paid with another card since
+ * the page loaded, so ask again first and leave a plan that has started alone.
+ * A payment too new for the plan to show it keeps its time: the API checks
+ * Stripe and only turns the renewal off, which refusedTrialClosedMessage() says.
+ */
+export async function closeRefusedTrial({ getPlan, cancel }) {
+  const plan = await loadPlan(getPlan);
+  if (!parseUnlimitedSubscription(plan).refusedTrialOpen) return plan;
+  try {
+    const res = await cancel();
+    return res?.unlimited ? res : await loadPlan(getPlan);
+  } catch (err) {
+    // Stripe ended it in the meantime, which is what the buyer needs.
+    if (err?.body?.error?.code === 'plan_not_found') return loadPlan(getPlan);
+    throw err;
+  }
+}
+
+/** What Console says after closeRefusedTrial(). now: the parsed plan. */
+export function refusedTrialClosedMessage(now = {}) {
+  if (!now.hasSubscription) return '';
+  // Stripe already had a payment with another card that the plan did not show
+  // yet, so the cancel turned off the renewal of a plan that runs.
+  if (now.cancelAtPeriodEnd) return 'Your plan started with another card and its renewal is now off. You can turn it back on here.';
+  return 'Your plan has changed. See its latest status here.';
+}
+
+/**
  * The card for an account with a card subscription.
  * state: { sub, pendingSeats, busy, highlightCancel, features }
  */
 export function renderUnlimitedSubscriptionHtml(state = {}) {
   const sub = state.sub;
   if (!sub) return '';
+  if (sub.refusedTrialOpen) return renderRefusedTrialHtml(state);
   // An account can hold more seats than the funnel sells (portal or
   // backend grant). Never clamp below what it has, so no change is
   // suggested until the buyer moves the stepper.
@@ -593,7 +682,12 @@ export function renderUnlimitedSubscriptionHtml(state = {}) {
           : `New total ${money(seatUnit * pending)}/${unit} from your next renewal. This period keeps its current seats.`)
         : sub.entitledSeats !== sub.seats
           ? `${sub.entitledSeats} seat${sub.entitledSeats === 1 ? '' : 's'} until the next renewal, then ${sub.seats}.`
-          : `${money(seatUnit)}/${unit} per seat, ${PRICING.concurrentStreamsPerSeat} streams each.`;
+          : `${money(seatUnit)}/${unit} per seat (${PRICING.concurrentStreamsPerSeat} streams and ${formatUnits(PRICING.fairUseUnitsPerDay)} full-speed units/24h each), stackable on this account and API key.`;
+
+  // Resuming agrees to a later charge, so the terms sit next to the button.
+  // An unpaid period has nothing to resume (the API refuses it too).
+  const canResume = canResumeUnlimited(sub);
+  const resumeTerms = `Turn renewal back on to keep the plan. Nothing is charged now. ${money(sub.priceUsd)} is charged to your saved card ${renewDate ? `on ${renewDate}` : 'at the end of this period'} and every ${sub.interval} after, until you cancel.`;
 
   const over = sub.trialEnded ? 'Your trial has ended' : 'Your paid period has ended';
   const bill = `${money(sub.priceUsd)} payment`;
@@ -634,9 +728,11 @@ export function renderUnlimitedSubscriptionHtml(state = {}) {
       </div>
       <p class="hint" data-unl-key-home>${sub.unpaid ? '' : `Call model <code>${esc(unlimitedStandardModel().id)}</code>. `}Your API key is in <a href="/console/keys/">Console \u2192 Keys</a>. Sign in with the same GitHub, Google, or wallet login on any browser to get it.</p>
       <div class="unl-sub-actions">
+        ${canResume ? `<button type="button" class="btn sm" data-unl-resume ${state.busy ? 'disabled' : ''}>Turn renewal back on</button>` : ''}
         <button type="button" class="btn ghost sm" data-unl-portal ${state.busy ? 'disabled' : ''}>Billing portal ↗</button>
         ${sub.cancelAtPeriodEnd ? '' : `<button type="button" class="btn ghost sm unl-cancel-btn" data-unl-cancel ${state.busy ? 'disabled' : ''}>Cancel plan</button>`}
       </div>
+      ${canResume ? `<p class="hint">${esc(resumeTerms)}</p>` : ''}
       ${state.highlightCancel && !sub.cancelAtPeriodEnd ? `<p class="hint">One click cancels renewal.${sub.unpaid ? '' : ` The plan keeps working until ${esc(renewDate || 'the end of the paid period')}.`}</p>` : ''}
     </div>`;
 }
@@ -732,6 +828,82 @@ export function hasUnpaidUnlimited(planData) {
   return parseUnlimitedSubscription(planData).unpaid;
 }
 
+/** True when "Turn renewal back on" applies to a parseUnlimitedSubscription() result. */
+export function canResumeUnlimited(sub = {}) {
+  return Boolean(sub.cancelAtPeriodEnd && !sub.unpaid && !sub.pastDue && !sub.renewalPassed);
+}
+
+/**
+ * Whether Billing opens with the Unlimited offer at the top: only for links
+ * that ask for it. Paying from the balance continues in Pricing, and a buyer
+ * back from Stripe is waiting for the plan, not for another offer.
+ */
+export function unlimitedOfferPinned(params = {}, features = {}) {
+  return Boolean(features.cardSubscriptionEnabled) && params.plan === 'unlimited'
+    && params.payment !== 'crypto' && params.checkout !== 'success';
+}
+
+/**
+ * Which Unlimited message fits an account outside Billing:
+ * - 'renewal-off': the plan is running and ends at the period end.
+ * - 'none': a running plan that renews, or a payment problem (those have
+ *   their own notices).
+ * - 'ended': the trial or plan is over (trialEnded says which).
+ * - 'trial': the $1 trial is open to this visitor.
+ * - 'monthly': no trial, or the account state could not be loaded.
+ */
+export function unlimitedOfferState(planData, { signedIn = false, features = UNLIMITED_FUNNEL_CONFIG.features, nowMs = Date.now() } = {}) {
+  const base = { trialEnded: false, trialActive: false, endsIso: '' };
+  if (!signedIn) return { ...base, kind: features.trialEnabled ? 'trial' : 'monthly' };
+  // Not known yet: do not offer the plan to someone who may already have it.
+  if (!planData || planData.unavailable) return { ...base, kind: 'none' };
+  const sub = parseUnlimitedSubscription(planData, nowMs);
+  if (sub.hasSubscription || sub.active) {
+    return sub.hasSubscription && sub.active && canResumeUnlimited(sub)
+      ? { ...base, kind: 'renewal-off', trialActive: sub.trialActive, endsIso: sub.renewalIso }
+      : { ...base, kind: 'none' };
+  }
+  if (sub.status === 'canceled') {
+    // The API also reports 'canceled' when the first payment never went
+    // through. An account that can still take the trial never had one, so do
+    // not tell it that something ended.
+    if (sub.trialEligible !== true) return { ...base, kind: 'ended', trialEnded: sub.trialEnded };
+    if (!sub.trialEnded) return { ...base, kind: 'monthly' };
+  }
+  return { ...base, kind: features.trialEnabled && sub.trialEligible === true ? 'trial' : 'monthly' };
+}
+
+/** True when an unlimitedOfferState() result is an offer to buy the plan. */
+export function isUnlimitedPurchaseOffer({ kind } = {}) {
+  return kind === 'trial' || kind === 'monthly' || kind === 'ended';
+}
+
+/**
+ * What a chat error may say about the plan: 'offer' to sell it, 'covered' for
+ * an account that has it, '' while the plan is unknown or needs payment.
+ */
+export function unlimitedChatState(planData, { signedIn = false, features = UNLIMITED_FUNNEL_CONFIG.features, nowMs = Date.now() } = {}) {
+  if (isUnlimitedPurchaseOffer(unlimitedOfferState(planData, { signedIn, features, nowMs }))) return 'offer';
+  if (!signedIn || !planData || planData.unavailable) return '';
+  const sub = parseUnlimitedSubscription(planData, nowMs);
+  return sub.active && !sub.unpaid ? 'covered' : '';
+}
+
+/**
+ * Sidebar link for accounts without the plan, or null. A signed-in account
+ * gets it only once its plan has loaded, so a subscriber never sees it.
+ */
+export function unlimitedRailOffer(planData, { signedIn = false, features = UNLIMITED_FUNNEL_CONFIG.features } = {}) {
+  if (!features.cardSubscriptionEnabled) return null;
+  const state = unlimitedOfferState(planData, { signedIn, features });
+  if (!isUnlimitedPurchaseOffer(state)) return null;
+  return {
+    label: `Unlimited \u00b7 ${money(PRICING.monthlyUsd)}/mo`,
+    // Same choice as the banner. No go=checkout: Billing shows the terms first.
+    href: `/console/balance/?plan=unlimited&${state.kind === 'trial' ? 'mode=trial' : 'billing=monthly'}&src=console-sidebar`,
+  };
+}
+
 /**
  * Sidebar pill for an account with an Unlimited plan, or null for everyone
  * else (the usual balance pill). balanceText is '' until it has loaded.
@@ -743,6 +915,7 @@ export function unlimitedRailPill(planData, balanceText = '') {
   let status = 'Active';
   if (sub.pastDue) status = 'Payment failed';
   else if (sub.status === 'paused') status = 'Paused';
+  else if (sub.refusedTrialOpen) status = 'Card declined';
   else if (sub.unpaid) status = 'Payment pending';
   else if (sub.trialActive) status = 'Trial active';
   return {

@@ -21,7 +21,7 @@ printf '%s' "$MALIBU_API_KEY" | vercel ai-gateway private-inference providers cr
   --api-key -
 ```
 
-If you want to mark a provider as zero data retention (`--zdr`), create a dedicated provider slug (such as `malibu-tee`) and register only TEE / Confined ZDR models under it. Do not set `--zdr` on a shared provider that also routes non-TEE models:
+If you want to mark a provider as zero data retention (`--zdr`), create a dedicated provider slug (such as `malibu-tee`) and register only TEE / Confined ZDR models under it. Do not set `--zdr` on a shared provider that also routes non-TEE models. `-tee` models require client-sealed RFC 9458 EHBP (`400 ehbp_required` over plain HTTPS to `https://api.malibu.tech/v1`), so call `deepseek-v4.1-flash-1214-uncensored-tee` via `@malibu-ai/sdk`, [CLI: `malibu-proxy`](/cli/malibu-proxy), or the Malibu iOS App rather than a plain-HTTPS Vercel AI Gateway route:
 
 ```bash theme={null}
 printf '%s' "$MALIBU_API_KEY" | vercel ai-gateway private-inference providers create malibu-tee \
@@ -98,10 +98,12 @@ const malibu = createOpenAICompatible({
 });
 
 const { text } = await generateText({
-  model: malibu('deepseek-v4.1-flash-1214-uncensored-tee'),
+  model: malibu('deepseek-v4.1-flash-1214-uncensored'),
   prompt: 'Summarize zero-data-retention enclave guarantees.',
 });
 ```
+
+`-tee` models such as `deepseek-v4.1-flash-1214-uncensored-tee` require client-sealed RFC 9458 EHBP and return `400 ehbp_required` over plain HTTPS. Use `@malibu-ai/sdk` or run [CLI: `malibu-proxy`](/cli/malibu-proxy) (`http://127.0.0.1:8473/v1`) for those routes.
 
 ### Using `@malibu-ai/ai-sdk-provider`
 

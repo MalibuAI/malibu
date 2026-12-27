@@ -1,0 +1,53 @@
+{
+  "claims": "Genuine Intel TDX host, bound to the key in the evidence Malibu’s enclave named for this reply, and a genuine NVIDIA confidential-computing GPU attestation. The GPU attestation shares this check’s nonce but is not yet bound to the host hardware.",
+  "hop1": {
+    "app_id": "1111111111111111111111111111111111111111",
+    "checked_at": "2026-12-25T11:58:00Z",
+    "compose_hash": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+    "confinement_hash": "3333333333333333333333333333333333333333333333333333333333333333",
+    "intel_tcb_status": "UpToDate",
+    "key_config_sha256": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+    "mrtd": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "rtmr": [
+      "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    ]
+  },
+  "hop2": {
+    "evidence_expires_at": "2026-12-25T12:09:00Z",
+    "evidence_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "evidence_verified_at": "2026-12-25T11:59:00Z",
+    "gpu_count": 1,
+    "gpu_host_intel_advisory_ids": [],
+    "gpu_host_intel_tcb_status": "UpToDate",
+    "gpu_host_measurements_pinned": false,
+    "gpu_host_mrtd": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "gpu_host_rtmr": [
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    ],
+    "gpus": [
+      {
+        "dbgstat": "disabled",
+        "driver": "1.0.0",
+        "hwmodel": "SYNTHETIC GPU",
+        "measres": "success",
+        "name": "GPU-0",
+        "secboot": true
+      }
+    ],
+    "gpus_bound_to_host": false,
+    "image_digest_pinned": false,
+    "image_digest_reported": null,
+    "layout": "legacy",
+    "policy_sha256": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "kind": "summary",
+  "note": "Summary of checks run on this iPhone. Re-check it from the evidence digest at verify_url.",
+  "schema": "malibu.verifiable-receipt.v1",
+  "verify_url": "https://malibu.tech/verify/?evidence=sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+}

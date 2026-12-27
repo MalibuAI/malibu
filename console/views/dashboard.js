@@ -1,5 +1,5 @@
 import {
-  getUsage, getBalance, getStatus, getRateCard, getMyPlan, createPrepaidAccount,
+  getUsage, getBalance, getStatus, getRateCard, getMyPlan, loadKey, createPrepaidAccount,
   listModels, authMode, saveKey, isInvalidLocalCredential,
   formatTokenCount, formatMicroUsd, estimateUsageRowUsd,
   aggregateLocalUsage, inferPlan, quotaPct, fetchNetworkOverview,
@@ -9,6 +9,7 @@ import { invalidLocalKeyRecovery, clearFailedRecovery } from '../credential-stat
 import { mountPlansBanner } from '../plans-banner.mjs';
 import { evaluateUpgradePromptState, renderUpgradePromptHtml } from './upgrade-prompt.mjs';
 import { modelDisplayName } from '../../j/network-routability.mjs';
+import { listActiveFreeAccessModels, renderDailyFreeModelsPanelHtml } from '../free-access-helpers.mjs';
 import {
   buildChartSeries, buildPaymentRailPills, formatAxisLabel, reqTimestamp, summarizeLiveModels, usageDayNote,
 } from './dashboard-helpers.mjs';
@@ -44,16 +45,16 @@ function renderSvgChart({ buckets, start, end, usedTimeseries }, windowKey, metr
       <svg class="usage-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Usage over time">
         <defs>
           <linearGradient id="malibuUsageFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#F76B57" stop-opacity="0.34"/>
-            <stop offset="100%" stop-color="#F76B57" stop-opacity="0.02"/>
+            <stop offset="0%" style="stop-color:var(--color-accent)" stop-opacity="0.30"/>
+            <stop offset="100%" style="stop-color:var(--color-accent)" stop-opacity="0.02"/>
           </linearGradient>
         </defs>
-        <line x1="${padX}" y1="${padY}" x2="${w - padX}" y2="${padY}" stroke="rgba(250,251,255,0.08)" stroke-dasharray="3 4"/>
-        <line x1="${padX}" y1="${(padY + plotH / 2).toFixed(1)}" x2="${w - padX}" y2="${(padY + plotH / 2).toFixed(1)}" stroke="rgba(250,251,255,0.06)" stroke-dasharray="3 4"/>
-        <line x1="${padX}" y1="${padY + plotH}" x2="${w - padX}" y2="${padY + plotH}" stroke="rgba(250,251,255,0.14)"/>
+        <line x1="${padX}" y1="${padY}" x2="${w - padX}" y2="${padY}" style="stroke:var(--color-line)" stroke-dasharray="3 4"/>
+        <line x1="${padX}" y1="${(padY + plotH / 2).toFixed(1)}" x2="${w - padX}" y2="${(padY + plotH / 2).toFixed(1)}" style="stroke:var(--color-line-soft)" stroke-dasharray="3 4"/>
+        <line x1="${padX}" y1="${padY + plotH}" x2="${w - padX}" y2="${padY + plotH}" style="stroke:var(--color-line-strong)"/>
         ${maxVal > 0 ? `<polygon points="${areaPts}" fill="url(#malibuUsageFill)"/>` : ''}
-        <polyline points="${linePts}" fill="none" stroke="${maxVal > 0 ? '#F76B57' : 'rgba(255,198,41,0.45)'}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-        <text x="${w - padX}" y="${padY - 2}" text-anchor="end" fill="rgba(250,251,255,0.45)" font-family="JetBrains Mono, monospace" font-size="9.5">${topTick}</text>
+        <polyline points="${linePts}" fill="none" style="stroke:${maxVal > 0 ? 'var(--color-accent)' : 'var(--color-line-strong)'}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+        <text x="${w - padX}" y="${padY - 2}" text-anchor="end" style="fill:var(--color-ink-3);font-family:var(--font-mono);" font-size="9.5">${topTick}</text>
       </svg>
       <div class="chart-axis-labels">
         <span>${formatAxisLabel(start, windowKey, { utcDays: usedTimeseries })}</span>
@@ -99,7 +100,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
   root.innerHTML = `
     <div data-plans-banner-slot></div>
     <div class="home-top-bar">
-      <p class="sub">Discounted router balance, 1M/day free tier on eligible accounts, Member Tiers, and recent gateway requests.</p>
+      <p class="sub">Unlimited Plan, router balance, Member Tiers, and recent gateway requests.</p>
       <div class="home-top-actions">
         <button class="btn ghost" type="button" data-go="keys">+ Create API key</button>
         <button class="btn" type="button" data-go="balance">Pricing &amp; Credits</button>
@@ -112,6 +113,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
   const disposeBanner = mountPlansBanner(bannerSlot, {
     isSignedIn: () => authMode() === 'key',
     fetchPlan: getMyPlan,
+    getKey: loadKey,
   });
 
   async function handlePrepaidCreate(btn) {
@@ -201,6 +203,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
     if (authMode() !== 'key') {
       const modelsResp = await listModels().catch(() => null);
       const modelSummary = summarizeLiveModels(modelsResp, status, network);
+      const freeModels = listActiveFreeAccessModels(modelsResp, { displayName: modelDisplayName });
       const local = aggregateLocalUsage(period === '7d' ? 7 : period === '30d' ? 30 : 1);
       const signedOutPills = buildPaymentRailPills({ signedOut: true });
       const oauthProviders = status?.auth?.google ? 'Google, GitHub' : 'GitHub';
@@ -209,7 +212,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
         <div class="auth-banner">
           <div>
             <h2>Sign in or fund a Pay-As-You-Go account</h2>
-            <p>Sign in with ${oauthProviders}, or an active Phantom / EVM wallet to unlock <strong>1,000,000 free tokens/day</strong> on eligible free-tier models (no card, no KYC). Brand-new empty wallets start in prepaid mode and unlock the 1M/day tier after any $1+ deposit, or you can create an API key without signing in and pay as you go. That key can't be recovered if you lose it.</p>
+            <p>Sign in with ${oauthProviders}, or a Phantom / EVM wallet, then start the <a href="/unlimited/">Unlimited Plan</a> for flat-rate DeepSeek V4.1 Flash 1214 or add a balance for every live model. You can also create an API key without signing in and pay as you go. That key can't be recovered if you lose it.</p>
           </div>
           <div class="row" style="margin-top:0;">
             <button class="btn" type="button" data-action="signin">Sign in</button>
@@ -219,9 +222,9 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
         </div>
         <div class="what-you-get-grid" aria-label="What you get on Malibu">
           <div class="what-you-get-card">
-            <div class="lbl">Up to 71% cheaper tokens</div>
-            <div class="val">All live models</div>
-            <div class="hint">DeepSeek V4.1 Flash, Claude, GPT, and Gemini below official API rates.</div>
+            <div class="lbl">Up to 86% cheaper tokens</div>
+            <div class="val">DeepSeek V4.1 Flash</div>
+            <div class="hint">Compared with DeepSeek's peak API price. Claude, GPT, and Gemini are also below official API rates.</div>
             <button type="button" class="linkish" data-go="models">Compare model discounts →</button>
           </div>
           <div class="what-you-get-card">
@@ -237,6 +240,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
             <button type="button" class="linkish" data-go="balance">See Pricing &amp; rates →</button>
           </div>
         </div>
+        ${renderDailyFreeModelsPanelHtml({ models: freeModels, esc })}
         <div class="panel">
           <h2>Payment methods</h2>
           <p class="hint" style="margin:0 0 8px;">Eligible accounts use free daily quota first; your credit balance covers overflow, prepaid-only wallets, and direct router billing.</p>
@@ -251,12 +255,14 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
     }
 
     try {
-      const [usage, balance, rateCard, planData] = await Promise.all([
+      const [usage, balance, rateCard, planData, modelsResp] = await Promise.all([
         getUsage(period),
         getBalance().catch(() => null),
         getRateCard().catch(() => null),
         getMyPlan().catch(() => null),
+        listModels().catch(() => null),
       ]);
+      const freeModels = listActiveFreeAccessModels(modelsResp, { displayName: modelDisplayName });
 
       const models = Array.isArray(usage?.models) ? usage.models : [];
       const recent = Array.isArray(usage?.recent_requests) ? usage.recent_requests : [];
@@ -318,17 +324,14 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
         dailyTokensLimit: limit,
         planData,
       });
-      if (upgradeState.show && bannerSlot) {
-        bannerSlot.innerHTML = '';
-      } else if (!upgradeState.show) {
-        disposeBanner.refresh();
-      }
+      if (upgradeState.show) disposeBanner.suppress();
+      else disposeBanner.refresh();
       const upgradePromptHtml = renderUpgradePromptHtml(upgradeState, { surface: 'home', esc });
 
       el.className = '';
       el.innerHTML = `
         <div class="console-quick-strip" aria-label="Quick navigation across Malibu Console">
-          <button type="button" class="quick-pill" data-go="models"><strong>Models</strong><span>Up to 71% off official</span></button>
+          <button type="button" class="quick-pill" data-go="models"><strong>Models</strong><span>V4.1 Flash up to 86% off peak</span></button>
           <button type="button" class="quick-pill" data-go="balance"><strong>Member Tiers</strong><span>$9-$149 · 100% credits kept</span></button>
           <button type="button" class="quick-pill" data-go="keys"><strong>API Keys</strong><span>OpenAI &amp; Anthropic URL</span></button>
         </div>
@@ -381,14 +384,14 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
 
             <div class="quota-well">
               <div class="quota-well-head">
-                <span>Daily Free Quota</span>
+                <span>Daily Free Quota (1M/day pool)</span>
                 <strong>${limit > 0 ? `${formatTokenCount(remaining)} left` : 'Prepaid ledger'}</strong>
               </div>
               ${limit > 0 ? `
               <div class="bar-track" style="margin:8px 0 6px;"><div class="bar-fill ${pct >= 80 ? 'warn' : ''}" style="width:${pct.toFixed(1)}%"></div></div>
-              <div class="hint" style="font-size:11.5px;margin:0;">${formatTokenCount(used + reserved)} of ${formatTokenCount(limit)} daily tokens · applies to GLM 5.3 Flash Uncensored.</div>
+              <div class="hint" style="font-size:11.5px;margin:0;">${formatTokenCount(used + reserved)} of ${formatTokenCount(limit)} daily tokens · applies to GLM 5.3 Flash Uncensored alongside Daily FREE Models.</div>
               ` : `
-              <div class="hint" style="font-size:11.5px;margin:6px 0 0;">Pay-as-you-go accounts bill strictly from your credit balance with zero daily free grant.</div>`}
+              <div class="hint" style="font-size:11.5px;margin:6px 0 0;">Pay-as-you-go accounts bill strictly from your credit balance for the 1M/day pool. See Daily FREE Models below for rotating <code>-free</code> routes.</div>`}
             </div>
 
             ${upgradePromptHtml}
@@ -396,6 +399,8 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
             <div class="pay-rails-strip">${renderRailPillsHtml(signedInPills)}</div>
           </div>
         </div>
+
+        ${renderDailyFreeModelsPanelHtml({ models: freeModels, esc })}
 
         <div class="panel">
           <div class="console-card-head" style="margin-bottom:8px;">
@@ -454,6 +459,16 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
     if (e.target.closest('[data-export-csv]')) {
       e.preventDefault();
       if (lastRequests.length) downloadCsv(lastRequests, lastRateCard);
+      return;
+    }
+    const copyFreeBtn = e.target.closest('[data-copy-free-id]');
+    if (copyFreeBtn) {
+      e.preventDefault();
+      const id = copyFreeBtn.dataset.copyFreeId;
+      navigator.clipboard?.writeText(id).then(
+        () => toast?.(`Copied ${id}`),
+        () => toast?.('Could not copy model ID', 'error'),
+      );
       return;
     }
     const go = e.target.closest('[data-go]');

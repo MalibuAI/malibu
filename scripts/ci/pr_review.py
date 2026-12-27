@@ -583,7 +583,7 @@ def cmd_post(args) -> int:
     comment, ready = format_comment(result, sha, head)
     url = gh("POST", f"/repos/{repo}/issues/{number}/comments", token, {"body": comment}).get("html_url", "")
     state, description = status_for(result, number)
-    # The status is the gate, so set it before the informational label.
+    # Set the commit-bound status before the label that mirrors it.
     gh("POST", f"/repos/{repo}/statuses/{sha}", token,
        {"state": state, "context": "pr-reviewer", "description": description[:140], "target_url": url})
     if ready and head == sha:

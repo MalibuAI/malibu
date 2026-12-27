@@ -284,6 +284,20 @@ test('the Earn view signs only the bind challenge and has no dashes in copy', as
   assert.match(js, /inviteOnlyNotice\(\)/);
 });
 
+test('while listings are closed, no onboarding step or key form can render', async () => {
+  const js = await read('console/views/earn.js');
+  assert.match(js, /^export const LISTINGS_CLOSED = true;$/m);
+  assert.match(js, /if \(LISTINGS_CLOSED && state\.step !== 7\) return renderClosed\(\);/);
+  assert.match(js, /\$\{renderSessionRow\(\)\}\$\{renderScreen\(\)\}/);
+  assert.match(js, /e\.preventDefault\(\);\n\s*if \(LISTINGS_CLOSED\) return;/);
+  const closed = js.slice(js.indexOf('function renderClosed()'), js.indexOf('// Before sign-in: marketing-style summary'));
+  assert.match(closed, /Earn is closed/);
+  assert.match(closed, /data-action="signin"/);
+  assert.doesNotMatch(closed, /data-form|earn-api-key|to-step-2/);
+  // A seller with no offers left still reaches the dashboard to withdraw.
+  assert.match(js, /else if \(LISTINGS_CLOSED\) \{\n\s*await checkRemainingBalance\(gen\);/);
+});
+
 test('/console/earn/ deep-links to the earn view and is built', async () => {
   const html = await read('console/earn/index.html');
   assert.match(html, /url=\/console\/\?view=earn"/);
@@ -822,10 +836,10 @@ test('changing the key or signing out drops any bind ticket', async () => {
   assert.match(js, /e\.total_earned_usdc != null && Number\.isFinite\(Number\(e\.total_earned_usdc\)\)/);
 });
 
-test('Earn rail uses the square coral logo-mark inside .brand-mark-circle', async () => {
+test('Earn rail swaps official dark and light Malibu logo marks by theme', async () => {
   const js = await read('console/views/earn.js');
-  assert.match(js, /<span class="brand-mark-circle"><img src="\/logo-mark\.png" width="28" height="28" alt="" aria-hidden="true" \/><\/span>/);
-  assert.doesNotMatch(js, /brand-mark-circle[^>]*><img[^>]*logo-mark-white\.png/);
+  assert.match(js, /<img class="brand-mark-dark" src="\/logo-mark-white\.png" width="29" height="14" alt="" aria-hidden="true" \/>/);
+  assert.match(js, /<img class="brand-mark-light" src="\/logo-mark\.png" width="22" height="22" alt="" aria-hidden="true" \/>/);
 });
 
 // ---- Wallet-first seller sign-in (SPEC-056 R003) --------------------------

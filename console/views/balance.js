@@ -12,6 +12,7 @@ import {
   getMyPlan,
   getPayoutSummary,
   getPlansCatalog,
+  getRateCard,
   getStake,
   getUsage,
   quotaPct,
@@ -26,7 +27,9 @@ import {
   testBalanceAlert,
   listApiKeys,
   createUnlimitedCheckout,
+  loadKey,
   cancelUnlimitedSubscription,
+  resumeUnlimitedSubscription,
   updateUnlimitedSeats,
   createUnlimitedPortalSession,
   validatePromoCode,
@@ -85,6 +88,10 @@ import {
   isSafeStripePortalUrl,
   parseUnlimitedFunnelParams,
   parseUnlimitedSubscription,
+  unlimitedCancelledMessage,
+  closeRefusedTrial,
+  refusedTrialClosedMessage,
+  loadPlan,
   unlimitedAutoCheckoutDecision,
   unlimitedAutoCheckoutKind,
   renderUnlimitedOfferHtml,
@@ -96,6 +103,7 @@ import {
   unlimitedSignedOutOptions,
   renderUnlimitedSubscriptionHtml,
   resolveUnlimitedCheckoutIntent,
+  unlimitedOfferPinned,
 } from './unlimited-subscription.mjs';
 import {
   BASE_CHAIN_HEX,
@@ -111,6 +119,9 @@ import {
   applyStripeReturnPlanState,
   buildAutoRechargePatch,
   canWithdrawSummary,
+  formatPayoutSummaryError,
+  hasWithdrawActivity,
+  shouldShowPayoutLoadError,
   computeMemberTierDepositUsd,
   describeAcceptedDepositRails,
   encodeErc20TransferCalldata,
@@ -129,6 +140,9 @@ import {
   renderLegacyPlanNoticeHtml,
   renderMemberTiersIncludedHtml,
   renderMemberTiersProgressHtml,
+  liveTierValue,
+  paintTierCardValues,
+  renderTierCardValueHtml,
   renderPlanIncludedRowsHtml,
   renderSignedOutHtml,
   renderUnlimitedSpecsGridHtml,
@@ -159,6 +173,8 @@ import {
   validateStripeTopupAmount,
 } from './balance-helpers.mjs';
 import { evaluateUpgradePromptState, renderUpgradePromptHtml } from './upgrade-prompt.mjs';
+import { SUGGESTED_TOPUP_USD } from '../topup-suggestion.mjs';
+import { paintTierValue, pickTierValue } from '../../src/tier-value.mjs';
 
 // The model the account's current Unlimited period covers. A period bought
 // before the 1214 switch keeps its model until it renews.
@@ -252,7 +268,7 @@ function detectInAppBrowser() {
   }
 }
 
-export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, navigate }) {
+export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoaded, toast, navigate }) {
   const signedIn = authMode() === 'key';
   const inAppBrowser = detectInAppBrowser();
   const urlPlanId = (() => {
@@ -262,20 +278,29 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       return '';
     }
   })();
-  async function handleCreatePrepaid(btn) {
-    const keepPlanView = !signedIn && Boolean(urlPlanId || peekPendingPlan());
-    btn.disabled = true;
+  // A top-up link without a plan replaces a plan chosen earlier.
+  const urlTopup = parseTopupParam(window.location.search);
+  if (urlTopup && !urlPlanId) clearPendingPlan();
+  let creatingKey = false;
+  const setCreatingKey = (busy) => {
+    creatingKey = busy;
+    root.querySelectorAll('[data-prepaid]').forEach((node) => { node.disabled = busy; });
+  };
+  async function handleCreatePrepaid() {
+    if (creatingKey) return;
+    const keepBalanceView = !signedIn && Boolean(urlTopup || urlPlanId || peekPendingPlan());
+    setCreatingKey(true);
     try {
       const choice = await createNoLoginKey({ create: createPrepaidAccount, save: saveKey, hasCurrentKey: signedIn });
       if (choice === 'keep') {
-        btn.disabled = false;
+        setCreatingKey(false);
         return;
       }
       onAuthChanged?.();
-      navigate?.(keepPlanView ? 'balance' : 'keys');
+      navigate?.(keepBalanceView ? 'balance' : 'keys');
     } catch (err) {
       toast?.(err?.message || 'Could not create an API key.', 'error');
-      btn.disabled = false;
+      setCreatingKey(false);
     }
   }
 
@@ -288,10 +313,22 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     const targetPlan = urlPlanId || peekPendingPlan();
     // First paint shows the built-in member tiers; the live catalog then
     // replaces them (or restores the legacy plans if member tiers are off).
-    root.innerHTML = renderSignedOutHtml(targetPlan, undefined, {
-      ...signedOutOpts,
-      memberTiers: normalizeMemberTiersCatalog(DEFAULT_MEMBER_TIERS_CATALOG),
-    });
+    let memberTiers = normalizeMemberTiersCatalog(DEFAULT_MEMBER_TIERS_CATALOG);
+    let rateCard = null;
+    let tierValue = null;
+    const paintSignedOut = () => {
+      const active = root.contains(document.activeElement) ? document.activeElement : null;
+      const focusAttr = ['data-account', 'data-prepaid', 'data-value-model', 'data-value-workload']
+        .find((name) => active?.hasAttribute(name));
+      const focusValue = focusAttr ? active.getAttribute(focusAttr) : '';
+      tierValue = liveTierValue(memberTiers, rateCard, tierValue);
+      root.innerHTML = renderSignedOutHtml(targetPlan, undefined, { ...signedOutOpts, memberTiers, tierValue });
+      if (creatingKey) setCreatingKey(true);
+      if (focusAttr) {
+        [...root.querySelectorAll(`[${focusAttr}]`)].find((node) => node.getAttribute(focusAttr) === focusValue)?.focus?.();
+      }
+    };
+    paintSignedOut();
     getPlansCatalog()
       .then((catalog) => {
         if (disposed) return;
@@ -299,21 +336,34 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         // Re-render with the live member tiers, or with the legacy plans only
         // when the catalog clearly reports them (member tiers off). A 404,
         // an empty or a malformed body keeps the built-in member tiers.
-        const memberTiers = normalizeMemberTiersCatalog(catalog);
-        if (!memberTiers && !Array.isArray(catalog.plans)) return;
-        const activeAttr = root.contains(document.activeElement)
-          ? (document.activeElement.hasAttribute('data-account')
-            ? 'data-account'
-            : (document.activeElement.hasAttribute('data-prepaid') ? 'data-prepaid' : ''))
-          : '';
-        root.innerHTML = renderSignedOutHtml(targetPlan, undefined, { ...signedOutOpts, memberTiers });
-        if (activeAttr) root.querySelector(`[${activeAttr}]`)?.focus?.();
+        const live = normalizeMemberTiersCatalog(catalog);
+        if (!live && !Array.isArray(catalog.plans)) return;
+        memberTiers = live;
+        paintSignedOut();
       })
       .catch(() => { /* keep the built-in member-tier preview if the catalog fetch fails */ });
+    getRateCard()
+      .then((card) => {
+        if (disposed) return;
+        rateCard = card;
+        if (!memberTiers) return;
+        const previous = tierValue;
+        tierValue = liveTierValue(memberTiers, rateCard, previous);
+        paintTierCardValues(root, {
+          value: tierValue, previous, tiers: memberTiers.tiers, windowDays: memberTiers.windowDays, modelCount: memberTiers.models.length,
+        });
+      })
+      .catch(() => { /* without live prices the cards show the discounts alone */ });
     const onSignedOutClick = (e) => {
+      const picked = pickTierValue(tierValue, e.target);
+      if (picked) {
+        paintTierValue(root, picked, tierValue);
+        tierValue = picked;
+        return;
+      }
       if (e.target.closest('[data-account]')) openAccount?.();
       const pre = e.target.closest('[data-prepaid]');
-      if (pre) handleCreatePrepaid(pre);
+      if (pre) handleCreatePrepaid();
     };
     root.addEventListener('click', onSignedOutClick);
     return () => {
@@ -333,12 +383,12 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     node.className = 'unl-autocheckout';
     node.setAttribute('role', 'status');
     node.setAttribute('aria-live', 'polite');
-    node.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0b1220;color:#fafbff;font:500 16px/1.5 system-ui,-apple-system,sans-serif;text-align:center;padding:24px;';
+    node.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--color-canvas);color:var(--color-ink);font:500 16px/1.5 var(--font-sans);text-align:center;padding:24px;';
     const initialPromo = resolveInitialPromoCode({ search: window.location.search });
     const subLabel = initialPromo && asked !== 'trial'
       ? `Checking promo ${initialPromo}…`
       : (asked === 'trial' ? '$1 for 24 hours, then $29 a month' : asked === 'annual' ? '$290 a year' : '$29 a month');
-    node.innerHTML = `<div style="width:28px;height:28px;border-radius:50%;border:3px solid rgba(250,251,255,0.2);border-top-color:#ff7a59;animation:unl-spin .8s linear infinite"></div><div>Opening secure checkout…</div><div data-autocheckout-sub style="font-size:13px;color:rgba(250,251,255,0.6)"></div><button type="button" class="unl-autocheckout-escape" data-autocheckout-promo>Have a promo code? Edit before paying</button><style>@keyframes unl-spin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.unl-autocheckout [style*=unl-spin]{animation:none}}</style>`;
+    node.innerHTML = `<div style="width:28px;height:28px;border-radius:50%;border:3px solid var(--color-line-strong);border-top-color:var(--color-accent);animation:unl-spin .8s linear infinite"></div><div>Opening secure checkout…</div><div data-autocheckout-sub style="font-size:13px;color:var(--color-ink-3)"></div><button type="button" class="unl-autocheckout-escape" data-autocheckout-promo>Have a promo code? Edit before paying</button><style>@keyframes unl-spin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.unl-autocheckout [style*=unl-spin]{animation:none}}</style>`;
     const subEl = node.querySelector('[data-autocheckout-sub]');
     if (subEl) subEl.textContent = `${subLabel} · Stripe`;
     document.body.appendChild(node);
@@ -352,7 +402,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
   }
 
   root.innerHTML = `
-    <section class="unlimited-top" data-unlimited-top aria-label="Your Unlimited Plan" hidden>
+    <section class="unlimited-top" data-unlimited-top aria-label="Unlimited Plan" hidden>
       <p class="hint" data-unlimited-top-status role="status"></p>
     </section>
 
@@ -394,7 +444,10 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       </div>
       <div data-member-legacy-slot></div>
       <div data-member-progress-slot></div>
-      <div class="pass-included-strip" data-pass-included-strip aria-label="Included in every Member Tier">
+      <div data-tier-value-slot></div>
+      <div class="pass-tier-grid" data-pass-grid></div>
+      <div data-tier-value-note-slot></div>
+      <div class="pass-included-strip" style="margin-top:14px;" data-pass-included-strip aria-label="Included in every Member Tier">
         <div class="pass-included-head">
           <strong>Included in every Member Tier</strong>
           <span>100% kept as non-expiring credits · USD per 1M in/out (Claude, GPT, Gemini, and -tee use published PAYG rates)</span>
@@ -403,7 +456,6 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
           ${renderPlanIncludedRowsHtml()}
         </div>
       </div>
-      <div class="pass-tier-grid" data-pass-grid></div>
       <div class="pass-unlimited-wrap" data-unlimited-wrap></div>
       <div class="pass-confirm-bar" data-pass-confirm hidden role="region" aria-label="Confirm plan activation">
         <div class="pass-confirm-copy" data-pass-confirm-copy></div>
@@ -416,7 +468,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       <p class="hint" data-pass-status role="status" style="min-height:1.4em;margin-top:8px;"></p>
     </section>
 
-    <div class="billing-two-col">
+    <p class="hint billing-payout-error" data-payout-load-error role="status"></p>
+    <div class="billing-two-col is-single" data-billing-cols>
       <!-- LEFT COLUMN: ADD FUNDS -->
       <section class="panel billing-col" aria-labelledby="add-funds-title">
         <div class="billing-col-head">
@@ -575,10 +628,11 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         </div>
       </section>
 
-      <!-- RIGHT COLUMN: WITHDRAW USDC (APPLE/NVIDIA NODES + AFFILIATE USDC) -->
-      <section class="panel billing-col" aria-labelledby="withdraw-title">
+      <!-- RIGHT COLUMN: WITHDRAW USDC (NODES + AFFILIATES, WHEN RELEVANT) -->
+      <!-- Hidden until hasWithdrawActivity passes or the user opens it. -->
+      <section class="panel billing-col" aria-labelledby="withdraw-title" data-withdraw-panel hidden>
         <div class="billing-col-head">
-          <h2 id="withdraw-title">Withdraw USDC</h2>
+          <h2 id="withdraw-title" tabindex="-1">Withdraw USDC</h2>
           <span class="badge" data-elig-badge>Checking eligibility…</span>
         </div>
 
@@ -594,7 +648,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         </div>
 
         <form data-withdraw-form>
-          <div class="field" style="margin-top:14px;">
+          <div class="field" style="margin-top:14px;" data-payouts-only>
             <label for="withdraw-amount">Amount to withdraw (USDC)</label>
             <div class="input-with-max">
               <input id="withdraw-amount" type="number" inputmode="decimal" min="1" step="0.01" placeholder="10.00" />
@@ -602,7 +656,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
             </div>
           </div>
 
-          <div class="field">
+          <div class="field" style="margin-top:14px;">
             <label>To wallet · Base</label>
             <div class="key-box address-readout" data-bound-wallet-box>
               <code data-bound-wallet>No Base wallet bound yet</code>
@@ -613,24 +667,16 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
             </div>
           </div>
 
-          <div class="fee-arrival-note">
+          <div class="fee-arrival-note" data-payouts-only>
             <span>✓ Network fee’s on us</span>
             <span>· Base USDC arrives in ~5s once processed</span>
           </div>
 
-          <div class="row" style="margin-top:12px;">
+          <div class="row" style="margin-top:12px;" data-payouts-only>
             <button class="btn" type="submit" data-review-withdraw disabled>Review withdrawal</button>
           </div>
           <p class="hint" data-withdraw-status role="status" style="min-height:1.4em;margin-top:8px;"></p>
         </form>
-
-        <div class="spend-order-card">
-          <div class="lbl">Which balance is spent first?</div>
-          <p><strong>1. Credit / Allowance:</strong> +10% referral deposit bonuses, affiliate credit conversions, and daily quotas spend first and cannot be withdrawn.</p>
-          <p><strong>2. Deposited Base USDC:</strong> Covers overflow requests after credits are used. Earned Node &amp; Affiliate USDC can be withdrawn here via EIP-712.</p>
-          <p style="margin-bottom:0;display:flex;gap:14px;flex-wrap:wrap;"><button type="button" class="linkish" data-open-affiliates>Open Referrals &amp; Affiliates →</button></p>
-          <p class="hint" style="margin:8px 0 0;">Existing Earn sellers can pause offers or withdraw at <a href="/console/earn/">/console/earn/</a>.</p>
-        </div>
 
         <div data-recent-withdrawals-wrap hidden style="margin-top:16px;">
           <div class="lbl" style="margin-bottom:6px;">Recent Base USDC withdrawals</div>
@@ -638,6 +684,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         </div>
       </section>
     </div>
+    <p class="hint billing-host-links"><span data-show-withdraw-row hidden>Host a node or earn commissions? <button type="button" class="linkish" data-show-withdraw>Show withdrawals</button> · </span>Existing Earn seller? <a href="/console/earn/">Open Earn</a></p>
 
     <!-- AUTO-RECHARGE (SPEC-052-R008); gated on deposit_rails.includes('stripe_card') -->
     <section class="panel" data-auto-recharge-panel hidden aria-labelledby="ar-title">
@@ -991,6 +1038,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     busy: false,
     highlightCancel: unlParams.action === 'cancel-unlimited',
     scrolled: false,
+    offerPinned: unlimitedOfferPinned(unlParams, unlFeatures),
     checkoutKey: '',
     seatsKey: '',
     // Set when the buyer picks pay-from-balance, so the pending-plan flow
@@ -1000,8 +1048,14 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
   let unlReturnTimers = [];
   let lastBalance = null;
   let lastSummary = null;
+  let lastSummaryError = null;
+  let summaryRetryInFlight = false;
+  // Stays true once shown: a later summary can miss a node without an error.
+  let withdrawShown = false;
   let lastPlan = null;
   let lastPlanCatalog = null;
+  let rateCard = null;
+  let tierValue = null;
   const memberCatalogFor = (planData) => resolveMemberCatalog(lastPlanCatalog, planData);
   let lastUsage = null;
   let activeAddressIntent = null;
@@ -1098,6 +1152,16 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       sayStripe(`Minimum card top-up is ${formatUsd(stripeMeta.minTopupUsd)}.`);
     }
     return prefill;
+  }
+
+  // Prefills Add Funds with an amount and brings it into view.
+  function showTopup(usdAmount) {
+    applyDepositPrefill(usdAmount);
+    root.querySelector('#add-funds-title')?.closest('section')?.scrollIntoView({ block: 'start' });
+    const field = activeDepositRail === DEPOSIT_RAIL_STRIPE
+      ? root.querySelector('#stripe-amount')
+      : (activeDepositRail === DEPOSIT_RAIL_TRON ? (el('verify-tron-tx') || el('copy-tron')) : amountInput);
+    field?.focus({ preventScroll: true });
   }
 
   function parsePlanSummary(planData) {
@@ -1267,7 +1331,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
   }
 
   // An existing Unlimited plan comes first on the page, so a $0.00 balance
-  // does not read as a failed purchase. Without one the offer stays in Pricing.
+  // does not read as a failed purchase. Without one the offer stays in Pricing,
+  // unless the visitor followed a link to it.
   function placeUnlimitedCard(pinTop) {
     const top = el('unlimited-top');
     const wrap = el('unlimited-wrap');
@@ -1278,6 +1343,18 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       el('pass-confirm').before(wrap);
       el('unlimited-top-status').textContent = '';
     }
+  }
+
+  // Paying from the balance is confirmed in Pricing. A card at the top of the
+  // page would leave that step off screen, so bring the buyer to it.
+  function showUnlimitedConfirmBar() {
+    unlState.offerPinned = false;
+    placeUnlimitedCard(currentUnlimitedContext().pinTop);
+    const bar = el('pass-confirm');
+    if (!bar || bar.hidden) return;
+    bar.tabIndex = -1;
+    bar.focus?.({ preventScroll: true });
+    bar.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
   }
 
   function paintUsdcHint() {
@@ -1292,7 +1369,18 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     }
   }
 
-  function paintPlan(planData) {
+  function paintLiveTierValue(memberStatus) {
+    const previous = tierValue;
+    const unlimitedModel = currentUnlimitedContext().running
+      ? parseUnlimitedPlanSummary(lastPlan, lastPlanCatalog).model
+      : '';
+    tierValue = liveTierValue(memberStatus, rateCard, previous, unlimitedModel);
+    paintTierCardValues(root, {
+      value: tierValue, previous, tiers: memberStatus.tiers, windowDays: memberStatus.windowDays, modelCount: memberStatus.models.length,
+    });
+  }
+
+  function paintPlan(planData, forKey = loadKey()) {
     const panel = el('pass-panel');
     if (!panel) return;
     if (!planData || planData.unavailable) {
@@ -1301,10 +1389,13 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       // like the plan is gone.
       return;
     }
+    // The sidebar names the plan or offers it, so it follows every new answer
+    // for the key in use.
+    if (planData !== lastPlan && forKey === loadKey()) onPlanLoaded?.(planData);
     lastPlan = planData;
     panel.hidden = false;
     const unlContext = currentUnlimitedContext();
-    placeUnlimitedCard(unlContext.pinTop);
+    placeUnlimitedCard(unlContext.pinTop || unlState.offerPinned);
     paintUsdcHint();
 
     const planSummary = parsePlanSummary(planData);
@@ -1386,13 +1477,13 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
               <strong>${esc(tier.shortName)}</strong>
               <span class="badge ${highlightBadge ? 'pro' : ''}">${esc(badgeLabel)}</span>
             </div>
-            <div class="pass-tier-price">$${esc(tier.priceUsd)}<span style="font-size:11px;color:rgba(250,251,255,0.55);font-weight:400;"> / ${esc(memberStatus.windowDays)}d</span></div>
-            <div class="pass-tier-tokens">${esc(tier.discountLabel)} off live PAYG on ${esc(memberStatus.models.length)} models</div>
+            ${renderTierCardValueHtml(tier, { windowDays: memberStatus.windowDays, modelCount: memberStatus.models.length })}
             <div class="pass-tier-rate">${esc(subText)}</div>
             <div class="pass-tier-desc">$${esc(tier.priceUsd)} kept forever as universal credits</div>
             <button type="button" class="btn ${reached ? 'ghost' : ''} sm" data-member-deposit-usd="${esc(depositUsd.toFixed(2))}" data-member-deposit-tier="${esc(tier.id)}">${esc(ctaLabel)}</button>
           </div>`;
       }).join('');
+      paintLiveTierValue(memberStatus);
 
       paintUnlimitedCard(planData);
       paintConfirmBar();
@@ -1401,6 +1492,9 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
 
     if (legacySlot) legacySlot.innerHTML = '';
     if (progressSlot) progressSlot.innerHTML = '';
+    tierValue = null;
+    el('tier-value-slot').innerHTML = '';
+    el('tier-value-note-slot').innerHTML = '';
     if (includedStrip) {
       includedStrip.innerHTML = `<div class="pass-included-head">
         <strong>Included in every Member Tier</strong>
@@ -1461,7 +1555,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
             <strong>${esc(tier.shortName)}</strong>
             <span class="badge ${highlightBadge ? 'pro' : ''}">${esc(badgeLabel)}</span>
           </div>
-          <div class="pass-tier-price">$${tier.priceUsd}<span style="font-size:11px;color:rgba(250,251,255,0.55);font-weight:400;"> / 30d</span></div>
+          <div class="pass-tier-price">$${tier.priceUsd}<span style="font-size:11px;color:var(--color-ink-3);font-weight:400;"> / 30d</span></div>
           <div class="pass-tier-tokens">${esc(formatTierTokensLine(tier))}</div>
           <div class="pass-tier-rate">${esc(flashSummary)}</div>
           <div class="pass-tier-desc">$${tier.creditsUsd} non-expiring universal credits · ${esc(tier.rateTierLabel)}</div>
@@ -1508,6 +1602,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       note: unlState.kind ? '' : intent.note,
       features: unlFeatures,
       trialEligible: sub.trialEligible,
+      trialCardRefused: sub.trialCardRefused,
       busy: unlState.busy,
       highlighted: requestedPlanId === 'unlimited' || unlParams.plan === 'unlimited',
       unavailableReason,
@@ -1595,11 +1690,11 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         ${u.fairUseDailyLimit > 0 ? `<div><span>Rolling 24h full speed</span><strong>${esc(u.fairUseDailyPct)}% used (${esc(formatTokenCount(u.fairUseUnits24h))} / ${esc(formatTokenCount(u.fairUseDailyLimit))} eq.)</strong></div>` : ''}
       </div>
       ${u.slowLane && !u.fairUseExceeded
-        ? `<p class="hint" style="margin:8px 0 0;color:#FFC629;">Slow lane: the rolling 24-hour full-speed allowance is used up. Covered requests keep running free${u.slowLaneUnitsPerHour > 0 ? ` at about ${esc(formatTokenCount(u.slowLaneUnitsPerHour))} eq. units per hour` : ''}; a paced request may wait or get HTTP 429 with Retry-After. Full speed returns as usage ages out of the 24h window.</p>`
+        ? `<p class="hint" style="margin:8px 0 0;color:var(--color-warning);">Slow lane: the rolling 24-hour full-speed allowance is used up. Covered requests keep running free${u.slowLaneUnitsPerHour > 0 ? ` at about ${esc(formatTokenCount(u.slowLaneUnitsPerHour))} eq. units per hour` : ''}; a paced request may wait or get HTTP 429 with Retry-After. Full speed returns as usage ages out of the 24h window.</p>`
         : (u.fairUseExceeded || u.fairUseDailyExceeded)
         ? (u.fairUseDailyExceeded && (u.fairUseLimit === 0 || u.fairUseUnits < u.fairUseLimit)
-            ? '<p class="hint" style="margin:8px 0 0;color:#FFC629;">Rolling 24-hour allowance reached. Covered requests continue at standard PAYG rates until usage ages out of the 24h window.</p>'
-            : '<p class="hint" style="margin:8px 0 0;color:#FFC629;">Fair-use allowance reached for this period. Covered requests continue at standard PAYG rates until your next period.</p>')
+            ? '<p class="hint" style="margin:8px 0 0;color:var(--color-warning);">Rolling 24-hour allowance reached. Covered requests continue at standard PAYG rates until usage ages out of the 24h window.</p>'
+            : '<p class="hint" style="margin:8px 0 0;color:var(--color-warning);">Fair-use allowance reached for this period. Covered requests continue at standard PAYG rates until your next period.</p>')
         : '<p class="hint" style="margin:8px 0 0;">Send <code>X-Wait-For-Slot: false</code> to fail fast with HTTP 429 when both slots are busy. Normal renewal opens 7 days before expiry.</p>'}
       ${specsGridHtml}`
       : specsGridHtml;
@@ -1936,8 +2031,19 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     paintActivePromos();
   }
 
+  function syncWithdrawPanel() {
+    el('withdraw-panel').hidden = !withdrawShown;
+    el('billing-cols').classList.toggle('is-single', !withdrawShown);
+    el('show-withdraw-row').hidden = withdrawShown || (!lastSummary && !lastSummaryError);
+  }
+
   function paintSummary(sum) {
     lastSummary = sum;
+    lastSummaryError = null;
+    el('payout-load-error').textContent = '';
+    const hasActivity = hasWithdrawActivity(sum);
+    if (hasActivity) withdrawShown = true;
+    syncWithdrawPanel();
     const nodeReady = Number(sum.node_withdrawable_usdc || 0);
     const affReady = Number(sum.affiliate_available_usdc || 0);
     const totalReady = Number(sum.total_withdrawable_usdc || 0);
@@ -1951,6 +2057,11 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     const pendingParts = [];
     if (nodePending > 0) pendingParts.push(`${formatUsd(nodePending)} node pending`);
     if (affPending > 0) pendingParts.push(`${formatUsd(affPending)} affiliate in 7-day hold`);
+    const unverified = Number(sum.unverified_node_count || 0);
+    if (unverified > 0) {
+      const held = Number(sum.unverified_node_ready_usdc || 0) + Number(sum.unverified_node_pending_usdc || 0);
+      pendingParts.push(`${formatUsd(held)} on ${unverified} node${unverified === 1 ? '' : 's'} awaiting a hardware check`);
+    }
     if (pendingParts.length) {
       el('withdraw-pending').textContent = `Pending: ${pendingParts.join(' · ')}`;
       el('withdraw-pending').hidden = false;
@@ -1981,7 +2092,10 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     }
 
     const payoutsEnabled = sum.payouts_enabled !== false;
-    if (!payoutsEnabled) {
+    root.querySelectorAll('[data-payouts-only]').forEach((node) => { node.hidden = !payoutsEnabled; });
+    if (!hasActivity) {
+      desc.textContent = 'We could not find a node or affiliate earnings on this account. If you host a node or expect a payout, contact Support.';
+    } else if (!payoutsEnabled) {
       desc.textContent = 'Base USDC withdrawal payouts are temporarily paused while automated settlement is offline. Your earned balance remains intact.';
     } else if (!eligible && affPending === 0) {
       desc.innerHTML = 'Deposited inference USDC is non-withdrawable. Run an <a href="/host/">Apple Silicon node</a> or <button type="button" class="linkish" data-open-affiliates>earn Affiliate USDC</button> to withdraw here.';
@@ -2044,8 +2158,21 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     slot.innerHTML = renderUpgradePromptHtml(state, { surface: 'billing', esc });
   }
 
+  // The tier cards add token values once live prices are in. Without them the
+  // cards keep showing the discounts alone.
+  getRateCard()
+    .then((card) => {
+      if (closed) return;
+      rateCard = card;
+      if (!lastPlan || lastPlan.unavailable) return;
+      const memberStatus = parseMemberTierStatus(lastPlan, memberCatalogFor(lastPlan));
+      if (memberStatus.enabled) paintLiveTierValue(memberStatus);
+    })
+    .catch(() => {});
+
   async function refreshAll() {
     const reqGen = planRequestGen;
+    const reqKey = loadKey();
     const [balRes, sumRes, stakeRes, planRes, usageRes, catRes] = await Promise.allSettled([
       getBalance(),
       getPayoutSummary(),
@@ -2070,7 +2197,16 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     if (usageRes.status === 'fulfilled') lastUsage = usageRes.value;
 
     if (sumRes.status === 'fulfilled') paintSummary(sumRes.value);
-    else sayWithdraw(sumRes.reason?.message || 'Could not load payout eligibility.', true);
+    else {
+      lastSummaryError = sumRes.reason || new Error('Reload to try again.');
+      syncWithdrawPanel();
+      el('payout-load-error').textContent = shouldShowPayoutLoadError({
+        withdrawShown,
+        hasSummaryActivity: Boolean(lastSummary && hasWithdrawActivity(lastSummary)),
+      })
+        ? formatPayoutSummaryError(lastSummaryError)
+        : '';
+    }
 
     if (stakeRes.status === 'fulfilled') {
       const stake = stakeRes.value;
@@ -2085,7 +2221,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     refreshActivePromos();
 
     if (planRes.status === 'fulfilled') {
-      paintPlan(planRes.value);
+      paintPlan(planRes.value, reqKey);
       if (reqGen === planRequestGen && requestedPlanId && !planRes.value?.unavailable) {
         const reqTier = requestedPlanId === 'unlimited'
           ? UNLIMITED_PLAN
@@ -2501,7 +2637,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         rawInput: liveUnlInput ? liveUnlInput.value : null,
       });
       if (!promoCheck.ok) {
-        sayPass(promoCheck.error, true);
+        sayUnlimited(promoCheck.error, true);
         return true;
       }
       const promoCode = promoCheck.promoCode;
@@ -2512,7 +2648,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         unlState.checkoutKey = `${intentKey}|${nextIdempotencyKey()}`;
       }
       setUnlimitedBusy(true);
-      sayPass('Opening secure checkout…');
+      sayUnlimited('Opening secure checkout…');
       const unlItem = unlimitedItemForMode(mode, seats);
       const unlPromoCents = unlPromo?.result?.valid && (unlPromo.result.mode === mode || !unlPromo.result.mode)
         ? Number(unlPromo.result.net_cents)
@@ -2557,7 +2693,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
           // exist, so a retry reuses the key and the server deduplicates it.
           if (err?.status && err.status < 500) unlState.checkoutKey = '';
           removeAutoCheckoutOverlay();
-          sayPass(formatUnlimitedSubscriptionError(err, 'Could not start checkout.'), true);
+          sayUnlimited(formatUnlimitedSubscriptionError(err, 'Could not start checkout.'), true);
           setUnlimitedBusy(false);
         });
       return true;
@@ -2605,32 +2741,106 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         });
       return true;
     }
+    const refusedBtn = e.target.closest('[data-unl-refused-monthly]');
+    if (refusedBtn && !refusedBtn.disabled && !unlState.busy) {
+      setUnlimitedBusy(true);
+      sayUnlimited('Getting the monthly plan ready…');
+      closeRefusedTrial({ getPlan: getMyPlan, cancel: () => cancelUnlimitedSubscription() })
+        .then(async (plan) => {
+          if (closed) return;
+          unlState.busy = false;
+          const now = parseUnlimitedSubscription(plan);
+          if (!now.hasSubscription) {
+            unlState.kind = 'monthly';
+            // Keep the offer where the button was, at the top of the page.
+            unlState.offerPinned = true;
+          }
+          // Paint the answer itself first: a failed refresh keeps the old card.
+          paintPlan(plan);
+          sayUnlimited(refusedTrialClosedMessage(now));
+          await refreshAll().catch(() => {});
+        })
+        .catch((err) => {
+          if (closed) return;
+          sayUnlimited(formatUnlimitedSubscriptionError(err, 'Could not open the monthly plan. Try again.'), true);
+          setUnlimitedBusy(false);
+        });
+      return true;
+    }
     const cancelBtn = e.target.closest('[data-unl-cancel]');
     if (cancelBtn && !cancelBtn.disabled && !unlState.busy) {
       setUnlimitedBusy(true);
       sayUnlimited('Cancelling renewal…');
       cancelUnlimitedSubscription()
+        // Without the plan in the answer, ask for it: the page still holds the
+        // plan from before the cancel.
+        .then((res) => (res?.unlimited ? res : loadPlan(getMyPlan)))
         .then(async (res) => {
           if (closed) return;
           unlState.busy = false;
           unlState.highlightCancel = false;
-          const endIso = String(res?.unlimited?.renewal_date_utc || res?.renewal_date_utc || '')
-            || parseUnlimitedSubscription(lastPlan).renewalIso;
-          const endLabel = formatUtc(endIso);
-          sayUnlimited(endLabel
-            ? `Renewal cancelled. No further charges; the plan keeps working until ${endLabel}.`
-            : 'Renewal cancelled. No further charges; the plan keeps working until the end of the paid period.');
-          toast?.('Unlimited Plan renewal cancelled.');
+          const after = parseUnlimitedSubscription(res);
+          // A plan that ended leaves the offer in its place, so the page does
+          // not jump and the message below stays visible.
+          if (!after.hasSubscription) unlState.offerPinned = true;
+          // Paint the answer itself first: a failed refresh keeps the old card.
+          paintPlan(res);
+          sayUnlimited(unlimitedCancelledMessage(after));
+          // The offer is taller than the card it replaced and pushes the message down.
+          if (!after.hasSubscription) el('unlimited-top-status')?.scrollIntoView?.({ block: 'nearest' });
+          toast?.(after.hasSubscription ? 'Unlimited Plan renewal cancelled.' : 'Unlimited Plan cancelled.');
           try {
             await refreshAll();
           } catch {
-            if (!closed) toast?.('Renewal cancelled. Reload to see the latest plan details.');
+            if (!closed) toast?.('Cancelled. Reload to see the latest plan details.');
           }
         })
         .catch((err) => {
           if (closed) return;
           sayUnlimited(formatUnlimitedSubscriptionError(err, 'Could not cancel. Try again or use the billing portal.'), true);
           setUnlimitedBusy(false);
+        });
+      return true;
+    }
+    const resumeBtn = e.target.closest('[data-unl-resume]');
+    if (resumeBtn && !resumeBtn.disabled && !unlState.busy) {
+      setUnlimitedBusy(true);
+      sayUnlimited('Turning renewal back on…');
+      resumeUnlimitedSubscription()
+        .then(async (res) => {
+          if (closed) return;
+          unlState.busy = false;
+          unlState.highlightCancel = false;
+          // Paint the answer itself first: a failed refresh keeps the old card.
+          paintPlan(res);
+          const after = parseUnlimitedSubscription(res);
+          if (!after.hasSubscription || after.cancelAtPeriodEnd) {
+            sayUnlimited('Renewal is still off. Refresh the page to see the latest plan details.', true);
+          } else {
+            const renewLabel = formatUtc(after.renewalIso);
+            sayUnlimited(renewLabel
+              ? `Renewal is back on. Nothing was charged just now; the plan renews on ${renewLabel}.`
+              : 'Renewal is back on. Nothing was charged just now.');
+            toast?.('Unlimited Plan renewal is back on.');
+          }
+          try {
+            await refreshAll();
+          } catch {
+            if (!closed) toast?.('Reload to see the latest plan details.');
+          }
+        })
+        .catch(async (err) => {
+          if (closed) return;
+          // After a network error or 5xx the change may have been applied, and
+          // it leads to a later charge: never say it failed.
+          const unknown = !(err?.status && err.status < 500);
+          sayUnlimited(unknown
+            ? 'Could not confirm the change. Renewal may be on: check the status here again in a minute, or try again.'
+            : formatUnlimitedSubscriptionError(err, 'Could not turn renewal back on. Try again or use the billing portal.'), true);
+          setUnlimitedBusy(false);
+          try {
+            await refreshAll();
+          } catch { /* the message above stands */ }
         });
       return true;
     }
@@ -2792,7 +3002,38 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       return;
     }
     if (e.target.closest('[data-prepaid]')) {
-      handleCreatePrepaid(e.target.closest('[data-prepaid]'));
+      handleCreatePrepaid();
+      return;
+    }
+    const showWithdrawBtn = e.target.closest('[data-show-withdraw]');
+    if (showWithdrawBtn) {
+      if (!lastSummary && lastSummaryError) {
+        if (summaryRetryInFlight) return;
+        summaryRetryInFlight = true;
+        showWithdrawBtn.disabled = true;
+        getPayoutSummary()
+          .then((sum) => {
+            if (closed) return;
+            paintSummary(sum);
+            withdrawShown = true;
+            syncWithdrawPanel();
+            root.querySelector('#withdraw-title').focus();
+          })
+          .catch((err) => {
+            if (closed || lastSummary) return;
+            lastSummaryError = err || new Error('Reload to try again.');
+            syncWithdrawPanel();
+            el('payout-load-error').textContent = formatPayoutSummaryError(lastSummaryError);
+          })
+          .finally(() => {
+            summaryRetryInFlight = false;
+            if (!closed) showWithdrawBtn.disabled = false;
+          });
+        return;
+      }
+      withdrawShown = true;
+      syncWithdrawPanel();
+      root.querySelector('#withdraw-title').focus();
       return;
     }
     if (e.target.closest('[data-open-affiliates]')) {
@@ -2814,6 +3055,12 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     }
     if (e.target.closest('[data-fill-max]') && lastSummary) {
       withdrawInput.value = formatUsdAmount(lastSummary.total_withdrawable_usdc || 0);
+      return;
+    }
+    const pickedValue = pickTierValue(tierValue, e.target);
+    if (pickedValue) {
+      paintTierValue(root, pickedValue, tierValue);
+      tierValue = pickedValue;
       return;
     }
     const memberDepBtn = e.target.closest('[data-member-deposit-usd]');
@@ -2844,20 +3091,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       }
       return;
     }
-    const pickUpgradeBtn = e.target.closest('[data-upgrade-pick-starter], [data-upgrade-pick-builder]');
-    if (pickUpgradeBtn) {
-      const tierId = pickUpgradeBtn.hasAttribute('data-upgrade-pick-starter') ? 'starter' : 'builder';
-      const memberBtn = root.querySelector(`[data-member-deposit-tier="${tierId}"]`);
-      const tierBtn = memberBtn || root.querySelector(`[data-pass-subscribe="${tierId}"]`);
-      const passPanel = el('pass-panel');
-      if (passPanel && !passPanel.hidden) {
-        passPanel.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
-      }
-      if (tierBtn && !tierBtn.disabled) {
-        tierBtn.click();
-      } else {
-        window.location.assign('/plans/');
-      }
+    if (e.target.closest('[data-upgrade-pick-topup]')) {
+      showTopup(SUGGESTED_TOPUP_USD);
       return;
     }
     const subBtn = e.target.closest('[data-pass-subscribe]');
@@ -2888,6 +3123,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         sayPass('');
       }
       paintConfirmBar();
+      if (tierId === UNLIMITED_PLAN.id) showUnlimitedConfirmBar();
       return;
     }
     const confirmCancelBtn = e.target.closest('[data-pass-confirm-cancel]');
@@ -3134,7 +3370,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       <div class="wb-row"><span>Withdraw amount</span><strong>${formatUsd(amt)} USDC</strong></div>
       <div class="wb-row"><span>Network</span><strong>Base (Chain ID 8453)</strong></div>
       <div class="wb-row"><span>To wallet</span><code>${esc(lastSummary.bound_wallet.wallet_address)}</code></div>
-      <div class="wb-row"><span>Network fee</span><strong style="color:#60AB9A;">$0.00 (On us)</strong></div>
+      <div class="wb-row"><span>Network fee</span><strong style="color:var(--color-positive);">$0.00 (On us)</strong></div>
       <div class="wb-row total"><span>You receive</span><strong>${formatUsd(amt)} Base USDC</strong></div>
     `;
     el('withdraw-modal').hidden = false;
@@ -3604,11 +3840,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
       }
     } catch {}
-    if (!amount) return;
-    applyDepositPrefill(Number(amount));
-    const panel = root.querySelector('#add-funds-title')?.closest('section');
-    panel?.scrollIntoView({ block: 'start' });
-    amountInput.focus({ preventScroll: true });
+    if (amount) showTopup(Number(amount));
   })();
 
   // ---- ?stripe=success / ?stripe=cancel return query params ----
@@ -3667,6 +3899,19 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     }
   })();
 
+  // Stripe's notice of a refused trial card can land after the buyer is back,
+  // so look again twice. A repaint would drop a promo code being typed.
+  let refusedCardTimers = [];
+  const stopRefusedCardChecks = () => refusedCardTimers.forEach((t) => clearTimeout(t));
+  function checkForRefusedTrialCard() {
+    stopRefusedCardChecks();
+    refusedCardTimers = [3000, 8000].map((ms) => setTimeout(() => {
+      const promoInput = el('unlimited-wrap')?.querySelector('[data-unl-promo-input]');
+      const typing = promoInput && (promoInput === document.activeElement || promoInput.value !== (unlPromo.code || ''));
+      if (!closed && !unlState.busy && !typing) refreshAll().catch(() => {});
+    }, ms));
+  }
+
   // ---- ?checkout=success / ?checkout=cancel from Unlimited Stripe Checkout ----
   if (unlFeatures.cardSubscriptionEnabled && unlParams.checkout) {
     try {
@@ -3684,6 +3929,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     } else {
       clearPendingPurchase();
       sayPass('Checkout cancelled. Nothing was charged.');
+      checkForRefusedTrialCard();
     }
   }
 
@@ -3698,6 +3944,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       paintStripeCardState();
     }
     refreshAll().catch(() => {});
+    // Only a page restored after leaving it gets here (e.persisted above).
+    checkForRefusedTrialCard();
   };
   window.addEventListener('pageshow', onPageShow);
 
@@ -3747,5 +3995,6 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     clearStripePollTimers();
     clearPromoCountdownTimer();
     unlReturnTimers.forEach((t) => clearTimeout(t));
+    stopRefusedCardChecks();
   };
 }

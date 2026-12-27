@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
+import { CORE_ROUTES } from '../scripts/build-sitemaps.mjs';
 
 const ROOT = resolve(process.cwd());
 
@@ -34,14 +35,18 @@ const PUBLIC_PAGES = [
   'vs/baudwell/index.html',
   'privacy/index.html',
   'terms/index.html',
+  'partners/terms/index.html',
   'trust/index.html',
 ];
 
 // Pages with the standard nav and footer but their own hero: nav and footer checked, hero imagery not.
 const OWN_HERO_PAGES = [
+  'ambassadors/index.html',
+  'partners/index.html',
   'uncensored/shell/index.html',
 ];
 
+const DISCORD_URL = 'https://malibu.tech/discord';
 const TELEGRAM_URL = 'https://t.me/+r3xhuwhFO-00Yjdk';
 const TRUSTPILOT_URL = 'https://www.trustpilot.com/review/malibu.tech';
 
@@ -63,12 +68,15 @@ const EXPECTED_FOOTER_HREFS = [
   '/host/',
   '/network/',
   '/affiliate/',
+  '/partners/',
+  '/ambassadors/',
   'https://malibu.tech/docs',
   'https://malibu.tech/docs/network/router-and-tee',
   'https://malibu.tech/docs/litepaper',
   '/blog/',
   '/vs/',
   'https://x.com/malibuonbase',
+  DISCORD_URL,
   TELEGRAM_URL,
   TRUSTPILOT_URL,
   'https://github.com/MalibuAI/malibu',
@@ -116,6 +124,13 @@ test('all public HTML pages share canonical 6-link floating pill nav and Pacific
 
     assertCanonicalFooter(rel, html);
   }
+});
+
+test('/ambassadors/ is open to search engines and listed in the sitemap', () => {
+  const html = readFileSync(resolve(ROOT, 'ambassadors/index.html'), 'utf8');
+  assert.doesNotMatch(html, /<meta name="robots"[^>]*noindex/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/malibu\.tech\/ambassadors\/" \/>/);
+  assert.ok(CORE_ROUTES.includes('/ambassadors/'));
 });
 
 test('pages with their own nav still share the canonical Pacific Night footer', () => {
@@ -178,6 +193,17 @@ test('docs/docs.json aligns dark default, nav links w/ Plans+Network, Get API ke
   assert.equal(docsJson.footer?.socials?.instagram, 'https://www.instagram.com/askmalibu/');
   assert.equal(docsJson.footer?.socials?.threads, 'https://www.threads.com/@askmalibu');
   assert.equal(docsJson.footer?.socials?.telegram, TELEGRAM_URL);
+  assert.equal(docsJson.footer?.socials?.discord, DISCORD_URL);
+});
+
+test('/discord temporarily redirects to the Discord invite, with and without a trailing slash', () => {
+  const { redirects } = JSON.parse(readFileSync(resolve(ROOT, 'vercel.json'), 'utf8'));
+  const rules = redirects.filter((r) => r.source === '/discord' || r.source === '/discord/');
+  assert.deepEqual(rules.map((r) => r.source), ['/discord', '/discord/']);
+  for (const rule of rules) {
+    assert.match(rule.destination, /^https:\/\/discord\.gg\/[A-Za-z0-9]+$/);
+    assert.equal(rule.permanent, false);
+  }
 });
 
 test('all 20 public HTML pages share standardized fonts, favicons, theme-color, skip-link, and coastal hero imagery', () => {
@@ -203,7 +229,7 @@ test('affiliate copy has zero stale Wholesale Pass references and all console st
 
   const views = [
     'activity', 'affiliates', 'agent-docs', 'balance', 'chat',
-    'dashboard', 'keys', 'limits', 'models', 'settings', 'team',
+    'dashboard', 'keys', 'limits', 'models', 'partner', 'settings', 'team',
   ];
   for (const view of views) {
     const stub = readFileSync(resolve(ROOT, 'console', view, 'index.html'), 'utf8');
@@ -219,15 +245,18 @@ test('network Verify tab stays synced with verify/index.html cards & pins, has u
   const extractCards = (html) =>
     (html.match(/<section class="verify-card"[\s\S]*?<\/section>/g) || [])
       .map((s) => s.replace(/\s+/g, ' ').trim());
-  const vCards = extractCards(verifyHtml);
-  const nCards = extractCards(networkHtml);
-  assert.equal(vCards.length, 8, 'Expected 8 verify-card sections in verify/index.html');
+  // The Hop-2 card's marked API-key block may differ between the pages
+  // (checked in test/verify-hop2-page.test.mjs).
+  const KEY_BLOCK = /<!-- hop2-key:start -->[\s\S]*?<!-- hop2-key:end -->/g;
+  const vCards = extractCards(verifyHtml.replace(KEY_BLOCK, ''));
+  const nCards = extractCards(networkHtml.replace(KEY_BLOCK, ''));
+  assert.equal(vCards.length, 9, 'Expected 9 verify-card sections in verify/index.html');
   assert.deepEqual(nCards, vCards, 'Verify cards in network/index.html drifted from verify/index.html');
 
   const netIds = [...networkHtml.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
   assert.equal(new Set(netIds).size, netIds.length, 'Duplicate id attributes found in network/index.html');
 
-  for (const mod of ['src/verify-page.mjs', 'src/verify-models.mjs']) {
+  for (const mod of ['src/verify-page.mjs', 'src/verify-models.mjs', 'src/verify-hop2-page.mjs']) {
     const src = readFileSync(resolve(ROOT, mod), 'utf8');
     assert.equal(src.includes('DOMContentLoaded'), false, `${mod} must not wait on DOMContentLoaded`);
     assert.equal(src.includes('verify-body'), false, `${mod} must not require verify-body class`);

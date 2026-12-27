@@ -10,12 +10,13 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 // declares a dark color scheme and gives options a dark background.
 const OPTION_RULE = /select option,\s*select optgroup\s*\{\s*background-color:\s*#0C3A45;\s*color:\s*#FAFBFF;\s*\}/;
 
-test('console.css sets a dark color scheme and dark native select options', async () => {
+test('console.css follows the active color scheme and uses technical tokens for native select options', async () => {
   const css = await read('console/console.css');
   assert.match(css, /:root\s*\{\s*color-scheme:\s*dark;\s*\}/);
-  assert.match(css, /(^|\n)select\s*\{\s*color-scheme:\s*dark;\s*\}/);
-  assert.match(css, OPTION_RULE);
-  assert.match(css, /select option:disabled\s*\{[^}]*background-color:\s*#0C3A45;[^}]*color:\s*#8FA6AD;/);
+  assert.match(css, /:root\[data-theme="light"\]\s*\{\s*color-scheme:\s*light;\s*\}/);
+  assert.match(css, /(^|\n)select\s*\{\s*color-scheme:\s*inherit;\s*\}/);
+  assert.match(css, /select option,\s*select optgroup\s*\{\s*background-color:\s*var\(--color-inset\);\s*color:\s*var\(--color-ink\);\s*\}/);
+  assert.match(css, /select option:disabled\s*\{[^}]*background-color:\s*var\(--color-inset\);[^}]*color:\s*var\(--color-ink-3\);/);
 });
 
 test('marketing and SEO stylesheets keep select popups dark', async () => {
@@ -29,10 +30,10 @@ test('marketing and SEO stylesheets keep select popups dark', async () => {
   assert.match(seo, /\.seo-try-select option,\s*\.seo-try-select optgroup\s*\{\s*background-color:\s*#0C3A45;\s*color:\s*#FAFBFF;\s*\}/);
 });
 
-test('Earn inline styles give .earn-select a dark popup', async () => {
+test('Earn inline styles inherit color scheme and use technical tokens for .earn-select popup', async () => {
   const earn = await read('console/views/earn.js');
-  assert.match(earn, /\.earn-select\{color-scheme:dark\}/);
-  assert.match(earn, /\.earn-select option,\.earn-select optgroup\{background-color:#0C3A45;color:#FAFBFF\}/);
+  assert.match(earn, /\.earn-select\{color-scheme:inherit\}/);
+  assert.match(earn, /\.earn-select option,\.earn-select optgroup\{background-color:var\(--color-inset\);color:var\(--color-ink\)\}/);
 });
 
 // #286: lean sidebar. Earn removed from primary navigation.
@@ -78,6 +79,7 @@ test('consolidated views light up their group row and keep their own view id', (
     team: 'account',
     affiliates: 'account',
     referrals: 'account',
+    partner: 'account',
     flop: 'account',
   };
   for (const [view, group] of Object.entries(expected)) {
@@ -89,7 +91,7 @@ test('consolidated views light up their group row and keep their own view id', (
     assert.equal(railTarget(view), view);
   }
   assert.equal(railTarget(null), 'chat');
-  assert.deepEqual(GROUPS.account.tabs.map(([id]) => id), ['settings', 'affiliates', 'flop', 'team']);
+  assert.deepEqual(GROUPS.account.tabs.map(([id]) => id), ['settings', 'affiliates', 'partner', 'flop', 'team']);
 });
 
 test('every grouped tab is a registered view and every legacy deep link still forwards', async () => {
@@ -102,7 +104,7 @@ test('every grouped tab is a registered view and every legacy deep link still fo
     }
   }
   assert.match(workspace, /if \(viewParam && \(VIEWS\[viewParam\] \|\| GROUPS\[viewParam\]\)\) open\(viewParam\);/);
-  for (const route of ['balance', 'images', 'videos', 'limits', 'agent-docs', 'team', 'settings', 'affiliates', 'flop', 'earn', 'activity', 'keys', 'models']) {
+  for (const route of ['balance', 'images', 'videos', 'limits', 'agent-docs', 'team', 'settings', 'affiliates', 'partner', 'flop', 'earn', 'activity', 'keys', 'models']) {
     const stub = await read(`console/${route}/index.html`);
     assert.match(stub, new RegExp(`params\\.set\\('view', '${route}'\\)`), `/console/${route}/ forward`);
   }

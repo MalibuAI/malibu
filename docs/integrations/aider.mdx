@@ -15,10 +15,14 @@ export OPENAI_API_KEY="$MALIBU_API_KEY"
 # Free 1M tokens/day community pool model (eligible accounts)
 aider --model openai/glm-5.3-flash-uncensored
 
-# Paid coding & uncensored models
+# Paid coding & uncensored models (plain HTTPS)
 aider --model openai/deepseek-v4.1-flash
 aider --model openai/deepseek-v4.1-flash-uncensored
-aider --model openai/deepseek-v4.1-flash-1214-uncensored-tee
+aider --model openai/deepseek-v4.1-flash-1214-uncensored
+
+# -tee models require client-sealed RFC 9458 EHBP (plain HTTPS returns 400 ehbp_required).
+# Run `npx @malibu-ai/sdk proxy` and point OPENAI_API_BASE at http://127.0.0.1:8473/v1:
+# OPENAI_API_BASE="http://127.0.0.1:8473/v1" aider --model openai/deepseek-v4.1-flash-1214-uncensored-tee
 ```
 
 You can also store defaults in `~/.aider.conf.yml`:
@@ -32,4 +36,5 @@ edit-format: diff
 ## Gotchas
 
 - **Always include `openai/`:** Without the `openai/` prefix, Aider skips `OPENAI_API_BASE`. Test your key via [Chat Completions](/api/chat-completions).
+- **TEE models need the local proxy:** `deepseek-v4.1-flash-1214-uncensored-tee` requires RFC 9458 EHBP and returns `400 ehbp_required` over plain HTTPS. Use [CLI: `malibu-proxy`](/cli/malibu-proxy).
 - **Context limit warnings:** Add `.aider.model.metadata.yml` or `--map-tokens 2048` if LiteLLM warns on custom IDs. Check live rates at [Malibu Models](https://malibu.tech/models/) or TEE status at [Verify Center](https://malibu.tech/verify/).

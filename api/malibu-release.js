@@ -14,24 +14,16 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const { resolveLatestMalibuRelease } = await import('../j/latest-release.mjs');
-    const { isAcceptedMalibuDownload } = await import('../j/release.mjs');
-    const release = await resolveLatestMalibuRelease();
+    const { fallbackMalibuRelease, isAcceptedMalibuDownload } = await import('../j/release.mjs');
+    // The release this deploy serves: the pin the production build verified
+    // (j/release-pin.mjs). No GitHub call at request time.
+    const release = fallbackMalibuRelease();
     if (!isAcceptedMalibuDownload(release)) {
-      throw new Error('resolved release failed public download checks');
+      throw new Error('pinned release failed public download checks');
     }
     sendJSON(
       200,
-      {
-        tag: release.tag,
-        url: release.url,
-        sha256: release.sha256,
-        // Signed checksum list + detached ECDSA-P256 signature. The browser
-        // re-verifies these against the committed release public key before
-        // trusting the tag/SHA (j/release.mjs -> j/release-signature.mjs).
-        checksums: release.checksums,
-        checksumsSig: release.checksumsSig,
-      },
+      { tag: release.tag, url: release.url, sha256: release.sha256 },
       'public, s-maxage=300, stale-while-revalidate=3600',
     );
   } catch {

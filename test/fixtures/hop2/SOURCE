@@ -1,0 +1,6 @@
+receipt-v1.example.json and receipt-v1.enclave-only.example.json are the
+malibu-ios docs/ files of the same names at commit
+449825078bbd0293271a8b3d297140d74774bbba, copied byte for byte except that
+the four hop1 enclave identity values (app_id, compose_hash,
+confinement_hash, key_config_sha256) are replaced by repeated-digit
+placeholders. Every Hop-2 value is a synthetic placeholder in the source.

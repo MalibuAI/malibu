@@ -79,3 +79,4 @@ An admitted job always runs to completion and is charged for the images it deliv
 | 502 | `media_charge_unconfirmed` | Billing could not confirm the charge, so no images were delivered. Check `GET /v1/media/charges` for the request id before retrying. |
 | 502, 504 | `image_upstream_error`, `image_upstream_timeout` | The job failed or timed out. You were refunded. |
 | 503 | `media_billing_unavailable` | Billing is temporarily unavailable. Retry shortly. |
+| 503 | `gateway_busy` | The gateway is holding too many image request bodies at once. Nothing was charged. Retry after `Retry-After`. |

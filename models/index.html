@@ -37,10 +37,10 @@
 <a href="#main-content" class="skip-link">Skip to content</a>
 
 <!--news-banner-->
-<div class="news-banner" role="region" aria-label="Site announcements" data-news-banner data-news-id="plans-up-to-12-off-2026-12-21">
-  <a class="news-banner-link" data-news-link href="/plans/">
-    <span class="news-banner-badge" data-news-badge>PRICING</span>
-    <span class="news-banner-text" data-news-text>Member Tiers: deposit $9+ in 30 days for up to 12% off 11 popular models. No subscription, credits never expire</span>
+<div class="news-banner" role="region" aria-label="Site announcements" data-news-banner data-news-id="unlimited-5-streams-per-seat-2026-12-26">
+  <a class="news-banner-link" data-news-link href="/unlimited/">
+    <span class="news-banner-badge" data-news-badge>UPGRADE</span>
+    <span class="news-banner-text" data-news-text>Malibu Unlimited Plan: 5 concurrent streams per $29 seat, up to 25 with 5 seats</span>
     <svg class="news-banner-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4.25 2.5 L7.75 6 L4.25 9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </a>
   <div class="news-banner-controls">
@@ -90,19 +90,33 @@
 
 <main id="main-content" class="models-page">
   <div class="pricing-eyebrow">MODELS &amp; OFFICIAL API DISCOUNTS</div>
-  <h1>Models &amp; pricing.</h1>
-  <p class="lede">Compare token prices across Claude, GPT, Gemini, DeepSeek and more. Save up to 71% compared to official API rates.</p>
+  <h1>Models.</h1>
+  <p class="lede">Compare token prices across Claude, GPT, Gemini, DeepSeek and more. Save up to 86% on DeepSeek V4.1 Flash compared to DeepSeek's peak API price.</p>
+  <aside class="home-picker home-picker--models" aria-labelledby="home-picker-title">
+    <svg class="home-picker-chart" viewBox="0 0 200 96" fill="none" aria-hidden="true" focusable="false">
+      <path d="M12 8 V84 H192" stroke="currentColor" stroke-opacity="0.24" />
+      <path d="M12 58 H192" stroke="#5BC0D0" stroke-opacity="0.5" stroke-dasharray="4 4" />
+      <path d="M30 72 L34 52 L92 46 L130 32 L142 20 L182 14" stroke="#5BC0D0" stroke-width="2" stroke-linejoin="round" />
+      <g fill="#5BC0D0"><circle cx="30" cy="72" r="4" /><circle cx="34" cy="52" r="4" /><circle cx="92" cy="46" r="4" /><circle cx="130" cy="32" r="4" /><circle cx="182" cy="14" r="4" /></g>
+      <circle cx="142" cy="20" r="9" stroke="#FF6B57" stroke-width="2" /><circle cx="142" cy="20" r="5" fill="#FF6B57" />
+    </svg>
+    <div class="home-picker-copy">
+      <h2 id="home-picker-title">Which model is worth its price?</h2>
+      <p>Set a minimum intelligence score and a price cap to see the best value for your budget.</p>
+    </div>
+    <a href="/models/?view=frontier#pricing-table" data-open-model-picker class="home-btn home-btn-ghost">Find my model →</a>
+  </aside>
 
   <section class="pricing-tiers" aria-label="Pricing options">
     <article class="pricing-tier-card">
-      <div class="pricing-tier-kicker">Free</div>
-      <div class="pricing-tier-price">1M tokens/day</div>
-      <p class="pricing-tier-desc">Free daily tokens on selected community models for eligible accounts. No card required.</p>
-      <a href="/console/keys/" class="home-btn home-btn-ghost">Get free API key →</a>
+      <div class="pricing-tier-kicker">Unlimited Plan</div>
+      <div class="pricing-tier-price">$29/month</div>
+      <p class="pricing-tier-desc">Flat-rate DeepSeek V4.1 Flash 1214 for coding agents. $1 for the first 24 hours, one trial per account and card.</p>
+      <a href="/unlimited/" class="home-btn home-btn-primary">See Unlimited →</a>
     </article>
     <article class="pricing-tier-card">
       <div class="pricing-tier-kicker">Pay as you go</div>
-      <div class="pricing-tier-price">Up to 71% off</div>
+      <div class="pricing-tier-price">Up to 86% off</div>
       <p class="pricing-tier-desc">Pay only for what you use. No minimum spend or subscription.</p>
       <a href="/console/?view=balance" class="home-btn home-btn-ghost">Add credits →</a>
     </article>
@@ -116,6 +130,34 @@
 
   <section class="popular-models-strip" aria-label="Popular models" data-live-popular-models><!--live:popular-models--><!--/live:popular-models--></section>
 
+  <section class="free-tier-strip" aria-label="Daily FREE Models">
+    <div class="free-tier-strip-head">
+      <div>
+        <span class="free-tier-badge">Daily FREE Models</span>
+        <h2>Rotating <code>-free</code> routes, never silently billed.</h2>
+        <p>Daily request allowances reset at 00:00 UTC. Reaching your cap returns HTTP 429 with your paid model option instead of charging your balance.</p>
+      </div>
+      <a href="/docs/getting-started/daily-free-models" class="home-btn home-btn-ghost">How it works →</a>
+    </div>
+    <div class="free-tier-strip-grid">
+      <div class="free-tier-strip-cell">
+        <div class="free-tier-strip-rate">25 reqs/day</div>
+        <div class="free-tier-strip-name">Test Drive</div>
+        <div class="free-tier-strip-req">Verified GitHub or Google signup (no card)</div>
+      </div>
+      <div class="free-tier-strip-cell">
+        <div class="free-tier-strip-rate">100 reqs/day</div>
+        <div class="free-tier-strip-name">Entry Paid</div>
+        <div class="free-tier-strip-req">$5+ deposit, Starter Plan, or Builder Plan</div>
+      </div>
+      <div class="free-tier-strip-cell">
+        <div class="free-tier-strip-rate">250 reqs/day</div>
+        <div class="free-tier-strip-name">Pro &amp; Up</div>
+        <div class="free-tier-strip-req">Pro Plan, Max Plan, or Unlimited Plan</div>
+      </div>
+    </div>
+  </section>
+
   <section id="pricing-table" aria-label="Per-model token pricing and live availability">
     <div class="models-controls">
       <div class="models-controls-top">
@@ -125,6 +167,10 @@
           <button type="button" class="models-search-clear" data-search-clear hidden aria-label="Clear search">Clear</button>
         </div>
         <div class="models-controls-right">
+          <div class="models-view-toggle" role="group" aria-label="Models display view">
+            <button type="button" class="models-view-btn" data-models-mode="table" aria-pressed="true">Price list</button>
+            <button type="button" class="models-view-btn" data-models-mode="frontier" aria-pressed="false">Find best value</button>
+          </div>
           <label for="model-sort" class="sr-only">Sort models</label>
           <select id="model-sort" class="models-sort-select" data-model-sort>
             <option value="default">Sort: Most used</option>
@@ -139,6 +185,7 @@
 
       <div class="models-filter-bar" role="group" aria-label="Filter models">
         <button type="button" class="net-filter-pill" data-dir-filter="all" aria-pressed="true">All <span data-dir-count="all">0</span></button>
+        <button type="button" class="net-filter-pill" data-dir-filter="free" aria-pressed="false" hidden>Free <span data-dir-count="free">0</span></button>
         <button type="button" class="net-filter-pill" data-dir-filter="discounted" aria-pressed="false">Discounted <span data-dir-count="discounted">0</span></button>
         <button type="button" class="net-filter-pill" data-dir-filter="uncensored" aria-pressed="false">Uncensored <span data-dir-count="uncensored">0</span></button>
         <button type="button" class="net-filter-pill" data-dir-filter="tee" aria-pressed="false">TEE Attested <span data-dir-count="tee">0</span></button>
@@ -164,8 +211,9 @@
         <tbody data-live-pricing-rows aria-live="polite"><!--live:pricing-rows--><!--/live:pricing-rows--></tbody>
       </table>
     </div>
+    <div class="frontier-panel-wrap" data-models-frontier-view hidden></div>
     <p class="pricing-member-note" data-member-price-note><!--live:member-price-note--><!--/live:member-price-note--></p>
-    <p class="pricing-member-note">DeepSeek savings compare against its off-peak, uncached API price.</p>
+    <p class="pricing-member-note">DeepSeek V4.1 Flash savings, up to 86%, compare with DeepSeek's peak API price, uncached. Its off-peak price is half.</p>
 
     <div class="models-empty" data-models-empty hidden>
       <p>No models match your current filter or search query.</p>
@@ -245,7 +293,7 @@
           </span>
           <h2>Save on every request</h2>
         </div>
-        <p>Access leading AI models at discounted rates. Save up to 71% against official API prices, and up to 12% more on 11 popular models with Member Tiers.</p>
+        <p>Access leading AI models at discounted rates. Save up to 86% on DeepSeek V4.1 Flash against DeepSeek's peak API price, and up to 12% more on 11 popular models with Member Tiers.</p>
         <div class="models-note-links">
           <a class="models-note-link" href="/plans/">Pricing &amp; Member Tiers →</a>
           <a class="models-note-link" href="/docs/guides/pricing-comparison">Pricing docs →</a>
@@ -257,10 +305,11 @@
           <span class="models-note-icon" aria-hidden="true">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
           </span>
-          <h2>Start for free</h2>
+          <h2>Start with Unlimited</h2>
         </div>
-        <p>Get 1M free tokens daily on selected community models with an eligible account. No credit card required.</p>
+        <p>Run DeepSeek V4.1 Flash 1214 in your coding agent for $29 a month. $1 for the first 24 hours, one trial per account and card.</p>
         <div class="models-note-links">
+          <a class="models-note-link" href="/unlimited/">See Unlimited →</a>
           <a class="models-note-link" href="/console/keys/">Get API key →</a>
           <a class="models-note-link" href="/docs/api/chat-completions">API docs →</a>
         </div>
@@ -322,6 +371,8 @@
             <a href="/host/">Host a Mac</a>
             <a href="/network/">Network</a>
             <a href="/affiliate/">Affiliate Program</a>
+            <a href="/partners/">Partners</a>
+            <a href="/ambassadors/">Ambassadors</a>
           </div>
         </div>
         <div class="site-footer-col-group">
@@ -342,6 +393,7 @@
                 <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231L18.244 2.25zm-1.161 17.52h1.833L7.084 4.126H5.117l11.966 15.644z"/></svg>
                 <span>@malibuonbase</span>
               </a>
+              <a href="https://malibu.tech/discord" target="_blank" rel="noopener noreferrer">Discord</a>
               <a href="https://t.me/+r3xhuwhFO-00Yjdk" target="_blank" rel="noopener noreferrer">Telegram</a>
               <a href="https://www.trustpilot.com/review/malibu.tech" target="_blank" rel="noopener noreferrer">Trustpilot</a>
               <a href="https://github.com/MalibuAI/malibu" target="_blank" rel="noopener noreferrer">GitHub</a>

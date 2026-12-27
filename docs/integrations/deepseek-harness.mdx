@@ -1,0 +1,101 @@
+---
+title: Using Malibu with DeepSeek Harness
+description: Add Malibu as a custom provider in DeepSeek Harness (dsh) to run DeepSeek V4.1 Flash 1214 on the Unlimited Plan or pay as you go.
+icon: terminal
+---
+
+DeepSeek Harness (`dsh`) connects to Malibu as a custom provider over `https://api.malibu.tech/v1`. No plugin is needed. This guide uses `deepseek-v4.1-flash-1214`, which needs the [Unlimited Plan](https://malibu.tech/unlimited/) or a [balance](https://malibu.tech/console/balance/).
+
+<Note>DeepSeek Harness is in preview and its settings can change between versions. These steps were checked on `0.3.0-rc.5`, which needs Node.js 24.22.3 or later in the 24 line, or 26.13.1 or later. The commands below install the latest release, which may differ.</Note>
+
+## Set up in the web UI
+
+1. Start DeepSeek Harness:
+
+```bash theme={null}
+npx @deepseek-ai/dsh web
+```
+
+2. If it asks you to sign in to DeepSeek, close that window. You do not need a DeepSeek account to use Malibu.
+3. Open **More** -> **Settings** -> **Models** -> **Add model provider**, then choose **Custom model API**.
+4. Fill in the form:
+
+| Field | Value |
+|---|---|
+| Provider ID | `malibu` |
+| Display name | `Malibu` |
+| API protocol | `OpenAI Chat Completions` |
+| Base URL | `https://api.malibu.tech/v1` |
+| API key | Your `mp_*` key from [Console API Keys](https://malibu.tech/console/keys/) |
+
+5. Select **Fetch available models**, then **Deselect all**. Tick `deepseek-v4.1-flash-1214` and any other models you want, then select **Update list**. The context window and output limit are filled in for you.
+6. Select **Create provider**, then pick the model under **Select model** in the message box.
+
+## Set up in a config file
+
+Use this if you prefer a file, or want reasoning levels set up in one step. Add it to `~/.dsh/profiles/web/cordis.patch.yml`, and create the folder and file if they are missing.
+
+- If the file only contains `[]`, replace that line.
+- If it already has an `llm-pi-ai` entry, add `malibu` under its `providers`, or replace the `malibu` entry the form created.
+- If it already has an `agent-default-model` entry, update it instead of adding a second one.
+
+```yaml theme={null}
+- id: llm-pi-ai
+  config:
+    providers:
+      malibu:
+        displayName: Malibu
+        apiKeyEnv: MALIBU_API_KEY
+        api: openai-completions
+        baseURL: https://api.malibu.tech/v1
+        models:
+          - id: deepseek-v4.1-flash-1214
+            name: DeepSeek V4.1 Flash 1214
+            contextWindow: 1048576
+            maxTokens: 131072
+            reasoningEfforts:
+              off: none
+              low: low
+              medium: medium
+              high: high
+              max: max
+- id: agent-default-model
+  config:
+    provider: malibu
+    model: deepseek-v4.1-flash-1214
+    reasoningEffort: high
+```
+
+Without `reasoningEffort`, new sessions start with reasoning off. You can change the level next to the model name.
+
+Export your key in the same terminal, then start it. A key saved in the web UI is used before the exported one, so change it there if you have saved one.
+
+```bash theme={null}
+export MALIBU_API_KEY="mp_your_api_key_here"
+npx @deepseek-ai/dsh web
+```
+
+## Run one task from the terminal
+
+The `headless` profile has its own config, so put the same YAML in `~/.dsh/profiles/headless/cordis.patch.yml`, and create the folder if it is missing. It reads the key from `MALIBU_API_KEY`, not from the web UI.
+
+```bash theme={null}
+npx @deepseek-ai/dsh headless "Reply with exactly: MALIBU OK"
+```
+
+## Feedback uploads your session to DeepSeek
+
+If you rate a reply or send `/feedback`, DeepSeek Harness uploads the session log to DeepSeek, whichever provider you use. The log can include your prompts, file contents and command output. To turn this off, set this before you start it:
+
+```bash theme={null}
+export DSH_TELEMETRY_MODE=DISABLED
+```
+
+## Models and troubleshooting
+
+- `deepseek-v4.1-flash-1214`: covered by the [Unlimited Plan](https://malibu.tech/unlimited/), or pay as you go. See live rates on [malibu.tech/models](https://malibu.tech/models/).
+- `glm-5.3-flash-uncensored`: 1M free tokens/day (eligible accounts).
+- `deepseek-v4.1-flash-1214-uncensored-tee`: Intel TDX route, pay as you go and not covered by the Unlimited Plan. Start the local proxy first, then add a second provider with the base URL `http://127.0.0.1:8473/v1`. This model supports only the `low`, `medium` and `high` reasoning levels. See [CLI: `malibu-proxy`](/cli/malibu-proxy).
+- **`402 insufficient_balance`:** the key works, but the account has no Unlimited Plan or balance for that model.
+- **`429` errors:** too many requests are running at once. DeepSeek Harness retries by itself, so wait before you send the message again. If it keeps happening, run fewer sessions or agents in parallel. See [Unlimited Plan limits](/network/metering-and-billing).
+- **Web search:** the built-in search uses DeepSeek's own service and a separate DeepSeek key. Malibu does not provide it.

@@ -19,6 +19,7 @@ const TOOL_INTEGRATION_PAGES = [
   'docs/integrations/claude-code.mdx',
   'docs/integrations/codex-cli.mdx',
   'docs/integrations/cursor.mdx',
+  'docs/integrations/deepseek-harness.mdx',
   'docs/integrations/hermes.mdx',
   'docs/integrations/cline.mdx',
   'docs/integrations/kilo-code.mdx',
@@ -34,7 +35,18 @@ const TOOL_INTEGRATION_PAGES = [
   'docs/integrations/chatbox.mdx',
 ];
 
-test('#316 dedicated integration docs cover all 15 tools, docs.json nav, Cursor anthropic/ note, and hero SETUP.md button', () => {
+test('Claude Code and Codex docs show the setup video, and its files ship with the site', () => {
+  for (const rel of ['docs/integrations/claude-code.mdx', 'docs/integrations/codex-cli.mdx']) {
+    const video = /<video[\s\S]*?\/>/.exec(readFileSync(resolve(ROOT, rel), 'utf8'))?.[0];
+    assert.ok(video, `${rel} missing the setup video`);
+    assert.ok(video.includes('preload="none"'), `${rel} must not load the video before play`);
+    const files = [...video.matchAll(/(?:src|poster)="https:\/\/malibu\.tech(\/images\/[^"]+)"/g)];
+    assert.equal(files.length, 2, `${rel} needs a video and a poster`);
+    for (const [, path] of files) assert.ok(existsSync(resolve(ROOT, `public${path}`)), `${rel} links missing ${path}`);
+  }
+});
+
+test('#316 dedicated integration docs cover every listed tool, docs.json nav, Cursor anthropic/ note, and hero SETUP.md button', () => {
   const docsJson = JSON.parse(readFileSync(resolve(ROOT, 'docs/docs.json'), 'utf8'));
   const allNavPages = new Set(
     (docsJson.navigation?.groups || []).flatMap((g) => g.pages || []),
@@ -185,7 +197,7 @@ test('#317 97/2/1 agent cost strip computes dynamic live costs, excludes qwen-4-
     ['claude-opus-5.5', 'Claude Opus 5.5', '34% off', 'claude.svg'],
     ['gpt-6.2-astra', 'GPT 6.2 Astra', '50% off', 'openai.svg'],
     ['gemini-4-neon', 'Gemini 4 Neon', '38% off', 'gemini.svg'],
-    ['deepseek-v4.1-flash', 'DeepSeek V4.1 Flash', '71% off', 'deepseek.svg'],
+    ['deepseek-v4.1-flash', 'DeepSeek V4.1 Flash', '86% off', 'deepseek.svg'],
   ]) {
     assert.ok(popularHtml.includes(`href="/models/${slug}/"`), `popular strip missing ${slug} link`);
     assert.ok(popularHtml.includes(label), `popular strip missing ${label}`);

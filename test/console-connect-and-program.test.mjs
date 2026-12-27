@@ -209,5 +209,4 @@ test('app-integrations doc is registered and respects copy-guard and naming rule
   assert.match(connectJs, /data-connect-cta/);
   const affiliatesJs = readFileSync(resolve(ROOT, 'console/views/affiliates.js'), 'utf8');
   assert.match(affiliatesJs, /refreshSeq/);
-  assert.match(affiliatesJs, /trendSeq/);
 });

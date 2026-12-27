@@ -1,5 +1,9 @@
 // Client-side verification of the macprovider release signature.
 //
+// Not used by the site at the moment: Malibu.app now ships as app-v* releases,
+// which carry no signed checksums.txt, so the download is the pin built into the
+// bundle (j/release.mjs). Kept, with its tests, for a future signed list.
+//
 // The release pipeline signs `checksums.txt` with an OFFLINE ECDSA P-256 key
 // (`openssl dgst -sha256 -sign`), producing `checksums.txt.sig`. `/api/malibu-release`
 // passes both through, but the page must not trust the same-origin API for the

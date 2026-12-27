@@ -8,18 +8,25 @@ import {
   computeFlopUnifiedPoints,
   deriveFlopGflopsPerToken,
   displayNodeName,
+  enrichGenesisNodesFromFlop,
   estimateFlopTokens,
+  extractAvailableModels,
   filterGenesisNodes,
+  filterNetworkRows,
+  filterSprintParticipants,
   formatCompactCount,
   formatFlopGpuTier,
   formatPoints,
   formatRankDelta,
+  formatSprintDateRange,
   formatTokRate,
   formatUSDC,
   genesisErrorView,
   mergeUnifiedFlopMiners,
   normalizeGenesisPayload,
   normalizeHighlights,
+  paginateRows,
+  resolveRollingSprint,
   shouldShowUsdcBucket,
 } from '../src/network-genesis.mjs';
 import { normalizeFlopPayload } from '../src/network-flop.mjs';
@@ -284,8 +291,13 @@ test('displayNodeName, shouldShowUsdcBucket, formatRankDelta, and buildShareToXU
   assert.match(decoded, /https:\/\/malibu\.tech\/network\/#genesis-leaderboard/);
 });
 
-test('network/index.html renders Genesis leaderboard & onboarding without forbidden or ROI copy', () => {
+test('network/index.html renders FLOP default tab, hidden Sprint panel, and onboarding without forbidden or ROI copy', () => {
   const html = readFileSync(join(process.cwd(), 'network', 'index.html'), 'utf8');
+  assert.match(html, /data-net-view-tab="flop" aria-selected="true"/);
+  assert.match(html, /data-net-view-tab="leaderboard" aria-selected="false" hidden/);
+  assert.match(html, /data-net-view-panel="leaderboard" hidden/);
+  assert.match(html, /data-net-view-panel="flop">/);
+  assert.doesNotMatch(html, /G_n/);
   assert.match(html, /id="genesis-leaderboard"/);
   assert.match(html, /id="join-genesis"/);
   assert.match(html, /data-genesis-countdown/);
@@ -350,9 +362,243 @@ test('mergeUnifiedFlopMiners merges unclaimed FLOP miners cleanly when backend l
   assert.equal(deriveFlopGflopsPerToken('qwen/qwen3-8b'), 17);
   assert.equal(deriveFlopGflopsPerToken('qwen/qwen3-32b-fp8'), 66);
   assert.equal(estimateFlopTokens(20360716, 'qwen/qwen3-8b'), 1197689);
-  assert.ok(computeFlopUnifiedPoints({ vramGb: 16, estTokS: 25.6, model: 'qwen/qwen3-14b', live7d: 0.99, settledGn: 82610000, settleRate: 0.98 }) > 300);
+  assert.ok(computeFlopUnifiedPoints({ vramGb: 16, estTokS: 25.6, model: 'qwen/qwen3-14b', live7d: 0.99, settledGn: 82610000, settleRate: 0.98 }) > 200);
 
   // Idempotent no-op if already merged
   const second = mergeUnifiedFlopMiners(unified, flopView);
   assert.equal(second.nodes.length, 3);
+});
+
+test('resolveRollingSprint uses live future sprint or rolls forward cleanly from Dec 8 anchor', () => {
+  const liveFuture = resolveRollingSprint(
+    {
+      name: 'Week 4 Sprint',
+      starts_at: '2026-12-29T00:00:00Z',
+      ends_at: '2027-01-05T00:00:00Z',
+      prize_pool_usdc: 250,
+      prizes_usdc: [125, 75, 50],
+    },
+    Date.parse('2026-12-30T12:00:00Z'),
+  );
+  assert.equal(liveFuture.name, 'Week 4 Sprint');
+  assert.equal(liveFuture.rolledFallback, false);
+  assert.equal(formatSprintDateRange(liveFuture.startsAt, liveFuture.endsAt), 'Dec 29 to Jan 5 UTC');
+
+  const staleOldApi = resolveRollingSprint(
+    {
+      name: 'Week 1 Sprint',
+      starts_at: '2026-12-08T00:00:00Z',
+      ends_at: '2026-12-15T00:00:00Z',
+    },
+    Date.parse('2026-12-26T14:00:00Z'),
+  );
+  assert.equal(staleOldApi.name, 'Week 3 Sprint');
+  assert.equal(staleOldApi.weekNumber, 3);
+  assert.equal(staleOldApi.rolledFallback, true);
+  assert.equal(staleOldApi.startsAt, '2026-12-22T00:00:00.000Z');
+  assert.equal(staleOldApi.endsAt, '2026-12-29T00:00:00.000Z');
+  assert.equal(formatSprintDateRange(staleOldApi.startsAt, staleOldApi.endsAt), 'Dec 22 to Dec 29 UTC');
+
+  const mismatchedPrizes = resolveRollingSprint(
+    {
+      name: 'Week 5 Sprint',
+      starts_at: '2027-01-05T00:00:00Z',
+      ends_at: '2027-01-12T00:00:00Z',
+      prize_pool_usdc: 500,
+      prizes_usdc: [100, 50],
+    },
+    Date.parse('2027-01-06T00:00:00Z'),
+  );
+  assert.deepEqual(mismatchedPrizes.prizesUsdc, [125, 75, 50]);
+  assert.equal(mismatchedPrizes.prizePoolUsdc, 250);
+});
+
+test('paginateRows, filterNetworkRows, extractAvailableModels, and enrichGenesisNodesFromFlop handle 2,000+ rows cleanly', () => {
+  const rows = Array.from({ length: 2103 }, (_, i) => ({
+    handle: `node-${i + 1}`,
+    displayHandle: i === 0 ? 'coast-mac' : `miner-${i + 1}`,
+    operator: i % 5 === 0 ? 'op-alpha' : 'op-beta',
+    source: i < 10 ? 'malibu' : 'flop',
+    hardwareClass: i < 10 ? 'apple_silicon' : 'flop',
+    claimStatus: i >= 10 && i < 25 ? 'claimed' : (i >= 25 ? 'unclaimed' : ''),
+    activeBridge: i >= 10 && i < 20,
+    activeTier: i >= 10 && i < 20 ? '5x' : '',
+    externalUnverified: i >= 2000,
+    ss58Address: i >= 10 ? `5MockAddr${String(i).padStart(6, '0')}` : '',
+    warmModel: i % 2 === 0 ? 'Qwen/Qwen3-8B' : 'Qwen/Qwen3-14B',
+    genesisPoints: 2200 - i,
+  }));
+
+  const p1 = paginateRows(rows, { page: 1, pageSize: 50 });
+  assert.equal(p1.items.length, 50);
+  assert.equal(p1.totalPages, 43);
+  assert.equal(p1.startIndex, 0);
+  assert.equal(p1.endIndex, 50);
+  assert.equal(p1.hasPrev, false);
+  assert.equal(p1.hasNext, true);
+
+  const pLast = paginateRows(rows, { page: 99, pageSize: 50 });
+  assert.equal(pLast.page, 43);
+  assert.equal(pLast.items.length, 3);
+  assert.equal(pLast.hasNext, false);
+
+  // Verify podium offset (startIdx = 3) arithmetic and clamping after filtering
+  const tablePool = rows.slice(3);
+  const pOffsetLast = paginateRows(tablePool, { page: 42, pageSize: 50 });
+  assert.equal(pOffsetLast.totalPages, 42);
+  assert.equal(3 + pOffsetLast.startIndex + 1, 2054);
+  assert.equal(3 + pOffsetLast.endIndex, 2103);
+  const filteredShrink = paginateRows(filterNetworkRows(rows, { source: 'malibu' }), { page: 5, pageSize: 50 });
+  assert.equal(filteredShrink.page, 1);
+  assert.equal(filteredShrink.totalPages, 1);
+  assert.equal(filteredShrink.items.length, 10);
+
+  assert.equal(filterNetworkRows(rows, { source: 'malibu' }).length, 10);
+  assert.equal(filterNetworkRows(rows, { source: 'flop' }).length, 2093);
+  assert.equal(filterNetworkRows(rows, { source: 'active_bridge' }).length, 10);
+  assert.equal(filterNetworkRows(rows, { source: 'claimed' }).length, 15);
+  assert.equal(filterNetworkRows(rows, { model: 'Qwen/Qwen3-14B' }).length, 1051);
+  assert.equal(filterNetworkRows(rows, { query: '5MockAddr000050' }).length, 1);
+  assert.equal(filterNetworkRows(rows, { query: 'op-alpha', source: 'malibu' }).length, 2);
+
+  const models = extractAvailableModels(rows);
+  assert.equal(models.length, 2);
+  assert.equal(models[0].value, 'Qwen/Qwen3-8B');
+  assert.equal(models[0].count, 1052);
+
+  const genesisOnly = {
+    status: 'success',
+    nodes: [{ handle: 'flop-1', hardwareClass: 'flop', source: 'flop', ss58Address: '5MockAddr000010', externalUnverified: false, operator: '', activeBridge: false }],
+  };
+  const flopMeta = {
+    status: 'success',
+    miners: [{ ss58Address: '5MockAddr000010', operator: 'op-enriched', externalUnverified: true, activeBridge: true }],
+  };
+  const enriched = enrichGenesisNodesFromFlop(genesisOnly, flopMeta);
+  assert.equal(enriched.nodes[0].operator, 'op-enriched');
+  assert.equal(enriched.nodes[0].externalUnverified, true);
+  assert.equal(enriched.nodes[0].activeBridge, true);
+});
+
+test('computeFlopUnifiedPoints applies smooth log scaling, continuous capacity bonus, ready24h blending, and non-finite guards', () => {
+  const base = {
+    model: 'qwen/qwen3-8b',
+    capGflops: 400_000,
+    ready24h: 0.9,
+    live7d: 0.9,
+    settleRate: 1.0,
+  };
+
+  // Volume differentiation at 3.6B, 15B, and 21.6B G_n (no 615.00 saturation tie).
+  const p36 = computeFlopUnifiedPoints({ ...base, settledGn: 3_600_000_000 });
+  const p150 = computeFlopUnifiedPoints({ ...base, settledGn: 15_000_000_000 });
+  const p216 = computeFlopUnifiedPoints({ ...base, settledGn: 21_600_000_000 });
+  assert.ok(p36 < p150 && p150 < p216, `expected strictly increasing points, got ${p36}, ${p150}, ${p216}`);
+  assert.notEqual(p36, 615);
+  assert.notEqual(p150, 615);
+  assert.notEqual(p216, 615);
+  assert.ok(p216 < 615, `expected log-scaled total below 615, got ${p216}`);
+
+  // Capacity differentiation at 400 TF/s, 660 TF/s, and 1,054 TF/s.
+  const c400 = computeFlopUnifiedPoints({ ...base, capGflops: 400_000, settledGn: 15_000_000_000 });
+  const c660 = computeFlopUnifiedPoints({ ...base, capGflops: 660_000, settledGn: 15_000_000_000 });
+  const c1054 = computeFlopUnifiedPoints({ ...base, capGflops: 1_054_000, settledGn: 15_000_000_000 });
+  assert.ok(c400 < c660 && c660 < c1054, `expected strictly increasing capacity bonus, got ${c400}, ${c660}, ${c1054}`);
+
+  // ready24h blends 50/50 with live7d when > 0; falls back to live7d when 0.
+  const noReady = computeFlopUnifiedPoints({ ...base, ready24h: 0, live7d: 0.6, settledGn: 0 });
+  const blended = computeFlopUnifiedPoints({ ...base, ready24h: 1.0, live7d: 0.6, settledGn: 0 });
+  assert.equal(Math.round((blended - noReady) * 100) / 100, 5);
+
+  // mergeUnifiedFlopMiners passes capGflops and ready24h through to computeFlopUnifiedPoints.
+  const genesisView = normalizeGenesisPayload(SAMPLE_PAYLOAD, { nowMs: Date.parse('2026-12-07T12:00:10Z') });
+  const flopView = normalizeFlopPayload({
+    generated_at: '2026-12-09T12:00:00Z',
+    stale_after: '2026-12-09T12:02:00Z',
+    miners: [
+      {
+        rank: 1,
+        ss58_address: '5FlopMergeA',
+        handle: 'flop-400',
+        model: 'qwen/qwen3-8b',
+        cap_gflops_per_sec: 400_000,
+        ready_24h: 1.0,
+        live_7d: 0.6,
+        settled_gn: 3_600_000_000,
+        settle_rate: 1.0,
+        total_points: 0,
+      },
+      {
+        rank: 2,
+        ss58_address: '5FlopMergeB',
+        handle: 'flop-1054',
+        model: 'qwen/qwen3-8b',
+        cap_gflops_per_sec: 1_054_000,
+        ready_24h: 0.9,
+        live_7d: 0.9,
+        settled_gn: 21_600_000_000,
+        settle_rate: 1.0,
+        total_points: 0,
+      },
+    ],
+  });
+  const merged = mergeUnifiedFlopMiners(genesisView, flopView);
+  const node400 = merged.nodes.find((n) => n.handle === 'flop-400');
+  const node1054 = merged.nodes.find((n) => n.handle === 'flop-1054');
+  const expected400Blended = computeFlopUnifiedPoints({
+    ...base,
+    capGflops: 400_000,
+    ready24h: 1.0,
+    live7d: 0.6,
+    settledGn: 3_600_000_000,
+  });
+  const expected400LiveOnly = computeFlopUnifiedPoints({
+    ...base,
+    capGflops: 400_000,
+    ready24h: 0,
+    live7d: 0.6,
+    settledGn: 3_600_000_000,
+  });
+  assert.equal(node400.genesisPoints, expected400Blended);
+  assert.notEqual(node400.genesisPoints, expected400LiveOnly);
+  assert.equal(
+    node1054.genesisPoints,
+    computeFlopUnifiedPoints({ ...base, capGflops: 1_054_000, settledGn: 21_600_000_000 }),
+  );
+
+  // Non-finite inputs must never produce NaN or Infinity.
+  const guarded = computeFlopUnifiedPoints({
+    model: 'qwen/qwen3-8b',
+    capGflops: Infinity,
+    vramGb: NaN,
+    estTokS: Infinity,
+    ready24h: NaN,
+    live7d: Infinity,
+    settledGn: Infinity,
+    settleRate: NaN,
+    activePoints: NaN,
+  });
+  assert.equal(Number.isFinite(guarded), true);
+  assert.equal(guarded, 40);
+});
+
+test('filterSprintParticipants excludes unclaimed passive FLOP miners and filterNetworkRows supports apple/nvidia', () => {
+  const mixed = [
+    { handle: 'mac-1', hardwareClass: 'apple_silicon', source: 'malibu', claimStatus: '', activeBridge: false },
+    { handle: 'nv-1', hardwareClass: 'nvidia', source: 'malibu', claimStatus: '', activeBridge: false },
+    { handle: 'flop-claimed', hardwareClass: 'flop', source: 'flop', claimStatus: 'claimed', activeBridge: false },
+    { handle: 'flop-bridged', hardwareClass: 'flop', source: 'flop', claimStatus: 'unclaimed', activeBridge: true },
+    { handle: 'flop-passive', hardwareClass: 'flop', source: 'flop', claimStatus: 'unclaimed', activeBridge: false },
+  ];
+
+  const sprint = filterSprintParticipants(mixed);
+  assert.deepEqual(
+    sprint.map((n) => n.handle),
+    ['mac-1', 'nv-1', 'flop-claimed', 'flop-bridged'],
+  );
+
+  assert.deepEqual(filterNetworkRows(sprint, { source: 'apple' }).map((n) => n.handle), ['mac-1']);
+  assert.deepEqual(filterNetworkRows(sprint, { source: 'nvidia' }).map((n) => n.handle), ['nv-1']);
+  assert.deepEqual(filterNetworkRows(sprint, { source: 'claimed' }).map((n) => n.handle), ['flop-claimed']);
+  assert.deepEqual(filterNetworkRows(sprint, { source: 'all' }).length, 4);
 });

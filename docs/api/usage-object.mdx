@@ -74,7 +74,7 @@ For streaming, the last chunk before `[DONE]` always carries the same `usage` ob
 
 ## Account quota: `GET /v1/usage`
 
-Today's quota state for your account, for the current UTC day only:
+Your account's quota, for the current UTC day only (the optional request breakdown is below):
 
 ```bash theme={null}
 curl -s -H "Authorization: Bearer $MALIBU_API_KEY" https://api.malibu.tech/v1/usage | jq .quota
@@ -90,6 +90,8 @@ curl -s -H "Authorization: Bearer $MALIBU_API_KEY" https://api.malibu.tech/v1/us
 }
 ```
 
-The response also lists your API keys by prefix and status (never the full key) and includes a `settlement_disclosure` block. The endpoint takes no date-range parameters and returns no per-day history. The same quota numbers come back on every chat response as `X-RateLimit-*` headers.
+The response also lists your API keys by prefix and status (never the full key) and includes a `settlement_disclosure` block. The same quota numbers come back on every chat response as `X-RateLimit-*` headers.
+
+The optional `window` parameter (`today`, the default, `7d` or `30d`) selects a request breakdown: `window` and `window_start`, per-model totals (`models`), and `timeseries` buckets (hourly for `today`, daily for `7d` and `30d`). `recent_requests` lists your newest 20 requests from the records the gateway still keeps, whatever the window. Those records cover the last 24 hours by default. `window_start` is moved forward to that limit, so `7d` and `30d` return two daily buckets, the first covering only part of its day.
 
 When the daily quota runs out and the account has no prepaid balance, chat requests return `429 quota_exhausted` until `X-RateLimit-Reset` (UTC midnight).

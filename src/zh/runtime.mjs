@@ -1,6 +1,6 @@
 /**
  * Keeps the Chinese pages Chinese after load. Page scripts write English
- * (prices, calculator, announcements), so every change is translated before
+ * (prices, tier cards, announcements), so every change is translated before
  * the browser paints it. src/nav.js loads this on zh-CN pages only.
  */
 import dict from './text.json';

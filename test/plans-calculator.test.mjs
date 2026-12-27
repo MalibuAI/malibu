@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { withoutPartnerProgram } from './partner-words.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -141,9 +142,8 @@ test('standard 3:1 chat (75% prompt / 25% completion) token counts across all mo
   assert.ok(proQwen.multiplier > 1.2);
 });
 
-test('tiers, models, workloads, and SSR calculator parity invariants hold', async () => {
-  const { MEMBER_COVERED_MODELS, MEMBER_TIERS, computeMemberSavings } = await import('../src/plans-data.mjs');
-  const { MEMBER_RATE_CARD_SNAPSHOT } = await import('../src/plans-page.mjs');
+test('tiers, models, workloads, and copy invariants hold', async () => {
+  const { MEMBER_COVERED_MODELS, MEMBER_TIERS } = await import('../src/plans-data.mjs');
   assert.equal(WHOLESALE_TIERS.length, 4);
   assert.deepEqual(WHOLESALE_TIERS.map((t) => t.priceUsd), [9, 19, 49, 149]);
   assert.equal(MEMBER_TIERS.length, 4);
@@ -156,22 +156,7 @@ test('tiers, models, workloads, and SSR calculator parity invariants hold', asyn
     Math.abs(blendedRatePerMillion({ in: 0.1, out: 0.4 }, WORKLOAD_PRESETS.standard) - 0.175) < 1e-12,
   );
 
-  // Verify static SSR numbers in plans/index.html match initial computeMemberSavings() output (zero hydration flash).
   const html = readFileSync(join(process.cwd(), 'plans/index.html'), 'utf8');
-  const initial = computeMemberSavings({
-    tierId: 'builder',
-    modelId: 'deepseek/deepseek-v4.1-flash-1214',
-    workloadId: 'coding',
-    paygRates: MEMBER_RATE_CARD_SNAPSHOT['deepseek/deepseek-v4.1-flash-1214'],
-  });
-  assert.ok(html.includes(`${formatCompactTokens(initial.memberTokens)} tokens`));
-  assert.ok(html.includes(`${formatCompactTokens(initial.paygTokens)} tokens`));
-  assert.ok(html.includes(`${initial.discountLabel} off live PAYG`));
-  assert.ok(html.includes(`${formatBlendedUsd(initial.memberBlendedPerM)} / 1M blended`));
-  assert.ok(html.includes(`${formatBlendedUsd(initial.paygBlendedPerM)} / 1M blended`));
-  assert.ok(html.includes(`$${initial.budgetUsd} non-expiring universal credits`));
-  assert.ok(html.includes(`$${initial.paygEquivUsd.toFixed(2)} of tokens for $${initial.budgetUsd}`));
-  assert.ok(html.includes(`+${formatCompactTokens(initial.extraTokens)} extra tokens (+$${initial.savedValueUsd.toFixed(2)} value)`));
   assert.ok(html.includes('qwen-4-35b-a3b-uncensored'));
   assert.ok(html.includes('deepseek-v4.1-flash-1214-uncensored-tee'));
 
@@ -190,9 +175,9 @@ test('tiers, models, workloads, and SSR calculator parity invariants hold', asyn
   // Verify CRO mental accounting flip and progressive disclosure of API slugs.
   assert.ok(html.includes('Effective membership fee: $0'));
   assert.ok(html.includes('100% kept as credits · Never expires · Nothing extra to buy'));
-  const heroSection = html.split('<section id="calculator"')[0];
+  const heroSection = html.split('<section id="unlimited"')[0].replace(/^[\s\S]*?<main/, '<main').replace(/<[^>]+>/g, ' ');
   for (const m of MEMBER_COVERED_MODELS) {
-    assert.ok(!heroSection.includes(m.apiId), `Raw API slug "${m.apiId}" should not appear in hero/cards`);
+    assert.ok(!heroSection.includes(m.apiId), `Raw API slug "${m.apiId}" should not show in hero/cards`);
     assert.ok(html.includes(m.apiId), `Expected covered model "${m.apiId}" in plans/index.html`);
   }
 
@@ -221,7 +206,7 @@ test('Malibu Plans page and modules contain zero forbidden supplier terms', () =
     'console/api.js',
   ];
   for (const rel of files) {
-    const content = readFileSync(join(process.cwd(), rel), 'utf8');
+    const content = withoutPartnerProgram(readFileSync(join(process.cwd(), rel), 'utf8'));
     const match = content.match(forbidden);
     assert.equal(match, null, `Found forbidden term "${match?.[0]}" in ${rel}`);
   }
@@ -270,7 +255,7 @@ test('sortMemberModelsByDemand and renderMemberRateRowsHtml follow demand_rank w
   assert.equal(plansPageSrc.includes('models-data.mjs'), false);
 });
 
-test('transformLiveHtml aligns all 4 tier cards, calculator select, and rate table on /plans/ to demand_rank', async () => {
+test('transformLiveHtml aligns all 4 tier cards and the rate table on /plans/ to demand_rank', async () => {
   const { transformLiveHtml } = await import('../scripts/prerender-live.mjs');
   const html = readFileSync(join(process.cwd(), 'plans/index.html'), 'utf8');
   const routerStats = {
@@ -297,15 +282,7 @@ test('transformLiveHtml aligns all 4 tier cards, calculator select, and rate tab
     assert.equal(names.length, 11);
   }
 
-  // 2) Calculator select options place Grok 4.7 first and GLM 5.3 second.
-  const selectMatch = out.match(/<!--live:member-calc-options-->([\s\S]*?)<!--\/live:member-calc-options-->/);
-  assert.ok(selectMatch, 'Expected member-calc-options region');
-  const optionVals = [...selectMatch[1].matchAll(/<option value="([^"]+)"/g)].map((m) => m[1]);
-  assert.equal(optionVals[0], 'x-ai/grok-4.7');
-  assert.equal(optionVals[1], 'z-ai/glm-5.3');
-  assert.equal(optionVals.length, 11);
-
-  // 3) Rate table tbody places Grok 4.7 first, GLM 5.3 second, and Claude/TEE excluded row last.
+  // 2) Rate table tbody places Grok 4.7 first, GLM 5.3 second, and Claude/TEE excluded row last.
   const tbodyMatch = out.match(/<!--live:member-rate-rows-->([\s\S]*?)<!--\/live:member-rate-rows-->/);
   assert.ok(tbodyMatch, 'Expected member-rate-rows region');
   const tbody = tbodyMatch[1];
@@ -367,18 +344,18 @@ test('cache-aware legacy plan math matches agent cache mixes', async () => {
 
 test('cached input bills at the lower of cached and input rate; no cached rate means no comparison', () => {
   const agent = WORKLOAD_PRESETS.agent;
-  assert.equal(agent.cachedPct, 0.95);
+  assert.equal(agent.cachedPct, 0.98);
   const flash = WHOLESALE_MODELS.find((m) => m.id === 'deepseek-v4.1-flash');
   for (const key of ['payg', 't1', 't2']) assert.equal(flash[key].cached, 0.0025);
   const t2 = blendedRatePerMillion(flash.t2, agent);
-  assert.ok(Math.abs(t2 - (0.95 * 0.0025 + 0.02 * 0.014 + 0.03 * 0.105)) < 1e-12);
+  assert.ok(Math.abs(t2 - (0.98 * 0.0025 + 0.01 * 0.014 + 0.01 * 0.105)) < 1e-12);
   assert.ok(Number.isNaN(blendedRatePerMillion(flash.boundless, agent)));
   assert.equal(blendedRatePerMillion({ in: 0.01, out: 0.1, cached: 0.05 }, agent),
-    0.95 * 0.01 + 0.02 * 0.01 + 0.03 * 0.1);
+    0.98 * 0.01 + 0.01 * 0.01 + 0.01 * 0.1);
   const res = computeTokenPower({ tierId: 'builder', workloadId: 'agent' });
   assert.equal(res.boundlessTokens, 0);
   assert.equal(res.multiplier, 0);
-  assert.equal(formatCompactTokens(res.malibuTokens), '3.27B');
+  assert.equal(formatCompactTokens(res.malibuTokens), '5.22B');
   // Non-cached presets are unchanged.
   assert.equal(formatCompactTokens(computeTokenPower({ tierId: 'builder' }).malibuTokens), '823M');
 });
@@ -400,7 +377,8 @@ const LIVE_CARD = {
 
 test('withLivePayg prices models from the live rate card and never keeps an old price for a missing row', async () => {
   const { markFallbackRateCard } = await import('../src/rate-card-source.mjs');
-  const { withLivePayg, renderMemberRateRowsHtml: rows } = await import('../src/plans-page.mjs');
+  const { withLivePayg } = await import('../src/tier-value.mjs');
+  const { renderMemberRateRowsHtml: rows } = await import('../src/plans-page.mjs');
   const { MEMBER_COVERED_MODELS } = await import('../src/plans-data.mjs');
   const priced = new Map(withLivePayg(MEMBER_COVERED_MODELS, LIVE_CARD).map((m) => [m.apiId, m.payg]));
   assert.deepEqual(priced.get('z-ai/glm-5.3'), { in: 0.6, out: 2.2, cached: 0.6 }, 'cache hits never cost more than the prompt rate');
@@ -422,12 +400,16 @@ test('withLivePayg prices models from the live rate card and never keeps an old 
   }
 });
 
-test('the build writes live prices into the /plans/ table and calculator options', async () => {
+test('the build writes live prices into the /plans/ table and tier cards', async () => {
   const { transformLiveHtml } = await import('../scripts/prerender-live.mjs');
   const out = transformLiveHtml(readFileSync(join(process.cwd(), 'plans/index.html'), 'utf8'), {
     routability: { generated_at: '2026-12-22T00:00:00Z', models: [] }, rateCard: LIVE_CARD, overview: {}, plansCatalog: null,
   });
   const region = (name) => out.split(`<!--live:${name}-->`)[1].split(`<!--/live:${name}-->`)[0];
   assert.match(region('member-rate-rows'), /\$0\.600 \/ \$2\.200/);
-  assert.match(region('member-calc-options'), /<option value="z-ai\/glm-5\.3" data-payg="0\.6,2\.2,0\.6">GLM 5\.3 \(\$0\.600 \/ \$2\.200\)</);
+  assert.match(region('member-value-models'), /data-value-model="z-ai\/glm-5\.3"/);
+  assert.match(region('member-rate-rows'), /data-rate-model="z-ai\/glm-5\.3" data-payg="0\.6,2\.2,0\.6"/);
+  assert.match(region('member-rate-rows'), /data-rate-model="gpt-6-astra" data-payg=""/);
+  assert.doesNotMatch(region('member-value-models'), /gpt-6/, 'a model without a live price is not offered');
+  assert.match(region('member-value-head'), /^\$19 here buys \$\d+ of Z\.ai tokens\*$/);
 });

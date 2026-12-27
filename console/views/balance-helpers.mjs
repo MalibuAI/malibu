@@ -10,6 +10,15 @@ import {
   normalizeMemberTiersCatalog,
   unlimitedPlanModel,
 } from '../../src/plans-data.mjs';
+import {
+  buildTierValue,
+  paintTierValue,
+  refreshTierValue,
+  renderTierValue,
+  renderValueModelButtonsHtml,
+  renderValueWorkloadButtonsHtml,
+  withLivePayg,
+} from '../../src/tier-value.mjs';
 import { CREATE_KEY_LABEL } from '../no-login-key.mjs';
 import { OFFICIAL_MODEL_BENCHMARKS, formatBenchmarkUsd } from '../../src/pricing-benchmarks.mjs';
 
@@ -105,6 +114,33 @@ export function normalizeWalletError(err) {
 export function canWithdrawSummary(summary) {
   if (!summary) return false;
   return Boolean(summary.node_provider_eligible || Number(summary.affiliate_available_credits || 0) > 0);
+}
+
+// Whether an affiliate dashboard has a ready or pending commission. Any account
+// that passes also passes hasWithdrawActivity.
+export function hasAffiliatePayoutBalance(dashboard) {
+  return Number(dashboard?.available_usdc || 0) > 0 || Number(dashboard?.pending_usdc || 0) > 0;
+}
+
+// Whether the account has anything to show in the Withdraw USDC card: a node,
+// a ready or pending balance, a bound payout wallet, or a past withdrawal.
+export function hasWithdrawActivity(summary) {
+  if (!summary) return false;
+  return canWithdrawSummary(summary)
+    || Number(summary.total_withdrawable_usdc || 0) > 0
+    || Number(summary.node_pending_usdc || 0) > 0
+    || Number(summary.affiliate_pending_usdc || 0) > 0
+    || Number(summary.unverified_node_count || 0) > 0
+    || Boolean(summary.bound_wallet?.wallet_address)
+    || (summary.recent_withdrawals || []).length > 0;
+}
+
+export function formatPayoutSummaryError(err) {
+  return `Could not check node or affiliate withdrawals. ${err?.message || 'Reload to try again.'}`;
+}
+
+export function shouldShowPayoutLoadError({ withdrawShown = false, hasSummaryActivity = false } = {}) {
+  return Boolean(withdrawShown || hasSummaryActivity);
 }
 
 export function isBaseHDRailEnabled(balance, intent = null) {
@@ -407,6 +443,21 @@ export function isSafeStripeCheckoutUrl(rawUrl) {
   }
 }
 
+/**
+ * Copy for `card_payments_paused`: too many card payments failed. The API message
+ * names the end of the pause as `after YYYY-MM-DD HH:MM UTC` (SPEC-052-R008); the
+ * buyer sees it in local time. A pause never lasts longer than 24 hours.
+ */
+export function cardPaymentsPausedCopy(err) {
+  const raw = String(err?.body?.error?.message || err?.message || '');
+  const m = raw.match(/\bafter (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}) UTC\b/);
+  const until = m ? new Date(`${m[1]}T${m[2]}:00Z`) : null;
+  const when = until && !Number.isNaN(until.getTime())
+    ? `after ${until.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}`
+    : 'within 24 hours';
+  return `Too many card payments failed, so new card payments are paused. You can pay by card again ${when}.`;
+}
+
 export function formatStripeError(err, fallback = 'Card payment request failed.') {
   const code = String(err?.body?.error?.code || err?.code || '').trim().toLowerCase();
   switch (code) {
@@ -416,6 +467,8 @@ export function formatStripeError(err, fallback = 'Card payment request failed.'
       return 'Card top-ups and auto-recharge are paused while a payment dispute or clawback balance is open.';
     case 'card_payments_disabled':
       return 'Card payments are not available for this account.';
+    case 'card_payments_paused':
+      return `${cardPaymentsPausedCopy(err)} Crypto top-ups still work.`;
     case 'no_payment_method':
       return 'Complete a card top-up with "Save card for auto-recharge" checked before turning on auto-recharge.';
     case 'invalid_amount':
@@ -483,13 +536,20 @@ export function formatTierTokensLine(tier) {
   return `${cached} Flash tokens with caching · ${uncached} without`;
 }
 
+// Legacy plan rates keep the off-peak comparison: against the peak price they
+// would show more than the site-wide "up to" figure.
+function planBenchmark(modelId) {
+  const bench = OFFICIAL_MODEL_BENCHMARKS[modelId];
+  return bench?.offPeak || bench;
+}
+
 export function formatFlashTierSummary(rateTier) {
   const flash = WHOLESALE_MODELS[0];
   const r = rateTier === 't1' ? flash.t1 : flash.t2;
-  const bench = OFFICIAL_MODEL_BENCHMARKS[flash.id];
+  const bench = planBenchmark(flash.id);
   const inPct = pctOff(bench?.in, r.in);
   const outPct = pctOff(bench?.out, r.out);
-  const pctLabel = inPct > 0 && outPct > 0 ? `(-${inPct}% in / -${outPct}% out vs ${bench.peak ? 'DeepSeek off-peak' : 'official'})` : '';
+  const pctLabel = inPct > 0 && outPct > 0 ? `(-${inPct}% in / -${outPct}% out vs ${bench.refLabel || 'official'})` : '';
   return `DeepSeek Flash $${r.in.toFixed(3)}/$${r.out.toFixed(3)}${pctLabel ? ` ${pctLabel}` : ''}`;
 }
 
@@ -510,7 +570,7 @@ export function renderPlanIncludedRowsHtml() {
     const t1 = `$${m.t1.in.toFixed(3)} / $${m.t1.out.toFixed(3)}`;
     const t2 = `$${m.t2.in.toFixed(3)} / $${m.t2.out.toFixed(3)}`;
     const hasPayg = Boolean(m?.payg && m.payg.in != null && m.payg.out != null);
-    const bench = m.openMarket === false ? null : OFFICIAL_MODEL_BENCHMARKS[m.id];
+    const bench = m.openMarket === false ? null : planBenchmark(m.id);
     const hasBench = Boolean(bench && bench.in != null && bench.out != null);
     const refIn = hasBench ? bench.in : (hasPayg ? m.payg.in : m.t2.in);
     const refOut = hasBench ? bench.out : (hasPayg ? m.payg.out : m.t2.out);
@@ -519,7 +579,7 @@ export function renderPlanIncludedRowsHtml() {
     const origHtml = hasBench
       ? ` <s class="c-orig-price" title="${escapeBalanceHtml(bench.basis || 'Official API rate')}">${escapeBalanceHtml(formatBenchmarkUsd(bench.in))}/${escapeBalanceHtml(formatBenchmarkUsd(bench.out))}</s>`
       : '';
-    const refLabel = hasBench ? (bench.peak ? 'DeepSeek off-peak' : 'official') : 'PAYG';
+    const refLabel = hasBench ? (bench.refLabel || 'official') : 'PAYG';
     const badgeText = (hasBench || hasPayg)
       ? (inPct > 0 && outPct > 0
         ? `-${inPct}% in / -${outPct}% out vs ${refLabel}`
@@ -567,7 +627,7 @@ export function renderUnlimitedSpecsGridHtml({
     : `Excess bills at PAYG${escapeBalanceHtml(paygRateSuffix)}.`;
   return `<dl class="unlimited-specs-grid">
       <div><dt>Covered model</dt><dd><strong>${escapeBalanceHtml(modelName)}</strong> (<code>${escapeBalanceHtml(safeModel)}</code>, standard speed). Excludes ${exclList}.</dd></div>
-      <div><dt>Concurrency &amp; queue</dt><dd><strong>${escapeBalanceHtml(maxConcurrentSlots)} concurrent slots</strong>, no 5-hour or weekly resets. A 3rd request waits briefly; send <code>X-Wait-For-Slot: false</code> for HTTP 429.</dd></div>
+      <div><dt>Concurrency &amp; queue</dt><dd><strong>${escapeBalanceHtml(maxConcurrentSlots)} concurrent slots</strong>, no 5-hour or weekly resets. Extra requests wait briefly for a free slot; send <code>X-Wait-For-Slot: false</code> for HTTP 429.</dd></div>
       <div><dt>Allowance &amp; slow lane</dt><dd><strong>${escapeBalanceHtml(periodLabel)}</strong>. ${pastDaily}</dd></div>
       <div><dt>Billing &amp; API key</dt><dd>${escapeBalanceHtml(formatPlanPrice(priceUsd))} per seat, consumed fee. Card subscription: renews automatically each month (or year), cancel in 1 click. Base USDC or Tron USDT balance: 30 days, renew by hand in the last 7 days. Works on your same API key with PAYG, <code>-tee</code>, 1M/day free models, and any Member Tier.</dd></div>
     </dl>`;
@@ -636,18 +696,19 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
       const priceLabel = escapeBalanceHtml(fmtTierUsd(t.priceUsd));
       return `<div class="pass-tier-card ${t.id === requestedPlanId ? 'is-requested' : ''}">
       <div class="pass-tier-head"><strong>${escapeBalanceHtml(t.shortName)}</strong><span class="badge ${t.recommended ? 'pro' : ''}">${escapeBalanceHtml(t.badge)}</span></div>
-      <div class="pass-tier-price">${priceLabel}<span style="font-size:11px;color:rgba(250,251,255,0.55);font-weight:400;"> / ${escapeBalanceHtml(memberStatus.windowDays)}d</span></div>
-      <div class="pass-tier-tokens">${escapeBalanceHtml(t.discountLabel)} off live PAYG on ${escapeBalanceHtml(memberStatus.models.length)} models</div>
+      ${renderTierCardValueHtml(t, { value: opts.tierValue, windowDays: memberStatus.windowDays, modelCount: memberStatus.models.length })}
       <div class="pass-tier-desc">${priceLabel} kept forever as credits</div>
     </div>`;
     }).join('');
     const plansPreview = `<div class="panel" style="margin-top:14px;">
       <div class="billing-col-head"><h2>What you get with Member Tiers</h2><a href="/plans/" class="btn ghost sm">Compare rates ↗</a></div>
       <p class="hint" style="margin:0 0 10px;">Paid deposits (Stripe card, Base USDC, Tron USDT) over the last ${escapeBalanceHtml(memberStatus.windowDays)} days unlock Starter, Builder, Pro, or Max automatically. 100% stays spendable as non-expiring universal credits. Claude models and <code>-tee</code> routes stay on standard PAYG.</p>
-      <div class="pass-included-strip">
+      <div data-tier-value-slot>${renderTierValuePickerHtml(opts.tierValue)}</div>
+      <div class="pass-tier-grid">${previewTiers}</div>
+      <div data-tier-value-note-slot>${renderTierValueNoteHtml(opts.tierValue)}</div>
+      <div class="pass-included-strip" style="margin-top:14px;">
         ${renderMemberTiersIncludedHtml(memberStatus)}
       </div>
-      <div class="pass-tier-grid" style="margin-top:12px;">${previewTiers}</div>
       ${unlimitedCard}
     </div>`;
     return `<div class="panel" style="margin-top:0;"><h2>${heading}</h2><p class="hint">${copy}</p><div class="row"><button class="btn" type="button" data-account>Sign in</button><button class="btn ghost" type="button" data-prepaid>${CREATE_KEY_LABEL}</button></div></div>${plansPreview}`;
@@ -659,7 +720,7 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
     : 'Sign in with Google, GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to fund with Card (Stripe), Base USDC, or Tron USDT, unlock Member Tiers, or withdraw earnings. Or create an API key without signing in: pay as you go, but it cannot be recovered if you lose it.';
   const previewTiers = (tiers || []).map((t) => `<div class="pass-tier-card ${t.id === requestedPlanId ? 'is-requested' : ''}">
       <div class="pass-tier-head"><strong>${escapeBalanceHtml(t.shortName)}</strong><span class="badge ${t.badge === 'Most Popular' ? 'pro' : ''}">${escapeBalanceHtml(t.badge || t.headlineTokens)}</span></div>
-      <div class="pass-tier-price">$${escapeBalanceHtml(t.priceUsd)}<span style="font-size:11px;color:rgba(250,251,255,0.55);font-weight:400;"> / 30d</span></div>
+      <div class="pass-tier-price">$${escapeBalanceHtml(t.priceUsd)}<span style="font-size:11px;color:var(--color-ink-3);font-weight:400;"> / 30d</span></div>
       <div class="pass-tier-tokens">${escapeBalanceHtml(formatTierTokensLine(t))}</div>
       <div class="pass-tier-rate">${escapeBalanceHtml(formatFlashTierSummary(t.rateTier))}</div>
       <div class="pass-tier-desc">$${escapeBalanceHtml(t.creditsUsd)} kept forever as credits</div>
@@ -674,6 +735,68 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
     ${unlimitedCard}
   </div>`;
   return `<div class="panel" style="margin-top:0;"><h2>${heading}</h2><p class="hint">${copy}</p><div class="row"><button class="btn" type="button" data-account>Sign in</button><button class="btn ghost" type="button" data-prepaid>${CREATE_KEY_LABEL}</button></div></div>${plansPreview}`;
+}
+
+/**
+ * What each tier buys at the live pay-as-you-go prices, for the tier cards.
+ * Null without a live price, and the cards then show the discount alone.
+ * unlimitedModel is the model a running Unlimited plan covers: a deposit does
+ * not pay for it, so it is not offered.
+ */
+export function liveTierValue(memberTiers, rateCard, previous = null, unlimitedModel = '') {
+  if (!memberTiers?.models?.length || !memberTiers.tiers?.length) return null;
+  const models = withLivePayg(memberTiers.models.map((m) => ({ ...m, payg: null })), rateCard)
+    .map((m) => (unlimitedModel && m.apiId.replace(/^deepseek\//i, '') === unlimitedModel ? { ...m, payg: null } : m));
+  const next = buildTierValue(models, memberTiers.tiers, memberTiers.windowDays);
+  return next && previous ? refreshTierValue(previous, next) : next;
+}
+
+/** Headline with the model and workload buttons, shown above the tier cards. */
+export function renderTierValuePickerHtml(value) {
+  if (!value) return '';
+  return `<div class="tier-value-picker">
+    <h3 id="value-head" aria-live="polite">${escapeBalanceHtml(renderTierValue(value).headline)}</h3>
+    <div><span class="tier-value-label">Model</span>
+      <div id="value-models" class="tier-value-options" role="group" aria-label="Model">${renderValueModelButtonsHtml(value.choices, value.model.apiId)}</div></div>
+    <div><span class="tier-value-label">How you use it</span>
+      <div id="value-workloads" class="tier-value-options" role="group" aria-label="How you use it">${renderValueWorkloadButtonsHtml(value.workloadId)}</div></div>
+  </div>`;
+}
+
+export function renderTierValueNoteHtml(value) {
+  return value ? `<p id="value-note" class="hint tier-value-note">${renderTierValue(value).noteHtml}</p>` : '';
+}
+
+function tierCardValueInnerHtml(tier, { value = null, windowDays, modelCount }) {
+  const html = value ? renderTierValue(value).cards[tier.id] : '';
+  if (html) return `<div class="plans-value" data-tier-value="${escapeBalanceHtml(tier.id)}">${html}</div>`;
+  const price = formatUsd(tier.priceUsd, { minDecimals: Number.isInteger(tier.priceUsd) ? 0 : 2, maxDecimals: 2 });
+  return `<div class="pass-tier-price">${escapeBalanceHtml(price)}<span style="font-size:11px;color:var(--color-ink-3);font-weight:400;"> / ${escapeBalanceHtml(windowDays)}d</span></div>
+      <div class="pass-tier-tokens">${escapeBalanceHtml(tier.discountLabel)} off live PAYG on ${escapeBalanceHtml(modelCount)} models</div>`;
+}
+
+/** Price and benefit lines of one tier card. */
+export function renderTierCardValueHtml(tier, opts) {
+  return `<div class="pass-tier-value" data-tier-card-value="${escapeBalanceHtml(tier.id)}">${tierCardValueInnerHtml(tier, opts)}</div>`;
+}
+
+/**
+ * Updates only the value parts of the tier cards, so buttons and inputs around
+ * them keep their state. An existing picker keeps its buttons and focus.
+ */
+export function paintTierCardValues(root, { value, previous, tiers, windowDays, modelCount }) {
+  for (const tier of tiers) {
+    const region = root.querySelector(`[data-tier-card-value="${tier.id}"]`);
+    if (region) region.innerHTML = tierCardValueInnerHtml(tier, { value, windowDays, modelCount });
+  }
+  const slot = root.querySelector('[data-tier-value-slot]');
+  if (!slot) return;
+  if (value && previous && slot.firstElementChild) {
+    paintTierValue(root, value, previous);
+    return;
+  }
+  slot.innerHTML = renderTierValuePickerHtml(value);
+  root.querySelector('[data-tier-value-note-slot]').innerHTML = renderTierValueNoteHtml(value);
 }
 
 export function isMemberTiersEnabled(catalog) {
@@ -817,11 +940,19 @@ export function renderMemberTiersProgressHtml(status, escFn = escapeBalanceHtml)
   if (status.isMax) {
     headline = `Top tier unlocked (${status.discountLabel} off live PAYG${status.activeUntilDate ? ` through ${status.activeUntilDate}` : ''}).`;
   } else if (status.nextTierObj && safeShortfallUsd > 0) {
-    const needLabel = formatUsd(safeShortfallUsd);
-    headline = status.tierObj
-      ? `${status.tierLabel} (${status.discountLabel} off${status.activeUntilDate ? ` through ${status.activeUntilDate}` : ''}). Deposit ${needLabel} more to reach ${status.nextTierLabel} (${status.nextTierObj.discountLabel} off).`
-      : `Deposit ${needLabel} within ${windowDays} days to unlock ${status.nextTierLabel} (${status.nextTierObj.discountLabel} off ${status.models.length} models).`;
-    actionHtml = `<button type="button" class="btn sm" data-member-deposit-usd="${escFn(safeShortfallUsd.toFixed(2))}" data-member-deposit-tier="${escFn(status.nextTierObj.id)}">Deposit ${escFn(needLabel)} for ${escFn(status.nextTierObj.shortName)}</button>`;
+    // Offer the next tier and the one after it, each with the exact amount left.
+    const followingTier = status.tiers[status.tiers.findIndex((t) => t.id === status.nextTierObj.id) + 1];
+    const offers = [{ tier: status.nextTierObj, usd: safeShortfallUsd }];
+    if (followingTier) offers.push({ tier: followingTier, usd: computeMemberTierDepositUsd(followingTier, status.deposits30dCredits) });
+    const amount = (usd) => formatUsd(usd, { minDecimals: Number.isInteger(usd) ? 0 : 2, maxDecimals: 2 });
+    const more = status.deposits30dUsd > 0 ? ' more' : '';
+    const [first, second] = offers;
+    const current = status.tierObj
+      ? `${status.tierLabel} (${status.discountLabel} off${status.activeUntilDate ? ` through ${status.activeUntilDate}` : ''}). `
+      : '';
+    headline = `${current}Deposit ${amount(first.usd)}${more} to get ${first.tier.discountLabel} off${second ? `, or ${amount(second.usd)}${more} to get ${second.tier.discountLabel} off` : ''} ${status.models.length} models for ${windowDays} days.`;
+    const buttons = offers.map(({ tier, usd }, i) => `<button type="button" class="btn ${i < offers.length - 1 ? 'ghost ' : ''}sm" data-member-deposit-usd="${escFn(usd.toFixed(2))}" data-member-deposit-tier="${escFn(tier.id)}">${escFn(tier.shortName)}: add ${escFn(amount(usd))}</button>`);
+    actionHtml = `<div class="member-progress-actions">${buttons.join('')}</div>`;
   } else {
     headline = `Deposits in the last ${windowDays} days automatically unlock ${rangeCopy} ${status.models.length} covered models.`;
   }

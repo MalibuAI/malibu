@@ -5,23 +5,25 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow" />
   <title>Malibu · Signing in…</title>
-  <link rel="stylesheet" href="/console/console.css" />
+  <meta name="theme-color" content="#0B1117" />
+  <script src="/console-theme-init.js"></script>
+  <link rel="stylesheet" href="../console.css" />
   <style>
     body {
       margin: 0;
       min-height: 100vh;
       display: grid;
       place-items: center;
-      background: #101D29;
-      color: #FAFBFF;
-      font-family: "Hanken Grotesk", system-ui, sans-serif;
+      background: var(--color-canvas);
+      color: var(--color-ink);
+      font-family: var(--font-sans);
     }
     .panel {
       width: min(420px, calc(100vw - 32px));
       padding: 28px 24px;
-      border: 1px solid rgba(250, 251, 255, 0.12);
-      border-radius: 14px;
-      background: #143A45;
+      border: 1px solid var(--color-line);
+      border-radius: var(--radius-panel);
+      background: var(--color-surface);
       text-align: center;
     }
     .panel h1 {
@@ -31,16 +33,16 @@
     }
     .panel p {
       margin: 0;
-      color: rgba(250, 251, 255, 0.68);
+      color: var(--color-ink-2);
       line-height: 1.5;
     }
-    .panel.err p { color: #FFC0B0; }
+    .panel.err p { color: var(--color-danger); }
     .spinner {
       width: 28px;
       height: 28px;
       margin: 0 auto 16px;
-      border: 2px solid rgba(250, 251, 255, 0.18);
-      border-top-color: #FFC629;
+      border: 2px solid var(--color-line-strong);
+      border-top-color: var(--color-accent);
       border-radius: 50%;
       animation: spin 0.8s linear infinite;
     }
@@ -48,15 +50,15 @@
     .btn {
       margin-top: 18px;
       border: 0;
-      background: #F76B57;
-      color: #101D29;
+      background: var(--color-accent);
+      color: var(--color-on-accent);
       font-weight: 600;
-      border-radius: 999px;
+      border-radius: var(--radius-control);
       padding: 10px 18px;
       cursor: pointer;
       font-family: inherit;
     }
-    .btn:hover { background: #FF836F; }
+    .btn:hover { background: var(--color-accent-hover); }
   </style>
 </head>
 <body>

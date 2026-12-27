@@ -21,8 +21,9 @@ import {
   readStoredReferral,
   referralCodeForCheckout,
 } from '../src/referral-attribution.mjs';
-import { adAttributionForCheckout } from '../src/ad-attribution.mjs';
+import { adAttributionForCheckout, ensureMarketingConsentRegion } from '../src/ad-attribution.mjs';
 import { mediaModelsAuthHeaders } from './catalog-helpers.mjs';
+import { extractPaidAlternative } from './free-access-helpers.mjs';
 import { createSharedFetch, sessionCacheKey } from './shared-fetch.mjs';
 import { clearSellerSession } from './seller-session.mjs';
 import { loadRateCard } from '../src/rate-card-source.mjs';
@@ -177,10 +178,28 @@ export async function listModels() {
   if (!loadKey() && !loadDemoToken() && demoMintPromise) await demoMintPromise.catch(() => null);
   const headers = { Accept: 'application/json', ...authHeaders() };
   return sharedFetch(`models ${sessionCacheKey(headers.Authorization || headers['X-Demo-Token'] || '')}`, async () => {
-    const r = await fetch(`${BASE}/v1/models`, { headers });
+    let r = await fetch(`${BASE}/v1/models`, { headers });
+    // A demo session can expire, or stop working when another tab starts one.
+    // Load the public list instead of a new session: tabs share one session
+    // cookie, so each new session would break the other tab's.
+    if (r.status === 401 && headers['X-Demo-Token']) {
+      r = await fetch(`${BASE}/v1/models`, { headers: { Accept: 'application/json' } });
+    }
     const j = await readJSON(r);
     if (!r.ok) throwGatewayError(r, j, 'Could not load models.');
     return j;
+  });
+}
+
+/**
+ * The public model list, without the visitor's session. A demo session only
+ * lists the models it can call, which is too few for the Frontier chart.
+ */
+export async function listPublicModels() {
+  return sharedFetch('models public', async () => {
+    const r = await fetch(`${BASE}/v1/models`, { headers: { Accept: 'application/json' }, credentials: 'omit' });
+    if (!r.ok) throw new Error(`models ${r.status}`);
+    return r.json();
   });
 }
 
@@ -453,22 +472,29 @@ async function postUnlimited(path, body, fallbackMessage, idempotencyKey = '') {
  */
 export function createUnlimitedCheckout({ mode, seats = 1, src = '', promoCode = '', successUrl = '', cancelUrl = '', idempotencyKey = '' }) {
   const referralCode = referralCodeForCheckout();
-  const attribution = adAttributionForCheckout();
-  return postUnlimited('checkout', {
-    mode,
-    seats: Number(seats) || 1,
-    ...(src ? { src } : {}),
-    ...(promoCode ? { promo_code: promoCode } : {}),
-    ...(referralCode ? { referral_code: referralCode } : {}),
-    ...(attribution ? { attribution } : {}),
-    ...(successUrl ? { success_url: successUrl } : {}),
-    ...(cancelUrl ? { cancel_url: cancelUrl } : {}),
-  }, 'Could not start Unlimited Plan checkout.', idempotencyKey);
+  return ensureMarketingConsentRegion().then(() => {
+    const attribution = adAttributionForCheckout();
+    return postUnlimited('checkout', {
+      mode,
+      seats: Number(seats) || 1,
+      ...(src ? { src } : {}),
+      ...(promoCode ? { promo_code: promoCode } : {}),
+      ...(referralCode ? { referral_code: referralCode } : {}),
+      ...(attribution ? { attribution } : {}),
+      ...(successUrl ? { success_url: successUrl } : {}),
+      ...(cancelUrl ? { cancel_url: cancelUrl } : {}),
+    }, 'Could not start Unlimited Plan checkout.', idempotencyKey);
+  });
 }
 
 /** Sets cancel_at_period_end; returns the GET /v1/plans/me body. */
 export function cancelUnlimitedSubscription() {
   return postUnlimited('cancel', {}, 'Could not cancel the Unlimited Plan.');
+}
+
+/** Clears cancel_at_period_end so the plan renews again; same response as cancel. */
+export function resumeUnlimitedSubscription() {
+  return postUnlimited('resume', {}, 'Could not turn renewal back on.');
 }
 
 /**
@@ -743,6 +769,28 @@ export async function getAffiliateProgramMe() {
   if (r.status === 404) return null;
   const j = await readJSON(r);
   if (!r.ok) throwGatewayError(r, j, 'Could not load affiliate program profile.');
+  return j;
+}
+
+/** The account's program applications and whether new ones are open. */
+export async function getPartnerProgram() {
+  const r = await fetch(`${BASE}/v1/affiliate/program/application`, {
+    headers: { Accept: 'application/json', ...authHeaders() },
+  });
+  if (r.status === 404) return { open: false, terms_version: '', applications: [] };
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not load your program status.');
+  return j;
+}
+
+export async function submitPartnerApplication(application) {
+  const r = await fetch(`${BASE}/v1/affiliate/program/application`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify(application),
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not send your application.');
   return j;
 }
 
@@ -1373,6 +1421,7 @@ async function fetchChatCompletions({ headers, body, signal }) {
   const payload = JSON.stringify(body);
   let lastStatus = 0;
   let lastText = '';
+  let lastHeaders = null;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     const r = await fetch(`${BASE}/v1/chat/completions`, {
@@ -1383,6 +1432,7 @@ async function fetchChatCompletions({ headers, body, signal }) {
     });
     if (r.ok) return r;
     lastStatus = r.status;
+    lastHeaders = r.headers;
     lastText = await r.text().catch(() => '');
     if (attempt === 0 && isRetryableChatError(r.status, lastText)) {
       await new Promise((resolve) => setTimeout(resolve, 400));
@@ -1395,9 +1445,14 @@ async function fetchChatCompletions({ headers, body, signal }) {
     saveDemoToken('');
     demoMintPromise = null;
   }
+  let parsedBody = null;
+  if (lastText) {
+    try { parsedBody = JSON.parse(lastText); } catch { /* non-JSON error body */ }
+  }
   const err = new Error(`chat ${lastStatus}: ${lastText.slice(0, 200)}`);
   err.status = lastStatus;
   err.code = errCode;
+  err.paidAlternative = extractPaidAlternative({ headers: lastHeaders, body: parsedBody });
   throw err;
 }
 

@@ -61,6 +61,9 @@ test('Console Unlimited checkout passes referral_code from the first-touch refer
 test('Console Unlimited checkout forwards ad attribution and consent under the attribution key', () => {
   const api = readFileSync(new URL('../console/api.js', import.meta.url), 'utf8');
   const fn = api.slice(api.indexOf('export function createUnlimitedCheckout'), api.indexOf('export function cancelUnlimitedSubscription'));
+  const ensureIdx = fn.indexOf('ensureMarketingConsentRegion()');
+  const attrIdx = fn.indexOf('const attribution = adAttributionForCheckout();');
+  assert.ok(ensureIdx >= 0 && attrIdx > ensureIdx, 'createUnlimitedCheckout must await ensureMarketingConsentRegion() before reading attribution');
   assert.match(fn, /const attribution = adAttributionForCheckout\(\);/);
   assert.match(fn, /\.\.\.\(attribution \? \{ attribution \} : \{\}\)/);
 });

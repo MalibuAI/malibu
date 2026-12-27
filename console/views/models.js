@@ -1,4 +1,4 @@
-import { authMode, ensureDemoToken, getStatus, getDisplayRateCard, listModels } from '../api.js';
+import { authMode, ensureDemoToken, getStatus, getDisplayRateCard, listModels, listPublicModels } from '../api.js';
 import { memberDisplayNoteText } from '../../src/member-display-prices.mjs';
 import {
   buildLiveModelsList,
@@ -21,6 +21,7 @@ import {
 } from '../../src/models-data.mjs';
 import { resolvePriceComparison } from '../../src/pricing-benchmarks.mjs';
 import { applyTelemetry, fetchModelStats, renderTelemetryStrip } from '../../src/models-stats.mjs';
+import { mountFrontierPanel } from '../../src/frontier-chart.mjs';
 
 export const title = 'Models';
 
@@ -54,10 +55,14 @@ function copyIconSvg() {
 export function mount(root, { navigate, esc, toast }) {
   let activeFilter = 'all';
   let activeSort = 'default';
+  let activeView = 'table';
   let searchQuery = '';
   let liveItems = [];
+  // Full public catalog for the Frontier chart when no API key is in use.
+  let publicItems = null;
   let loaded = false;
   let modelStats = null;
+  let frontierPanel = null;
   let disposed = false;
   // The note under the table that explains the "*" on member prices.
   let memberNote = '';
@@ -139,6 +144,10 @@ export function mount(root, { navigate, esc, toast }) {
           <button type="button" class="c-models-search-clear" data-search-clear hidden aria-label="Clear search">Clear</button>
         </div>
         <div class="c-models-controls-right">
+          <div class="c-view-toggle" role="group" aria-label="Models display view">
+            <button type="button" class="c-view-btn" data-console-view="table" aria-pressed="true">Price list</button>
+            <button type="button" class="c-view-btn" data-console-view="frontier" aria-pressed="false">Find best value</button>
+          </div>
           <label for="c-model-sort" class="sr-only">Sort models</label>
           <select id="c-model-sort" class="c-models-sort-select" data-model-sort>
             <option value="default">Sort: Most used</option>
@@ -152,6 +161,7 @@ export function mount(root, { navigate, esc, toast }) {
       </div>
       <div class="c-models-filter-bar" role="group" aria-label="Filter models">
         <button type="button" class="c-filter-pill" data-dir-filter="all" aria-pressed="true">All <span data-dir-count="all">0</span></button>
+        <button type="button" class="c-filter-pill" data-dir-filter="free" aria-pressed="false" hidden>Free <span data-dir-count="free">0</span></button>
         <button type="button" class="c-filter-pill" data-dir-filter="discounted" aria-pressed="false">Discounted <span data-dir-count="discounted">0</span></button>
         <button type="button" class="c-filter-pill" data-dir-filter="uncensored" aria-pressed="false">Uncensored <span data-dir-count="uncensored">0</span></button>
         <button type="button" class="c-filter-pill" data-dir-filter="tee" aria-pressed="false">TEE Attested <span data-dir-count="tee">0</span></button>
@@ -164,7 +174,7 @@ export function mount(root, { navigate, esc, toast }) {
     </div>
     <div data-content class="c-models-empty">Loading live models and pricing...</div>
     <p class="c-member-note" data-member-price-note hidden></p>
-    <p class="c-member-note">DeepSeek savings compare against its off-peak, uncached API price.</p>`;
+    <p class="c-member-note">DeepSeek V4.1 Flash savings, up to 86%, compare with DeepSeek's peak API price, uncached. Its off-peak price is half.</p>`;
 
   const el = root.querySelector('[data-content]');
   const noteEl = root.querySelector('[data-member-price-note]');
@@ -172,10 +182,24 @@ export function mount(root, { navigate, esc, toast }) {
   const clearBtn = root.querySelector('[data-search-clear]');
   const sortEl = root.querySelector('[data-model-sort]');
   const filterBtns = [...root.querySelectorAll('[data-dir-filter]')];
+  const viewBtns = [...root.querySelectorAll('[data-console-view]')];
+
+  function disposeFrontier() {
+    if (frontierPanel) {
+      frontierPanel.dispose();
+      frontierPanel = null;
+    }
+  }
 
   function syncControls() {
     for (const btn of filterBtns) {
       btn.setAttribute('aria-pressed', btn.dataset.dirFilter === activeFilter ? 'true' : 'false');
+    }
+    for (const btn of viewBtns) {
+      btn.setAttribute('aria-pressed', btn.dataset.consoleView === activeView ? 'true' : 'false');
+    }
+    if (sortEl) {
+      sortEl.hidden = activeView === 'frontier';
     }
     if (clearBtn) {
       clearBtn.hidden = !searchQuery;
@@ -185,6 +209,7 @@ export function mount(root, { navigate, esc, toast }) {
   function updateCounts(items, cmpMap) {
     const counts = {
       all: 0,
+      free: 0,
       discounted: 0,
       uncensored: 0,
       tee: 0,
@@ -196,6 +221,7 @@ export function mount(root, { navigate, esc, toast }) {
     };
     for (const it of items) {
       counts.all += 1;
+      if (it.freeAccess) counts.free += 1;
       const cmp = cmpMap.get(it);
       if (cmp && cmp.discountPct > 0) counts.discounted += 1;
       if (it.kind === 'uncensored') counts.uncensored += 1;
@@ -210,6 +236,12 @@ export function mount(root, { navigate, esc, toast }) {
       const span = root.querySelector(`[data-dir-count="${key}"]`);
       if (span) span.textContent = String(val);
     }
+    const freeFilterBtn = root.querySelector('[data-dir-filter="free"]');
+    if (freeFilterBtn) freeFilterBtn.hidden = counts.free === 0;
+    if (activeFilter === 'free' && counts.free === 0) {
+      activeFilter = 'all';
+      syncControls();
+    }
   }
 
   function fmtPrice(cur, orig) {
@@ -220,14 +252,15 @@ export function mount(root, { navigate, esc, toast }) {
 
   function draw() {
     syncControls();
+    const sourceItems = activeView === 'frontier' && publicItems ? publicItems : liveItems;
     const cmpMap = new Map();
-    for (const it of liveItems) {
+    for (const it of sourceItems) {
       cmpMap.set(it, resolvePriceComparison(it.id, it.price, canonicalCatalogId));
     }
-    updateCounts(liveItems, cmpMap);
+    updateCounts(sourceItems, cmpMap);
 
     const q = searchQuery.trim().toLowerCase();
-    const filtered = liveItems.filter((it) => {
+    const filtered = sourceItems.filter((it) => {
       const cmp = cmpMap.get(it);
       if (activeFilter === 'vision' && !isVisionModel(it)) return false;
       if (activeFilter === 'tools' && !hasTools(it)) return false;
@@ -262,6 +295,55 @@ export function mount(root, { navigate, esc, toast }) {
       });
     }
 
+    if (activeView === 'frontier') {
+      el.className = 'c-frontier-wrap';
+      if (!frontierPanel) {
+        frontierPanel = mountFrontierPanel(el, {
+          canonicalize: canonicalCatalogId,
+          onResetFilters: () => {
+            activeFilter = 'all';
+            activeSort = 'default';
+            searchQuery = '';
+            if (searchEl) searchEl.value = '';
+            if (sortEl) sortEl.value = 'default';
+            syncControls();
+            if (loaded) draw();
+          },
+          onShowTable: () => {
+            activeView = 'table';
+            disposeFrontier();
+            syncControls();
+            if (loaded) draw();
+          },
+          onCopy: (text) => toast?.(`Copied ${text}`),
+          variant: 'console',
+        });
+      }
+      frontierPanel.update({
+        items: filtered.map((it) => {
+          const inRate = parseUsdNum(it.price?.prompt);
+          const outRate = parseUsdNum(it.price?.completion);
+          return {
+            id: it.id,
+            name: it.name,
+            href: modelPageHref(it),
+            modality: it.modality || 'text',
+            status: it.status,
+            inRate: Number.isFinite(inRate) ? inRate : NaN,
+            outRate: Number.isFinite(outRate) ? outRate : NaN,
+          };
+        }),
+        telemetry: modelStats,
+      });
+      if (noteEl) {
+        noteEl.textContent = '';
+        noteEl.hidden = true;
+      }
+      return;
+    }
+
+    disposeFrontier();
+
     if (!filtered.length) {
       el.className = 'c-models-empty';
       el.innerHTML = liveItems.length
@@ -275,6 +357,14 @@ export function mount(root, { navigate, esc, toast }) {
     }
 
     el.className = 'c-pricing-table-wrap';
+    const liveIdMap = new Map();
+    for (const it of liveItems) {
+      if (it?.id) {
+        liveIdMap.set(String(it.id).toLowerCase(), it);
+        const canon = canonicalCatalogId(it.id);
+        if (canon) liveIdMap.set(canon.toLowerCase(), it);
+      }
+    }
     el.innerHTML = `
       <table class="c-pricing-table" aria-label="Live models and discounted per-million-token pricing vs official APIs">
         <thead>
@@ -308,6 +398,19 @@ export function mount(root, { navigate, esc, toast }) {
                 : '');
             const shield = item.tee ? teeShieldSvg() : '';
             const specsTitle = modelSpecsTitle(item);
+            const freeAccess = item.freeAccess || null;
+            const freeBadgesHtml = freeAccess
+              ? `<span class="badge-free">FREE</span><span class="free-tier-pill">${esc(freeAccess.tierLabel)} · ${freeAccess.dailyLimit}/day</span>`
+              : '';
+            const paidAltSlug = freeAccess?.paidAlternative || '';
+            const paidAltTarget = paidAltSlug
+              ? (liveIdMap.get(paidAltSlug.toLowerCase()) || liveIdMap.get(canonicalCatalogId(paidAltSlug).toLowerCase()) || null)
+              : null;
+            const paidAltHtml = paidAltSlug
+              ? (paidAltTarget
+                ? `<div class="free-model-meta"><span class="free-model-alt">Paid: <a class="linkish" href="${esc(modelPageHref(paidAltTarget))}">${esc(paidAltSlug)}</a></span></div>`
+                : `<div class="free-model-meta"><span class="free-model-alt">Paid: <code>${esc(paidAltSlug)}</code></span></div>`)
+              : '';
             return `<tr class="c-model-row pricing-row" data-model-href="${esc(pageHref)}">
               <td class="pricing-cell-model" data-label="Model">
                 <div class="pricing-model-cell-flex">
@@ -315,11 +418,12 @@ export function mount(root, { navigate, esc, toast }) {
                   <div class="pricing-model-stack">
                     <div class="pricing-model-top">
                       <span class="pricing-model-name"><a class="pricing-row-link" href="${esc(pageHref)}"${specsTitle ? ` title="${esc(specsTitle)}"` : ''}>${esc(item.name)}</a>${memberPriceMarkHtml(item.price)}</span>
-                      ${liveDot}${shield}
+                      ${liveDot}${shield}${freeBadgesHtml}
                     </div>
                     <button type="button" class="pricing-id-copy" data-copy-id="${esc(item.id)}" aria-label="Copy model ID ${esc(item.id)}" title="Click to copy model ID">
                       <code class="pricing-id-code">${esc(item.id)}</code>${copyIconSvg()}<span class="pricing-copied-tag" aria-hidden="true">Copied</span>
                     </button>
+                    ${paidAltHtml}
                     ${renderTelemetryStrip(item, modelStats, 'pricing-telemetry')}
                   </div>
                 </div>
@@ -349,8 +453,12 @@ export function mount(root, { navigate, esc, toast }) {
       fetchModelStats().then((stats) => {
         if (disposed || !stats) return;
         modelStats = stats;
-        if (loaded) applyTelemetry(el, modelStats);
+        if (loaded) {
+          if (activeView === 'frontier' && frontierPanel) frontierPanel.update({ telemetry: modelStats });
+          else applyTelemetry(el, modelStats);
+        }
       });
+      const publicModels = authMode() === 'key' ? null : listPublicModels().catch(() => null);
       let modelsFetchErr = null;
       const [routability, routerStats, rateCard, status, modelsResp] = await Promise.all([
         fetch('/v1/stats/routability', { headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
@@ -390,38 +498,48 @@ export function mount(root, { navigate, esc, toast }) {
         }
       }
       memberNote = rateCard ? memberDisplayNoteText(rateCard) : '';
-      const baseItems = buildPricingCatalog({ routability, routerStats, rateCard, liveModels: modelsResp });
-      const items = enrichCatalogWithLiveModels(baseItems, modelsResp, canonicalCatalogId);
-      const statusModels = Array.isArray(status?.models) ? status.models : [];
-      const statusMap = new Map(statusModels.map((m) => [String(m?.id || '').toLowerCase(), m]));
-      for (const item of items) {
-        const s = statusMap.get(String(item.serveId || item.id || '').toLowerCase());
-        if (s && s.available !== false && item.source === 'apple_silicon') {
-          item.status = 'live';
-          if (s.slots_free != null) item.slotsFree = s.slots_free;
-          if (s.total_slots != null) item.slotsTotal = s.total_slots;
-        }
-      }
-      liveItems = buildLiveModelsList({
-        modelsResp,
-        enrichedPricedItems: items,
-        canonicalize: canonicalCatalogId,
-        modelDisplayName,
-        allowCatalogFallback: false,
-        routerStats,
-        lookupPrice: (entry) => {
-          const candidates = [entry.id, ...(Array.isArray(entry.aliases) ? entry.aliases : [])]
-            .map((c) => (c == null ? '' : String(c).trim()))
-            .filter(Boolean);
-          for (const c of candidates) {
-            const p = listPrice(rateCard, c);
-            if (p) return p;
+      const buildItems = (resp) => {
+        const baseItems = buildPricingCatalog({ routability, routerStats, rateCard, liveModels: resp });
+        const items = enrichCatalogWithLiveModels(baseItems, resp, canonicalCatalogId);
+        const statusModels = Array.isArray(status?.models) ? status.models : [];
+        const statusMap = new Map(statusModels.map((m) => [String(m?.id || '').toLowerCase(), m]));
+        for (const item of items) {
+          const s = statusMap.get(String(item.serveId || item.id || '').toLowerCase());
+          if (s && s.available !== false && item.source === 'apple_silicon') {
+            item.status = 'live';
+            if (s.slots_free != null) item.slotsFree = s.slots_free;
+            if (s.total_slots != null) item.slotsTotal = s.total_slots;
           }
-          return null;
-        },
-      }).filter((item) => item && item.status !== 'off');
+        }
+        return buildLiveModelsList({
+          modelsResp: resp,
+          enrichedPricedItems: items,
+          canonicalize: canonicalCatalogId,
+          modelDisplayName,
+          allowCatalogFallback: false,
+          routerStats,
+          lookupPrice: (entry) => {
+            const candidates = [entry.id, ...(Array.isArray(entry.aliases) ? entry.aliases : [])]
+              .map((c) => (c == null ? '' : String(c).trim()))
+              .filter(Boolean);
+            for (const c of candidates) {
+              const p = listPrice(rateCard, c);
+              if (p) return p;
+            }
+            return null;
+          },
+        }).filter((item) => item && item.status !== 'off');
+      };
+      liveItems = buildItems(modelsResp);
       loaded = true;
       draw();
+      // Loads on its own so a slow public list never holds the table.
+      publicModels?.then((resp) => {
+        if (disposed || !resp) return;
+        const fullCatalog = buildItems(resp);
+        publicItems = fullCatalog.length ? fullCatalog : null;
+        if (activeView === 'frontier') draw();
+      }).catch(() => {});
     } catch (e) {
       if (disposed) return;
       el.className = 'c-models-empty err';
@@ -466,6 +584,18 @@ export function mount(root, { navigate, esc, toast }) {
       el.className = 'c-models-empty';
       el.textContent = 'Loading live models and pricing...';
       load();
+      return;
+    }
+    const viewBtn = e.target.closest('[data-console-view]');
+    if (viewBtn) {
+      e.preventDefault();
+      const nextView = viewBtn.dataset.consoleView === 'frontier' ? 'frontier' : 'table';
+      if (nextView !== activeView) {
+        activeView = nextView;
+        if (activeView === 'table') disposeFrontier();
+        syncControls();
+        if (loaded) draw();
+      }
       return;
     }
     const filterBtn = e.target.closest('[data-dir-filter]');
@@ -541,6 +671,7 @@ export function mount(root, { navigate, esc, toast }) {
 
   return () => {
     disposed = true;
+    disposeFrontier();
     searchEl.removeEventListener('input', onSearch);
     sortEl?.removeEventListener('change', onSort);
     document.removeEventListener('keydown', onKeydown);

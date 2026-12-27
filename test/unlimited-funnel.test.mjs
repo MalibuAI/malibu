@@ -18,7 +18,7 @@ test('UNLIMITED_FUNNEL_CONFIG exposes typed pricing, feature flags, and backend 
   assert.equal(UNLIMITED_FUNNEL_CONFIG.pricing.trialUsd, 1);
   assert.equal(UNLIMITED_FUNNEL_CONFIG.pricing.monthlyUsd, 29);
   assert.equal(UNLIMITED_FUNNEL_CONFIG.pricing.annualUsd, 290);
-  assert.equal(UNLIMITED_FUNNEL_CONFIG.pricing.concurrentStreamsPerSeat, 2);
+  assert.equal(UNLIMITED_FUNNEL_CONFIG.pricing.concurrentStreamsPerSeat, 5);
   assert.equal(UNLIMITED_FUNNEL_CONFIG.pricing.freeSearchPerDay, 50);
   assert.equal(UNLIMITED_FUNNEL_CONFIG.endpoints.mcpAccount, 'https://api.malibu.tech/mcp/account');
   assert.equal(UNLIMITED_FUNNEL_CONFIG.endpoints.speedTelemetry, '/api/mp/v1/speed');

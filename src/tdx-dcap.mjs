@@ -16,6 +16,8 @@ export {
   INTEL_SGX_ROOT_CA_SHA256,
   MEASUREMENT_HEX_LENGTH,
   TCB_STATUS_NOT_EVALUATED,
+  parsePCKCert,
+  parsePEMChain,
   parseTDXQuote,
   parseTDXQuoteBody,
 } from './tdx-dcap-core.mjs';
@@ -32,4 +34,9 @@ export async function verifyDCAPQuote(raw, nowMs = Date.now()) {
 /** Verifies a PEM PCK chain to the pinned Intel SGX Root CA; returns the parsed leaf. */
 export async function verifyPCKChain(chainPEM, nowMs = Date.now()) {
   return verifyPCKChainWithRoot(chainPEM, await pinnedIntelRoot(), nowMs);
+}
+
+/** DER of the pinned Intel SGX Root CA (its SHA-256 checked against INTEL_SGX_ROOT_CA_SHA256). */
+export async function pinnedIntelRootDER() {
+  return (await pinnedIntelRoot()).raw;
 }

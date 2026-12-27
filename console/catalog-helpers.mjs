@@ -9,6 +9,7 @@ import {
   normalizeDemandKey,
   positiveIntOrNull,
 } from '../src/demand-rank.mjs';
+import { parseFreeAccess } from './free-access-helpers.mjs';
 
 export { positiveIntOrNull };
 
@@ -344,6 +345,7 @@ export function buildLiveModelsList({
     const kind = matched?.kind || (/uncensored|abliterated|dolphin/i.test(id) ? 'uncensored' : 'stock');
     const tee = matched?.tee || /-tee$/i.test(id);
     const price = matched?.price || (typeof lookupPrice === 'function' ? lookupPrice(entry) : null);
+    const freeAccess = parseFreeAccess(entry) || matched?.freeAccess || null;
 
     out.push({
       ...(matched || {}),
@@ -360,6 +362,7 @@ export function buildLiveModelsList({
       maxOutputTokens: caps.maxOutputTokens || matched?.maxOutputTokens || 0,
       vision: caps.vision,
       liveCaps: caps,
+      freeAccess,
       demandRank: positiveIntOrNull(matched?.demandRank) ?? resolveFallbackDemandRank(lookupKeys, Boolean(tee)),
       price,
     });

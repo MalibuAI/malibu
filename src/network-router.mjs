@@ -1,6 +1,10 @@
 // Combines public network overview counters and daily history with Malibu
-// router volume. Both feeds are disjoint by design; when the router feed is
-// unavailable or malformed, the base overview snapshot is returned unchanged.
+// router volume. /v1/stats/overview may already include direct routed traffic
+// (indicated by non-zero routed_tokens_in_total, routed_tokens_out_total, or
+// routed_requests_total), while /v1/stats/router.json reports total relay
+// traffic (direct + wholesale), so overlapping routed counts are deduplicated
+// rather than summed twice. When the router feed is unavailable or malformed,
+// the base overview snapshot is returned unchanged.
 
 export const DEFAULT_ROUTER_STATS_URL = 'https://api.malibu.tech/v1/stats/router.json';
 export const DEFAULT_LIVE_MODELS_URL = 'https://api.malibu.tech/v1/models';
@@ -76,7 +80,7 @@ export function todayPaceSummary(todayUtc) {
   };
 }
 
-function mergeDailySeries(baseSeries, routerSeries) {
+function mergeDailySeries(baseSeries, routerSeries, { overlapRouted = false } = {}) {
   const basePoints = baseSeries && Array.isArray(baseSeries.points) ? baseSeries.points : [];
   const routerPoints = routerSeries && Array.isArray(routerSeries.points) ? routerSeries.points : [];
   if (!routerPoints.length) return baseSeries;
@@ -96,9 +100,15 @@ function mergeDailySeries(baseSeries, routerSeries) {
     if (!pt || !isIsoDay(pt.t)) continue;
     const prev = byDay.get(pt.t);
     if (prev) {
-      prev.requests += nonNegativeInt(pt.requests);
-      prev.input_tokens += nonNegativeInt(pt.input_tokens);
-      prev.output_tokens += nonNegativeInt(pt.output_tokens);
+      if (overlapRouted) {
+        prev.requests = Math.max(prev.requests, nonNegativeInt(pt.requests));
+        prev.input_tokens = Math.max(prev.input_tokens, nonNegativeInt(pt.input_tokens));
+        prev.output_tokens = Math.max(prev.output_tokens, nonNegativeInt(pt.output_tokens));
+      } else {
+        prev.requests += nonNegativeInt(pt.requests);
+        prev.input_tokens += nonNegativeInt(pt.input_tokens);
+        prev.output_tokens += nonNegativeInt(pt.output_tokens);
+      }
     } else {
       byDay.set(pt.t, {
         t: pt.t,
@@ -138,17 +148,27 @@ export function mergeRouterStats(overview, routerStats) {
   const baseNet = overview.network && typeof overview.network === 'object' ? overview.network : {};
   const network = { ...baseNet };
 
+  const baseRoutedIn = nonNegativeInt(baseNet.routed_tokens_in_total);
+  const baseRoutedOut = nonNegativeInt(baseNet.routed_tokens_out_total);
+  const baseRoutedTotal = baseRoutedIn + baseRoutedOut;
+  const baseRoutedReqs = nonNegativeInt(baseNet.routed_requests_total);
+  const overlapRouted = baseRoutedTotal > 0 || baseRoutedReqs > 0;
+
   if (extraTotal > 0 || 'tokens_served_total' in baseNet) {
-    network.tokens_served_total = nonNegativeInt(baseNet.tokens_served_total) + extraTotal;
+    const poolTotal = Math.max(0, nonNegativeInt(baseNet.tokens_served_total) - baseRoutedTotal);
+    network.tokens_served_total = poolTotal + Math.max(baseRoutedTotal, extraTotal);
   }
   if (extraIn > 0 || 'tokens_in_total' in baseNet) {
-    network.tokens_in_total = nonNegativeInt(baseNet.tokens_in_total) + extraIn;
+    const poolIn = Math.max(0, nonNegativeInt(baseNet.tokens_in_total) - baseRoutedIn);
+    network.tokens_in_total = poolIn + Math.max(baseRoutedIn, extraIn);
   }
   if (extraOut > 0 || 'tokens_out_total' in baseNet) {
-    network.tokens_out_total = nonNegativeInt(baseNet.tokens_out_total) + extraOut;
+    const poolOut = Math.max(0, nonNegativeInt(baseNet.tokens_out_total) - baseRoutedOut);
+    network.tokens_out_total = poolOut + Math.max(baseRoutedOut, extraOut);
   }
   if (extraReqs > 0 || 'requests_total' in baseNet) {
-    network.requests_total = nonNegativeInt(baseNet.requests_total) + extraReqs;
+    const poolReqs = Math.max(0, nonNegativeInt(baseNet.requests_total) - baseRoutedReqs);
+    network.requests_total = poolReqs + Math.max(baseRoutedReqs, extraReqs);
   }
   if (tokens24h > 0) {
     network.tokens_24h = tokens24h;
@@ -162,7 +182,7 @@ export function mergeRouterStats(overview, routerStats) {
 
   const baseTs = overview.timeseries && typeof overview.timeseries === 'object' ? overview.timeseries : null;
   const mergedDaily = hasDaily
-    ? mergeDailySeries(baseTs ? baseTs.daily_90d : null, routerStats.daily_90d)
+    ? mergeDailySeries(baseTs ? baseTs.daily_90d : null, routerStats.daily_90d, { overlapRouted })
     : (baseTs ? baseTs.daily_90d : undefined);
 
   const timeseries = baseTs || mergedDaily

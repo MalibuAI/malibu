@@ -2,15 +2,19 @@
 
 Paste the prompt below into Claude Code, Cursor, Codex, Pi, OpenCode, or Hermes.
 Your agent shows you a link and a code. You sign in and approve in your browser,
-and the agent saves its own API key and writes its own provider config. No card.
+and the agent saves its own API key and writes its own provider config.
 It needs a macOS or Linux shell (on Windows, run the agent inside WSL).
 
-Google and GitHub accounts get 1,000,000 free tokens per day on the community
-Apple Silicon pool models. Wallet accounts get the same allowance if the wallet
-is already active on-chain, or after a deposit of $1 or more. Pool requests are
-served by admitted community Macs that process prompts in host memory; they are
-not a hardware TEE. Paid models and the Confidential TEE routes need a balance,
-which you can add in the Console.
+Your agent sets up `deepseek-v4.1-flash-1214` unless you name another model. The
+Unlimited Plan covers `deepseek-v4.1-flash-1214` for a flat monthly price: start
+it yourself at https://malibu.tech/unlimited/, before or during setup. You can also add a
+balance in the Console and pay as you go, which covers the other paid models
+too. If your account has neither, your agent stops and tells you where to add
+one.
+
+`deepseek-v4.1-flash-1214` and other routed models without `-tee` in the name
+send your prompts over TLS to outside inference hosts, which apply their own
+retention. For hardware-isolated inference, name a `-tee` model (pay as you go).
 
 The key belongs to your account. You can see it, revoke it, or create another
 one at https://malibu.tech/console/keys/.
@@ -21,7 +25,8 @@ one at https://malibu.tech/console/keys/.
 Set me up with Malibu as a model provider. Follow these steps exactly. Never
 print the API key, never read any file in ~/.config/malibu/ into this chat,
 and never write the key itself into any file other than
-~/.config/malibu/api_key.
+~/.config/malibu/api_key. Never start a trial, buy a plan or pay for me, and
+never switch models on your own.
 
 1. Start a sign-in. Replace MY_AGENT with one of: claude-code, cursor, codex,
    pi, opencode, hermes, other. Run it as one command. It prints a link and a
@@ -126,9 +131,14 @@ and never write the key itself into any file other than
    Your shell may not keep variables between commands, so every command below
    reads the key from the file itself.
 
-4. Pick a model. List the models and use glm-5.3-flash-uncensored if it is in the
-   list, because the free daily allowance covers it. Otherwise ask me which one
-   to use:
+4. Pick a model from the list this command prints. If I named a model, use
+   exactly that one; if it is not in the list, ask me which one to use. If I did
+   not name one, use deepseek-v4.1-flash-1214 if it is in the list, because the
+   Unlimited Plan covers it. Otherwise ask me which one to use. It must be
+   a chat model, not an image, video, audio or embedding model, and its id may
+   contain only letters, digits and . _ : / - characters. If I did not name a
+   model and you are already set up for Malibu with a different one, ask me
+   before you replace it:
 
    curl -sS https://api.malibu.tech/v1/models \
      -H "Authorization: Bearer $(cat ~/.config/malibu/api_key)"
@@ -137,8 +147,7 @@ and never write the key itself into any file other than
    Reference the key through $MALIBU_API_KEY or the file, never the raw key.
    Merge into existing config files and keep my other providers.
    Write the lines and files below with your file-editing tool, exactly as shown
-   with MODEL replaced, not with echo, and skip any codex-malibu alias the
-   startup file already defines.
+   with MODEL replaced, not with echo.
    - Claude Code: create a separate claude-malibu command and leave my normal
      claude command alone. Never export ANTHROPIC_ variables in a startup file
      and never edit ~/.claude/settings.json.
@@ -184,6 +193,9 @@ and never write the key itself into any file other than
    - Codex: add this alias to the same startup file, then tell me to open a
      new terminal and run codex-malibu:
      alias codex-malibu='OPENAI_BASE_URL=https://api.malibu.tech/v1 OPENAI_API_KEY="$MALIBU_API_KEY" codex -m MODEL'
+     If the file already defines codex-malibu and that line contains
+     api.malibu.tech, change only the model after -m. If it does not, leave it
+     and tell me.
    - OpenCode: add a "malibu" provider to ~/.config/opencode/opencode.json with
      npm "@ai-sdk/openai-compatible", options.baseURL
      https://api.malibu.tech/v1, options.apiKey "{env:MALIBU_API_KEY}", and a
@@ -203,21 +215,52 @@ and never write the key itself into any file other than
      model IDs with `anthropic/` (such as `anthropic/claude-sonnet-5.5`) so
      Cursor routes them to Malibu instead of official Anthropic APIs.
 
-6. Test it with one short request and report only the HTTP status and model:
+6. Test it with one short request. This prints only the HTTP status and, if the
+   request failed, the error code:
 
-   curl -sS -o /dev/null -w '%{http_code}\n' https://api.malibu.tech/v1/chat/completions \
+   curl -sS --max-time 60 -w '\nHTTP %{http_code}\n' https://api.malibu.tech/v1/chat/completions \
      -H "Authorization: Bearer $(cat ~/.config/malibu/api_key)" \
      -H "Content-Type: application/json" \
-     -d '{"model":"MODEL","messages":[{"role":"user","content":"Say ok"}],"max_tokens":8}'
+     -d '{"model":"MODEL","messages":[{"role":"user","content":"Say ok"}],"max_tokens":8}' |
+     sed -nE -e 's/.*"code"[[:space:]]*:[[:space:]]*"([A-Za-z0-9_.-]{1,64})".*/Error: \1/p' -e '/^HTTP [0-9]+$/p'
 
-   - 200: done.
-   - 402: that model needs a balance. Try the next model id from step 4, at
-     most three times, and update the config from step 5.
-   - 401: stop and tell me. Do not print or inspect the key file.
+   - HTTP 200: done. Go to step 7.
+   - HTTP 402 with key_budget_exceeded: stop. Tell me this key has reached its
+     spending budget and that I can raise it at
+     https://malibu.tech/console/keys/.
+   - Any other HTTP 402, or HTTP 403 with routed_model_billing_unsupported: the
+     key works, but my account has no plan or balance that covers this model.
+     Stop and wait for my answer. Do not switch models on your own, and never
+     start a trial or pay for me. Tell me which files you changed, that setup is
+     not finished, and my choices:
+     - Start the Unlimited Plan at https://malibu.tech/unlimited/ ($1 for the
+       first 24 hours, one trial per account and card, then $29 a month until I
+       cancel). It covers only deepseek-v4.1-flash-1214. If the model is a
+       different one, say that I would also switch to that model.
+     - Add a balance at https://malibu.tech/console/balance/ and pay as I go.
+     Remind me to pay from the account that owns this key. That account lists
+     the key at https://malibu.tech/console/keys/.
+     When I say I have paid, run this step again. If it fails the same way, wait
+     a minute and run it once more. If it still fails, do not suggest paying
+     again: ask me to check that the plan or balance shows on the account that
+     owns this key.
+     If I choose another model, update the config from step 5 first, including
+     its context length, then run this step again.
+   - HTTP 429 with quota_exhausted: stop. Tell me the free daily allowance is
+     used up or not active on this account. My choices are the Unlimited Plan
+     at https://malibu.tech/unlimited/, which covers only
+     deepseek-v4.1-flash-1214, a balance at
+     https://malibu.tech/console/balance/, or waiting for the daily reset. Wait
+     for my answer.
+   - HTTP 401: stop and tell me. Do not print or inspect the key file.
+   - Anything else: tell me the HTTP status and the error code, then stop.
 
-7. Tell me the files you changed and the model you configured. Remind me that the
-   key is in ~/.config/malibu/api_key, and that I can revoke it or add balance at
-   https://malibu.tech/console/keys/ after signing in the same way.
+7. Tell me the files you changed and the model you configured. Tell me that use
+   is billed to my balance unless the Unlimited Plan is active on this account
+   and covers this model. Remind me that the key is in
+   ~/.config/malibu/api_key, that I can revoke it at
+   https://malibu.tech/console/keys/, and that I can add a balance at
+   https://malibu.tech/console/balance/.
 ```
 
 ## What the sign-in does
@@ -229,8 +272,9 @@ after you approve the code at https://malibu.tech/console/connect.
 - Approve only a code you just asked for, and only if it matches the one your
   agent shows. The key it creates can spend your balance.
 - Codes expire after 10 minutes.
-- On the free allowance, an account runs up to 2 requests at a time. Adding a
-  balance lifts that limit.
+- The sign-in itself needs no card.
+- Models on the community Apple Silicon pool are served by admitted community
+  Macs that process prompts in host memory; they are not a hardware TEE.
 
 To build this into your own app, see
 https://malibu.tech/docs/guides/app-integrations.

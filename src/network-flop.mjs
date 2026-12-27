@@ -68,11 +68,82 @@ export function formatGflops(gflops) {
   return `${num.toLocaleString('en-US', { maximumFractionDigits: 1 })} GFLOPS`;
 }
 
+export function formatTflopsClean(gflops) {
+  const num = Number(gflops);
+  if (!Number.isFinite(num) || num <= 0) return '—';
+  if (num >= 100000) return `${Math.round(num / 1000).toLocaleString('en-US')} TFLOPS`;
+  if (num >= 1000) return `${(num / 1000).toFixed(1).replace(/\.0$/, '')} TFLOPS`;
+  return `${Math.round(num).toLocaleString('en-US')} GFLOPS`;
+}
+
+export function formatFlopTokens(tokens, { approx = false, unit = 'tok' } = {}) {
+  const num = Number(tokens);
+  if (!Number.isFinite(num) || num <= 0) return '—';
+  let body = '';
+  if (num >= 1e12) {
+    const v = num / 1e12;
+    body = `${v >= 100 ? Math.round(v) : v >= 10 ? v.toFixed(1) : v.toFixed(2)}T`;
+  } else if (num >= 1e9) {
+    const v = num / 1e9;
+    body = `${v >= 100 ? Math.round(v) : v >= 10 ? v.toFixed(1) : v.toFixed(2)}B`;
+  } else if (num >= 1e6) {
+    const v = num / 1e6;
+    body = `${v >= 100 ? Math.round(v) : v >= 10 ? v.toFixed(1) : v.toFixed(2)}M`;
+  } else if (num >= 1e3) {
+    const v = num / 1e3;
+    body = `${v >= 10 ? Math.round(v) : v.toFixed(1)}K`;
+  } else {
+    body = Math.round(num).toLocaleString('en-US');
+  }
+  const prefix = approx ? '~' : '';
+  const suffix = unit ? ` ${unit}` : '';
+  return `${prefix}${body}${suffix}`;
+}
+
+export function resolveFlopEstimatedTokens(miner) {
+  if (!miner || typeof miner !== 'object') return 0;
+  const direct = toNonNegNumber(miner.estimatedTokens);
+  if (direct > 0) return Math.round(direct);
+  return estimateFlopTokens(toNonNegNumber(miner.settledGn), miner.model, toNonNegNumber(miner.gflopsPerToken));
+}
+
+export function resolveNetworkInitialView(search = '', hash = '') {
+  const tabParam = new URLSearchParams(String(search || '')).get('tab');
+  const t = tabParam ? tabParam.trim().toLowerCase() : '';
+  if (t === 'stats') return 'stats';
+  if (t === 'verify') return 'verify';
+  if (t === 'leaderboard' || t === 'sprint') return 'leaderboard';
+  if (t === 'flop') return 'flop';
+  const h = String(hash || '').trim().toLowerCase();
+  if (h === '#stats') return 'stats';
+  if (h === '#verify') return 'verify';
+  if (h === '#genesis-leaderboard' || h === '#join-genesis') return 'leaderboard';
+  return 'flop';
+}
+
 export function formatPct(val) {
   const num = Number(val);
   if (!Number.isFinite(num) || num < 0) return '—';
   const pct = num > 0 && num <= 1 ? num * 100 : num;
   return `${pct.toFixed(pct >= 99.5 || pct === 0 ? 0 : 1)}%`;
+}
+
+export function formatGn(gn) {
+  const num = Number(gn);
+  if (!Number.isFinite(num) || num <= 0) return '—';
+  if (num >= 1e12) return `${(num / 1e12).toFixed(2).replace(/\.?0+$/, '')}T G_n`;
+  if (num >= 1e9) return `${(num / 1e9).toFixed(2).replace(/\.?0+$/, '')}B G_n`;
+  if (num >= 1e6) return `${(num / 1e6).toFixed(2).replace(/\.?0+$/, '')}M G_n`;
+  if (num >= 1e3) return `${(num / 1e3).toFixed(1).replace(/\.0$/, '')}K G_n`;
+  return `${Math.round(num).toLocaleString('en-US')} G_n`;
+}
+
+export function formatAggregateCapacity(totalGflops) {
+  const num = Number(totalGflops);
+  if (!Number.isFinite(num) || num <= 0) return '—';
+  if (num >= 1e6) return `${(num / 1e6).toFixed(2).replace(/\.?0+$/, '')} PF/s`;
+  if (num >= 1e3) return `${(num / 1e3).toFixed(1).replace(/\.0$/, '')} TF/s`;
+  return `${Math.round(num).toLocaleString('en-US')} GF/s`;
 }
 
 export function normalizeFlopMiner(raw, idx = 0) {
@@ -93,12 +164,21 @@ export function normalizeFlopMiner(raw, idx = 0) {
   const model = typeof (raw.model ?? raw.primary_model ?? raw.warm_model) === 'string'
     ? (raw.model ?? raw.primary_model ?? raw.warm_model).trim()
     : '';
+  const operator = typeof (raw.operator ?? raw.operator_name ?? raw.operator_id ?? raw.operator_handle) === 'string'
+    ? (raw.operator ?? raw.operator_name ?? raw.operator_id ?? raw.operator_handle).trim()
+    : '';
   const passivePoints = toNonNegNumber(raw.passive_points ?? raw.passivePoints);
   const activePoints = toNonNegNumber(raw.active_points ?? raw.activePoints);
   const rawTotal = raw.total_points ?? raw.totalPoints;
   const totalPoints = rawTotal !== undefined && rawTotal !== null && rawTotal !== ''
     ? toNonNegNumber(rawTotal)
     : toNonNegNumber(passivePoints + activePoints);
+  const activeTier = normalizeActiveTier(raw.active_tier ?? raw.activeTier);
+  const externalUnverified = Boolean(raw.external_unverified ?? raw.externalUnverified);
+  const rawActiveBridge = raw.active_bridge ?? raw.activeBridge ?? raw.bridge_active ?? raw.bridgeActive ?? raw.routed;
+  const activeBridge = rawActiveBridge !== undefined
+    ? Boolean(rawActiveBridge)
+    : (activePoints > 0 || activeTier === '5x' || activeTier === '10x');
 
   return {
     rank: toInt(raw.rank) || idx + 1,
@@ -107,6 +187,7 @@ export function normalizeFlopMiner(raw, idx = 0) {
     handle,
     displayHandle,
     xHandle,
+    operator,
     model,
     capGflops: toNonNegNumber(raw.cap_gflops_per_sec ?? raw.cap_gflops ?? raw.capGflops),
     settledCount: toInt(raw.settled_count ?? raw.settledCount),
@@ -123,8 +204,12 @@ export function normalizeFlopMiner(raw, idx = 0) {
     passivePoints,
     activePoints,
     totalPoints,
-    activeTier: normalizeActiveTier(raw.active_tier ?? raw.activeTier),
+    activeTier,
     activeMultiplier: toInt(raw.active_multiplier ?? raw.activeMultiplier),
+    externalUnverified,
+    activeBridge,
+    latencyMs: toInt(raw.latency_ms ?? raw.latencyMs),
+    totalStakeFlop: toNonNegNumber(raw.total_stake_flop ?? raw.totalStakeFlop),
     rankDelta24h: toNullableSignedInt(raw.rank_delta_24h ?? raw.rankDelta24h),
     online: raw.online !== undefined ? Boolean(raw.online) : true,
   };
@@ -234,6 +319,90 @@ function normalizeFlopRace(rawRace, minersByAddr, minersByHandle) {
   return { days, lines };
 }
 
+export function normalizeFlopSources(rawSources) {
+  if (!Array.isArray(rawSources)) return [];
+  return rawSources
+    .filter((s) => s && typeof s === 'object' && typeof s.name === 'string' && s.name.trim())
+    .map((s) => ({
+      name: s.name.trim(),
+      ok: Boolean(s.ok),
+      count: toInt(s.count),
+      updatedAt: typeof (s.updated_at ?? s.updatedAt) === 'string' ? (s.updated_at ?? s.updatedAt).trim() : '',
+      error: typeof s.error === 'string' ? s.error.trim() : '',
+      fallback: Boolean(s.fallback),
+    }));
+}
+
+export function deriveFlopCoverage(flopView, genesisView = null) {
+  const gSum = genesisView?.summary || null;
+  if (flopView && flopView.status === 'success') {
+    const sum = flopView.summary || {};
+    const miners = Array.isArray(flopView.miners) ? flopView.miners : [];
+    const sources = Array.isArray(flopView.sources) ? flopView.sources : [];
+    const minerSources = sources.filter((s) => s.name !== 'flopmesh_network_map');
+    const sybilMapSource = sources.find((s) => s.name === 'flopmesh_network_map') || null;
+    const externalUnverifiedCount = miners.filter((m) => m.externalUnverified).length;
+    const activeBridgeFallback = miners.filter((m) => m.activeBridge || m.activePoints > 0).length;
+    const totalIndexed = flopView.totalIndexed ?? sum.totalIndexed ?? sum.indexedMiners ?? miners.length;
+    const sybilFiltered = flopView.sybilFiltered ?? sum.sybilExcludedCount ?? sum.washExcludedMiners ?? 0;
+    const eligibleCount = flopView.eligibleCount ?? sum.eligibleMiners ?? miners.length;
+    const activeBridgeCount = flopView.activeBridgeCount !== undefined
+      ? flopView.activeBridgeCount
+      : (sum.activeBridgeCount !== undefined ? sum.activeBridgeCount : activeBridgeFallback);
+    return {
+      available: true,
+      hasV2Fields: Boolean(flopView.hasV2Coverage),
+      sources,
+      minerSources,
+      sybilMapOperatorsExcluded: sybilMapSource ? sybilMapSource.count : 0,
+      totalIndexed,
+      sybilFiltered,
+      eligibleCount,
+      activeBridgeCount,
+      externalUnverifiedCount,
+      claimedMiners: sum.claimedMiners ?? miners.filter((m) => m.claimStatus === 'claimed').length,
+      methodologyVersion: flopView.methodology?.version || (flopView.hasV2Coverage ? 'flop-pioneer-v2' : 'flop-pioneer-v1'),
+      freshness: flopView.freshness || 'fresh',
+    };
+  }
+  if (gSum && (gSum.flopNodes > 0 || (gSum.eligibleNodesTotal ?? 0) > 0)) {
+    const flopNodes = Array.isArray(genesisView?.nodes)
+      ? genesisView.nodes.filter((n) => n.hardwareClass === 'flop' || n.source === 'flop')
+      : [];
+    const flopCount = gSum.flopNodes || flopNodes.length;
+    return {
+      available: flopCount > 0,
+      hasV2Fields: false,
+      sources: [],
+      minerSources: [],
+      sybilMapOperatorsExcluded: 0,
+      totalIndexed: flopCount,
+      sybilFiltered: 0,
+      eligibleCount: flopCount,
+      activeBridgeCount: flopNodes.filter((n) => n.activeBridge || n.claimStatus === 'claimed').length,
+      externalUnverifiedCount: flopNodes.filter((n) => n.externalUnverified).length,
+      claimedMiners: gSum.flopClaimedNodes || 0,
+      methodologyVersion: 'flop-pioneer-v1',
+      freshness: genesisView?.freshness || 'fresh',
+    };
+  }
+  return {
+    available: false,
+    hasV2Fields: false,
+    sources: [],
+    minerSources: [],
+    sybilMapOperatorsExcluded: 0,
+    totalIndexed: 0,
+    sybilFiltered: 0,
+    eligibleCount: 0,
+    activeBridgeCount: 0,
+    externalUnverifiedCount: 0,
+    claimedMiners: 0,
+    methodologyVersion: '',
+    freshness: 'idle',
+  };
+}
+
 export function normalizeFlopPayload(payload, { nowMs = Date.now() } = {}) {
   if (!payload || typeof payload !== 'object' || !Array.isArray(payload.miners)) {
     return null;
@@ -255,6 +424,31 @@ export function normalizeFlopPayload(payload, { nowMs = Date.now() } = {}) {
   const rawSummary = payload.summary && typeof payload.summary === 'object' ? payload.summary : {};
   const claimedCount = miners.filter((m) => m.claimStatus === 'claimed').length;
   const unclaimedCount = miners.filter((m) => m.claimStatus === 'unclaimed').length;
+  const sources = normalizeFlopSources(payload.sources);
+
+  const rawTotalIndexed = payload.total_indexed ?? payload.totalIndexed ?? rawSummary.total_indexed ?? rawSummary.totalIndexed;
+  const rawSybilFiltered = payload.sybil_filtered ?? payload.sybilFiltered ?? rawSummary.sybil_excluded_count ?? rawSummary.sybilExcludedCount;
+  const rawEligibleCount = payload.eligible_count ?? payload.eligibleCount ?? rawSummary.eligible_count ?? rawSummary.eligibleCount;
+  const rawActiveBridgeCount = payload.active_bridge_count ?? payload.activeBridgeCount ?? rawSummary.active_bridge_count ?? rawSummary.activeBridgeCount;
+
+  const hasV2Coverage = Boolean(
+    sources.length > 0
+    || rawTotalIndexed !== undefined
+    || rawSybilFiltered !== undefined
+    || rawEligibleCount !== undefined
+    || rawActiveBridgeCount !== undefined
+    || miners.some((m) => m.externalUnverified),
+  );
+
+  const indexedMiners = toInt(rawTotalIndexed ?? rawSummary.indexed_miners ?? rawSummary.indexedMiners) || miners.length;
+  const washExcludedMiners = toInt(rawSummary.wash_excluded_miners ?? rawSummary.washExcludedMiners);
+  const sybilExcludedCount = rawSybilFiltered !== undefined ? toInt(rawSybilFiltered) : washExcludedMiners;
+  const eligibleMiners = rawEligibleCount !== undefined
+    ? toInt(rawEligibleCount)
+    : (toInt(rawSummary.eligible_miners ?? rawSummary.eligibleMiners) || miners.length);
+  const activeBridgeCount = rawActiveBridgeCount !== undefined
+    ? toInt(rawActiveBridgeCount)
+    : miners.filter((m) => m.activeBridge || m.activePoints > 0).length;
 
   const rawSeason = rawSummary.season ?? payload.season;
   const season = rawSeason !== undefined && rawSeason !== null && String(rawSeason).trim() !== ''
@@ -262,15 +456,18 @@ export function normalizeFlopPayload(payload, { nowMs = Date.now() } = {}) {
     : 'Pioneer Season 1';
 
   const summary = {
-    indexedMiners: toInt(rawSummary.indexed_miners ?? rawSummary.indexedMiners) || miners.length,
-    eligibleMiners: toInt(rawSummary.eligible_miners ?? rawSummary.eligibleMiners) || miners.length,
+    indexedMiners,
+    totalIndexed: indexedMiners,
+    eligibleMiners,
     claimedMiners: (rawSummary.claimed_miners ?? rawSummary.claimedMiners) !== undefined
       ? toInt(rawSummary.claimed_miners ?? rawSummary.claimedMiners)
       : claimedCount,
     unclaimedMiners: (rawSummary.unclaimed_miners ?? rawSummary.unclaimedMiners) !== undefined
       ? toInt(rawSummary.unclaimed_miners ?? rawSummary.unclaimedMiners)
       : unclaimedCount,
-    washExcludedMiners: toInt(rawSummary.wash_excluded_miners ?? rawSummary.washExcludedMiners),
+    washExcludedMiners,
+    sybilExcludedCount,
+    activeBridgeCount,
     dailyPassiveBudget: toNonNegNumber(rawSummary.daily_passive_budget ?? rawSummary.dailyPassiveBudget),
     totalPassivePoints: toNonNegNumber(rawSummary.total_passive_points ?? rawSummary.totalPassivePoints),
     totalActivePoints: toNonNegNumber(rawSummary.total_active_points ?? rawSummary.totalActivePoints),
@@ -284,11 +481,12 @@ export function normalizeFlopPayload(payload, { nowMs = Date.now() } = {}) {
   const race = normalizeFlopRace(payload.race, minersByAddr, minersByHandle);
 
   const rawMethod = payload.methodology && typeof payload.methodology === 'object' ? payload.methodology : null;
+  const defaultVersion = hasV2Coverage ? 'flop-pioneer-v2' : 'flop-pioneer-v1';
   const methodology = rawMethod
     ? {
         version: typeof rawMethod.version === 'string' && rawMethod.version.trim()
           ? rawMethod.version.trim()
-          : 'flop-pioneer-v1',
+          : defaultVersion,
         rules: Array.isArray(rawMethod.rules)
           ? rawMethod.rules.map((r) => String(r)).filter(Boolean)
           : (typeof rawMethod.rules === 'string' && rawMethod.rules.trim() ? [rawMethod.rules.trim()] : []),
@@ -300,6 +498,12 @@ export function normalizeFlopPayload(payload, { nowMs = Date.now() } = {}) {
     freshness,
     generatedAt,
     staleAfterMs: Number.isFinite(staleAfterMs) ? staleAfterMs : null,
+    hasV2Coverage,
+    sources,
+    totalIndexed: indexedMiners,
+    sybilFiltered: sybilExcludedCount,
+    eligibleCount: eligibleMiners,
+    activeBridgeCount,
     summary,
     miners,
     highlights,
@@ -445,9 +649,11 @@ export function normalizeFlopCatalogSnapshot(snapshot, { nowMs = Date.now() } = 
     const estimatedVramGb = deriveFlopVramGb(model, capGflops);
     const estimatedTokS = deriveFlopTokS(model, capGflops);
     const unifiedPoints = computeFlopUnifiedPoints({
+      capGflops,
       vramGb: estimatedVramGb,
       estTokS: estimatedTokS,
       model,
+      ready24h,
       live7d,
       settledGn: gn,
       settleRate,
@@ -465,6 +671,7 @@ export function normalizeFlopCatalogSnapshot(snapshot, { nowMs = Date.now() } = 
       handle: rawHandle,
       displayHandle: '',
       xHandle: '',
+      operator: '',
       model,
       capGflops: Math.round(capGflops * 100) / 100,
       settledCount: Math.round(settled),
@@ -482,6 +689,10 @@ export function normalizeFlopCatalogSnapshot(snapshot, { nowMs = Date.now() } = 
       totalPoints: unifiedPoints,
       activeTier: '',
       activeMultiplier: 1,
+      externalUnverified: false,
+      activeBridge: false,
+      latencyMs: toInt(ep0.latencyMs),
+      totalStakeFlop: Math.round(stakeFlop * 100) / 100,
       rankDelta24h: null,
       online: true,
     });
@@ -506,12 +717,21 @@ export function normalizeFlopCatalogSnapshot(snapshot, { nowMs = Date.now() } = 
     freshness: 'fresh',
     generatedAt,
     staleAfterMs: null,
+    hasV2Coverage: false,
+    sources: [{ name: 'firstset', ok: true, count: rawMiners.length, updatedAt: generatedAt, error: '', fallback: true }],
+    totalIndexed: rawMiners.length,
+    sybilFiltered: washExcludedMiners,
+    eligibleCount: eligible.length,
+    activeBridgeCount: 0,
     summary: {
       indexedMiners: rawMiners.length,
+      totalIndexed: rawMiners.length,
       eligibleMiners: eligible.length,
       claimedMiners: 0,
       unclaimedMiners: eligible.length,
       washExcludedMiners,
+      sybilExcludedCount: washExcludedMiners,
+      activeBridgeCount: 0,
       dailyPassiveBudget: 1500,
       totalPassivePoints,
       totalActivePoints: 0,
@@ -560,6 +780,7 @@ export function filterFlopMiners(miners, { filter = 'all', model = 'all', query 
     const ss58Short = String(m.ss58Short || '').toLowerCase();
     const handle = String(m.handle || '').toLowerCase();
     const display = String(m.displayHandle || '').toLowerCase();
+    const operator = String(m.operator || '').toLowerCase();
     const x = String(m.xHandle || '').toLowerCase();
     const mdl = String(m.model || '').toLowerCase();
 
@@ -568,18 +789,155 @@ export function filterFlopMiners(miners, { filter = 'all', model = 'all', query 
       || ss58Short.includes(q)
       || handle.includes(q)
       || display.includes(q)
+      || (operator && operator.includes(q))
       || mdl.includes(q)
       || (qClean && x && x.includes(qClean))
     );
   });
 }
 
+export function computeFlopDirectoryStats(miners) {
+  const list = Array.isArray(miners) ? miners.filter((m) => m && typeof m === 'object') : [];
+  let totalSettledGn = 0;
+  let totalEstimatedTokens = 0;
+  let totalCapGflops = 0;
+  let totalSessions = 0;
+  let claimedCount = 0;
+  let activeBridgeCount = 0;
+  const modelCounts = {};
+
+  for (const m of list) {
+    totalSettledGn += toNonNegNumber(m.settledGn);
+    totalEstimatedTokens += resolveFlopEstimatedTokens(m);
+    totalCapGflops += toNonNegNumber(m.capGflops);
+    totalSessions += toInt(m.settledCount);
+    if (m.claimStatus === 'claimed') claimedCount += 1;
+    if (m.activeBridge || m.activePoints > 0 || m.activeTier === '5x' || m.activeTier === '10x') {
+      activeBridgeCount += 1;
+    }
+    const model = typeof m.model === 'string' ? m.model.trim() : '';
+    if (model) {
+      modelCounts[model] = (Object.hasOwn(modelCounts, model) ? modelCounts[model] : 0) + 1;
+    }
+  }
+
+  return {
+    totalMiners: list.length,
+    totalSettledGn,
+    totalEstimatedTokens,
+    totalCapGflops,
+    totalSessions,
+    claimedCount,
+    activeBridgeCount,
+    modelCounts,
+  };
+}
+
+export function sortFlopDirectoryMiners(miners, sortBy = 'tokens') {
+  if (!Array.isArray(miners)) return [];
+  const mode = String(sortBy || 'tokens').toLowerCase();
+  const byAddr = (a, b) => String(a.ss58Address || a.handle || '').localeCompare(String(b.ss58Address || b.handle || ''));
+
+  return miners.filter((m) => m && typeof m === 'object').slice().sort((a, b) => {
+    if (mode === 'capacity') {
+      if (b.capGflops !== a.capGflops) return b.capGflops - a.capGflops;
+      if (b.settledGn !== a.settledGn) return b.settledGn - a.settledGn;
+      if (b.settledCount !== a.settledCount) return b.settledCount - a.settledCount;
+      return byAddr(a, b);
+    }
+    if (mode === 'sessions') {
+      if (b.settledCount !== a.settledCount) return b.settledCount - a.settledCount;
+      if (b.settledGn !== a.settledGn) return b.settledGn - a.settledGn;
+      if (b.capGflops !== a.capGflops) return b.capGflops - a.capGflops;
+      return byAddr(a, b);
+    }
+    if (mode === 'uptime') {
+      if (b.ready24h !== a.ready24h) return b.ready24h - a.ready24h;
+      if (b.settleRate !== a.settleRate) return b.settleRate - a.settleRate;
+      if (b.settledGn !== a.settledGn) return b.settledGn - a.settledGn;
+      return byAddr(a, b);
+    }
+    if (mode === 'settled_gn') {
+      if (b.settledGn !== a.settledGn) return b.settledGn - a.settledGn;
+      if (b.capGflops !== a.capGflops) return b.capGflops - a.capGflops;
+      if (b.settledCount !== a.settledCount) return b.settledCount - a.settledCount;
+      return byAddr(a, b);
+    }
+    // Default: 'tokens'
+    const aTok = resolveFlopEstimatedTokens(a);
+    const bTok = resolveFlopEstimatedTokens(b);
+    if (bTok !== aTok) return bTok - aTok;
+    if (b.settledGn !== a.settledGn) return b.settledGn - a.settledGn;
+    if (b.capGflops !== a.capGflops) return b.capGflops - a.capGflops;
+    if (b.settledCount !== a.settledCount) return b.settledCount - a.settledCount;
+    return byAddr(a, b);
+  });
+}
+
+export function filterFlopDirectoryMiners(miners, { filter = 'all', model = 'all', query = '' } = {}) {
+  if (!Array.isArray(miners)) return [];
+  const normFilter = String(filter || 'all').toLowerCase();
+  const normModel = String(model || 'all').trim().toLowerCase();
+  const q = String(query || '').trim().toLowerCase();
+  const qClean = q.replace(/^@+/, '');
+
+  return miners.filter((m) => {
+    if (!m || typeof m !== 'object') return false;
+    if (normFilter === 'active_bridge') {
+      const routed = Boolean(m.activeBridge || m.activePoints > 0 || m.activeTier === '5x' || m.activeTier === '10x');
+      if (!routed) return false;
+    } else if (normFilter === 'claimed' && m.claimStatus !== 'claimed') {
+      return false;
+    } else if (normFilter === 'unclaimed' && m.claimStatus === 'claimed') {
+      return false;
+    }
+
+    if (normModel && normModel !== 'all' && String(m.model || '').trim().toLowerCase() !== normModel) {
+      return false;
+    }
+    if (!q) return true;
+
+    const ss58 = String(m.ss58Address || '').toLowerCase();
+    const ss58Short = String(m.ss58Short || '').toLowerCase();
+    const handle = String(m.handle || '').toLowerCase();
+    const display = String(m.displayHandle || '').toLowerCase();
+    const operator = String(m.operator || '').toLowerCase();
+    const x = String(m.xHandle || '').toLowerCase();
+    const mdl = String(m.model || '').toLowerCase();
+
+    return (
+      ss58.includes(q)
+      || ss58Short.includes(q)
+      || handle.includes(q)
+      || display.includes(q)
+      || (operator && operator.includes(q))
+      || mdl.includes(q)
+      || (qClean && x && x.includes(qClean))
+    );
+  });
+}
+
+export function buildFlopDirectoryHighlights(miners) {
+  const list = Array.isArray(miners) ? miners.filter((m) => m && typeof m === 'object') : [];
+  return {
+    topTokens: sortFlopDirectoryMiners(list.filter((m) => resolveFlopEstimatedTokens(m) > 0), 'tokens').slice(0, 3),
+    topSettledGn: sortFlopDirectoryMiners(list.filter((m) => m.settledGn > 0), 'settled_gn').slice(0, 3),
+    fastestRigs: sortFlopDirectoryMiners(list.filter((m) => m.capGflops > 0), 'capacity').slice(0, 3),
+    topSessions: sortFlopDirectoryMiners(list.filter((m) => m.settledCount > 0), 'sessions').slice(0, 3),
+  };
+}
+
 export function buildFlopShareToXUrl(miner, rank) {
   const name = displayFlopMinerName(miner) || 'FLOP Miner';
   const r = toInt(rank || miner?.rank) || 1;
   const model = typeof miner?.model === 'string' && miner.model.trim() ? ` (${miner.model.trim()})` : '';
-  const pts = toNonNegNumber(miner?.totalPoints) > 0 ? ` · ${formatPoints(miner.totalPoints)} pts` : '';
-  const text = `Ranked #${r} on the Malibu FLOP Pioneer Pool — ${name}${model}${pts}. Claiming for 2× Malibu routing priority & 5× active points: https://malibu.tech/network/flop/`;
+  const metrics = [];
+  const estTok = resolveFlopEstimatedTokens(miner);
+  if (estTok > 0) metrics.push(`${formatFlopTokens(estTok, { unit: 'tokens' })} est.`);
+  if (toNonNegNumber(miner?.capGflops) > 0) metrics.push(formatTflopsClean(miner.capGflops));
+  if (!metrics.length && toNonNegNumber(miner?.totalPoints) > 0) metrics.push(`${formatPoints(miner.totalPoints)} pts`);
+  const metricStr = metrics.length ? ` · ${metrics.join(' · ')}` : '';
+  const text = `Ranked #${r} on the Malibu FLOP Network Directory: ${name}${model}${metricStr}. Claiming unlocks 2× Malibu routing priority and 5× active points: https://malibu.tech/network/`;
   return `https://x.com/intent/tweet?text=${encodeURIComponent(text)}`;
 }
 

@@ -85,4 +85,4 @@ Image, file, or audio input items, and built-in tool call items (web search, fil
 
 * Receipts: the translated body is not an OpenAI chat-completions body, so the receipt verifier's bundle mode does not apply to it. Use `/v1/chat/completions` for receipts you plan to verify. Offline verification of current receipts is pending a verifier update. See [Signed receipts](/guides/receipts).
 * Sticky conversations work the same way. Send `X-MacProvider-Conversation`. See [Sticky conversations](/guides/sticky-conversations).
-* Errors use the OpenAI error envelope with `retryable`. See [Chat completions → Errors](/api/chat-completions#errors).
+* Errors use the OpenAI error envelope with `retryable`, including retryable `503 gateway_busy` (`Retry-After: 1`, not charged). See [Chat completions → Errors](/api/chat-completions#errors).

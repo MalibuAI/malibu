@@ -32,6 +32,8 @@ This document specifies the Console Earn view's auth lifecycle, step state machi
 
 ## 2. Screen & Step State Machine
 
+**Closed to new listings (`LISTINGS_CLOSED = true` in `earn.js`):** steps 1 to 6 do not render, for invited partners too. The view shows "Earn is closed" with a seller sign-in. A signed-in seller with offers, or with earnings and no offers left, goes to Step 7 to pause or remove offers and withdraw. The rest of this section applies when `LISTINGS_CLOSED` is `false`.
+
 The Earn view uses a 7-step progress rail (desktop) / compact header (mobile `< 1024px`). Steps ahead of the current step are locked (`aria-disabled="true"`) with a lock icon and reason hint; completed steps `< 6` can be revisited while onboarding (`state.step < 6`). If `GET /v1/seller/offers` returns existing offers on mount or sign-in, the view jumps directly to Step 7 (Live).
 
 1. **Step 1 - Sign in:**

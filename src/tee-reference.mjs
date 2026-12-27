@@ -85,7 +85,7 @@ export function parseComposeProdMetadata(yamlText) {
         continue;
       }
     } else if (service === 'tee-router') {
-      const commitMatch = rawLine.match(/^\s+#\s*image-source-commit:\s*([0-9a-f]{40})\s*$/i);
+      const commitMatch = rawLine.match(/^\s+#\s*(?:image-source-commit|attested-core-commit):\s*([0-9a-f]{40})\s*$/i);
       if (commitMatch && !teeRouterSourceCommit) {
         teeRouterSourceCommit = matchHex(commitMatch[1], HEX40_RE);
         continue;
@@ -95,7 +95,7 @@ export function parseComposeProdMetadata(yamlText) {
         teeRouterInputsId = matchHex(inputsMatch[1], HEX64_RE);
         continue;
       }
-      const imgMatch = rawLine.match(/^\s+image:\s*(?:&[a-zA-Z0-9_-]+\s+)?ghcr\.io\/malibuai\/malibu-core-tee-router@sha256:([0-9a-f]{64})\s*$/i);
+      const imgMatch = rawLine.match(/^\s+image:\s*(?:&[a-zA-Z0-9_-]+\s+)?ghcr\.io\/malibuai\/malibu-core-tee-router(?:-attested)?@sha256:([0-9a-f]{64})\s*$/i);
       if (imgMatch && !teeRouterImageDigest) {
         teeRouterImageDigest = `sha256:${matchHex(imgMatch[1], HEX64_RE)}`;
         continue;

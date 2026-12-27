@@ -202,3 +202,83 @@ test('normalizeRouterModels passes through positive integer demand_rank and dedu
   assert.equal('demand_rank' in models[3], false);
   assert.equal(models[4].demand_rank, 3);
 });
+
+test('mergeRouterStats deduplicates overlapping routed totals and daily points when overview includes routed counters', () => {
+  const base = {
+    generated_at: '2026-12-23T09:40:00Z',
+    network: {
+      tokens_served_total: 65_000_000_000,
+      tokens_in_total: 63_700_000_000,
+      tokens_out_total: 1_300_000_000,
+      requests_total: 3_000_000,
+      routed_tokens_in_total: 61_500_000_000,
+      routed_tokens_out_total: 500_000_000,
+      routed_requests_total: 600_000,
+      nodes_online: 3,
+      models_serving: 2,
+    },
+    timeseries: {
+      daily_90d: {
+        points: [
+          { t: '2026-12-08', requests: 20_000, input_tokens: 15_000_000, output_tokens: 1_000_000 },
+          { t: '2026-12-14', requests: 33_000, input_tokens: 270_000_000, output_tokens: 12_000_000 },
+          { t: '2026-12-22', requests: 178_000, input_tokens: 15_500_000_000, output_tokens: 200_000_000 },
+        ],
+      },
+    },
+  };
+
+  const router = {
+    generated_at: '2026-12-23T09:41:00Z',
+    tokens_in_total: 66_800_000_000,
+    tokens_out_total: 600_000_000,
+    tokens_total: 67_400_000_000,
+    requests_total: 900_000,
+    daily_90d: {
+      points: [
+        { t: '2026-12-14', requests: 19_000, input_tokens: 90_000_000, output_tokens: 3_000_000 },
+        { t: '2026-12-22', requests: 204_000, input_tokens: 17_100_000_000, output_tokens: 140_000_000 },
+        { t: '2026-12-23', requests: 47_000, input_tokens: 4_000_000_000, output_tokens: 25_000_000 },
+      ],
+    },
+  };
+
+  const merged = mergeRouterStats(base, router);
+  assert.equal(merged.network.tokens_served_total, 70_400_000_000);
+  assert.equal(merged.network.tokens_in_total, 69_000_000_000);
+  assert.equal(merged.network.tokens_out_total, 1_400_000_000);
+  assert.equal(merged.network.requests_total, 3_300_000);
+
+  assert.deepEqual(merged.timeseries.daily_90d.points, [
+    { t: '2026-12-08', requests: 20_000, input_tokens: 15_000_000, output_tokens: 1_000_000 },
+    { t: '2026-12-14', requests: 33_000, input_tokens: 270_000_000, output_tokens: 12_000_000 },
+    { t: '2026-12-22', requests: 204_000, input_tokens: 17_100_000_000, output_tokens: 200_000_000 },
+    { t: '2026-12-23', requests: 47_000, input_tokens: 4_000_000_000, output_tokens: 25_000_000 },
+  ]);
+});
+
+test('mergeRouterStats never drops totals below overview when router snapshot lags behind overview routed counters', () => {
+  const base = {
+    network: {
+      tokens_served_total: 15_000,
+      tokens_in_total: 12_000,
+      tokens_out_total: 3_000,
+      requests_total: 60,
+      routed_tokens_in_total: 10_000,
+      routed_tokens_out_total: 2_000,
+      routed_requests_total: 50,
+    },
+  };
+  const laggingRouter = {
+    tokens_total: 8_000,
+    tokens_in_total: 7_000,
+    tokens_out_total: 1_000,
+    requests_total: 30,
+  };
+
+  const merged = mergeRouterStats(base, laggingRouter);
+  assert.equal(merged.network.tokens_served_total, 15_000);
+  assert.equal(merged.network.tokens_in_total, 12_000);
+  assert.equal(merged.network.tokens_out_total, 3_000);
+  assert.equal(merged.network.requests_total, 60);
+});

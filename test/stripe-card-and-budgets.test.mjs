@@ -219,6 +219,7 @@ test('formatStripeError maps all SPEC-052-R008 error codes clearly', () => {
     'key_budget_locked',
     'stripe_account_frozen',
     'card_payments_disabled',
+    'card_payments_paused',
     'no_payment_method',
     'invalid_amount',
     'invalid_auto_recharge',
@@ -231,6 +232,20 @@ test('formatStripeError maps all SPEC-052-R008 error codes clearly', () => {
     assert.equal(gatewayErr, bodyErr, `both err.code and err.body.error.code map identically for ${code}`);
     assert.ok(bodyErr.length > 20, `expected readable message for ${code}`);
     assert.equal(bodyErr.includes('\u2014'), false, `no em dash in ${code} message`);
+  }
+});
+
+test('a card pause names its end in local time and the crypto alternative', () => {
+  const message = 'Too many card payments failed. You can pay by card again after 2026-12-25 14:05 UTC. Crypto top-ups still work';
+  const local = new Date('2026-12-25T14:05:00Z').toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
+  for (const err of [
+    { body: { error: { code: 'card_payments_paused', message } } },
+    Object.assign(new Error(message), { code: 'card_payments_paused', status: 403 }),
+  ]) {
+    assert.equal(formatStripeError(err), `Too many card payments failed, so new card payments are paused. You can pay by card again after ${local}. Crypto top-ups still work.`);
+  }
+  for (const bad of ['', 'after 2026-99-99 14:05 UTC', 'Last failed at 2026-12-24 14:05 UTC']) {
+    assert.match(formatStripeError({ code: 'card_payments_paused', message: bad }), /again within 24 hours\. Crypto/);
   }
 });
 

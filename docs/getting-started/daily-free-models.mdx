@@ -1,0 +1,91 @@
+---
+title: Daily FREE Models
+description: Rotating -free routes with daily request allowances across verified accounts, $5+ deposits, and Malibu Plans. Resets at 00:00 UTC and never silently bills your balance.
+icon: gift
+---
+
+> Rotating `-free` routes with daily request caps that reset at `00:00 UTC`. Requests past the daily cap return HTTP `429` instead of charging your credit balance.
+
+Daily FREE Models let you test coding, reasoning, and open-weight models through `https://api.malibu.tech/v1` without spending credits. Eligible accounts receive a daily request allowance tied to their account tier.
+
+<Card title="Browse live models" icon="sparkles" href="https://malibu.tech/console/models/" color="#34D399">
+  Check which `-free` model IDs are active right now in Console Models or GET /v1/models
+</Card>
+
+## Tiers and daily allowances
+
+Daily request counts reset at `00:00 UTC`. Unused requests do not roll over.
+
+| Tier | Daily allowance | `min_tier` | How to unlock |
+| --- | --- | --- | --- |
+| **Test Drive** | 25 reqs/day | `test_drive` | Verified GitHub or Google signup (no card) |
+| **Entry Paid** | 100 reqs/day | `entry_paid` | $5+ deposit, Starter Plan, or Builder Plan |
+| **Pro & Up** | 250 reqs/day | `pro_plus` | Pro Plan, Max Plan, or Unlimited Plan |
+
+These allowances apply alongside your existing pay-as-you-go balance and Malibu Plans.
+
+## Rotating `-free` model IDs
+
+Active Daily FREE Models use a `-free` suffix in `GET /v1/models` so you can separate free routes from paid routes explicitly. The active lineup rotates over time based on capacity and gateway configuration.
+
+Always read live `-free` IDs from authenticated `GET /v1/models` instead of hardcoding a slug:
+
+```bash theme={null}
+curl -s https://api.malibu.tech/v1/models \
+  -H "Authorization: Bearer $MALIBU_API_KEY"
+```
+
+When Daily FREE Models are active on the gateway, each `-free` entry includes a `free_access` object:
+
+```json theme={null}
+{
+  "id": "example-model-free",
+  "object": "model",
+  "free_access": {
+    "min_tier": "test_drive",
+    "requires": "verified_account",
+    "paid_alternative": "example-model"
+  }
+}
+```
+
+| Field | Values | Meaning |
+| --- | --- | --- |
+| `min_tier` | `test_drive`, `entry_paid`, `pro_plus` | Minimum account tier required to call the `-free` route |
+| `requires` | `verified_account`, `active_paid_subscription_or_deposit`, `pro_max_or_unlimited_subscription` | Eligibility requirement checked by the gateway |
+| `paid_alternative` | Model slug string | Equivalent paid route to switch to if you hit the daily cap |
+
+If the feature is disabled on the gateway or you call `GET /v1/models` without authentication, zero `free_access` entries are returned.
+
+## What happens at the daily limit (HTTP `429`)
+
+When you hit your daily allowance on a `-free` model, the gateway does not charge your balance or silently switch you to a paid route. Instead, it returns HTTP `429` with:
+
+* Response header `X-Malibu-Paid-Alternative: <paid-model-slug>`
+* JSON field `paid_alternative` in the error body (when present)
+
+```http theme={null}
+HTTP/1.1 429 Too Many Requests
+X-Malibu-Paid-Alternative: example-model
+Content-Type: application/json
+
+{
+  "error": {
+    "code": "quota_exhausted",
+    "message": "Daily free request limit reached. Resets at 00:00 UTC.",
+    "paid_alternative": "example-model"
+  }
+}
+```
+
+In Console Chat, hitting this `429` displays a **Switch to paid model** action using `X-Malibu-Paid-Alternative` (or `paid_alternative` in the JSON body). In your own code, wait until `00:00 UTC` or retry with the paid slug explicitly.
+
+## Legacy 1M/day free token quota
+
+The existing **1,000,000 free tokens per day** quota on `glm-5.3-flash-uncensored` (community Apple Silicon pool) remains active alongside Daily FREE Models for eligible GitHub, Google, active wallet, and $1+ deposited accounts. Both quotas reset at `00:00 UTC`.
+
+## Related docs
+
+* [Get an API key](/getting-started/api-key)
+* [Metering & billing](/network/metering-and-billing)
+* [List models](/api/models)

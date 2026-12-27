@@ -15,6 +15,10 @@ import {
 import { encodeQRMatrix, renderQRSvg } from '../src/qr-svg.mjs';
 import {
   canWithdrawSummary,
+  formatPayoutSummaryError,
+  hasAffiliatePayoutBalance,
+  hasWithdrawActivity,
+  shouldShowPayoutLoadError,
   encodeErc20TransferCalldata,
   formatUsd,
   usdcToUnits,
@@ -115,6 +119,66 @@ test('USDC transfer ABI encoding and withdrawal eligibility helpers', () => {
   assert.equal(canWithdrawSummary({ node_provider_eligible: true, affiliate_available_credits: 0 }), true);
   assert.equal(canWithdrawSummary({ node_provider_eligible: false, affiliate_available_credits: 10_000_000 }), true);
   assert.equal(canWithdrawSummary({ node_provider_eligible: false, affiliate_available_credits: 0 }), false);
+});
+
+test('Withdraw card shows only for accounts with a node, a balance, a bound wallet or a past withdrawal', () => {
+  const root = resolve(import.meta.dirname, '..');
+  const none = {
+    payouts_enabled: false, node_provider_eligible: false, affiliate_available_credits: 0,
+    total_withdrawable_usdc: '0.000000', node_pending_usdc: '0.000000', affiliate_pending_usdc: '0.000000',
+    recent_withdrawals: [],
+  };
+  assert.equal(hasWithdrawActivity(null), false);
+  assert.equal(hasWithdrawActivity(none), false);
+  assert.equal(hasWithdrawActivity({ ...none, recent_withdrawals: null }), false);
+  for (const patch of [
+    { node_provider_eligible: true },
+    { affiliate_available_credits: 100_000 },
+    { total_withdrawable_usdc: '0.100000' },
+    { node_pending_usdc: '1.000000' },
+    { affiliate_pending_usdc: '1.000000' },
+    { recent_withdrawals: [{ status: 'completed' }] },
+    { unverified_node_count: 1 },
+    { bound_wallet: { wallet_address: '0x742d35Cc6634C0532925a3b844Bc9e7595f2bD6e' } },
+  ]) assert.equal(hasWithdrawActivity({ ...none, ...patch }), true, JSON.stringify(patch));
+
+  const balanceJs = readFileSync(resolve(root, 'console/views/balance.js'), 'utf8');
+  assert.match(balanceJs, /data-withdraw-panel hidden>/);
+  assert.match(balanceJs, /el\('withdraw-panel'\)\.hidden = !withdrawShown;/);
+  // Owners the summary misses can still open the card, including after a transient summary failure.
+  assert.match(balanceJs, /data-show-withdraw>Show withdrawals</);
+  assert.match(balanceJs, /el\('show-withdraw-row'\)\.hidden = withdrawShown \|\| \(!lastSummary && !lastSummaryError\);/);
+  assert.equal(balanceJs.match(/data-payouts-only>/g)?.length, 3);
+  assert.match(balanceJs, /\[data-payouts-only\]'\)\.forEach\(\(node\) => \{ node\.hidden = !payoutsEnabled; \}\)/);
+  assert.match(balanceJs, /classList\.toggle\('is-single', !withdrawShown\)/);
+  assert.match(balanceJs, /if \(hasActivity\) withdrawShown = true;/);
+  assert.doesNotMatch(balanceJs, /Which balance is spent first/);
+  assert.equal(shouldShowPayoutLoadError({ withdrawShown: false, hasSummaryActivity: false }), false);
+  assert.equal(shouldShowPayoutLoadError({ withdrawShown: true, hasSummaryActivity: false }), true);
+  assert.equal(shouldShowPayoutLoadError({ withdrawShown: false, hasSummaryActivity: true }), true);
+  assert.equal(
+    formatPayoutSummaryError(new Error('HTTP 503')),
+    'Could not check node or affiliate withdrawals. HTTP 503',
+  );
+  assert.equal(
+    formatPayoutSummaryError(null),
+    'Could not check node or affiliate withdrawals. Reload to try again.',
+  );
+  assert.match(balanceJs, /function paintSummary\(sum\) \{[\s\S]*?lastSummaryError = null;[\s\S]*?el\('payout-load-error'\)\.textContent = '';/);
+  assert.match(balanceJs, /shouldShowPayoutLoadError\(\{\s*withdrawShown,\s*hasSummaryActivity: Boolean\(lastSummary && hasWithdrawActivity\(lastSummary\)\),/);
+  assert.match(
+    balanceJs,
+    /if \(!lastSummary && lastSummaryError\) \{[\s\S]*?if \(summaryRetryInFlight\) return;[\s\S]*?showWithdrawBtn\.disabled = true;[\s\S]*?getPayoutSummary\(\)[\s\S]*?paintSummary\(sum\);[\s\S]*?\.catch\(\(err\) => \{[\s\S]*?if \(closed \|\| lastSummary\) return;[\s\S]*?lastSummaryError = err \|\| new Error\('Reload to try again\.'\);[\s\S]*?formatPayoutSummaryError\(lastSummaryError\);[\s\S]*?\.finally\(\(\) => \{[\s\S]*?summaryRetryInFlight = false;[\s\S]*?if \(!closed\) showWithdrawBtn\.disabled = false;/,
+  );
+});
+
+test('Affiliate payout banner shows only with a ready or pending commission', () => {
+  assert.equal(hasAffiliatePayoutBalance(null), false);
+  assert.equal(hasAffiliatePayoutBalance({ available_usdc: '0.000000', pending_usdc: '0.000000' }), false);
+  assert.equal(hasAffiliatePayoutBalance({ available_usdc: '0.100000', pending_usdc: '0.000000' }), true);
+  assert.equal(hasAffiliatePayoutBalance({ available_usdc: '0.000000', pending_usdc: '0.100000' }), true);
+  const affiliatesJs = readFileSync(resolve(import.meta.dirname, '..', 'console/views/affiliates.js'), 'utf8');
+  assert.match(affiliatesJs, /payoutBanner\.hidden = !hasAffiliatePayoutBalance\(d\)/);
 });
 
 test('Affiliate projection math computes Starter vs Partner rates and +10% credit bonus', () => {

@@ -1,6 +1,47 @@
-const PREFERRED_DEMO_MODEL_ID = 'glm-5.3-flash-uncensored';
+import {
+  DEFAULT_CHAT_MODEL,
+  PENDING_CHAT_KEY,
+  PENDING_CHAT_TTL_MS,
+  clearPendingChat,
+  peekPendingChat,
+  savePendingChat,
+  takePendingChat,
+} from '../console/pending-chat.mjs';
+
+export {
+  DEFAULT_CHAT_MODEL,
+  PENDING_CHAT_KEY,
+  PENDING_CHAT_TTL_MS,
+  clearPendingChat,
+  peekPendingChat,
+  savePendingChat,
+  takePendingChat,
+};
+
+const PREFERRED_DEMO_MODEL_ID = DEFAULT_CHAT_MODEL;
 const MAX_HISTORY_TURNS = 6;
 const MAX_PROMPT_CHARS = 2000;
+
+/**
+ * Builds the Console sign-in handoff URL for an anonymous prompt submit,
+ * preserving ?ref= when present on the landing page URL.
+ */
+export function buildSignInChatHref(model, search = '') {
+  const targetModel = String(model || '').trim() || DEFAULT_CHAT_MODEL;
+  const params = new URLSearchParams();
+  params.set('model', targetModel);
+  params.set('signin', '1');
+  try {
+    const incoming = new URLSearchParams(search || '');
+    const ref = String(incoming.get('ref') || '').trim();
+    if (ref && ref.length <= 64 && /^[a-z0-9._-]+$/i.test(ref)) {
+      params.set('ref', ref);
+    }
+  } catch {
+    // Ignore malformed query strings.
+  }
+  return `/console/?${params.toString()}`;
+}
 
 /**
  * Picks the lowest-latency reasoning_effort supported by a demo pool model
@@ -163,9 +204,9 @@ function appendMessageElement(doc, logEl, role, initialText) {
 }
 
 /**
- * Wires the instant-try demo widget inside /uncensored/.
- * Never mints a demo token on page load; session minting stays lazy on submit.
- * Never spends a signed-in user's saved API key without explicit opt-in.
+ * Wires the sign-in-gated uncensored chat composer inside /uncensored/.
+ * Anonymous visitors save their prompt and redirect to Console sign-in without
+ * starting a demo stream. Signed-in visitors stream with their saved API key.
  */
 export function initUncensoredTry({
   doc = typeof document !== 'undefined' ? document : null,
@@ -173,6 +214,10 @@ export function initUncensoredTry({
   getAuthMode = () => 'anonymous',
   loadApiKey = () => '',
   catalog = [],
+  storage = undefined,
+  locationObj = typeof location !== 'undefined' ? location : null,
+  navigate = null,
+  now = () => Date.now(),
 } = {}) {
   if (!doc || typeof streamFn !== 'function') return null;
   const root = doc.querySelector('[data-instant-try]');
@@ -189,7 +234,6 @@ export function initUncensoredTry({
   const upgradeCtaEl = root.querySelector('#seo-try-upgrade');
   const continueEl = root.querySelector('#seo-try-continue');
   const keyNoticeEl = root.querySelector('#seo-try-key-notice');
-  const keyConsentEl = root.querySelector('#seo-try-key-consent');
   const promptButtons = [...root.querySelectorAll('[data-try-prompt]')];
 
   if (!modelEl || !formEl || !inputEl || !sendBtn || !stopBtn || !logEl || !statusEl) {
@@ -232,9 +276,14 @@ export function initUncensoredTry({
     return { runPrompt: async () => {}, history: [] };
   }
 
+  const readSavedKey = () => {
+    if (getAuthMode() !== 'key') return '';
+    return String(loadApiKey() || '').trim();
+  };
+
   const hasSavedKey = () => {
     try {
-      return Boolean(getAuthMode() === 'key' && loadApiKey());
+      return Boolean(readSavedKey());
     } catch {
       return false;
     }
@@ -272,11 +321,35 @@ export function initUncensoredTry({
     }
   };
 
+  const redirectToConsoleSignIn = (model, prompt) => {
+    const targetModel = String(model || '').trim() || DEFAULT_CHAT_MODEL;
+    savePendingChat({ model: targetModel, prompt, ts: now() }, storage);
+    const href = buildSignInChatHref(targetModel, locationObj?.search || '');
+    if (typeof navigate === 'function') {
+      navigate(href);
+    } else if (typeof locationObj?.assign === 'function') {
+      locationObj.assign(href);
+    }
+  };
+
   const runPrompt = async (rawPrompt) => {
     if (busy) return;
     const prompt = String(rawPrompt || '').trim().slice(0, MAX_PROMPT_CHARS);
-    const model = String(modelEl.value || '').trim();
-    if (!prompt || !model) return;
+    const model = String(modelEl.value || '').trim() || DEFAULT_CHAT_MODEL;
+    if (!prompt) return;
+
+    let savedKey = '';
+    try {
+      savedKey = readSavedKey();
+    } catch {
+      setStatus('Request failed before streaming completed. Try again in a moment or open Console.', true);
+      return;
+    }
+
+    if (!savedKey) {
+      redirectToConsoleSignIn(model, prompt);
+      return;
+    }
 
     if (upgradeCtaEl) {
       upgradeCtaEl.dataset.highlight = 'false';
@@ -290,16 +363,9 @@ export function initUncensoredTry({
     let assembled = '';
     let doneEvent = null;
     let assistantBody = null;
-    let keyPresent = false;
-    let savedKey = false;
 
     try {
-      const mode = getAuthMode();
-      savedKey = Boolean(mode === 'key' && loadApiKey());
-      if (savedKey && keyNoticeEl) keyNoticeEl.hidden = false;
-      // A saved key is only used after explicit opt-in; otherwise the widget
-      // runs on the free demo session like it does for signed-out visitors.
-      keyPresent = savedKey && Boolean(keyConsentEl?.checked);
+      if (getAuthMode() === 'key' && keyNoticeEl) keyNoticeEl.hidden = false;
 
       if (history.length === 0) {
         logEl.textContent = '';
@@ -318,12 +384,12 @@ export function initUncensoredTry({
 
       const reasoningEffort = selectedReasoningEffort();
       let sawReasoning = false;
-      setStatus(keyPresent ? 'Streaming with your saved API key...' : 'Starting zero-signup demo session...');
+      setStatus('Streaming with your saved API key...');
 
       for await (const ev of streamFn({
         model,
-        // Never let chatStream fall back to a saved key without opt-in.
-        useDemo: !keyPresent,
+        // Signed-in visitors always stream with their saved API key.
+        useDemo: false,
         messages,
         maxTokens: 768,
         signal: controller.signal,
@@ -379,7 +445,7 @@ export function initUncensoredTry({
         pushTurnHistory(prompt, stoppedText);
         setStatus('Stopped.');
       } else {
-        const info = classifyTryError(err, { usedSavedKey: keyPresent, hasSavedKey: savedKey });
+        const info = classifyTryError(err, { usedSavedKey: true, hasSavedKey: true });
         if (assistantBody) {
           delete assistantBody.dataset.conversation;
           assistantBody.textContent = info.message;

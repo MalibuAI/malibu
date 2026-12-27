@@ -1,56 +1,54 @@
-// Minimum trusted fallback pin for no-JS first paint and for when live Latest
-// resolution fails. The /host button and /j invite flow upgrade at request time
-// via /api/malibu-release, which binds GitHub Latest (immutable tag + signed
-// checksums + provenance). Production prebuild fail-closes if Latest resolves
-// to a downgrade below this pin or to an unsigned/invalid newer release; a
-// cryptographically verified newer Latest passes prebuild while this pin still
-// undergoes full immutable/digest/byte verification so the fallback cannot
-// break. If Latest cannot resolve, this pin remains deploy authority.
+// The Malibu.app download the site serves: /host, the /j invite flow and
+// /api/malibu-release all read the same release from j/release-pin.mjs.
 //
-// Downloads are served from the immutable GitHub release asset, with the URL
-// always constructed locally (githubMalibuDownloadUrl) from a trusted host and a
-// validated tag — the API supplies only the tag and displayed SHA-256, never the
-// served URL verbatim. The branded download.malibu.tech mirror is intentionally
-// not used here: it lags releases and cannot host the current build while the
-// frozen-Sparkle-bridge publish gate is being retired, so rewriting to it
-// produced 404s. publicMalibuDownloadUrl and the branded validator branch remain
-// only so isAcceptedMalibuDownload still accepts a branded URL if the API ever
-// returns one.
+// Malibu.app ships as its own app-vX.Y.Z releases (Malibu-app-vX.Y.Z.dmg); the
+// CLI vX.Y.Z releases no longer carry a DMG. The production build
+// (scripts/verify-referral-download.mjs) verifies the committed pin byte for
+// byte. With MALIBU_APP_RELEASE_FOLLOW=on it then moves the pin to the newest
+// published app-v* release that passes the same checks; a missing or bad app
+// release leaves the committed pin in place and never breaks the build.
+//
+// The browser trusts only what was built into the bundle: it does not upgrade
+// from the API at run time, because app releases carry no signature it could
+// check without downloading the DMG. Downloads are always the immutable,
+// versioned GitHub release asset, with the URL built here from a validated tag,
+// never a floating file and never the download.malibu.tech mirror.
 import {
-  signedDmgSha256,
-  verifyReleaseChecksumsSignature,
-} from './release-signature.mjs';
+  MALIBU_DMG_SHA256,
+  MALIBU_RELEASE_COMMIT,
+  MALIBU_RELEASE_TAG,
+} from './release-pin.mjs';
 
-export const MALIBU_RELEASE_TAG = 'v1.8.328';
-export const MALIBU_DMG_SHA256 =
-  'e2fe10c1f3ba4548b07e63497a4ee2d6afb9bb9ed880cc4c5661bb34e228b147';
-export const MALIBU_DOWNLOAD_URL =
-  'https://github.com/MalibuAI/malibu-apple/releases/download/v1.8.328/Malibu-v1.8.328.dmg';
+export { MALIBU_DMG_SHA256, MALIBU_RELEASE_COMMIT, MALIBU_RELEASE_TAG };
 
-const TAG_RE = /^v\d+\.\d+\.\d+$/;
+const TAG_RE = /^app-v(\d+)\.(\d+)\.(\d+)$/;
 const SHA256_RE = /^[0-9a-f]{64}$/;
 const GITHUB_DOWNLOAD_PATH =
-  /^\/(?:Augustas11\/macprovider|MalibuAI\/malibu-apple)\/releases\/download\/(v\d+\.\d+\.\d+)\/Malibu-\1\.dmg$/;
-const BRANDED_DOWNLOAD_PATH = /^\/Malibu-(v\d+\.\d+\.\d+)\.dmg$/;
+  /^\/MalibuAI\/malibu-apple\/releases\/download\/(app-v\d+\.\d+\.\d+)\/Malibu-\1\.dmg$/;
 
-export function publicMalibuDownloadUrl(tag = MALIBU_RELEASE_TAG) {
-  return `https://download.malibu.tech/Malibu-${tag}.dmg`;
+export function isMalibuReleaseTag(tag) {
+  return typeof tag === 'string' && TAG_RE.test(tag);
 }
 
-// The served download URL is always locally constructed from a trusted host and
-// a validated tag, never taken verbatim from the API response. Only the tag (and
-// the displayed SHA-256) come from /api/malibu-release; the host and path are
-// fixed here so a compromised API cannot point the button at an arbitrary asset.
+// The served download URL is always built here from a trusted host and a
+// validated tag, never taken from a response.
 export function githubMalibuDownloadUrl(tag = MALIBU_RELEASE_TAG) {
+  if (!isMalibuReleaseTag(tag)) throw new Error('not a Malibu app release tag');
   return `https://github.com/MalibuAI/malibu-apple/releases/download/${tag}/Malibu-${tag}.dmg`;
 }
 
-// True when `tag` (vX.Y.Z) is greater than or equal to `floor`. Used to refuse a
-// runtime downgrade below the trusted build-time pin.
+export const MALIBU_DOWNLOAD_URL = githubMalibuDownloadUrl(MALIBU_RELEASE_TAG);
+
+// The version as the page prints it: app-v1.9.2 -> v1.9.2.
+export function malibuReleaseLabel(tag = MALIBU_RELEASE_TAG) {
+  return isMalibuReleaseTag(tag) ? tag.slice('app-'.length) : '';
+}
+
+// True when app tag `tag` is at least app tag `floor`. Malformed tags never
+// pass. BigInt so huge components cannot miscompare.
 export function isTagAtLeast(tag, floor) {
   const parse = (value) => {
-    const match = /^v(\d+)\.(\d+)\.(\d+)$/.exec(value);
-    // BigInt so version components above Number.MAX_SAFE_INTEGER cannot miscompare.
+    const match = typeof value === 'string' ? TAG_RE.exec(value) : null;
     return match ? match.slice(1).map((part) => BigInt(part)) : null;
   };
   const a = parse(tag);
@@ -73,10 +71,8 @@ export function fallbackMalibuRelease() {
 export function isAcceptedMalibuDownload(release) {
   if (!release || typeof release !== 'object') return false;
   const { tag, url, sha256 } = release;
-  if (typeof tag !== 'string' || typeof url !== 'string' || typeof sha256 !== 'string') {
-    return false;
-  }
-  if (!TAG_RE.test(tag) || !SHA256_RE.test(sha256)) return false;
+  if (typeof url !== 'string' || typeof sha256 !== 'string') return false;
+  if (!isMalibuReleaseTag(tag) || !SHA256_RE.test(sha256)) return false;
   let parsed;
   try {
     parsed = new URL(url);
@@ -85,6 +81,7 @@ export function isAcceptedMalibuDownload(release) {
   }
   if (
     parsed.protocol !== 'https:'
+    || parsed.hostname !== 'github.com'
     || parsed.username
     || parsed.password
     || parsed.search
@@ -93,64 +90,11 @@ export function isAcceptedMalibuDownload(release) {
   ) {
     return false;
   }
-  if (parsed.hostname === 'github.com') {
-    const match = GITHUB_DOWNLOAD_PATH.exec(parsed.pathname);
-    return Boolean(match && match[1] === tag);
-  }
-  if (parsed.hostname === 'download.malibu.tech') {
-    const match = BRANDED_DOWNLOAD_PATH.exec(parsed.pathname);
-    return Boolean(match && match[1] === tag);
-  }
-  return false;
+  const match = GITHUB_DOWNLOAD_PATH.exec(parsed.pathname);
+  return Boolean(match && match[1] === tag);
 }
 
+// Kept async so callers do not change if a verifiable run-time source returns.
 export async function loadPublicMalibuRelease() {
-  const fallback = fallbackMalibuRelease();
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 5000);
-  try {
-    const response = await fetch('/api/malibu-release', {
-      method: 'GET',
-      mode: 'same-origin',
-      credentials: 'omit',
-      cache: 'no-store',
-      redirect: 'error',
-      referrerPolicy: 'no-referrer',
-      headers: { Accept: 'application/json' },
-      signal: controller.signal,
-    });
-    if (
-      !response.ok
-      || !response.headers.get('content-type')?.toLowerCase().startsWith('application/json')
-    ) {
-      return fallback;
-    }
-    const body = await response.json();
-    // Trust the API's tag/SHA only after: (1) shape validation, (2) the tag is
-    // not a downgrade below the trusted pin, (3) the release pipeline's ECDSA
-    // signature over the checksum list verifies against the committed public
-    // key, and (4) the displayed SHA is the one the SIGNED checksum list binds
-    // to this DMG. Otherwise fall through to the verified fallback pin.
-    if (
-      isAcceptedMalibuDownload(body)
-      && isTagAtLeast(body.tag, MALIBU_RELEASE_TAG)
-      && await verifyReleaseChecksumsSignature(body.checksums, body.checksumsSig)
-    ) {
-      const signedSha = signedDmgSha256(body.checksums, body.tag);
-      if (signedSha && signedSha === body.sha256) {
-        return {
-          tag: body.tag,
-          // Construct the served URL locally from the validated tag and a
-          // trusted host; never serve body.url verbatim.
-          url: githubMalibuDownloadUrl(body.tag),
-          sha256: signedSha,
-        };
-      }
-    }
-  } catch {
-    // Keep the verified fallback pin. The download must still be a real DMG.
-  } finally {
-    clearTimeout(timeout);
-  }
-  return fallback;
+  return fallbackMalibuRelease();
 }

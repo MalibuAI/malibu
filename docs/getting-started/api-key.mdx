@@ -1,6 +1,6 @@
 ---
 title: Get an API key
-description: OpenAI- and Anthropic-compatible router endpoint. GitHub or wallet sign-in, 1M free tokens/day on eligible accounts, and Base USDC or x402 billing.
+description: OpenAI- and Anthropic-compatible router endpoint. Google, GitHub, or wallet sign-in, with the Unlimited Plan or a pay-as-you-go balance.
 icon: key
 ---
 
@@ -9,7 +9,7 @@ icon: key
 Call Malibu at `https://api.malibu.tech/v1` with any OpenAI or Anthropic SDK. Sign in to the console with a **1-click Phantom (Solana) or EVM wallet** or with **GitHub**:
 
 <Card title="Get your API key" icon="key" href="https://malibu.tech/console/keys/" color="#FF6E5B">
-  GitHub or Phantom / EVM wallet sign-in · 1M free tokens/day on eligible accounts · No credit card
+  Google, GitHub, or Phantom / EVM wallet sign-in · Unlimited Plan or pay as you go
 </Card>
 
 ## How keys are issued
@@ -25,7 +25,7 @@ You can also mint a headless key programmatically with x402 (`POST /v1/balance/a
 
 Manage per-key spending limits, model allowlists, and alert webhooks in [malibu.tech/console/keys/](https://malibu.tech/console/keys/) or via `GET /v1/keys` and `PATCH /v1/keys/{key_id}`:
 
-* **Spending budgets & UTC reset windows:** Cap a key's total spend (`none`) or set automatic UTC rollovers (`daily`, `weekly`, `monthly`). Over-budget calls fail with `403 key_budget_exceeded`.
+* **Spending budgets & UTC reset windows:** Cap a key's total spend (`none`) or set automatic UTC rollovers (`daily`, `weekly`, `monthly`). Over-budget calls fail with `402 key_budget_exceeded`.
 * **Canonical model allowlists (`allowed_models`):** Restrict a key to up to 50 canonical public model IDs. Disallowed models fail with `403 model_not_allowed_for_key`.
 * **Spend-alert webhooks:** Configure an HTTPS webhook on port 443 with percentage thresholds (`1` to `100`) and a one-time HMAC signing secret delivered when configured or rotated.
 
@@ -33,7 +33,7 @@ Restricted keys cannot raise their own limits, inspect other keys' activity, or 
 
 ## First request
 
-Malibu routes uncensored, TEE, frontier, and Apple Silicon models. Call `client.models.list()` (`GET /v1/models`) to inspect live callable IDs.
+Malibu routes uncensored, TEE, frontier, and Apple Silicon models. Call `client.models.list()` (`GET /v1/models`) to inspect live callable IDs. The examples use `deepseek-v4.1-flash-1214`, covered by the [Unlimited Plan](https://malibu.tech/unlimited/), or pay as you go from a [balance](https://malibu.tech/console/balance/).
 
 ```python theme={null}
 from openai import OpenAI
@@ -44,7 +44,7 @@ client = OpenAI(
 )
 
 response = client.chat.completions.create(
-    model="glm-5.3-flash-uncensored",
+    model="deepseek-v4.1-flash-1214",
     messages=[{"role": "user", "content": "Hello"}],
 )
 print(response.choices[0].message.content)
@@ -56,7 +56,7 @@ With curl:
 curl https://api.malibu.tech/v1/chat/completions \
   -H "Authorization: Bearer $MALIBU_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"model": "glm-5.3-flash-uncensored", "messages": [{"role": "user", "content": "Hello"}]}'
+  -d '{"model": "deepseek-v4.1-flash-1214", "messages": [{"role": "user", "content": "Hello"}]}'
 ```
 
 TypeScript:
@@ -106,6 +106,8 @@ Or from Python: `client.models.list()`. Without a key, check `GET https://api.ma
 ## Quota, Base USDC billing, and x402
 
 Google and GitHub sign-in accounts start with **1,000,000 free tokens per day** on eligible Apple Silicon models, resetting at UTC midnight. Wallet sign-in unlocks the same 1,000,000 free tokens/day automatically for active wallets with established on-chain history or balance (Ethereum mainnet, Base, or Solana), or after any $1+ real paid deposit. Brand-new empty wallets and `POST /v1/balance/account` keys start in prepaid mode (`daily_tokens_limit: 0`) and draw directly from their prepaid balance. The `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `X-RateLimit-Reset` headers on every chat response report your quota, and so does `GET /v1/usage`. When free quota is exhausted (or `0` on an unfunded prepaid account), requests draw from your prepaid balance or return `429 quota_exhausted`.
+
+Rotating `-free` routes also include [Daily FREE Models](/getting-started/daily-free-models): 25 reqs/day for verified GitHub or Google signups (no card), 100 reqs/day on $5+ deposits, Starter Plan, or Builder Plan, and 250 reqs/day on Pro Plan, Max Plan, or Unlimited Plan. Daily FREE Models reset at `00:00 UTC` and return `429` with `X-Malibu-Paid-Alternative` instead of billing your balance.
 
 Usage is metered against the public rate card:
 

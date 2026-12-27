@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
 
@@ -119,6 +119,16 @@ test('unlimited/index.html meets brand, funnel, and no-slop gates', () => {
   // The Baudwell comparison is held back until its claims match production.
   assert.ok(!unlHtml.includes('/vs/baudwell/'));
   assert.ok(unlHtml.includes('/SETUP.md'));
+
+  // One-prompt setup comes first; the per-tool picker sits in the manual block.
+  assert.match(unlHtml, /id="unl-quick-text" translate="no">Set me up with Malibu by following https:\/\/malibu\.tech\/SETUP\.md\. Use the model <span data-model-id>deepseek-v4\.1-flash-1214<\/span>\.</);
+  assert.ok(unlHtml.indexOf('id="unl-quick-text"') < unlHtml.indexOf('id="unl-manual"'));
+  assert.ok(unlHtml.indexOf('id="unl-manual"') < unlHtml.indexOf('id="unl-snippet"'));
+  assert.match(unlHtml, /<video id="unl-quick-player"[^>]*preload="none"/);
+  for (const file of ['one-prompt-setup.mp4', 'one-prompt-setup.webp']) {
+    assert.ok(unlHtml.includes(`/images/unlimited/${file}`));
+    assert.ok(existsSync(join(ROOT, 'public/images/unlimited', file)), `missing ${file}`);
+  }
 
   for (const tool of AGENT_TOOLS) {
     assert.ok(unlHtml.includes(`data-setup-tool="${tool.id}"`), `missing tool tab ${tool.id}`);

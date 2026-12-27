@@ -59,6 +59,7 @@ export const PUBLIC_HTML_PAGES = Object.freeze([
   'uncensored/shell/index.html',
   'privacy/index.html',
   'terms/index.html',
+  'partners/terms/index.html',
   'trust/index.html',
 ]);
 

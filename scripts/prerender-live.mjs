@@ -43,12 +43,17 @@ import {
   renderHostFitResults,
 } from '../j/host-fit-render.mjs';
 import { DEFAULT_LIVE_MODELS_URL, DEFAULT_ROUTER_STATS_URL, mergeRouterStats } from '../src/network-router.mjs';
+import {
+  buildTierValue,
+  renderTierValue,
+  renderValueModelButtonsHtml,
+  renderValueWorkloadButtonsHtml,
+  withLivePayg,
+} from '../src/tier-value.mjs';
 import { applyTopTierDisplayPrices, memberDisplayNoteText, PLANS_CATALOG_API_PATH } from '../src/member-display-prices.mjs';
 import { DEFAULT_MEMBER_TIERS_CATALOG, normalizeMemberTiersCatalog } from '../src/plans-data.mjs';
 import {
-  renderCalcModelOptionsHtml,
   renderMemberRateRowsHtml,
-  withLivePayg,
   renderTierCardModelsSectionHtml,
 } from '../src/plans-page.mjs';
 import { loadRateCard } from '../src/rate-card-source.mjs';
@@ -321,7 +326,7 @@ export function transformLiveHtml(html, data) {
   if (
     out.includes('<!--live:member-rate-rows-->')
     || out.includes('<!--live:member-tier-models-->')
-    || out.includes('<!--live:member-calc-options-->')
+    || out.includes('<!--live:member-value-models-->')
   ) {
     const livePlans = normalizeMemberTiersCatalog(data.plansCatalog)
       || normalizeMemberTiersCatalog(DEFAULT_MEMBER_TIERS_CATALOG);
@@ -329,7 +334,15 @@ export function transformLiveHtml(html, data) {
       const pricedModels = withLivePayg(livePlans.models, plainRateCard);
       out = replaceRegion(out, 'member-rate-rows', renderMemberRateRowsHtml(pricedModels, livePlans.tiers, routerStats));
       out = replaceRegion(out, 'member-tier-models', renderTierCardModelsSectionHtml(livePlans.models, routerStats));
-      out = replaceRegion(out, 'member-calc-options', renderCalcModelOptionsHtml(pricedModels, routerStats));
+      const value = buildTierValue(pricedModels, livePlans.tiers, livePlans.windowDays);
+      if (value) {
+        const view = renderTierValue(value);
+        out = replaceRegion(out, 'member-value-head', escapeHtml(view.headline));
+        out = replaceRegion(out, 'member-value-note', view.noteHtml);
+        out = replaceRegion(out, 'member-value-models', renderValueModelButtonsHtml(value.choices, value.model.apiId));
+        out = replaceRegion(out, 'member-value-workloads', renderValueWorkloadButtonsHtml(value.workloadId));
+        for (const [id, html] of Object.entries(view.cards)) out = replaceRegion(out, `member-value-${id}`, html);
+      }
     }
   }
   out = replaceModelRates(out, rateCard);
