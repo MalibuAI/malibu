@@ -8943,3 +8943,33 @@ body.page-has-atmosphere > footer {
     transition: none;
   }
 }
+
+/* ============ MODEL PICKER ENTRY POINTS ============ */
+.home-picker {
+  display: grid;
+  grid-template-columns: 168px 1fr auto;
+  align-items: center;
+  gap: 24px;
+  margin-top: 28px;
+  padding: 18px 24px;
+  border: 1px solid rgba(250, 251, 255, 0.16);
+  border-radius: 16px;
+  background: rgba(12, 58, 69, 0.56);
+}
+.home-picker--models { margin: 24px 0; }
+.home-picker-chart { display: block; width: 100%; height: auto; }
+.home-picker h3 {
+  margin: 0 0 4px;
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-weight: 500;
+  font-size: 20px;
+  letter-spacing: -0.015em;
+}
+.home-picker p { margin: 0; font-size: 15px; line-height: 1.5; color: rgba(250, 251, 255, 0.78); }
+.home-picker .home-btn { white-space: nowrap; }
+
+@media (max-width: 760px) {
+  .home-picker { grid-template-columns: 1fr; gap: 14px; padding: 18px; }
+  .home-picker-chart { display: none; }
+  .home-picker .home-btn { justify-self: start; }
+}

@@ -508,6 +508,16 @@ function bindModelsDirectoryControls() {
     });
   });
 
+  document.querySelector('[data-open-model-picker]')?.addEventListener('click', (event) => {
+    if (!frontierWrap || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    modelsState.view = 'frontier';
+    syncButtons();
+    applyModelsDirectoryFilters();
+    document.querySelector('#pricing-table')?.scrollIntoView();
+    document.querySelector('[data-models-mode="frontier"]')?.focus({ preventScroll: true });
+  });
+
   function syncButtons() {
     filterBtns.forEach((b) => {
       b.setAttribute('aria-pressed', b.dataset.dirFilter === modelsState.filter ? 'true' : 'false');

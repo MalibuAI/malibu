@@ -42,9 +42,9 @@ test('canonical public/news.json validates, includes Dec 19 updates, and stays s
   const result = validateNewsFeed(feed);
   assert.equal(result.ok, true, result.errors.join('\n'));
   assert.equal(feed.schema_version, NEWS_SCHEMA_VERSION);
-  assert.equal(feed.updated_at, '2026-12-26');
-  assert.equal(feed.items.length, 15);
-  assert.equal(feed.items[0].date, '2026-12-26');
+  assert.equal(feed.updated_at, '2026-12-27');
+  assert.equal(feed.items.length, 16);
+  assert.equal(feed.items[0].date, '2026-12-27');
 
   const pinned = feed.items.filter((i) => i.pinned_banner);
   assert.equal(pinned.length, 1);

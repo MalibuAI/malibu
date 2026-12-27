@@ -145,8 +145,8 @@ export function mount(root, { navigate, esc, toast }) {
         </div>
         <div class="c-models-controls-right">
           <div class="c-view-toggle" role="group" aria-label="Models display view">
-            <button type="button" class="c-view-btn" data-console-view="table" aria-pressed="true">Table</button>
-            <button type="button" class="c-view-btn" data-console-view="frontier" aria-pressed="false">Frontier</button>
+            <button type="button" class="c-view-btn" data-console-view="table" aria-pressed="true">Price list</button>
+            <button type="button" class="c-view-btn" data-console-view="frontier" aria-pressed="false">Find best value</button>
           </div>
           <label for="c-model-sort" class="sr-only">Sort models</label>
           <select id="c-model-sort" class="c-models-sort-select" data-model-sort>

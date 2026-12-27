@@ -2,6 +2,17 @@
   "schema_version": 1,
   "items": [
     {
+      "id": "best-value-model-picker-2026-12-27",
+      "kind": "feature",
+      "date": "2026-12-27",
+      "title": "Find the best-value model for your budget",
+      "summary": "Compare models on Malibu by intelligence score and blended price per 1M tokens. Set a minimum score, a price cap, and cheapest, balanced or fastest to see the best match.",
+      "badge": "NEW",
+      "pill": "Best value",
+      "cta": "Find my model",
+      "href": "/models/?view=frontier"
+    },
+    {
       "id": "unlimited-5-streams-per-seat-2026-12-26",
       "kind": "feature",
       "date": "2026-12-26",

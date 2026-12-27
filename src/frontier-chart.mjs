@@ -465,7 +465,7 @@ export function mountFrontierPanel(container, {
             <span class="fr-legend-item"><span class="fr-swatch fr-swatch--eligible"></span>Matches selector</span>
             <span class="fr-legend-item"><span class="fr-swatch fr-swatch--rec"></span>Recommended</span>
           </div>
-          <p class="fr-footnote">Scores: ${escapeHtml(FRONTIER_BENCHMARK_SOURCE)} (${escapeHtml(FRONTIER_UPDATED_AT)}). Blended price uses a 3:1 input/output ratio. Only calibrated models are plotted; switch to Table for the full catalog.</p>
+          <p class="fr-footnote">Scores: ${escapeHtml(FRONTIER_BENCHMARK_SOURCE)} (${escapeHtml(FRONTIER_UPDATED_AT)}). Blended price uses a 3:1 input/output ratio. Only calibrated models are plotted; switch to Price list for the full catalog.</p>
         </div>
       </div>
     `;

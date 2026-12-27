@@ -92,6 +92,20 @@
   <div class="pricing-eyebrow">MODELS &amp; OFFICIAL API DISCOUNTS</div>
   <h1>Models &amp; pricing.</h1>
   <p class="lede">Compare token prices across Claude, GPT, Gemini, DeepSeek and more. Save up to 71% compared to official API rates.</p>
+  <aside class="home-picker home-picker--models" aria-labelledby="home-picker-title">
+    <svg class="home-picker-chart" viewBox="0 0 200 96" fill="none" aria-hidden="true" focusable="false">
+      <path d="M12 8 V84 H192" stroke="currentColor" stroke-opacity="0.24" />
+      <path d="M12 58 H192" stroke="#5BC0D0" stroke-opacity="0.5" stroke-dasharray="4 4" />
+      <path d="M30 72 L34 52 L92 46 L130 32 L142 20 L182 14" stroke="#5BC0D0" stroke-width="2" stroke-linejoin="round" />
+      <g fill="#5BC0D0"><circle cx="30" cy="72" r="4" /><circle cx="34" cy="52" r="4" /><circle cx="92" cy="46" r="4" /><circle cx="130" cy="32" r="4" /><circle cx="182" cy="14" r="4" /></g>
+      <circle cx="142" cy="20" r="9" stroke="#FF6B57" stroke-width="2" /><circle cx="142" cy="20" r="5" fill="#FF6B57" />
+    </svg>
+    <div class="home-picker-copy">
+      <h3 id="home-picker-title">Which model is worth its price?</h3>
+      <p>Set a minimum intelligence score and a price cap to see the best value for your budget.</p>
+    </div>
+    <a href="/models/?view=frontier#pricing-table" data-open-model-picker class="home-btn home-btn-ghost">Find my model →</a>
+  </aside>
 
   <section class="pricing-tiers" aria-label="Pricing options">
     <article class="pricing-tier-card">
@@ -154,8 +168,8 @@
         </div>
         <div class="models-controls-right">
           <div class="models-view-toggle" role="group" aria-label="Models display view">
-            <button type="button" class="models-view-btn" data-models-mode="table" aria-pressed="true">Table</button>
-            <button type="button" class="models-view-btn" data-models-mode="frontier" aria-pressed="false">Frontier</button>
+            <button type="button" class="models-view-btn" data-models-mode="table" aria-pressed="true">Price list</button>
+            <button type="button" class="models-view-btn" data-models-mode="frontier" aria-pressed="false">Find best value</button>
           </div>
           <label for="model-sort" class="sr-only">Sort models</label>
           <select id="model-sort" class="models-sort-select" data-model-sort>

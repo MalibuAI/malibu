@@ -2,8 +2,24 @@
 // Do not edit by hand; run `npm run news:sync` after modifying public/news.json.
 export const DEFAULT_NEWS_FEED = Object.freeze({
   "schema_version": 1,
-  "updated_at": "2026-12-26",
+  "updated_at": "2026-12-27",
   "items": [
+    {
+      "id": "best-value-model-picker-2026-12-27",
+      "date": "2026-12-27",
+      "title": "Find the best-value model for your budget",
+      "summary": "Compare models on Malibu by intelligence score and blended price per 1M tokens. Set a minimum score, a price cap, and cheapest, balanced or fastest to see the best match.",
+      "badge": "NEW",
+      "cta_label": "Find my model",
+      "cta_url": "/models/?view=frontier",
+      "banner_text": "New: find the best-value AI model for your budget by score and price",
+      "pinned_banner": false,
+      "surfaces": [
+        "web_banner",
+        "console"
+      ],
+      "price_pill": "Best value"
+    },
     {
       "id": "unlimited-5-streams-per-seat-2026-12-26",
       "date": "2026-12-26",
