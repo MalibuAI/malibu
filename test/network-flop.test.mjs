@@ -422,7 +422,9 @@ test('network/index.html, network/flop/index.html, vite.config.js, and console F
   assert.match(netJs, /mergeUnifiedFlopMiners\(/);
   assert.match(netJs, /estimateFlopTokens\(/);
   assert.match(netJs, /bindNetViewTabs\(/);
-  assert.match(netJs, /tabParam === 'leaderboard' \|\| tabParam === 'sprint' \|\| window\.location\.hash === '#genesis-leaderboard' \|\| window\.location\.hash === '#join-genesis'/);
+  assert.match(netJs, /resolveFlopEstimatedTokens\(/);
+  assert.match(netJs, /window\.addEventListener\('hashchange'/);
+  assert.match(netJs, /p === 'leaderboard' \|\| p === 'sprint' \|\| h === '#genesis-leaderboard' \|\| h === '#join-genesis'/);
   assert.match(netJs, /hash === '#genesis-leaderboard' \|\| hash === '#join-genesis'/);
   assert.match(netJs, /if \(active === 'stats' \|\| active === 'verify' \|\| active === 'leaderboard'\) url\.searchParams\.set\('tab', active\);/);
   assert.match(netJs, /filterSprintParticipants\(/);

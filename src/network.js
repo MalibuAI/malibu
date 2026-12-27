@@ -49,6 +49,7 @@ import {
   normalizeFlopCatalogSnapshot,
   normalizeFlopPayload,
   requestFlopChallenge,
+  resolveFlopEstimatedTokens,
   shortenSs58,
   signWithInjectedWeb3,
   sortFlopDirectoryMiners,
@@ -2107,7 +2108,7 @@ function paintGenesisLeaderboard(view) {
         const dirMatches = filterFlopDirectoryMiners(dirMiners, { query: q });
         if (dirMatches.length > 0) {
           const hit = dirMatches[0];
-          const hitTok = hit.estimatedTokens > 0 ? hit.estimatedTokens : estimateFlopTokens(hit.settledGn, hit.model, hit.gflopsPerToken);
+          const hitTok = resolveFlopEstimatedTokens(hit);
           const hitMetrics = [
             hitTok > 0 ? formatFlopTokens(hitTok) : '',
             hit.capGflops > 0 ? formatTflopsClean(hit.capGflops) : '',
@@ -2461,11 +2462,6 @@ function syncFlopModelDropdown(miners) {
   }
 }
 
-function flopEstimatedTokens(m) {
-  if (!m || typeof m !== 'object') return 0;
-  return m.estimatedTokens > 0 ? m.estimatedTokens : estimateFlopTokens(m.settledGn, m.model, m.gflopsPerToken);
-}
-
 function paintFlopDirHighlights(miners) {
   const host = flopDirEls.highlights;
   if (!host) return;
@@ -2475,7 +2471,7 @@ function paintFlopDirHighlights(miners) {
       title: 'Most Tokens Served',
       kicker: 'Tokens',
       items: hl.topTokens,
-      metricFn: (m) => formatFlopTokens(flopEstimatedTokens(m)),
+      metricFn: (m) => formatFlopTokens(resolveFlopEstimatedTokens(m)),
     },
     {
       title: 'Fastest GPU Rigs',
@@ -2544,7 +2540,7 @@ function splitFlopMetric(formatted) {
 }
 
 function flopPrimaryMetricDisplay(m) {
-  const tok = flopEstimatedTokens(m);
+  const tok = resolveFlopEstimatedTokens(m);
   const tflops = m.capGflops > 0 ? formatTflopsClean(m.capGflops) : '';
   const tokStr = tok > 0 ? formatFlopTokens(tok) : '';
   const uptimeStr = m.ready24h > 0 ? `${formatPct(m.ready24h)} uptime` : '';
@@ -2611,7 +2607,7 @@ function renderFlopDirRowHtml(m, rank, isMatched = false) {
   if (m.settleRate > 0) relSubParts.push(`${formatPct(m.settleRate)} settle`);
   if (m.latencyMs > 0) relSubParts.push(`${nfmt(m.latencyMs)} ms`);
 
-  const estTok = flopEstimatedTokens(m);
+  const estTok = resolveFlopEstimatedTokens(m);
   const computeTitle = m.settledGn > 0
     ? ` title="Derived from ${escHtml(formatGn(m.settledGn))} verified on-chain"`
     : '';
@@ -2702,7 +2698,7 @@ function paintFlopDirectory(flopView) {
         const hit = allSorted[globalIdx];
         matchedAddr = hit.ss58Address || hit.handle;
         const rank = globalIdx + 1;
-        const hitTok = flopEstimatedTokens(hit);
+        const hitTok = resolveFlopEstimatedTokens(hit);
         const metrics = [
           hitTok > 0 ? formatFlopTokens(hitTok) : '',
           hit.capGflops > 0 ? formatTflopsClean(hit.capGflops) : '',
@@ -3575,22 +3571,29 @@ function bindNetViewTabs() {
     }
   };
 
-  const params = new URLSearchParams(window.location.search);
-  const tabParam = params.get('tab');
-  const initial = (tabParam === 'stats' || window.location.hash === '#stats')
-    ? 'stats'
-    : (tabParam === 'verify' || window.location.hash === '#verify')
-      ? 'verify'
-      : (tabParam === 'leaderboard' || tabParam === 'sprint' || window.location.hash === '#genesis-leaderboard' || window.location.hash === '#join-genesis')
-        ? 'leaderboard'
-        : 'flop';
-  setView(initial, { updateUrl: false });
-  if (window.location.hash === '#join-genesis' || window.location.hash === '#genesis-leaderboard') {
-    const target = document.getElementById(window.location.hash.slice(1));
-    if (target && typeof target.scrollIntoView === 'function') {
-      target.scrollIntoView({ behavior: 'auto', block: 'start' });
+  const resolveInitialView = () => {
+    const p = new URLSearchParams(window.location.search).get('tab');
+    const h = window.location.hash;
+    if (p === 'stats' || h === '#stats') return 'stats';
+    if (p === 'verify' || h === '#verify') return 'verify';
+    if (p === 'leaderboard' || p === 'sprint' || h === '#genesis-leaderboard' || h === '#join-genesis') return 'leaderboard';
+    return 'flop';
+  };
+  const scrollToHashIfSprint = () => {
+    if (window.location.hash === '#join-genesis' || window.location.hash === '#genesis-leaderboard') {
+      const target = document.getElementById(window.location.hash.slice(1));
+      if (target && typeof target.scrollIntoView === 'function') {
+        target.scrollIntoView({ behavior: 'auto', block: 'start' });
+      }
     }
-  }
+  };
+  setView(resolveInitialView(), { updateUrl: false });
+  scrollToHashIfSprint();
+
+  window.addEventListener('hashchange', () => {
+    setView(resolveInitialView(), { updateUrl: false });
+    scrollToHashIfSprint();
+  });
 
   for (const tab of genesisEls.viewTabs) {
     tab.addEventListener('click', () => setView(tab.dataset.netViewTab || 'flop'));

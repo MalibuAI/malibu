@@ -100,7 +100,7 @@ export function formatFlopTokens(tokens, { approx = true, unit = 'tok' } = {}) {
   return `${prefix}${body}${suffix}`;
 }
 
-function resolveFlopEstimatedTokens(miner) {
+export function resolveFlopEstimatedTokens(miner) {
   if (!miner || typeof miner !== 'object') return 0;
   const direct = toNonNegNumber(miner.estimatedTokens);
   if (direct > 0) return Math.round(direct);
