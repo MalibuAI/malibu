@@ -381,11 +381,14 @@ export function renderLandingClusterNavHtml(currentSlug = null, { heading = 'Unc
     <span class="uhub-guides-label">${escapeHtml(heading)}</span>
     <div class="uhub-guides-row">
       ${links.join('\n      ')}
-      ${personaLinks.join('\n      ')}
       <a class="uhub-guide-pill" href="/uncensored/">All uncensored models</a>
       <a class="uhub-guide-pill" href="/models/">Model catalog</a>
       <a class="uhub-guide-pill" href="/plans/">Pricing</a>
       <a class="uhub-guide-pill" href="/verify/">Verify</a>
+    </div>
+    <span class="uhub-guides-label">Guides by use case</span>
+    <div class="uhub-guides-row">
+      ${personaLinks.join('\n      ')}
     </div>
   </nav>`;
 }

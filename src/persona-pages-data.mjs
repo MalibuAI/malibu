@@ -560,7 +560,7 @@ print(resp.choices[0].message.content)`,
       Object.freeze({
         tag: '02 · Prompt Caching',
         heading: 'Pay a fraction on repeated prefixes',
-        body: 'Long system prompts, repo maps, and conversation histories hit cached input pricing automatically where providers support prefix caching. Every model row above lists input, cached input, and output rates separately.',
+        body: 'Long system prompts, repo maps, and conversation histories hit cached input pricing automatically where providers support prefix caching. Each model row above lists input and output rates, plus a cached input rate where the route publishes one.',
       }),
       Object.freeze({
         tag: '03 · Verifiable Receipts',

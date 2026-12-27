@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -7,6 +7,7 @@ import test from 'node:test';
 import { buildPricingCatalog } from '../src/models-data.mjs';
 import { FREE_DAILY_TOKENS, MEMBER_COVERED_MODELS, UNLIMITED_PLAN } from '../src/plans-data.mjs';
 import { DEEPSEEK_BENCHMARK_CHECKED_DATE } from '../src/pricing-benchmarks.mjs';
+import { COMPARISON_PAGES, CODING_PLAN_SLUG } from '../src/comparison-cluster-data.mjs';
 import { MODEL_LANDING_PAGES } from '../src/model-landing-data.mjs';
 import { PERSONA_PAGES, PERSONA_UPDATED } from '../src/persona-pages-data.mjs';
 import { compilePersonaPages, personaEntries, renderPersonaPageHtml } from '../scripts/build-persona-pages.mjs';
@@ -208,6 +209,32 @@ test('persona variantNotes, relative links, factual references, and llms.txt sta
     llmsTxt.includes(`Unlimited ($${UNLIMITED_PLAN.priceUsd}/seat/mo, ${UNLIMITED_PLAN.maxConcurrentSlots} streams)`),
     'public/llms.txt coding-agents line must match UNLIMITED_PLAN',
   );
+
+  // Confirm every internal persona related link resolves to a source file, compiled route, or vercel.json rewrite.
+  const vercelCfg = JSON.parse(readFileSync(join(ROOT, 'vercel.json'), 'utf8'));
+  const rewrites = new Set((vercelCfg.rewrites || []).map((r) => r.source));
+  const compiledSlugs = new Set([
+    ...PERSONA_PAGES.map((p) => `/${p.slug}/`),
+    ...COMPARISON_PAGES.map((p) => `/vs/${p.slug}/`),
+    `/${CODING_PLAN_SLUG}/`,
+  ]);
+  for (const page of PERSONA_PAGES) {
+    for (const link of page.related) {
+      const href = link.href;
+      if (/^https:\/\//.test(href) || compiledSlugs.has(href)) continue;
+      if (href.startsWith('/docs/')) {
+        assert.ok(existsSync(join(ROOT, `${href.slice(1)}.mdx`)), `${page.slug}: missing doc ${href}`);
+      } else if (href.startsWith('/uncensored/') && href !== '/uncensored/') {
+        const slug = href.replace(/^\/uncensored\/|\/$/g, '');
+        assert.ok(existsSync(join(ROOT, 'content', 'uncensored', `${slug}.md`)), `${page.slug}: missing guide ${href}`);
+      } else if (href.endsWith('.json')) {
+        const hasPublic = existsSync(join(ROOT, 'public', href.slice(1)));
+        assert.ok(hasPublic || rewrites.has(href), `${page.slug}: missing json feed ${href}`);
+      } else {
+        assert.ok(existsSync(join(ROOT, href.slice(1), 'index.html')), `${page.slug}: missing route ${href}`);
+      }
+    }
+  }
 
   // Confirm key factual claims against their canonical docs/modules.
   const dailyFreeDocs = readFileSync(join(ROOT, 'docs', 'getting-started', 'daily-free-models.mdx'), 'utf8');
