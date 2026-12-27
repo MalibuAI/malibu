@@ -2,15 +2,21 @@ import { initNewsBanner } from './news-banner.mjs';
 import { captureFirstTouchReferral } from './referral-attribution.mjs';
 import { initCommunityDock } from './community-dock.mjs';
 import { initHoliday } from './holiday.mjs';
+import { initLanguageMenu } from './language-menu.mjs';
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   captureFirstTouchReferral();
   initNewsBanner();
   initCommunityDock();
   initHoliday();
-  if (document.documentElement.lang === 'zh-CN') {
-    import('./zh/runtime.mjs').then(({ startZhRuntime }) => startZhRuntime());
-  }
+  initLanguageMenu();
+  const translated = {
+    'zh-CN': () => import('./zh/runtime.mjs'),
+    es: () => import('./es/runtime.mjs'),
+    vi: () => import('./vi/runtime.mjs'),
+    id: () => import('./id/runtime.mjs'),
+  };
+  translated[document.documentElement.lang]?.().then(({ start }) => start());
 
   /** Mobile nav toggle for marketing pages */
   document.querySelectorAll('[data-nav-pill]').forEach((nav) => {

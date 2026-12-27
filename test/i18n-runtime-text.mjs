@@ -1,4 +1,4 @@
-/** English text that page scripts write after load, for test/zh-pages.test.mjs. */
+/** English text that page scripts write after load, for test/language-pages.test.mjs. */
 import { readFileSync } from 'node:fs';
 
 import { classifyTryError, formatTryMetrics } from '../src/uncensored-try-helpers.mjs';

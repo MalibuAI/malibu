@@ -194,7 +194,7 @@ function appendMessageElement(doc, logEl, role, initialText) {
   const body = doc.createElement('div');
   body.className = 'seo-try-msg-body';
   body.textContent = initialText || '';
-  if (role === 'user') body.dataset.conversation = ''; // never translated on /zh/
+  if (role === 'user') body.dataset.conversation = ''; // never translated
 
   wrap.appendChild(label);
   wrap.appendChild(body);

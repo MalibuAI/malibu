@@ -84,6 +84,9 @@ body.has-news-banner .plans-hero { padding-top: 152px; }
 .plans-value-pay { font-size: 14px; color: #465F69; }
 .plans-value-tokens { font-size: 38px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; color: var(--ink-blue); white-space: nowrap; }
 .plans-value-unit { font-size: 16px; font-weight: 600; letter-spacing: 0; }
+/* "mil M de tokens" is longer than "B tokens" and must still fit a card. */
+html:lang(es) .plans-value-tokens { font-size: 28px; }
+html:lang(es) .plans-value-unit { font-size: 14px; }
 .plans-value .plans-value-worth { margin: 8px 0 14px; font-size: 14.5px; line-height: 1.4; min-height: 41px; color: var(--ink-blue); }
 .plans-value-bar { margin-bottom: 10px; font-size: 13px; color: #465F69; }
 .plans-value-bar > div:first-child { display: flex; justify-content: space-between; gap: 8px; }

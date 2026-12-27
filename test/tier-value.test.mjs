@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { buildZhPage, ZH_TEXT } from '../scripts/build-zh.mjs';
+import { buildPage, LANGUAGES } from '../scripts/build-languages.mjs';
 import { transformLiveHtml } from '../scripts/prerender-live.mjs';
 import { MEMBER_COVERED_MODELS, MEMBER_TIERS } from '../src/plans-data.mjs';
 import { builtModels } from '../src/plans-page.mjs';
@@ -87,17 +87,19 @@ test('the build uses live tiers in the cards', () => {
   assert.match(out, /\$25 gets you/);
 });
 
-test('every model and workload has Chinese text', () => {
-  const missing = new Set();
-  for (const m of valueModels(priced)) {
-    for (const w of VALUE_WORKLOADS) {
-      const { headline, noteHtml, cards } = view(m.apiId, w.id);
-      const body = `<h1>${headline}</h1><p>${noteHtml}</p>${Object.values(cards).join('')}`;
-      buildZhPage(`<html><head></head><body>${body}<div class="site-footer-bottom"></div></body></html>`, '/plans/', ZH_TEXT, (key) => missing.add(key));
+for (const lang of LANGUAGES) {
+  test(`every model and workload has ${lang.dir} text`, () => {
+    const missing = new Set();
+    for (const m of valueModels(priced)) {
+      for (const w of VALUE_WORKLOADS) {
+        const { headline, noteHtml, cards } = view(m.apiId, w.id);
+        const body = `<h1>${headline}</h1><p>${noteHtml}</p>${Object.values(cards).join('')}`;
+        buildPage(`<html><head></head><body>${body}<div class="site-footer-bottom"></div></body></html>`, '/plans/', lang, (key) => missing.add(key));
+      }
     }
-  }
-  assert.deepEqual([...missing], [], 'add these to src/zh/text.json');
-});
+    assert.deepEqual([...missing], [], `add these to src/${lang.dir}/text.json`);
+  });
+}
 
 test('the page starts from the prices the build wrote, not the snapshot', () => {
   const built = builtModels([

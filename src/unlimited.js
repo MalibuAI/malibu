@@ -102,7 +102,7 @@ function initTimeline() {
 
   const shown = new Map();
   const setState = (el, text, cls) => {
-    // Compared with the last text written, not the page: /zh/ translates it.
+    // Compared with the last text written, not the page: translated pages change it.
     if (shown.get(el) === text) return;
     shown.set(el, text);
     el.textContent = text;

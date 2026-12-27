@@ -1,4 +1,4 @@
-/** Adapter that lets src/zh/translate.mjs work on htmlparser2's tree. */
+/** Adapter that lets src/i18n/translate.mjs work on htmlparser2's tree. */
 import { Text } from 'domhandler';
 
 export const dom = {

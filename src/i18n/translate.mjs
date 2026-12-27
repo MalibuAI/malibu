@@ -1,30 +1,20 @@
 /**
- * Turns an English page into Simplified Chinese, one block of text at a time.
+ * Turns an English page into another language, one block of text at a time.
  *
  * The English pages stay the only source. A block's key is its text with every
  * number replaced by {n} and every child element by [n], so prices and limits
  * always come from the English page and cannot drift. A block without a
  * translation stays in English.
  *
- * scripts/build-zh.mjs runs this over the built HTML, and src/zh/runtime.mjs
- * runs it in the browser for text that page scripts write later.
+ * scripts/build-languages.mjs runs this over the built HTML, and
+ * src/i18n/runtime.mjs runs it in the browser for text that page scripts write
+ * later. A `lang` is src/<language>/locale.mjs plus its text.json as `dict`.
  */
-export const ZH_PAGES = Object.freeze({ '/': '/zh/', '/plans/': '/zh/plans/', '/unlimited/': '/zh/unlimited/', '/uncensored/': '/zh/uncensored/' });
+export const PAGES = Object.freeze(['/', '/plans/', '/unlimited/', '/uncensored/']);
 
 const SKIP_TAGS = new Set(['script', 'style', 'svg', 'code', 'pre', 'noscript']);
 const TEXT_ATTRS = ['aria-label', 'title', 'alt', 'placeholder', 'data-label', 'data-try-prompt'];
-// Wording that carries a model name, so new models need no new entry.
-const PATTERNS = [
-  [/^Copy model ID (.+)$/, '复制模型 ID $1'],
-  [/^View (.+) details$/, '查看 $1 详情'],
-  [/^Code (.+) will be checked at monthly or annual checkout \(not the (\$\{\d+\}) trial\)\.$/, '优惠码 $1 将在月付或年付结账时验证（不适用于 $2 试用）。'],
-  // Demo chat result line: any of first-token time, token count and speed.
-  [/^(No visible reply returned \()?((?:First token \{\d+\}m?s|\{\d+\} (?:output )?tokens|\{\d+\} tok\/s)(?: \| (?:\{\d+\} (?:output )?tokens|\{\d+\} tok\/s))*)(?:\)\.)?$/, (_, empty, stats) => {
-    const zh = stats.replace(/First token (\{\d+\}m?s)/, '首个 Token $1').replace(/(\{\d+\}) output tokens/, '输出 $1 Token').replace(/(\{\d+\}) tokens/, '$1 Token');
-    return empty ? `没有返回可见的回复（${zh}）。` : zh;
-  }],
-];
-// Names, IDs, units and paths that read the same in both languages.
+// Names, IDs, units and paths that read the same in every language.
 const KEEP = [
   /^[^A-Za-z]*\{\d+\}[^A-Za-z]*(?:[BMK]|ms|tok\/s|UTC)?$/,
   /^[a-z][\w.\-/]*[\-/{][\w.\-/{}]*$/,
@@ -34,12 +24,12 @@ const KEEP = [
 ];
 const NUMBER = /\d+(?:[.,]\d+)*/g;
 
-function lookup(dict, key, onMissing, el) {
-  if (/[\u4e00-\u9fff]/.test(key)) return null; // already Chinese
-  if (Object.hasOwn(dict, key)) return dict[key];
-  for (const [pattern, zh] of PATTERNS) {
+function lookup(lang, key, onMissing, el) {
+  if (lang.done?.test(key)) return null;
+  if (Object.hasOwn(lang.dict, key)) return lang.dict[key];
+  for (const [pattern, next] of lang.patterns) {
     const match = pattern.exec(key);
-    if (match) return typeof zh === 'function' ? zh(...match, dict) : key.replace(pattern, zh);
+    if (match) return typeof next === 'function' ? next(...match) : key.replace(pattern, next);
   }
   if (!KEEP.some((pattern) => pattern.test(key))) onMissing?.(key, el);
   return null;
@@ -52,33 +42,38 @@ export function textKey(text) {
   return { key, numbers };
 }
 
-export function translateText(text, dict, onMissing = null) {
+export function translateText(text, lang, onMissing = null) {
   const { key, numbers } = textKey(text);
   if (!/[A-Za-z]/.test(key)) return null;
-  const hit = lookup(dict, key, onMissing);
+  const hit = lookup(lang, key, onMissing);
   if (hit === null) return null;
   return hit.replace(/\{(\d+)\}/g, (_, i) => numbers[i] ?? '');
 }
 
-export function zhHref(href) {
+/** The address of an English page in another language. */
+export function localPath(page, lang) {
+  return `/${lang.dir}${page}`;
+}
+
+export function localHref(href, lang) {
   const match = /^(\/[^?#]*)([?#].*)?$/.exec(String(href || ''));
-  return match && Object.hasOwn(ZH_PAGES, match[1]) ? ZH_PAGES[match[1]] + (match[2] || '') : null;
+  return match && PAGES.includes(match[1]) ? localPath(match[1], lang) + (match[2] || '') : null;
 }
 
 /** `dom` hides the difference between the browser DOM and the build's parser. */
-export function translateTree(root, dict, dom, onMissing = null) {
+export function translateTree(root, lang, dom, onMissing = null) {
   const visit = (el) => {
     const tag = dom.tag(el);
     // Chat messages are the visitor's and the model's own words.
     if (SKIP_TAGS.has(tag) || dom.attr(el, 'translate') === 'no' || dom.attr(el, 'data-conversation') !== null) return;
     for (const name of TEXT_ATTRS) {
       const value = dom.attr(el, name);
-      const next = value ? translateText(value, dict, onMissing) : null;
+      const next = value ? translateText(value, lang, onMissing) : null;
       if (next !== null && next !== value) dom.setAttr(el, name, next);
     }
     if (tag === 'textarea') return; // its attributes are page text, its value is not
     if (tag === 'a' && dom.attr(el, 'data-lang-switch') === null) {
-      const next = zhHref(dom.attr(el, 'href'));
+      const next = localHref(dom.attr(el, 'href'), lang);
       if (next) dom.setAttr(el, 'href', next);
     }
 
@@ -100,7 +95,7 @@ export function translateTree(root, dict, dom, onMissing = null) {
     if (hasLetters) {
       const { key, numbers } = textKey(text);
       const readable = key.replace(/[\ue000-\uf8ff]/g, (c) => String(c.charCodeAt(0) - 0xe000));
-      const hit = lookup(dict, readable, onMissing, el);
+      const hit = lookup(lang, readable, onMissing, el);
       if (hit !== null && hit.trim() !== readable) {
         const nodes = [];
         for (const part of hit.split(/(\[\d+\])/)) {
