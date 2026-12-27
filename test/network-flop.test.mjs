@@ -4,17 +4,23 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import {
+  buildFlopDirectoryHighlights,
   buildFlopShareToXUrl,
+  computeFlopDirectoryStats,
   deriveFlopCoverage,
   displayFlopMinerName,
   fetchMyFlopMiners,
+  filterFlopDirectoryMiners,
   filterFlopMiners,
   flopErrorView,
+  formatAggregateCapacity,
+  formatGn,
   normalizeFlopCatalogSnapshot,
   normalizeFlopHighlights,
   normalizeFlopPayload,
   requestFlopChallenge,
   signWithInjectedWeb3,
+  sortFlopDirectoryMiners,
   submitFlopClaim,
   submitFlopOptOut,
   updateFlopProfile,
@@ -221,9 +227,11 @@ test('displayFlopMinerName, filterFlopMiners, buildFlopShareToXUrl, and flopErro
   const decoded = decodeURIComponent(shareUrl);
   assert.match(decoded, /#1/);
   assert.match(decoded, /coastal-h100/);
+  assert.match(decoded, /989 TFLOPS/);
+  assert.doesNotMatch(decoded, /—/);
   assert.match(decoded, /2× Malibu routing priority/);
   assert.match(decoded, /5× active points/);
-  assert.match(decoded, /https:\/\/malibu\.tech\/network\/flop\//);
+  assert.match(decoded, /https:\/\/malibu\.tech\/network\/\?tab=flop/);
 
   const errView = flopErrorView(new Error('HTTP 503'), null);
   assert.equal(errView.status, 'error');
@@ -346,19 +354,40 @@ test('network/index.html, network/flop/index.html, vite.config.js, and console F
   assert.doesNotMatch(netHtml, /id="flop-leaderboard"/);
   assert.doesNotMatch(netHtml, /data-genesis-filter=/);
   assert.match(netHtml, /data-net-view-tab="leaderboard"/);
+  assert.match(netHtml, /data-net-view-tab="flop"/);
   assert.match(netHtml, /data-net-view-tab="stats"/);
+  assert.match(netHtml, /data-net-view-tab="verify"/);
   assert.match(netHtml, /data-net-view-panel="leaderboard"/);
+  assert.match(netHtml, /data-net-view-panel="flop"/);
   assert.match(netHtml, /data-net-view-panel="stats"/);
+  assert.match(netHtml, /data-sprint-flop-callout/);
+  assert.match(netHtml, /data-switch-net-tab="flop"/);
+  assert.match(netHtml, /data-flop-tab-count/);
   assert.match(netHtml, /data-genesis-pagination/);
   assert.match(netHtml, /data-genesis-page-prev/);
   assert.match(netHtml, /data-genesis-page-next/);
   assert.match(netHtml, /data-genesis-page-status/);
   assert.match(netHtml, /data-flop-coverage-strip/);
+  assert.match(netHtml, /data-cov-gn/);
+  assert.match(netHtml, /data-cov-capacity/);
   assert.match(netHtml, /data-net-source-filter="all"/);
-  assert.match(netHtml, /data-net-source-filter="malibu"/);
-  assert.match(netHtml, /data-net-source-filter="flop"/);
-  assert.match(netHtml, /data-net-source-filter="active_bridge"/);
+  assert.match(netHtml, /data-net-source-filter="apple"/);
+  assert.match(netHtml, /data-net-source-filter="nvidia"/);
   assert.match(netHtml, /data-net-source-filter="claimed"/);
+  assert.match(netHtml, /data-flop-dir-panel/);
+  assert.match(netHtml, /data-flop-dir-podium/);
+  assert.match(netHtml, /data-flop-dir-highlights/);
+  assert.match(netHtml, /data-flop-dir-sort="settled_gn"/);
+  assert.match(netHtml, /data-flop-dir-sort="capacity"/);
+  assert.match(netHtml, /data-flop-dir-sort="sessions"/);
+  assert.match(netHtml, /data-flop-dir-sort="uptime"/);
+  assert.match(netHtml, /data-flop-dir-filter="all"/);
+  assert.match(netHtml, /data-flop-dir-filter="active_bridge"/);
+  assert.match(netHtml, /data-flop-dir-filter="claimed"/);
+  assert.match(netHtml, /data-flop-dir-filter="unclaimed"/);
+  assert.match(netHtml, /data-flop-dir-search/);
+  assert.match(netHtml, /data-flop-dir-model-select/);
+  assert.match(netHtml, /data-flop-dir-pagination/);
   assert.match(netHtml, /data-genesis-model-select/);
   assert.match(netHtml, /data-open-flop-claim/);
   assert.match(netHtml, /data-flop-claim-lookup-step/);
@@ -375,7 +404,7 @@ test('network/index.html, network/flop/index.html, vite.config.js, and console F
   const allowedCliCmd = 'go run ./cmd/macprovider-verify tee --url https://api.malibu.tech --json';
   assert.equal(netHtml.split(allowedCliCmd).length - 1, 1, 'Expected single Verify CLI command in network/index.html');
   const netHtmlSanitized = netHtml.replace(allowedCliCmd, '');
-  assert.doesNotMatch(netHtmlSanitized, /\b(macprovider|streamvc|passive income|guaranteed yield|guaranteed return|ROI|Vampire Upgrade)\b/i);
+  assert.doesNotMatch(netHtmlSanitized, /\b(macprovider|streamvc|passive income|guaranteed yield|guaranteed return|ROI|Vampire Upgrade|Wholesale Pass|malibu-connector)\b/i);
 
   const netJs = readFileSync(join(root, 'src', 'network.js'), 'utf8');
   assert.match(netJs, /flop-catalog\.firstset\.xyz\/v1\/snapshot\.json/);
@@ -383,6 +412,8 @@ test('network/index.html, network/flop/index.html, vite.config.js, and console F
   assert.match(netJs, /mergeUnifiedFlopMiners\(/);
   assert.match(netJs, /estimateFlopTokens\(/);
   assert.match(netJs, /bindNetViewTabs\(/);
+  assert.match(netJs, /filterSprintParticipants\(/);
+  assert.match(netJs, /paintFlopDirectory\(/);
   assert.match(netJs, /cleanModelLabel\(/);
   assert.match(netJs, /const startIdx = \(!isSearching && activeRows\.length > 3\) \? 3 : 0;/);
   assert.doesNotMatch(netJs, /'Settled GN'/);
@@ -394,11 +425,11 @@ test('network/index.html, network/flop/index.html, vite.config.js, and console F
   assert.match(stylesCss, /\.net-modal-backdrop\s*\{[^}]*z-index:\s*1200/s);
 
   const flopHtml = readFileSync(join(root, 'network', 'flop', 'index.html'), 'utf8');
-  assert.match(flopHtml, /\/network\/#genesis-leaderboard/);
+  assert.match(flopHtml, /\/network\/\?tab=flop/);
   assert.match(flopHtml, /https:\/\/malibu\.tech\/network\/flop\//);
   assert.match(flopHtml, /og:title/);
   assert.match(flopHtml, /twitter:card/);
-  assert.doesNotMatch(flopHtml, /\b(macprovider|streamvc|passive income|guaranteed yield|guaranteed return|ROI)\b/i);
+  assert.doesNotMatch(flopHtml, /\b(macprovider|streamvc|passive income|guaranteed yield|guaranteed return|ROI|Vampire Upgrade|Wholesale Pass|malibu-connector)\b/i);
 
   const viteCfg = readFileSync(join(root, 'vite.config.js'), 'utf8');
   assert.match(viteCfg, /'network-flop':\s*resolve\(__dirname,\s*'network\/flop\/index\.html'\)/);
@@ -603,4 +634,137 @@ test('normalizeFlopPayload and deriveFlopCoverage handle v2 telemetry, external_
   assert.equal(v1Cov.activeBridgeCount, 2);
   assert.equal(v1Cov.externalUnverifiedCount, 0);
   assert.equal(v1Cov.methodologyVersion, 'flop-pioneer-v1');
+});
+
+test('FLOP directory formatters, stats, sorting, filtering, highlights, and normalized fields work deterministically', () => {
+  assert.equal(formatGn(0), '—');
+  assert.equal(formatGn(-5), '—');
+  assert.equal(formatGn(450), '450 G_n');
+  assert.equal(formatGn(1500), '1.5K G_n');
+  assert.equal(formatGn(2_340_000), '2.34M G_n');
+  assert.equal(formatGn(12_500_000_000), '12.5B G_n');
+  assert.equal(formatGn(3_250_000_000_000), '3.25T G_n');
+
+  assert.equal(formatAggregateCapacity(0), '—');
+  assert.equal(formatAggregateCapacity(820), '820 GF/s');
+  assert.equal(formatAggregateCapacity(42_500), '42.5 TF/s');
+  assert.equal(formatAggregateCapacity(2_450_000), '2.45 PF/s');
+
+  const dirPayload = {
+    generated_at: '2026-12-27T01:00:00Z',
+    stale_after: '2026-12-27T01:02:00Z',
+    miners: [
+      {
+        ss58_address: '5DirAlpha1111111111111111111111111111111111111',
+        handle: 'alpha',
+        display_handle: 'Alpha Rig',
+        operator: 'op-west',
+        x_handle: '@alpha_rig',
+        model: 'Qwen/Qwen3-32B',
+        settled_gn: 500_000_000,
+        cap_gflops: 200_000,
+        settled_count: 100,
+        ready_24h: 0.91,
+        settle_rate: 0.85,
+        latency_ms: 420,
+        total_stake_flop: 15000,
+        claim_status: 'claimed',
+        active_bridge: true,
+        active_points: 200,
+      },
+      {
+        ss58_address: '5DirBeta22222222222222222222222222222222222222',
+        handle: 'beta',
+        operator: 'op-east',
+        model: 'Qwen/Qwen3-8B',
+        settled_gn: 900_000_000,
+        cap_gflops: 150_000,
+        settled_count: 450,
+        ready_24h: 0.99,
+        settle_rate: 0.97,
+        latency_ms: 210,
+        total_stake_flop: 8000,
+        claim_status: 'unclaimed',
+        active_bridge: false,
+      },
+      {
+        ss58_address: '5DirGamma3333333333333333333333333333333333333',
+        handle: 'gamma',
+        model: 'Qwen/Qwen3-32B',
+        settled_gn: 500_000_000,
+        cap_gflops: 700_000,
+        settled_count: 25,
+        ready_24h: 0.99,
+        settle_rate: 0.99,
+        claim_status: 'claimed',
+        active_bridge: false,
+      },
+      {
+        ss58_address: '5DirDelta4444444444444444444444444444444444444',
+        handle: 'delta',
+        model: 'meta-llama/Llama-3.3-70B-Instruct',
+        settled_gn: 0,
+        cap_gflops: 50_000,
+        settled_count: 0,
+        ready_24h: 0.80,
+        settle_rate: 0,
+        claim_status: 'unclaimed',
+        active_bridge: false,
+      },
+    ],
+  };
+
+  const view = normalizeFlopPayload(dirPayload, { nowMs: Date.parse('2026-12-27T01:00:30Z') });
+  assert.equal(view.miners[0].latencyMs, 420);
+  assert.equal(view.miners[0].totalStakeFlop, 15000);
+  assert.equal(view.miners[1].latencyMs, 210);
+  assert.equal(view.miners[1].totalStakeFlop, 8000);
+
+  const stats = computeFlopDirectoryStats(view.miners);
+  assert.equal(stats.totalMiners, 4);
+  assert.equal(stats.totalSettledGn, 1_900_000_000);
+  assert.equal(stats.totalCapGflops, 1_100_000);
+  assert.equal(stats.totalSessions, 575);
+  assert.equal(stats.claimedCount, 2);
+  assert.equal(stats.activeBridgeCount, 1);
+  assert.equal(stats.modelCounts['Qwen/Qwen3-32B'], 2);
+  assert.equal(stats.modelCounts['Qwen/Qwen3-8B'], 1);
+
+  // Sorting does not mutate input array
+  const origFirst = view.miners[0].handle;
+  const byGn = sortFlopDirectoryMiners(view.miners, 'settled_gn');
+  assert.deepEqual(byGn.map((m) => m.handle), ['beta', 'gamma', 'alpha', 'delta']); // gamma beats alpha on capGflops tie-break
+  assert.equal(view.miners[0].handle, origFirst);
+
+  const byCap = sortFlopDirectoryMiners(view.miners, 'capacity');
+  assert.deepEqual(byCap.map((m) => m.handle), ['gamma', 'alpha', 'beta', 'delta']);
+
+  const bySessions = sortFlopDirectoryMiners(view.miners, 'sessions');
+  assert.deepEqual(bySessions.map((m) => m.handle), ['beta', 'alpha', 'gamma', 'delta']);
+
+  const byUptime = sortFlopDirectoryMiners(view.miners, 'uptime');
+  assert.deepEqual(byUptime.map((m) => m.handle), ['gamma', 'beta', 'alpha', 'delta']); // gamma beats beta on settleRate tie-break
+
+  // Filtering
+  assert.equal(filterFlopDirectoryMiners(view.miners, { filter: 'all' }).length, 4);
+  assert.equal(filterFlopDirectoryMiners(view.miners, { filter: 'active_bridge' }).length, 1);
+  assert.equal(filterFlopDirectoryMiners(view.miners, { filter: 'claimed' }).length, 2);
+  assert.equal(filterFlopDirectoryMiners(view.miners, { filter: 'unclaimed' }).length, 2);
+  assert.equal(filterFlopDirectoryMiners(view.miners, { model: 'qwen/qwen3-32b' }).length, 2);
+  assert.equal(filterFlopDirectoryMiners(view.miners, { query: 'op-east' }).length, 1);
+  assert.equal(filterFlopDirectoryMiners(view.miners, { query: '@alpha_rig' }).length, 1);
+  assert.equal(filterFlopDirectoryMiners(view.miners, { query: 'Llama-3.3' }).length, 1);
+
+  // Highlights (top 3, excluding zero)
+  const hl = buildFlopDirectoryHighlights(view.miners);
+  assert.deepEqual(hl.topSettledGn.map((m) => m.handle), ['beta', 'gamma', 'alpha']);
+  assert.deepEqual(hl.fastestRigs.map((m) => m.handle), ['gamma', 'alpha', 'beta']);
+  assert.deepEqual(hl.topSessions.map((m) => m.handle), ['beta', 'alpha', 'gamma']);
+
+  // Share URL includes native G_n & TFLOPS, no em dash, ?tab=flop
+  const shareUrl = decodeURIComponent(buildFlopShareToXUrl(view.miners[0], 2));
+  assert.match(shareUrl, /500M G_n/);
+  assert.match(shareUrl, /200 TFLOPS/);
+  assert.doesNotMatch(shareUrl, /—/);
+  assert.match(shareUrl, /https:\/\/malibu\.tech\/network\/\?tab=flop/);
 });

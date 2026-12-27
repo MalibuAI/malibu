@@ -75,6 +75,24 @@ export function formatPct(val) {
   return `${pct.toFixed(pct >= 99.5 || pct === 0 ? 0 : 1)}%`;
 }
 
+export function formatGn(gn) {
+  const num = Number(gn);
+  if (!Number.isFinite(num) || num <= 0) return '—';
+  if (num >= 1e12) return `${(num / 1e12).toFixed(2).replace(/\.?0+$/, '')}T G_n`;
+  if (num >= 1e9) return `${(num / 1e9).toFixed(2).replace(/\.?0+$/, '')}B G_n`;
+  if (num >= 1e6) return `${(num / 1e6).toFixed(2).replace(/\.?0+$/, '')}M G_n`;
+  if (num >= 1e3) return `${(num / 1e3).toFixed(1).replace(/\.0$/, '')}K G_n`;
+  return `${Math.round(num).toLocaleString('en-US')} G_n`;
+}
+
+export function formatAggregateCapacity(totalGflops) {
+  const num = Number(totalGflops);
+  if (!Number.isFinite(num) || num <= 0) return '—';
+  if (num >= 1e6) return `${(num / 1e6).toFixed(2).replace(/\.?0+$/, '')} PF/s`;
+  if (num >= 1e3) return `${(num / 1e3).toFixed(1).replace(/\.0$/, '')} TF/s`;
+  return `${Math.round(num).toLocaleString('en-US')} GF/s`;
+}
+
 export function normalizeFlopMiner(raw, idx = 0) {
   if (!raw || typeof raw !== 'object') return null;
   const ss58Address = typeof (raw.ss58_address ?? raw.ss58Address) === 'string'
@@ -137,6 +155,8 @@ export function normalizeFlopMiner(raw, idx = 0) {
     activeMultiplier: toInt(raw.active_multiplier ?? raw.activeMultiplier),
     externalUnverified,
     activeBridge,
+    latencyMs: toInt(raw.latency_ms ?? raw.latencyMs),
+    totalStakeFlop: toNonNegNumber(raw.total_stake_flop ?? raw.totalStakeFlop),
     rankDelta24h: toNullableSignedInt(raw.rank_delta_24h ?? raw.rankDelta24h),
     online: raw.online !== undefined ? Boolean(raw.online) : true,
   };
@@ -618,6 +638,8 @@ export function normalizeFlopCatalogSnapshot(snapshot, { nowMs = Date.now() } = 
       activeMultiplier: 1,
       externalUnverified: false,
       activeBridge: false,
+      latencyMs: toInt(ep0.latencyMs),
+      totalStakeFlop: Math.round(stakeFlop * 100) / 100,
       rankDelta24h: null,
       online: true,
     });
@@ -721,12 +743,134 @@ export function filterFlopMiners(miners, { filter = 'all', model = 'all', query 
   });
 }
 
+export function computeFlopDirectoryStats(miners) {
+  const list = Array.isArray(miners) ? miners.filter((m) => m && typeof m === 'object') : [];
+  let totalSettledGn = 0;
+  let totalCapGflops = 0;
+  let totalSessions = 0;
+  let claimedCount = 0;
+  let activeBridgeCount = 0;
+  const modelCounts = {};
+
+  for (const m of list) {
+    totalSettledGn += toNonNegNumber(m.settledGn);
+    totalCapGflops += toNonNegNumber(m.capGflops);
+    totalSessions += toInt(m.settledCount);
+    if (m.claimStatus === 'claimed') claimedCount += 1;
+    if (m.activeBridge || m.activePoints > 0 || m.activeTier === '5x' || m.activeTier === '10x') {
+      activeBridgeCount += 1;
+    }
+    const model = typeof m.model === 'string' ? m.model.trim() : '';
+    if (model) {
+      modelCounts[model] = (Object.hasOwn(modelCounts, model) ? modelCounts[model] : 0) + 1;
+    }
+  }
+
+  return {
+    totalMiners: list.length,
+    totalSettledGn,
+    totalCapGflops,
+    totalSessions,
+    claimedCount,
+    activeBridgeCount,
+    modelCounts,
+  };
+}
+
+export function sortFlopDirectoryMiners(miners, sortBy = 'settled_gn') {
+  if (!Array.isArray(miners)) return [];
+  const mode = String(sortBy || 'settled_gn').toLowerCase();
+  const byAddr = (a, b) => String(a.ss58Address || a.handle || '').localeCompare(String(b.ss58Address || b.handle || ''));
+
+  return miners.filter((m) => m && typeof m === 'object').slice().sort((a, b) => {
+    if (mode === 'capacity') {
+      if (b.capGflops !== a.capGflops) return b.capGflops - a.capGflops;
+      if (b.settledGn !== a.settledGn) return b.settledGn - a.settledGn;
+      if (b.settledCount !== a.settledCount) return b.settledCount - a.settledCount;
+      return byAddr(a, b);
+    }
+    if (mode === 'sessions') {
+      if (b.settledCount !== a.settledCount) return b.settledCount - a.settledCount;
+      if (b.settledGn !== a.settledGn) return b.settledGn - a.settledGn;
+      if (b.capGflops !== a.capGflops) return b.capGflops - a.capGflops;
+      return byAddr(a, b);
+    }
+    if (mode === 'uptime') {
+      if (b.ready24h !== a.ready24h) return b.ready24h - a.ready24h;
+      if (b.settleRate !== a.settleRate) return b.settleRate - a.settleRate;
+      if (b.settledGn !== a.settledGn) return b.settledGn - a.settledGn;
+      return byAddr(a, b);
+    }
+    // Default: 'settled_gn'
+    if (b.settledGn !== a.settledGn) return b.settledGn - a.settledGn;
+    if (b.capGflops !== a.capGflops) return b.capGflops - a.capGflops;
+    if (b.settledCount !== a.settledCount) return b.settledCount - a.settledCount;
+    return byAddr(a, b);
+  });
+}
+
+export function filterFlopDirectoryMiners(miners, { filter = 'all', model = 'all', query = '' } = {}) {
+  if (!Array.isArray(miners)) return [];
+  const normFilter = String(filter || 'all').toLowerCase();
+  const normModel = String(model || 'all').trim().toLowerCase();
+  const q = String(query || '').trim().toLowerCase();
+  const qClean = q.replace(/^@+/, '');
+
+  return miners.filter((m) => {
+    if (!m || typeof m !== 'object') return false;
+    if (normFilter === 'active_bridge') {
+      const routed = Boolean(m.activeBridge || m.activePoints > 0 || m.activeTier === '5x' || m.activeTier === '10x');
+      if (!routed) return false;
+    } else if (normFilter === 'claimed' && m.claimStatus !== 'claimed') {
+      return false;
+    } else if (normFilter === 'unclaimed' && m.claimStatus === 'claimed') {
+      return false;
+    }
+
+    if (normModel && normModel !== 'all' && String(m.model || '').trim().toLowerCase() !== normModel) {
+      return false;
+    }
+    if (!q) return true;
+
+    const ss58 = String(m.ss58Address || '').toLowerCase();
+    const ss58Short = String(m.ss58Short || '').toLowerCase();
+    const handle = String(m.handle || '').toLowerCase();
+    const display = String(m.displayHandle || '').toLowerCase();
+    const operator = String(m.operator || '').toLowerCase();
+    const x = String(m.xHandle || '').toLowerCase();
+    const mdl = String(m.model || '').toLowerCase();
+
+    return (
+      ss58.includes(q)
+      || ss58Short.includes(q)
+      || handle.includes(q)
+      || display.includes(q)
+      || (operator && operator.includes(q))
+      || mdl.includes(q)
+      || (qClean && x && x.includes(qClean))
+    );
+  });
+}
+
+export function buildFlopDirectoryHighlights(miners) {
+  const list = Array.isArray(miners) ? miners.filter((m) => m && typeof m === 'object') : [];
+  return {
+    topSettledGn: sortFlopDirectoryMiners(list.filter((m) => m.settledGn > 0), 'settled_gn').slice(0, 3),
+    fastestRigs: sortFlopDirectoryMiners(list.filter((m) => m.capGflops > 0), 'capacity').slice(0, 3),
+    topSessions: sortFlopDirectoryMiners(list.filter((m) => m.settledCount > 0), 'sessions').slice(0, 3),
+  };
+}
+
 export function buildFlopShareToXUrl(miner, rank) {
   const name = displayFlopMinerName(miner) || 'FLOP Miner';
   const r = toInt(rank || miner?.rank) || 1;
   const model = typeof miner?.model === 'string' && miner.model.trim() ? ` (${miner.model.trim()})` : '';
-  const pts = toNonNegNumber(miner?.totalPoints) > 0 ? ` · ${formatPoints(miner.totalPoints)} pts` : '';
-  const text = `Ranked #${r} on the Malibu FLOP Pioneer Pool — ${name}${model}${pts}. Claiming for 2× Malibu routing priority & 5× active points: https://malibu.tech/network/flop/`;
+  const metrics = [];
+  if (toNonNegNumber(miner?.settledGn) > 0) metrics.push(formatGn(miner.settledGn));
+  if (toNonNegNumber(miner?.capGflops) > 0) metrics.push(formatGflops(miner.capGflops));
+  if (!metrics.length && toNonNegNumber(miner?.totalPoints) > 0) metrics.push(`${formatPoints(miner.totalPoints)} pts`);
+  const metricStr = metrics.length ? ` · ${metrics.join(' · ')}` : '';
+  const text = `Ranked #${r} on the Malibu FLOP Network Directory: ${name}${model}${metricStr}. Claiming for 2× Malibu routing priority & 5× active points: https://malibu.tech/network/?tab=flop`;
   return `https://x.com/intent/tweet?text=${encodeURIComponent(text)}`;
 }
 

@@ -13,6 +13,7 @@ import {
   extractAvailableModels,
   filterGenesisNodes,
   filterNetworkRows,
+  filterSprintParticipants,
   formatCompactCount,
   formatFlopGpuTier,
   formatPoints,
@@ -574,4 +575,25 @@ test('computeFlopUnifiedPoints applies smooth log scaling, continuous capacity b
   });
   assert.equal(Number.isFinite(guarded), true);
   assert.equal(guarded, 40);
+});
+
+test('filterSprintParticipants excludes unclaimed passive FLOP miners and filterNetworkRows supports apple/nvidia', () => {
+  const mixed = [
+    { handle: 'mac-1', hardwareClass: 'apple_silicon', source: 'malibu', claimStatus: '', activeBridge: false },
+    { handle: 'nv-1', hardwareClass: 'nvidia', source: 'malibu', claimStatus: '', activeBridge: false },
+    { handle: 'flop-claimed', hardwareClass: 'flop', source: 'flop', claimStatus: 'claimed', activeBridge: false },
+    { handle: 'flop-bridged', hardwareClass: 'flop', source: 'flop', claimStatus: 'unclaimed', activeBridge: true },
+    { handle: 'flop-passive', hardwareClass: 'flop', source: 'flop', claimStatus: 'unclaimed', activeBridge: false },
+  ];
+
+  const sprint = filterSprintParticipants(mixed);
+  assert.deepEqual(
+    sprint.map((n) => n.handle),
+    ['mac-1', 'nv-1', 'flop-claimed', 'flop-bridged'],
+  );
+
+  assert.deepEqual(filterNetworkRows(sprint, { source: 'apple' }).map((n) => n.handle), ['mac-1']);
+  assert.deepEqual(filterNetworkRows(sprint, { source: 'nvidia' }).map((n) => n.handle), ['nv-1']);
+  assert.deepEqual(filterNetworkRows(sprint, { source: 'claimed' }).map((n) => n.handle), ['flop-claimed']);
+  assert.deepEqual(filterNetworkRows(sprint, { source: 'all' }).length, 4);
 });

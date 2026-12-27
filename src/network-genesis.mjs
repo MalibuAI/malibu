@@ -784,6 +784,16 @@ export function matchesNetworkSearch(node, query) {
   );
 }
 
+export function filterSprintParticipants(nodes) {
+  if (!Array.isArray(nodes)) return [];
+  return nodes.filter((n) => {
+    if (!n || typeof n !== 'object') return false;
+    const isFlop = n.hardwareClass === 'flop' || n.source === 'flop';
+    if (!isFlop) return true;
+    return n.claimStatus === 'claimed' || Boolean(n.activeBridge);
+  });
+}
+
 export function filterNetworkRows(nodes, { source = 'all', model = 'all', query = '' } = {}) {
   if (!Array.isArray(nodes)) return [];
   const normSource = String(source || 'all').toLowerCase();
@@ -793,6 +803,8 @@ export function filterNetworkRows(nodes, { source = 'all', model = 'all', query 
   return nodes.filter((n) => {
     if (!n || typeof n !== 'object') return false;
     const isFlop = n.hardwareClass === 'flop' || n.source === 'flop';
+    if (normSource === 'apple' && n.hardwareClass !== 'apple_silicon') return false;
+    if (normSource === 'nvidia' && n.hardwareClass !== 'nvidia') return false;
     if (normSource === 'malibu' && isFlop) return false;
     if (normSource === 'flop' && !isFlop) return false;
     if (normSource === 'active_bridge') {

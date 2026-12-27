@@ -126,7 +126,8 @@
             Live routed inference, leaderboard, and TEE verification, updated every 20 seconds.
           </p>
           <div class="net-view-tabs" role="tablist" aria-label="Network view">
-            <button type="button" class="net-view-tab" role="tab" data-net-view-tab="leaderboard" aria-selected="true">Season 1 Leaderboard</button>
+            <button type="button" class="net-view-tab" role="tab" data-net-view-tab="leaderboard" aria-selected="true">Season 1 Sprint</button>
+            <button type="button" class="net-view-tab" role="tab" data-net-view-tab="flop" aria-selected="false">FLOP Network <span class="net-tab-count" data-flop-tab-count hidden></span></button>
             <button type="button" class="net-view-tab" role="tab" data-net-view-tab="stats" aria-selected="false">Live Network Stats</button>
             <button type="button" class="net-view-tab" role="tab" data-net-view-tab="verify" aria-selected="false">Verify</button>
           </div>
@@ -354,9 +355,9 @@
       <div class="net-genesis-head">
         <div>
           <div class="net-chart-eyebrow" data-genesis-sprint-eyebrow>Season 1 · Rolling 7-day Sprint</div>
-          <h2>Season 1 Leaderboard</h2>
+          <h2>Season 1 Sprint</h2>
           <p class="net-genesis-sub" data-genesis-sprint-sub>
-            Top 3 at sprint close split <strong>$250 Base USDC</strong> ($125 / $75 / $50).
+            Active Malibu Nodes and claimed FLOP miners compete each week for <strong>$250 Base USDC</strong> ($125 / $75 / $50).
           </p>
         </div>
         <div class="net-sprint-cta-col">
@@ -379,34 +380,17 @@
         <span class="net-meta-item" data-genesis-countdown>7d sprint live</span>
       </div>
 
-      <!-- FLOP Bridge Coverage Telemetry Strip -->
-      <div class="net-cov-strip" data-flop-coverage-strip aria-label="FLOP Bridge coverage telemetry">
-        <div class="net-cov-cell">
-          <div class="net-cov-label">Indexed miners</div>
-          <div class="net-cov-value" data-cov-indexed>—</div>
-          <div class="net-cov-note" data-cov-sources>FLOPMesh + Firstset</div>
+      <!-- FLOP Partner Directory Callout -->
+      <div class="net-sprint-flop-callout" data-sprint-flop-callout>
+        <div class="net-sprint-flop-callout-body">
+          <div class="net-sprint-flop-kicker">FLOP Network · Partner Directory</div>
+          <p class="net-sprint-flop-text">
+            <strong data-sprint-flop-count>—</strong> eligible FLOP miners indexed (<strong data-sprint-flop-capacity>—</strong> calibrated capacity). Passive miners stay ranked by native <code>G_n</code> and <code>TFLOPS</code> in the directory until claimed for sprint play.
+          </p>
         </div>
-        <div class="net-cov-cell">
-          <div class="net-cov-label">Sybil filtered</div>
-          <div class="net-cov-value" data-cov-sybil>—</div>
-          <div class="net-cov-note" data-cov-sybil-note>Duplicate clusters excluded</div>
-        </div>
-        <div class="net-cov-cell">
-          <div class="net-cov-label">Eligible pool</div>
-          <div class="net-cov-value" data-cov-eligible>—</div>
-          <div class="net-cov-note" data-cov-unverified>Verified and ranked</div>
-        </div>
-        <div class="net-cov-cell">
-          <div class="net-cov-label">Active bridge</div>
-          <div class="net-cov-value net-cov-value--aqua" data-cov-active>—</div>
-          <div class="net-cov-note" data-cov-active-note>Routed via Malibu</div>
-        </div>
-        <div class="net-cov-cell net-cov-cell--badge">
-          <div class="net-cov-badge" data-cov-routing-badge title="Direct routing across Malibu Nodes and eligible FLOP miners.">
-            <span class="net-cov-badge-dot" aria-hidden="true"></span>
-            <span>100% independent</span>
-          </div>
-          <div class="net-cov-note" data-cov-method>flop-pioneer-v2</div>
+        <div class="net-sprint-flop-actions">
+          <button type="button" class="net-btn-secondary net-btn-secondary--pill" data-switch-net-tab="flop">Explore FLOP Network Directory →</button>
+          <button type="button" class="net-genesis-join-btn net-claim-cta-btn" data-open-flop-claim>Claim your FLOP miner</button>
         </div>
       </div>
 
@@ -439,11 +423,10 @@
             <button type="button" class="net-genesis-filter" data-genesis-window="all" aria-pressed="false">All-Time</button>
           </div>
           <div class="net-source-pills" role="group" aria-label="Filter by source">
-            <button type="button" class="net-source-pill" data-net-source-filter="all" aria-pressed="true">All</button>
-            <button type="button" class="net-source-pill" data-net-source-filter="malibu" aria-pressed="false">Malibu Nodes</button>
-            <button type="button" class="net-source-pill" data-net-source-filter="flop" aria-pressed="false">FLOP Miners</button>
-            <button type="button" class="net-source-pill" data-net-source-filter="active_bridge" aria-pressed="false">Active Bridge</button>
-            <button type="button" class="net-source-pill" data-net-source-filter="claimed" aria-pressed="false">Claimed</button>
+            <button type="button" class="net-source-pill" data-net-source-filter="all" aria-pressed="true">All Sprint</button>
+            <button type="button" class="net-source-pill" data-net-source-filter="apple" aria-pressed="false">Apple Silicon</button>
+            <button type="button" class="net-source-pill" data-net-source-filter="nvidia" aria-pressed="false">NVIDIA</button>
+            <button type="button" class="net-source-pill" data-net-source-filter="claimed" aria-pressed="false">Claimed FLOP</button>
           </div>
         </div>
         <div class="net-toolbar-controls">
@@ -592,6 +575,152 @@ malibu serve</code></pre>
   </section>
 
   </div><!-- /data-net-view-panel="leaderboard" -->
+
+  <!-- ============ VIEW: FLOP NETWORK DIRECTORY ============ -->
+  <div class="net-view-panel" data-net-view-panel="flop" hidden>
+    <section id="flop-directory" class="net-genesis-section net-flop-dir-section" data-flop-dir-panel data-state="loading">
+      <div style="position: relative; max-width: 1240px; margin: 0 auto;">
+        <div class="net-genesis-head">
+          <div>
+            <div class="net-chart-eyebrow">FLOP Network · Partner Directory</div>
+            <h2>FLOP Network Directory</h2>
+            <p class="net-genesis-sub">
+              Indexed from Firstset and FLOPMesh, filtered for Sybil clusters, and ranked by verified on-chain <code>G_n</code> and calibrated <code>TFLOPS</code>.
+            </p>
+          </div>
+          <div class="net-sprint-cta-col">
+            <div class="net-header-cta-group">
+              <button type="button" class="net-genesis-join-btn net-claim-cta-btn" data-open-flop-claim>
+                Claim your FLOP miner
+              </button>
+              <a href="/console/keys/" class="net-btn-secondary net-btn-secondary--pill">Route via Malibu API →</a>
+            </div>
+          </div>
+        </div>
+
+        <!-- FLOP Directory Coverage Telemetry Strip -->
+        <div class="net-cov-strip" data-flop-coverage-strip aria-label="FLOP Network Directory telemetry">
+          <div class="net-cov-cell">
+            <div class="net-cov-label">Indexed miners</div>
+            <div class="net-cov-value" data-cov-indexed>—</div>
+            <div class="net-cov-note" data-cov-sources>FLOPMesh + Firstset</div>
+          </div>
+          <div class="net-cov-cell">
+            <div class="net-cov-label">Eligible pool</div>
+            <div class="net-cov-value" data-cov-eligible>—</div>
+            <div class="net-cov-note" data-cov-sybil-note><span data-cov-sybil>—</span> Sybil filtered</div>
+          </div>
+          <div class="net-cov-cell">
+            <div class="net-cov-label">Settled compute</div>
+            <div class="net-cov-value" data-cov-gn>—</div>
+            <div class="net-cov-note" data-cov-gn-note>Verified on-chain G_n</div>
+          </div>
+          <div class="net-cov-cell">
+            <div class="net-cov-label">Calibrated capacity</div>
+            <div class="net-cov-value net-cov-value--aqua" data-cov-capacity>—</div>
+            <div class="net-cov-note" data-cov-capacity-note>Aggregate TFLOPS / PF/s</div>
+          </div>
+          <div class="net-cov-cell net-cov-cell--badge">
+            <div class="net-cov-badge" data-cov-routing-badge title="Direct routing across Malibu Nodes and eligible FLOP miners.">
+              <span class="net-cov-badge-dot" aria-hidden="true"></span>
+              <span>100% independent</span>
+            </div>
+            <div class="net-cov-note"><span data-cov-active>—</span> active via Malibu · <span data-cov-method>flop-pioneer-v2</span></div>
+          </div>
+        </div>
+
+        <!-- Top-3 Native FLOP Podium -->
+        <div class="net-podium-grid" data-flop-dir-podium hidden></div>
+
+        <!-- Top-3 Native Highlights -->
+        <div class="net-highlights-grid" data-flop-dir-highlights hidden></div>
+
+        <!-- Controls Toolbar -->
+        <div class="net-genesis-toolbar net-genesis-toolbar--revamp">
+          <div class="net-toolbar-top">
+            <div class="net-genesis-filters" role="group" aria-label="Sort FLOP miners">
+              <button type="button" class="net-genesis-filter" data-flop-dir-sort="settled_gn" aria-pressed="true">Settled G_n</button>
+              <button type="button" class="net-genesis-filter" data-flop-dir-sort="capacity" aria-pressed="false">Capacity</button>
+              <button type="button" class="net-genesis-filter" data-flop-dir-sort="sessions" aria-pressed="false">Sessions</button>
+              <button type="button" class="net-genesis-filter" data-flop-dir-sort="uptime" aria-pressed="false">Uptime</button>
+            </div>
+            <div class="net-source-pills" role="group" aria-label="Filter FLOP miners">
+              <button type="button" class="net-source-pill" data-flop-dir-filter="all" aria-pressed="true">All</button>
+              <button type="button" class="net-source-pill" data-flop-dir-filter="active_bridge" aria-pressed="false">Active via Malibu</button>
+              <button type="button" class="net-source-pill" data-flop-dir-filter="claimed" aria-pressed="false">Claimed</button>
+              <button type="button" class="net-source-pill" data-flop-dir-filter="unclaimed" aria-pressed="false">Unclaimed</button>
+            </div>
+          </div>
+          <div class="net-toolbar-controls">
+            <div class="net-toolbar-search net-toolbar-search--wide">
+              <label for="flop-dir-search" class="sr-only">Search SS58 address, handle, operator, or model</label>
+              <input id="flop-dir-search" type="search" placeholder="Search SS58, handle, operator, or model…" data-flop-dir-search autocomplete="off" />
+            </div>
+            <div class="net-toolbar-model">
+              <label for="flop-dir-model-select" class="sr-only">Filter FLOP directory by model</label>
+              <select id="flop-dir-model-select" class="net-flop-model-select net-model-select" data-flop-dir-model-select>
+                <option value="all">All models</option>
+              </select>
+            </div>
+            <div class="net-genesis-status" data-flop-dir-status>Loading…</div>
+          </div>
+        </div>
+
+        <div class="net-search-match" data-flop-dir-match hidden></div>
+
+        <div class="net-genesis-table-shell" data-flop-dir-table-wrap hidden>
+          <table class="net-genesis-table">
+            <thead>
+              <tr>
+                <th scope="col">Rank</th>
+                <th scope="col">Miner</th>
+                <th scope="col">Model &amp; Rig</th>
+                <th scope="col">Reliability</th>
+                <th scope="col" class="num">Verified Compute</th>
+              </tr>
+            </thead>
+            <tbody data-flop-dir-tbody></tbody>
+          </table>
+        </div>
+
+        <nav class="net-pagination" data-flop-dir-pagination aria-label="FLOP directory pagination" hidden>
+          <button type="button" class="net-page-btn" data-flop-dir-page-prev disabled>← Previous</button>
+          <div class="net-page-status" data-flop-dir-page-status>Page 1 of 1</div>
+          <button type="button" class="net-page-btn" data-flop-dir-page-next disabled>Next →</button>
+        </nav>
+
+        <div class="net-genesis-empty" data-flop-dir-empty>
+          Loading FLOP Network Directory…
+        </div>
+
+        <!-- Bottom Partner Callout -->
+        <section class="net-scoring-panel" aria-labelledby="flop-partner-heading">
+          <div class="net-scoring-head">
+            <div class="net-chart-eyebrow">How the directory works</div>
+            <h3 id="flop-partner-heading">Independent FLOP indexing, direct Malibu routing</h3>
+            <p class="net-scoring-lead">Every listed miner keeps full custody of its SS58 key. Claiming binds your key to Malibu for routing priority and Season 1 Sprint entry.</p>
+          </div>
+          <div class="net-scoring-grid">
+            <article class="net-scoring-card">
+              <div class="net-scoring-kicker">Step 1 · Indexing</div>
+              <h4>Multi-source indexing &amp; Sybil filtering</h4>
+              <p>We combine Firstset snapshots and FLOPMesh signed offers, filter duplicate coldkey clusters and wash farms, and sort by verified on-chain <code>G_n</code> and calibrated <code>TFLOPS</code>.</p>
+            </article>
+            <article class="net-scoring-card net-scoring-card--aqua">
+              <div class="net-scoring-kicker">Step 2 · Routing</div>
+              <h4>Direct Malibu API routing</h4>
+              <p>Sign an <code>sr25519</code> ownership proof to unlock <strong>2× Malibu routing priority</strong> so gateway traffic favors your verified endpoint directly.</p>
+            </article>
+            <article class="net-scoring-card net-scoring-card--gold">
+              <div class="net-scoring-kicker">Step 3 · Sprint</div>
+              <h4>Join the $250/wk Season 1 Sprint</h4>
+              <p>Claimed and bridged miners enter the weekly Season 1 Sprint automatically with <strong>5× active points</strong> on routed traffic and Base USDC payout eligibility.</p>
+            </article>
+          </div>
+        </section>
+      </div>
+    </section>
+  </div><!-- /data-net-view-panel="flop" -->
 
   <!-- ============ VIEW: VERIFY ============ -->
   <div class="net-view-panel net-verify-panel" data-net-view-panel="verify" hidden>
