@@ -388,6 +388,49 @@ export function buildFrontierPoints(items, { telemetry = null, canonicalize = nu
 }
 
 /**
+ * Return filter-aware empty-state copy when no matching models have AA scores.
+ */
+export function frontierEmptyStateCopy({ filter = 'all', query = '', matchingItemCount = 0 } = {}) {
+  const n = Number.isFinite(Number(matchingItemCount)) && Number(matchingItemCount) > 0
+    ? Math.floor(Number(matchingItemCount))
+    : 0;
+  if (n > 0) {
+    if (filter === 'uncensored') {
+      return n === 1
+        ? "Uncensored models aren't scored on Artificial Analysis, so they aren't plotted here. View the matching model in the price list."
+        : `Uncensored models aren't scored on Artificial Analysis, so they aren't plotted here. View all ${n} matching models in the price list.`;
+    }
+    if (filter === 'tee') {
+      return n === 1
+        ? "TEE-attested variants aren't scored separately on Artificial Analysis, so they aren't plotted here. View the matching model in the price list."
+        : `TEE-attested variants aren't scored separately on Artificial Analysis, so they aren't plotted here. View all ${n} matching models in the price list.`;
+    }
+    if (filter === 'image') {
+      return n === 1
+        ? "Image models aren't scored on the Artificial Analysis text intelligence index. View the image model in the price list."
+        : `Image models aren't scored on the Artificial Analysis text intelligence index. View all ${n} image models in the price list.`;
+    }
+    if (filter === 'video') {
+      return n === 1
+        ? "Video models aren't scored on the Artificial Analysis text intelligence index. View the video model in the price list."
+        : `Video models aren't scored on the Artificial Analysis text intelligence index. View all ${n} video models in the price list.`;
+    }
+    if (filter === 'free') {
+      return n === 1
+        ? "Free-pool models aren't scored separately on Artificial Analysis, so they aren't plotted here. View the matching model in the price list."
+        : `Free-pool models aren't scored separately on Artificial Analysis, so they aren't plotted here. View all ${n} matching models in the price list.`;
+    }
+    return n === 1
+      ? "The matching model doesn't have an Artificial Analysis score yet. View it in the price list."
+      : `None of the ${n} matching models have an Artificial Analysis score yet. View them in the price list.`;
+  }
+  if (String(query || '').trim()) {
+    return 'No models match that search.';
+  }
+  return 'No calibrated models match the current search or filter.';
+}
+
+/**
  * Mount an interactive Pareto Frontier panel inside `container`.
  */
 export function mountFrontierPanel(container, {
@@ -404,6 +447,8 @@ export function mountFrontierPanel(container, {
     selectedId: '',
     items: [],
     telemetry: null,
+    filter: 'all',
+    query: '',
   };
 
   let shellRendered = false;
@@ -497,10 +542,15 @@ export function mountFrontierPanel(container, {
     });
 
     if (!frontierPoints.length) {
+      const emptyCopy = frontierEmptyStateCopy({
+        filter: state.filter,
+        query: state.query,
+        matchingItemCount: state.items.length,
+      });
       if (matchEl) matchEl.textContent = '0 calibrated';
       if (canvas) {
         canvas.innerHTML = `<div class="fr-empty">
-          <p>No calibrated models match the current search or filter.</p>
+          <p>${escapeHtml(emptyCopy)}</p>
           <div class="fr-empty-actions">
             <button type="button" class="fr-action-btn" data-fr-reset>Reset filters</button>
             <button type="button" class="fr-action-btn fr-action-btn--primary" data-fr-show-table>View price list</button>
@@ -665,9 +715,11 @@ export function mountFrontierPanel(container, {
   container.addEventListener('keydown', onKeydown);
 
   return {
-    update({ items, telemetry } = {}) {
+    update({ items, telemetry, filter, query } = {}) {
       if (Array.isArray(items)) state.items = items;
       if (telemetry !== undefined) state.telemetry = telemetry;
+      if (filter !== undefined) state.filter = String(filter || 'all');
+      if (query !== undefined) state.query = String(query ?? '');
       renderChartAndInspector();
     },
     dispose() {

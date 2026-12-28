@@ -3630,8 +3630,18 @@ html.holiday-hero-pending .home-hero-mascot {
   color: #FFC629;
 }
 
-.models-controls {
+#pricing-table {
   margin-top: 44px;
+  scroll-margin-top: 96px;
+}
+
+body.has-news-banner #pricing-table {
+  scroll-margin-top: 134px;
+}
+
+.models-controls {
+  position: relative;
+  z-index: 1;
   padding: 16px;
   border-radius: 20px;
   border: 1px solid rgba(250, 251, 255, 0.12);
@@ -8950,7 +8960,9 @@ body.page-has-atmosphere > footer {
 }
 
 .fr-empty p {
-  margin: 0 0 14px;
+  max-width: 56ch;
+  margin: 0 auto 14px;
+  line-height: 1.55;
 }
 
 .fr-empty-actions {

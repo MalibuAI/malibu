@@ -167,6 +167,8 @@ function syncModelsViewDisplay(visibleCount) {
       frontierPanel.update({
         items: readVisibleFrontierItems(),
         telemetry: modelStatsCache,
+        filter: modelsState.filter,
+        query: modelsState.query,
       });
     }
   }
@@ -380,7 +382,12 @@ async function refreshTelemetry() {
   if (stats) modelStatsCache = stats;
   applyTelemetry(document, modelStatsCache);
   if (modelsState.view === 'frontier' && frontierPanel) {
-    frontierPanel.update({ items: readVisibleFrontierItems(), telemetry: modelStatsCache });
+    frontierPanel.update({
+      items: readVisibleFrontierItems(),
+      telemetry: modelStatsCache,
+      filter: modelsState.filter,
+      query: modelsState.query,
+    });
   }
 }
 
@@ -515,7 +522,7 @@ function bindModelsDirectoryControls() {
     // A leftover filter or search could open the picker with nothing plotted.
     resetAllFilters();
     window.history.replaceState(null, '', event.currentTarget.getAttribute('href'));
-    document.querySelector('#pricing-table')?.scrollIntoView();
+    document.querySelector('#pricing-table')?.scrollIntoView({ block: 'start' });
     document.querySelector('[data-models-mode="frontier"]')?.focus({ preventScroll: true });
   });
 

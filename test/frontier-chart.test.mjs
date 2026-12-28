@@ -9,6 +9,7 @@ import {
   buildFrontierPoints,
   computeParetoFrontier,
   evaluateFrontierSelection,
+  frontierEmptyStateCopy,
   renderFrontierSvg,
   mountFrontierPanel,
 } from '../src/frontier-chart.mjs';
@@ -267,4 +268,126 @@ test('opening a dot does not change the keyboard order of the dots', () => {
     .matchAll(/data-frontier-id="([^"]+)"/g)].map((m) => m[1]);
   for (const id of ['a', 'b', 'c']) assert.deepEqual(order(id), order(''));
   assert.doesNotMatch(read('src/frontier-chart.mjs'), /focusin/);
+});
+
+test('frontierEmptyStateCopy explains non-AA filters and handles singular/plural counts', () => {
+  assert.equal(
+    frontierEmptyStateCopy({ filter: 'uncensored', matchingItemCount: 1 }),
+    "Uncensored models aren't scored on Artificial Analysis, so they aren't plotted here. View the matching model in the price list.",
+  );
+  assert.equal(
+    frontierEmptyStateCopy({ filter: 'uncensored', matchingItemCount: 4 }),
+    "Uncensored models aren't scored on Artificial Analysis, so they aren't plotted here. View all 4 matching models in the price list.",
+  );
+  assert.equal(
+    frontierEmptyStateCopy({ filter: 'tee', matchingItemCount: 1 }),
+    "TEE-attested variants aren't scored separately on Artificial Analysis, so they aren't plotted here. View the matching model in the price list.",
+  );
+  assert.equal(
+    frontierEmptyStateCopy({ filter: 'tee', matchingItemCount: 3 }),
+    "TEE-attested variants aren't scored separately on Artificial Analysis, so they aren't plotted here. View all 3 matching models in the price list.",
+  );
+  assert.equal(
+    frontierEmptyStateCopy({ filter: 'image', matchingItemCount: 1 }),
+    "Image models aren't scored on the Artificial Analysis text intelligence index. View the image model in the price list.",
+  );
+  assert.equal(
+    frontierEmptyStateCopy({ filter: 'image', matchingItemCount: 2 }),
+    "Image models aren't scored on the Artificial Analysis text intelligence index. View all 2 image models in the price list.",
+  );
+  assert.equal(
+    frontierEmptyStateCopy({ filter: 'video', matchingItemCount: 1 }),
+    "Video models aren't scored on the Artificial Analysis text intelligence index. View the video model in the price list.",
+  );
+  assert.equal(
+    frontierEmptyStateCopy({ filter: 'video', matchingItemCount: 5 }),
+    "Video models aren't scored on the Artificial Analysis text intelligence index. View all 5 video models in the price list.",
+  );
+  assert.equal(
+    frontierEmptyStateCopy({ filter: 'free', matchingItemCount: 1 }),
+    "Free-pool models aren't scored separately on Artificial Analysis, so they aren't plotted here. View the matching model in the price list.",
+  );
+  assert.equal(
+    frontierEmptyStateCopy({ filter: 'free', matchingItemCount: 2 }),
+    "Free-pool models aren't scored separately on Artificial Analysis, so they aren't plotted here. View all 2 matching models in the price list.",
+  );
+  assert.equal(
+    frontierEmptyStateCopy({ filter: 'all', query: 'custom', matchingItemCount: 1 }),
+    "The matching model doesn't have an Artificial Analysis score yet. View it in the price list.",
+  );
+  assert.equal(
+    frontierEmptyStateCopy({ filter: 'vision', matchingItemCount: 3 }),
+    'None of the 3 matching models have an Artificial Analysis score yet. View them in the price list.',
+  );
+  assert.equal(
+    frontierEmptyStateCopy({ filter: 'all', query: 'zzzz', matchingItemCount: 0 }),
+    'No models match that search.',
+  );
+  assert.equal(
+    frontierEmptyStateCopy({ filter: 'all', query: '', matchingItemCount: 0 }),
+    'No calibrated models match the current search or filter.',
+  );
+  assert.doesNotMatch(
+    frontierEmptyStateCopy({ filter: 'uncensored', matchingItemCount: 4 }),
+    /—/,
+  );
+});
+
+test('mountFrontierPanel renders filter-specific empty state and preserves filter across telemetry updates', (t) => {
+  const hadDocument = 'document' in globalThis;
+  if (!hadDocument) {
+    globalThis.document = { activeElement: null };
+    t.after(() => { delete globalThis.document; });
+  }
+  const nodes = new Map();
+  const container = {
+    innerHTML: '',
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    querySelectorAll: () => [],
+    querySelector: (sel) => {
+      if (!nodes.has(sel)) nodes.set(sel, { innerHTML: '', textContent: '', contains: () => false, querySelectorAll: () => [] });
+      return nodes.get(sel);
+    },
+  };
+  const panel = mountFrontierPanel(container);
+  panel.update({
+    filter: 'uncensored',
+    query: '',
+    items: [
+      { id: 'glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored', modality: 'text', inRate: 0.2, outRate: 0.8 },
+      { id: 'qwen4-35b-a3b-uncensored', name: 'Qwen 4 35B Uncensored', modality: 'text', inRate: 0.1, outRate: 0.4 },
+    ],
+  });
+  const canvasHtml = () => container.querySelector('[data-fr-canvas]').innerHTML;
+  assert.match(canvasHtml(), /Uncensored models aren&#39;t scored on Artificial Analysis, so they aren&#39;t plotted here\. View all 2 matching models in the price list\./);
+  assert.match(canvasHtml(), /data-fr-reset/);
+  assert.match(canvasHtml(), /data-fr-show-table/);
+
+  panel.update({ telemetry: { models: {} } });
+  assert.match(canvasHtml(), /Uncensored models aren&#39;t scored on Artificial Analysis/);
+  assert.match(canvasHtml(), /View all 2 matching models in the price list\./);
+});
+
+test('#pricing-table clears the floating navbar and prevents margin collapse', () => {
+  const css = read('src/styles.css');
+  const pricingRule = css.match(/(?:^|\n)#pricing-table\s*\{([^}]*)\}/)?.[1] || '';
+  const bannerPricingRule = css.match(/body\.has-news-banner\s+#pricing-table\s*\{([^}]*)\}/)?.[1] || '';
+  const controlsRule = css.match(/(?:^|\n)\.models-controls\s*\{([^}]*)\}/)?.[1] || '';
+  const emptyPRule = css.match(/(?:^|\n)\.fr-empty p\s*\{([^}]*)\}/)?.[1] || '';
+  const consoleEmptyPRule = read('console/console.css').match(/(?:^|\n)\.fr-empty p\s*\{([^}]*)\}/)?.[1] || '';
+
+  const baseMargin = Number(pricingRule.match(/scroll-margin-top:\s*(\d+)px/)?.[1]);
+  const bannerMargin = Number(bannerPricingRule.match(/scroll-margin-top:\s*(\d+)px/)?.[1]);
+  assert.ok(baseMargin >= 96, `expected #pricing-table scroll-margin-top >= 96px, got ${baseMargin}`);
+  assert.ok(bannerMargin >= 134, `expected body.has-news-banner #pricing-table scroll-margin-top >= 134px, got ${bannerMargin}`);
+  assert.match(pricingRule, /margin-top:\s*44px/);
+  assert.doesNotMatch(controlsRule, /margin-top:\s*44px/);
+  assert.match(controlsRule, /position:\s*relative/);
+  assert.match(controlsRule, /z-index:\s*1\b/);
+  assert.match(emptyPRule, /max-width:\s*56ch/);
+  assert.match(emptyPRule, /margin:\s*0 auto 14px/);
+  assert.match(emptyPRule, /line-height:\s*1\.55/);
+  assert.match(consoleEmptyPRule, /max-width:\s*56ch/);
+  assert.match(read('src/models-live.mjs'), /scrollIntoView\(\{\s*block:\s*'start'\s*\}\)/);
 });

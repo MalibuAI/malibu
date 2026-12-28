@@ -4947,7 +4947,9 @@ dialog.key-once .key-once-foot { margin: 16px 0 0; }
 }
 
 .fr-empty p {
-  margin: 0 0 14px;
+  max-width: 56ch;
+  margin: 0 auto 14px;
+  line-height: 1.55;
 }
 
 .fr-empty-actions {

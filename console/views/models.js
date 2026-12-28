@@ -334,6 +334,8 @@ export function mount(root, { navigate, esc, toast }) {
           };
         }),
         telemetry: modelStats,
+        filter: activeFilter,
+        query: searchQuery,
       });
       if (noteEl) {
         noteEl.textContent = '';
