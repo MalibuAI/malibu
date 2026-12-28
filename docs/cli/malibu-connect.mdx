@@ -4,7 +4,7 @@ description: "Set up Claude Code, Codex CLI, OpenCode, Hermes, or Cursor for Mal
 icon: terminal
 ---
 
-The `malibu` command in `@malibu-ai/sdk` signs you in from your browser and writes the Malibu settings into your coding tool. It needs Node.js 20 or later and `@malibu-ai/sdk` 0.5.0 or later.
+The `malibu` command in `@malibu-ai/sdk` signs you in from your browser and writes the Malibu settings into your coding tool. It needs Node.js 20 or later and `@malibu-ai/sdk` 0.5.0 or later for `login` and `connect`. Hybrid mode (`--hybrid`) and `malibu usage` need `@malibu-ai/sdk` 0.6.0 or later.
 
 ## Three steps
 
@@ -78,6 +78,8 @@ With `MALIBU_API_KEY` set, `malibu login` saves that key without opening a brows
 | :--- | :--- |
 | `--model <id>` | Model to use. Default `auto`. For `claude-code`, leaving it out keeps Claude Code's own model slots. |
 | `--tee` | Route through the local [EHBP proxy](/cli/malibu-proxy) on `http://127.0.0.1:8473` (see below) |
+| `--hybrid` | Route `claude-code` or `codex` through the local [hybrid split-routing proxy](/cli/malibu-proxy) on `http://127.0.0.1:8474`, writing `~/.config/malibu/hybrid.json` (mode `0600`, no keys). Cannot be combined with `--tee`. |
+| `--hybrid-policy <balanced\|conservative\|aggressive>` | Routing policy written to `~/.config/malibu/hybrid.json` (requires `--hybrid`, default `balanced`) |
 | `--dry-run` | Show which files and settings would change, without writing anything |
 
 - Before the first change, every file is backed up under `~/.config/malibu/connect/`.
@@ -88,7 +90,7 @@ With `MALIBU_API_KEY` set, `malibu login` saves that key without opening a brows
 
 ## `malibu disconnect <harness>`
 
-Restores each file exactly as it was before `malibu connect`, or deletes it if `malibu connect` created it. If you edited a file after connecting, your edited version is kept next to the backups as `*.before-disconnect`. For Cursor it prints the settings to turn off by hand.
+Restores each file exactly as it was before `malibu connect`, or deletes it if `malibu connect` created it. If you edited a file after connecting, your edited version is kept next to the backups as `*.before-disconnect`. If the disconnected tool was set up with `--hybrid`, it also removes `~/.config/malibu/hybrid.json`. For Cursor it prints the settings to turn off by hand.
 
 ## `-tee` models (`--tee`)
 
@@ -100,3 +102,39 @@ malibu proxy
 ```
 
 `--tee` accepts only `-tee` models (default `deepseek-v4.1-flash-1214-uncensored-tee`) and works with `claude-code`, `opencode`, and `hermes`. Codex is not supported because it only uses the Responses API, which the proxy does not seal. Cursor is not supported because it calls custom base URLs from its own servers, which cannot reach `127.0.0.1`.
+
+## Hybrid BYOK + Malibu mode (`--hybrid`)
+
+Hybrid mode keeps your commercial Anthropic or OpenAI API key on your machine while routing fast slots and routine turns to Malibu. It works with `claude-code` and `codex` and needs `@malibu-ai/sdk` 0.6.0 or later.
+
+<Tabs>
+  <Tab title="Claude Code">
+    ```bash
+    malibu connect claude-code --hybrid --hybrid-policy balanced
+    export ANTHROPIC_API_KEY="sk-ant-..."
+    malibu proxy --hybrid
+    ```
+  </Tab>
+  <Tab title="Codex CLI">
+    ```bash
+    malibu connect codex --hybrid --hybrid-policy balanced
+    export OPENAI_API_KEY="sk-..."
+    malibu proxy --hybrid
+    ```
+  </Tab>
+</Tabs>
+
+Keep `malibu proxy --hybrid` running in a separate terminal while you work. It listens on `http://127.0.0.1:8474`, reads the policy and Malibu model from `~/.config/malibu/hybrid.json` when present, and never writes your API keys into that file.
+
+Check or clear the local aggregate usage ledger with `malibu usage`:
+
+```bash
+malibu usage --days 7
+malibu usage --json
+malibu usage --reset
+```
+
+- **Credential custody:** `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` stay in your shell environment and talk directly to Anthropic or OpenAI. Malibu never sees your BYOK keys, BYOK prompts, or BYOK responses. Consumer OAuth or subscription tokens are not collected or proxied.
+- **Billing separation:** BYOK turns bill directly to your Anthropic or OpenAI account. Malibu turns bill to your Malibu balance or plan. Estimates printed by `malibu usage` use approximate public list prices, not billing truth.
+
+See [CLI: `malibu-proxy`](/cli/malibu-proxy) for hybrid flags, fail-closed errors, artifact pinning, and cache stickiness.

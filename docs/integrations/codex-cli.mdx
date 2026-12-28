@@ -16,6 +16,17 @@ malibu connect codex --model deepseek-v4.1-flash-1214
 
 It adds a `malibu` model provider to `~/.codex/config.toml`; `malibu disconnect codex` restores the file. See [malibu login & connect](/cli/malibu-connect).
 
+## Hybrid BYOK + Malibu mode
+
+With `@malibu-ai/sdk` 0.6.0 or later, keep your OpenAI API key local for complex turns while routing fast slots and routine turns to Malibu:
+
+```bash theme={null}
+malibu connect codex --hybrid --hybrid-policy balanced
+OPENAI_API_KEY="sk-..." malibu proxy --hybrid
+```
+
+Keep `malibu proxy --hybrid` running while you use `codex`, and inspect local aggregate routing stats with `malibu usage`. Your `OPENAI_API_KEY` talks directly to OpenAI and never goes to Malibu. See [malibu login & connect](/cli/malibu-connect) for credential custody, billing separation, and flags.
+
 ## Zero-touch setup (`SETUP.md`)
 
 Paste `https://malibu.tech/SETUP.md` into Codex CLI to mint an `mp_*` key and save an alias. It uses `deepseek-v4.1-flash-1214` unless you name another model.

@@ -109,8 +109,37 @@ See [Using Malibu with Claude Code](/integrations/claude-code).
 
 If you do not want a local proxy process, call `-tee` models directly from `@malibu-ai/sdk` in Node.js/TypeScript or use the Malibu iOS App. Both seal requests with RFC 9458 EHBP client-side.
 
+## Hybrid local split-routing (`--hybrid`)
+
+In `@malibu-ai/sdk` 0.6.0 or later, `malibu proxy --hybrid` starts a separate loopback proxy on `http://127.0.0.1:8474` that splits traffic locally between your commercial BYOK key (`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`) and Malibu. It sends BYOK requests directly to Anthropic or OpenAI, so Malibu never sees BYOK keys, prompts, or responses. Consumer OAuth or subscription tokens are not collected or proxied.
+
+```bash
+export ANTHROPIC_API_KEY="sk-ant-..."
+malibu proxy --hybrid --hybrid-policy balanced
+```
+
+For Codex CLI, export `OPENAI_API_KEY` instead. If you ran `malibu connect <tool> --hybrid` first, the proxy reads the saved policy, Malibu model, and port from `~/.config/malibu/hybrid.json` as defaults. Explicit flags override those values.
+
+| Flag | Default | Description |
+| :--- | :--- | :--- |
+| `--hybrid` | `false` | Start the local BYOK + Malibu split-routing proxy (cannot be combined with `--hardware-only`) |
+| `--byok-provider <mode>` | `auto` | Choose `anthropic`, `openai`, or `auto` (infers from the endpoint wire format) |
+| `--malibu-model <id>` | `auto` | Target Malibu model for auto-offloaded turns |
+| `--hybrid-policy <policy>` | `balanced` | Routing threshold: `balanced`, `conservative`, or `aggressive` |
+| `--anthropic-url <url>` | `https://api.anthropic.com` | Anthropic API origin for BYOK turns |
+| `--openai-url <url>` | `https://api.openai.com` | OpenAI API origin for BYOK turns |
+| `--fallback-to-malibu` | `false` | Fall back to Malibu if a BYOK key is missing. By default, missing BYOK credentials fail closed with `401 byok_credential_missing`. |
+
+Hybrid mode serves `POST /v1/messages`, `POST /v1/messages/count_tokens`, `POST /v1/responses`, `POST /v1/chat/completions`, `GET /v1/models`, `GET /_malibu/hybrid/stats`, and `GET /healthz`.
+
+- **Fail-closed default:** When a turn routes to BYOK without the matching `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`, the proxy returns `401 byok_credential_missing`. Even with `--fallback-to-malibu`, turns carrying provider-bound artifacts always fail closed with `401 byok_credential_missing`.
+- **Provider-bound artifact pinning:** Any turn containing an Anthropic `thinking` block with a `signature`, a `redacted_thinking` block, an OpenAI `previous_response_id`, or `reasoning.encrypted_content` stays pinned to the BYOK lane so those artifacts go back only to the provider that issued them.
+- **5-minute warm-cache stickiness:** Active conversations stay pinned to their last lane for 5 minutes in an in-memory LRU keyed by an opaque SHA-256 conversation hash. No prompts are stored in the stickiness table.
+- **Local usage ledger (`malibu usage`):** Completed turns append aggregate numeric and metadata fields (timestamps, lane, provider, model, routing reason, token counts, and approximate public list-price cost estimates) to `~/.config/malibu/hybrid-usage.jsonl` (honoring `XDG_CONFIG_HOME`, mode `0600`). Prompts, responses, and API keys are never written to it. Run `malibu usage --days 7`, `malibu usage --json`, or `malibu usage --reset` to inspect or delete the ledger.
+
 ## Related
 
+- [CLI: `malibu-connect`](/cli/malibu-connect)
 - [CLI: `malibu-verify`](/cli/malibu-verify)
 - [Confined ZDR & EHBP](/network/confined-zdr)
 - [Verify Malibu's TEE](https://malibu.tech/verify/)
