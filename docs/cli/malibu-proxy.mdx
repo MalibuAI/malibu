@@ -111,7 +111,7 @@ If you do not want a local proxy process, call `-tee` models directly from `@mal
 
 ## Hybrid local split-routing (`--hybrid`)
 
-In `@malibu-ai/sdk` 0.6.0 or later, `malibu proxy --hybrid` starts a separate loopback proxy on `http://127.0.0.1:8474` that splits traffic locally between your commercial BYOK key (`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`) and Malibu. It sends BYOK requests directly to the configured Anthropic or OpenAI origin without routing them through Malibu, and logs only method, route, lane, model, reason, status, and duration. Consumer OAuth or subscription tokens are not collected or proxied.
+In `@malibu-ai/sdk` 0.6.0 or later, `malibu proxy --hybrid` starts a separate loopback proxy on `http://127.0.0.1:8474` that splits traffic locally between your commercial BYOK key (`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`) and Malibu. It sends BYOK requests directly to the configured Anthropic or OpenAI origin without routing them through Malibu, and writes only method, route, lane, model, reason, status, and duration to stderr request logs. Consumer OAuth or subscription tokens are not collected or proxied.
 
 ```bash
 export ANTHROPIC_API_KEY="sk-ant-..."
@@ -122,7 +122,7 @@ For Codex CLI, export `OPENAI_API_KEY` instead. If you ran `malibu connect <tool
 
 | Flag | Default | Description |
 | :--- | :--- | :--- |
-| `--hybrid` | `false` | Start the local BYOK + Malibu split-routing proxy (cannot be combined with `--hardware-only`) |
+| `--hybrid` | `false` | Start the local BYOK + Malibu split-routing proxy (cannot be combined with `--hardware-only`; `malibu proxy` has no `--tee` flag) |
 | `--byok-provider <mode>` | `auto` | Choose `anthropic`, `openai`, or `auto` (infers from the endpoint wire format) |
 | `--malibu-model <id>` | `auto` | Target Malibu model for auto-offloaded turns |
 | `--hybrid-policy <policy>` | `balanced` | Routing threshold: `balanced`, `conservative`, or `aggressive` |
@@ -135,7 +135,7 @@ Hybrid mode serves `POST /v1/messages`, `POST /v1/messages/count_tokens`, `POST 
 - **Fail-closed default:** When a turn routes to BYOK without the matching `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`, the proxy returns `401 byok_credential_missing`. Even with `--fallback-to-malibu`, turns carrying provider-bound artifacts always fail closed with `401 byok_credential_missing`.
 - **Provider-bound artifact pinning:** Any turn containing an Anthropic `thinking` block with a `signature`, a `redacted_thinking` block, an OpenAI `previous_response_id`, or `reasoning.encrypted_content` stays pinned to the BYOK lane so those artifacts go back only to the provider that issued them.
 - **5-minute warm-cache stickiness:** Active conversations stay pinned to their last lane for 5 minutes in an in-memory LRU keyed by an opaque SHA-256 conversation hash. No prompts are stored in the stickiness table.
-- **Local usage ledger (`malibu usage`):** Completed turns append aggregate numeric and metadata fields (timestamps, lane, provider, model, routing reason, token counts, and approximate public list-price cost estimates) to `~/.config/malibu/hybrid-usage.jsonl` (honoring `XDG_CONFIG_HOME`, mode `0600`). Prompts, responses, and API keys are never written to it. Run `malibu usage --days 7`, `malibu usage --json`, or `malibu usage --reset` to inspect or delete the ledger.
+- **Local usage ledger (`malibu usage`):** Separate from stderr request logs, completed turns append aggregate numeric and metadata fields (timestamps, lane, provider, model, routing reason, token counts, and approximate public list-price cost estimates) to `~/.config/malibu/hybrid-usage.jsonl` (honoring `XDG_CONFIG_HOME`, mode `0600`). Prompts, responses, and API keys are never written to it. Run `malibu usage --days 7`, `malibu usage --json`, or `malibu usage --reset` to inspect or delete the ledger.
 
 ## Related
 
