@@ -75,7 +75,7 @@ curl -sS https://api.malibu.tech/v1/responses \
 - **`404 not_found`:** the base URL must be exactly `https://api.malibu.tech/v1`, with `/v1` and without `/chat/completions`.
 - **Codex still uses OpenAI:** run `malibu connect codex --model deepseek-v4.1-flash-1214`, which adds Malibu as a provider, then start Codex again.
 - **`402 insufficient_balance`:** the key works, but this model needs the [Unlimited Plan](https://malibu.tech/unlimited/) (`deepseek-v4.1-flash-1214` only) or a [balance](https://malibu.tech/console/balance/).
-- **`400 ehbp_required`:** `-tee` models need the [local proxy](/cli/malibu-proxy). Start it and set the base URL to `http://127.0.0.1:8473/v1`.
+- **`400 ehbp_required`:** `-tee` models do not work in Codex, because the [local proxy](/cli/malibu-proxy) they need does not support the Responses API. For confidential work, use a `-tee` model in Claude Code, OpenCode or Hermes. A model without `-tee` is not hardware-isolated.
 
 See [Fix setup errors](/guides/troubleshooting) for every other error.
 

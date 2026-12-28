@@ -14,12 +14,16 @@ Most setup problems come from one of three settings: the base URL, the API key o
 | 401 | `invalid_api_key` | The key is wrong or incomplete | Copy a key again from [Console API Keys](https://malibu.tech/console/keys/), with no spaces around it |
 | 402 | `insufficient_balance` | The key works, but nothing pays for this model | Start the [Unlimited Plan](https://malibu.tech/unlimited/) for `deepseek-v4.1-flash-1214`, or [add funds](https://malibu.tech/console/balance/). With a small balance, a lower `max_tokens` can also help |
 | 402 | `key_budget_exceeded` | This key reached its own spending limit | Raise or reset the limit in the Console |
+| 403 | `api_key_revoked` | The key was revoked | Create a new key in [Console API Keys](https://malibu.tech/console/keys/) |
+| 403 | `model_not_allowed_for_key` | This key is limited to other models | Change the key's allowed models in the Console, or use another key |
+| 403 | `account_blocked` | Malibu blocked the account | Email team@malibu.tech |
 | 404 | `not_found` | The address is wrong | Check [the base URL](#404-check-the-base-url) |
 | 404 | `model_not_found` | The model name is wrong, or no provider is serving it now | Copy the ID from [Models](https://malibu.tech/models/) |
-| 400 | `ehbp_required` | A `-tee` model was called without encryption | Run the [local proxy](/cli/malibu-proxy), or use a model without `-tee` |
+| 400 | `ehbp_required` | A `-tee` model was called without encryption | Run the [local proxy](/cli/malibu-proxy). It does not work with Codex or Cursor. A model without `-tee` also avoids the error, but it is not hardware-isolated, so do not switch for confidential work |
 | 400 | `context_length_exceeded` | The conversation is too long for the model | Compact the session or start a new one |
 | 429 | `plan_slots_busy` | All your Unlimited streams are in use | Run fewer agents at once, or add a seat |
 | 429 | `plan_slow_lane_paced` | You are past today's full-speed allowance | Wait for the time in `Retry-After`. See [Slower than usual](#slower-than-usual) |
+| 413 | `request_too_large` | The request is over 32 MB | Send fewer or smaller files and images |
 | 429 | `account_concurrency_exceeded` | Too many requests are running on your account | Run fewer at once and try again |
 | 429 | `quota_exhausted` | Today's free tokens are used up | Wait for the reset at 00:00 UTC, or add funds |
 | 503 | Any | No capacity for this model right now | Wait a moment and try again |
@@ -60,8 +64,8 @@ curl -sS https://api.malibu.tech/v1/chat/completions \
 
 ## Slower than usual
 
-- **Very heavy days on the Unlimited Plan:** each seat has a full-speed allowance for every rolling 24 hours. Past it, requests keep running in a slower lane and are never billed extra.
-- **Many agents at once:** each seat runs 5 requests at a time. More than that wait for a free stream.
+- **Very heavy days on the Unlimited Plan:** each seat has a full-speed allowance for every rolling 24 hours. Past it, requests run in a slower lane, up to 2 at a time per seat, and are never billed extra. If you send more than the lane can take, you get `429 plan_slow_lane_paced`; wait for the time in `Retry-After`.
+- **Many agents at once:** each seat runs 5 requests at a time. Up to 2 more wait up to 10 seconds for a free stream. Any others get `429 plan_slots_busy` at once, so run fewer agents or add a seat.
 - **Long sessions:** after a pause of about a minute, the next turn may have to read the whole conversation again. Compact long sessions, for example with `/compact` in Claude Code.
 
 See [Unlimited Plan limits](/network/metering-and-billing) for the exact numbers.
