@@ -226,9 +226,9 @@ wire_api = "responses"
     breadcrumb: 'Students',
     title: 'Free Daily AI API and Low-Cost Credits for Students',
     metaTitle: 'Malibu for Students: Free Daily AI API & Non-Expiring PAYG Credits',
-    description: `Build class projects, hackathons, and research tools with ${FREE_SHORT} free daily tokens on Apple Silicon pool models, rotating -free API routes, and non-expiring pay-as-you-go credits with no subscription.`,
+    description: `Build class projects, hackathons, and research tools with ${FREE_SHORT} free daily tokens on Apple Silicon pool models, daily -free API routes, and non-expiring pay-as-you-go credits with no subscription.`,
     pills: Object.freeze([PERSONA_VERIFIED_LABEL, `${FREE_SHORT} free tokens/day`, 'No card required']),
-    lede: `Most student AI projects stall on expiring monthly subscriptions or hard credit-card walls. Sign in with GitHub, Google, or email to get rotating daily -free routes plus ${FREE_TOKENS} free tokens per UTC day on Apple Silicon pool models, and top up non-expiring pay-as-you-go credits only when a project outgrows the free tier.`,
+    lede: `Most student AI projects stall on expiring monthly subscriptions or hard credit-card walls. Sign in with GitHub, Google, or email to get daily -free routes plus ${FREE_TOKENS} free tokens per UTC day on Apple Silicon pool models, and top up non-expiring pay-as-you-go credits only when a project outgrows the free tier.`,
     ctaPrimary: Object.freeze({ href: '/console/keys/', label: 'Start free' }),
     ctaSecondary: Object.freeze({ href: '/docs/getting-started/daily-free-models', label: 'Daily free models docs' }),
     heroNote: `Free quotas reset daily at 00:00 UTC and return HTTP 429 at the cap instead of silently charging your balance.`,
@@ -255,7 +255,7 @@ wire_api = "responses"
     mixIntro: 'Most coursework and weekend hackathons fit well inside the free daily quota or a few dollars of credits. Adjust the sliders to check real pay-as-you-go totals from the live rate card.',
     proof: Object.freeze([
       Object.freeze({ metric: `${FREE_SHORT} free / day`, desc: 'Daily token quota on Apple Silicon pool models with verified GitHub, Google, or email signup.' }),
-      Object.freeze({ metric: 'Rotating -free routes', desc: '25 reqs/day on verified free accounts, 100/day at $5+ deposit or Starter/Builder, 250/day at Pro/Max/Unlimited.' }),
+      Object.freeze({ metric: 'Daily -free routes', desc: '25 reqs/day on verified free accounts, 100/day at $5+ deposit or Starter/Builder, 250/day at Pro/Max/Unlimited.' }),
       Object.freeze({ metric: 'Zero expiry', desc: 'Deposited credits never expire, so leftover hackathon funds wait for next semester.' }),
       Object.freeze({ metric: 'Hard HTTP 429 cap', desc: 'Daily free quotas never silently fall back to billing your paid credit balance.' }),
     ]),
@@ -266,7 +266,7 @@ wire_api = "responses"
       Object.freeze({
         tag: '01 · No Surprise Bills',
         heading: 'Safe daily caps reset at 00:00 UTC',
-        body: 'Rotating -free model IDs return HTTP 429 with an X-Malibu-Paid-Alternative header once you hit the daily request cap. Your code never triggers accidental paid charges overnight while testing loops.',
+        body: 'Daily -free model IDs return HTTP 429 with an X-Malibu-Paid-Alternative header once you hit the daily request cap. Your code never triggers accidental paid charges overnight while testing loops.',
       }),
       Object.freeze({
         tag: '02 · Skip Fixed Passes',
@@ -290,7 +290,7 @@ wire_api = "responses"
       Object.freeze({
         id: 'list-free',
         label: 'List -free IDs',
-        code: `# Rotating -free IDs are returned only for authenticated requests.
+        code: `# Daily -free IDs are returned only for authenticated requests.
 # Each entry includes free_access.min_tier and paid_alternative.
 curl -s https://api.malibu.tech/v1/models \\
   -H "Authorization: Bearer $MALIBU_API_KEY" | \\
@@ -342,11 +342,11 @@ console.log(resp.choices[0].message.content);`,
     faq: Object.freeze([
       Object.freeze({
         q: 'Do I need a credit card or .edu email to start free?',
-        a: `No. Sign in with a verified GitHub, Google, or email account to get rotating -free API routes (25 requests/day) and ${FREE_TOKENS} free tokens per UTC day on Apple Silicon pool models like glm-5.3-flash-uncensored.`,
+        a: `No. Sign in with a verified GitHub, Google, or email account to get daily -free API routes (25 requests/day) and ${FREE_TOKENS} free tokens per UTC day on Apple Silicon pool models like glm-5.3-flash-uncensored.`,
       }),
       Object.freeze({
         q: 'Will Malibu charge me when I hit a daily free limit?',
-        a: 'No. Rotating -free routes return HTTP 429 with X-Malibu-Paid-Alternative instead of charging your credit balance or switching models automatically.',
+        a: 'No. Daily -free routes return HTTP 429 with X-Malibu-Paid-Alternative instead of charging your credit balance or switching models automatically.',
       }),
       Object.freeze({
         q: 'Do unused credits expire over summer or winter break?',
@@ -354,12 +354,12 @@ console.log(resp.choices[0].message.content);`,
       }),
       Object.freeze({
         q: 'How do I find which -free models are active right now?',
-        a: 'Call authenticated GET https://api.malibu.tech/v1/models and filter for entries where free_access is non-null. The lineup rotates based on gateway capacity.',
+        a: 'Call authenticated GET https://api.malibu.tech/v1/models and filter for entries where free_access is non-null. The lineup may rotate over time, so check the live list before you hardcode a model name.',
       }),
     ]),
     bottomCta: Object.freeze({
       title: 'Build your next project without a subscription',
-      body: `Grab a free key for ${FREE_SHORT} daily pool tokens and rotating -free routes, or deposit only what you use.`,
+      body: `Grab a free key for ${FREE_SHORT} daily pool tokens and daily -free routes, or deposit only what you use.`,
       primary: Object.freeze({ href: '/console/keys/', label: 'Get free API key' }),
       secondary: Object.freeze({ href: '/models/', label: 'Browse models' }),
     }),

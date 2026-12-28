@@ -96,7 +96,7 @@
 ## Guides by Use Case
 
 - [Malibu for Coding Agents](https://malibu.tech/coding-agents/): Connect Claude Code, Codex CLI, OpenCode, Cline, Cursor, and Hermes to one key with Unlimited ($29/seat/mo, 5 streams) or non-expiring PAYG credits.
-- [Malibu for Students](https://malibu.tech/students/): Rotating `-free` daily API routes (HTTP 429 at cap), 1M free daily Apple Silicon pool tokens, and non-expiring credits with no subscription.
+- [Malibu for Students](https://malibu.tech/students/): Daily `-free` API routes (HTTP 429 at cap), 1M free daily Apple Silicon pool tokens, and non-expiring credits with no subscription.
 - [Malibu for Founders](https://malibu.tech/founders/): One OpenAI and Anthropic-compatible API across frontier and uncensored models with Ed25519 KBF weight verification and optional Intel TDX + EHBP enclaves.
 - [Malibu for API Developers](https://malibu.tech/api-developers/): `/v1/chat/completions`, `/v1/responses`, and `/v1/messages` with live pricing, prompt caching, KBF receipts, and Python, Node.js, and curl snippets.
 

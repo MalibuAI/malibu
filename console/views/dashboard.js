@@ -391,7 +391,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
               <div class="bar-track" style="margin:8px 0 6px;"><div class="bar-fill ${pct >= 80 ? 'warn' : ''}" style="width:${pct.toFixed(1)}%"></div></div>
               <div class="hint" style="font-size:11.5px;margin:0;">${formatTokenCount(used + reserved)} of ${formatTokenCount(limit)} daily tokens · applies to GLM 5.3 Flash Uncensored alongside Daily FREE Models.</div>
               ` : `
-              <div class="hint" style="font-size:11.5px;margin:6px 0 0;">Pay-as-you-go accounts bill strictly from your credit balance for the 1M/day pool. See Daily FREE Models below for rotating <code>-free</code> routes.</div>`}
+              <div class="hint" style="font-size:11.5px;margin:6px 0 0;">Pay-as-you-go accounts bill strictly from your credit balance for the 1M/day pool. See Daily FREE Models below for daily <code>-free</code> routes.</div>`}
             </div>
 
             ${upgradePromptHtml}

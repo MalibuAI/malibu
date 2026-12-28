@@ -244,7 +244,7 @@ export function renderDailyFreeModelsPanelHtml({
     <div class="free-models-head">
       <div>
         <h2>Daily FREE Models</h2>
-        <p class="hint" style="margin:2px 0 0;">Rotating <code>-free</code> routes with daily request caps resetting at <strong>${DAILY_FREE_RESET_TEXT}</strong>. Reaching a cap returns HTTP <code>429</code> and never bills your credit balance.</p>
+        <p class="hint" style="margin:2px 0 0;">Free models with daily request limits. The lineup may rotate over time, so check the live list before you hardcode a model name. Caps reset at <strong>${DAILY_FREE_RESET_TEXT}</strong>. Reaching a cap returns HTTP <code>429</code> and never bills your credit balance.</p>
       </div>
       ${ctaHtml}
     </div>

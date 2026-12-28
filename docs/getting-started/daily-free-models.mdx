@@ -1,10 +1,10 @@
 ---
 title: Daily FREE Models
-description: Rotating -free routes with daily request allowances across verified accounts, $5+ deposits, and Malibu Plans. Resets at 00:00 UTC and never silently bills your balance.
+description: Free models with daily request allowances across verified accounts, $5+ deposits, and Malibu Plans. Resets at 00:00 UTC and never silently bills your balance.
 icon: gift
 ---
 
-> Rotating `-free` routes with daily request caps that reset at `00:00 UTC`. Requests past the daily cap return HTTP `429` instead of charging your credit balance.
+> Free models with daily request limits. The lineup may rotate over time, so check the live list before you hardcode a model name. Daily request caps reset at `00:00 UTC`, and requests past the cap return HTTP `429` instead of charging your credit balance.
 
 Daily FREE Models let you test coding, reasoning, and open-weight models through `https://api.malibu.tech/v1` without spending credits. Eligible accounts receive a daily request allowance tied to their account tier.
 
@@ -24,9 +24,9 @@ Daily request counts reset at `00:00 UTC`. Unused requests do not roll over.
 
 These allowances apply alongside your existing pay-as-you-go balance and Malibu Plans.
 
-## Rotating `-free` model IDs
+## Daily `-free` model IDs
 
-Active Daily FREE Models use a `-free` suffix in `GET /v1/models` so you can separate free routes from paid routes explicitly. The active lineup rotates over time based on capacity and gateway configuration.
+Active Daily FREE Models use a `-free` suffix in `GET /v1/models` so you can separate free routes from paid routes explicitly. The lineup may rotate over time, so check the live list before you hardcode a model name.
 
 Always read live `-free` IDs from authenticated `GET /v1/models` instead of hardcoding a slug:
 
