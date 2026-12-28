@@ -110,6 +110,16 @@ curl -sS https://api.malibu.tech/v1/messages -H "x-api-key: $MALIBU_API_KEY" -H 
 - `deepseek-v4.1-flash-uncensored` (plus any frontier coding model listed on [Models](https://malibu.tech/models/)): Paid uncensored and frontier coding routes.
 - `deepseek-v4.1-flash-1214-uncensored-tee`: Hardware Intel TDX TEE ([Verify Center](https://malibu.tech/verify/), [Trust Center](https://malibu.tech/trust/)).
 
+## Troubleshooting
+
+- **`401`:** the key is missing or wrong. Save it again in `~/.config/malibu/api_key` (step 1 of the manual setup).
+- **`404 not_found`:** the base URL must be `https://api.malibu.tech`, without `/v1`. Claude Code adds the path itself.
+- **Replies still come from Claude:** start `claude-malibu`, not `claude`, then run `/status`. It should show `https://api.malibu.tech`. If it does not, remove the `ANTHROPIC_` entries under `env` in `~/.claude/settings.json`.
+- **`402 insufficient_balance`:** the key works, but this model needs the [Unlimited Plan](https://malibu.tech/unlimited/) (`deepseek-v4.1-flash-1214` only) or a [balance](https://malibu.tech/console/balance/).
+- **Subagents wait:** each Unlimited seat runs 5 requests at a time. More than that wait for a free stream.
+
+See [Fix setup errors](/guides/troubleshooting) for every other error. If Claude itself stopped you, read [what to do at a Claude Code usage limit](https://malibu.tech/blog/claude-code-usage-limit-reached/).
+
 ## Compare pricing and uncensored models
 
 - [DeepSeek coding plan hub](https://malibu.tech/deepseek-coding-plan/) (live token-mix calculator)

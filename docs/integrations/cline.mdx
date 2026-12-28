@@ -12,6 +12,16 @@ Point Cline at `https://api.malibu.tech/v1` for free `glm-5.3-flash-uncensored` 
 2. Set **Base URL** to `https://api.malibu.tech/v1`, **API Key** to your `mp_*` key from [Console API Keys](https://malibu.tech/console/keys/), and **Model ID** to `glm-5.3-flash-uncensored`, `deepseek-v4.1-flash` ([Member Tiers](https://malibu.tech/plans/)), `deepseek-v4.1-flash-uncensored`, or `deepseek-v4.1-flash-1214-uncensored-tee` ([Verify Center](https://malibu.tech/verify/)).
 3. Keep streaming enabled and avoid toggling system-prompt modes mid-task so automatic prefix caching stays active. Verify via [Chat Completions](/api/chat-completions).
 
+## Troubleshooting
+
+- **`401`:** the key is missing or wrong. Paste it again from [Console API Keys](https://malibu.tech/console/keys/), with no spaces around it.
+- **`404 not_found`:** the base URL must be exactly `https://api.malibu.tech/v1`, with `/v1` and without `/chat/completions`.
+- **`404 model_not_found`:** the **Model ID** must match an ID on [Models](https://malibu.tech/models/) exactly.
+- **`402 insufficient_balance`:** the key works, but this model needs the [Unlimited Plan](https://malibu.tech/unlimited/) (`deepseek-v4.1-flash-1214` only) or a [balance](https://malibu.tech/console/balance/).
+- **`400 ehbp_required`:** `-tee` models need the [local proxy](/cli/malibu-proxy). Start it and set the base URL to `http://127.0.0.1:8473/v1`.
+
+See [Fix setup errors](/guides/troubleshooting) for every other error.
+
 ## Compare pricing and uncensored models
 
 - [DeepSeek coding plan hub](https://malibu.tech/deepseek-coding-plan/) (live token-mix calculator)

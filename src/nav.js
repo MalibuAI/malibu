@@ -3,6 +3,7 @@ import { captureFirstTouchReferral } from './referral-attribution.mjs';
 import { initCommunityDock } from './community-dock.mjs';
 import { initHoliday } from './holiday.mjs';
 import { initLanguageMenu } from './language-menu.mjs';
+import { initResourcesMenu } from './resources-menu.mjs';
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   captureFirstTouchReferral();
@@ -10,6 +11,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   initCommunityDock();
   initHoliday();
   initLanguageMenu();
+  initResourcesMenu();
   const translated = {
     'zh-CN': () => import('./zh/runtime.mjs'),
     es: () => import('./es/runtime.mjs'),

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { parseDocument, DomUtils } from 'htmlparser2';
 
 import { addHomeLanguageMenu, addLanguageLinks, buildPage, LANGUAGES } from '../scripts/build-languages.mjs';
+import { addResourcesMenu, RESOURCES } from '../scripts/lib/resources-menu.mjs';
 import { renderSeoPageHtml } from '../scripts/build-seo.mjs';
 import { parseSeoMarkdown } from '../scripts/seo-lint.mjs';
 import { initLanguageMenu, pathInLanguage, preferredLanguage } from '../src/language-menu.mjs';
@@ -27,7 +28,7 @@ const flagship = {
   status: 'live', maxContextTokens: 1_000_000, price: { prompt: '$0.15', completion: '$0.56' },
 };
 const english = Object.fromEntries(PAGES.map((page) => [
-  page, page === '/uncensored/' ? uncensoredPage([{ ...demoModel, status: 'live' }, flagship]) : source(`${page.slice(1)}index.html`),
+  page, addResourcesMenu(page === '/uncensored/' ? uncensoredPage([{ ...demoModel, status: 'live' }, flagship]) : source(`${page.slice(1)}index.html`), page),
 ]));
 const amounts = (html) => {
   const doc = parseDocument(html);
@@ -123,6 +124,21 @@ test('Spanish spells out billions and trillions, which mean something else there
   assert.equal(translateText('1.2B', es), '1.2 mil M');
   assert.equal(translateText('3.4T', es), '3.4 billones');
   assert.equal(translateText('$25 here buys 1.2B tokens', es), 'Con $25 aquí obtienes 1.2 mil M de tokens');
+});
+
+test('the Resources menu replaces the Docs link, keeps the nav intact and links docs that exist', () => {
+  const html = addHomeLanguageMenu(addResourcesMenu(source('models/index.html'), '/models/'), '/models/');
+  const nav = html.match(/<nav data-nav-pill[\s\S]*?<\/nav>/)[0];
+  for (const [href, label] of RESOURCES) {
+    assert.ok(nav.includes(`<a href="${href}">${label}</a>`));
+    if (href.startsWith('/docs/')) {
+      const file = href.slice(1);
+      assert.ok([`${file}.mdx`, `${file}/index.mdx`].some((path) => existsSync(new URL(`../${path}`, import.meta.url))), `no page for ${href}`);
+    }
+  }
+  assert.ok(!nav.includes('>Docs</a>'));
+  assert.ok(nav.indexOf('data-resources-menu') < nav.indexOf('data-language-menu'));
+  assert.throws(() => addResourcesMenu('<div class="nav-links"></div>', '/x/'), /no Docs link/);
 });
 
 test('an English-only page lists every language, says so, and claims no translation', () => {

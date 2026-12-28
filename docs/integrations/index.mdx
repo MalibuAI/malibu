@@ -1,0 +1,115 @@
+---
+title: Setup guides
+sidebarTitle: All setup guides
+description: Connect Claude Code, Codex, Cursor, OpenCode, Cline and other tools to Malibu. Pick your tool, copy the settings, and send a test request.
+icon: plug
+---
+
+Pick your tool below, or let your coding agent do the setup for you.
+
+## Fastest way: one prompt
+
+Paste this into Claude Code, Codex, OpenCode, Pi or Hermes. It shows you a sign-in link, saves your API key and sets up the tool.
+
+```text theme={null}
+Set me up with Malibu by following https://malibu.tech/SETUP.md. Use the model deepseek-v4.1-flash-1214.
+```
+
+`deepseek-v4.1-flash-1214` needs the [Unlimited Plan](https://malibu.tech/unlimited/) or a [balance](https://malibu.tech/console/balance/).
+
+## Coding agents
+
+<Columns cols={3}>
+  <Card title="Claude Code" icon="terminal" href="/integrations/claude-code">
+    A separate `claude-malibu` command, so your normal `claude` stays as it is.
+  </Card>
+  <Card title="Codex CLI" icon="terminal" href="/integrations/codex-cli">
+    Add Malibu as a Codex model provider.
+  </Card>
+  <Card title="OpenCode" icon="terminal" href="/integrations/opencode">
+    One provider block in `opencode.json`.
+  </Card>
+  <Card title="Hermes Agent" icon="terminal" href="/integrations/hermes">
+    Install the Malibu plugin from the Hermes catalog.
+  </Card>
+  <Card title="Pi" icon="terminal" href="/guides/pi-provider">
+    Native provider with browser sign-in.
+  </Card>
+  <Card title="Aider" icon="terminal" href="/integrations/aider">
+    Pair programming in your terminal.
+  </Card>
+  <Card title="DeepSeek Harness" icon="terminal" href="/integrations/deepseek-harness">
+    Add Malibu as a custom provider in `dsh`.
+  </Card>
+</Columns>
+
+## Editors and extensions
+
+<Columns cols={3}>
+  <Card title="Cursor" icon="code" href="/integrations/cursor">
+    Change the OpenAI base URL and add the model.
+  </Card>
+  <Card title="Cline" icon="bot" href="/integrations/cline">
+    Three fields in the Cline settings.
+  </Card>
+  <Card title="Roo Code" icon="bot" href="/integrations/roo-code">
+    Set up the OpenAI Compatible provider.
+  </Card>
+  <Card title="Kilo Code" icon="bot" href="/integrations/kilo-code">
+    Set up the OpenAI Compatible provider.
+  </Card>
+  <Card title="Zed" icon="code" href="/integrations/zed">
+    Use Malibu models in Zed.
+  </Card>
+  <Card title="Continue" icon="code" href="/integrations/continue">
+    Use Malibu models in Continue.
+  </Card>
+</Columns>
+
+## Chat apps and SDKs
+
+<Columns cols={3}>
+  <Card title="Open WebUI" icon="message-square" href="/integrations/open-webui" />
+  <Card title="LibreChat" icon="message-square" href="/integrations/librechat" />
+  <Card title="LobeChat" icon="message-square" href="/integrations/lobechat" />
+  <Card title="Chatbox" icon="message-square" href="/integrations/chatbox" />
+  <Card title="SillyTavern" icon="message-square" href="/guides/sillytavern" />
+  <Card title="Janitor AI" icon="message-square" href="/guides/janitor-ai" />
+  <Card title="OpenAI SDK" icon="code" href="/guides/openai-sdk" />
+  <Card title="Vercel AI SDK" icon="code" href="/integrations/vercel-ai-gateway" />
+  <Card title="New API" icon="server" href="/integrations/new-api" />
+</Columns>
+
+## Any other tool
+
+If your tool accepts a custom OpenAI or Anthropic endpoint, it needs three values:
+
+| Setting | Value |
+| --- | --- |
+| Base URL, OpenAI-compatible tools | `https://api.malibu.tech/v1` |
+| Base URL, Claude Code and other Anthropic-compatible tools | `https://api.malibu.tech` (no `/v1`) |
+| API key | Your `mp_*` key from [Console API Keys](https://malibu.tech/console/keys/) |
+| Model | `deepseek-v4.1-flash-1214`, or any ID from [Models](https://malibu.tech/models/) |
+
+## Check that it works
+
+Run this with your key. A JSON reply means the key, the address and the model are all fine, so any problem left is in the tool's settings.
+
+```bash theme={null}
+curl -sS https://api.malibu.tech/v1/chat/completions \
+  -H "Authorization: Bearer $MALIBU_API_KEY" -H "Content-Type: application/json" \
+  -d '{"model":"deepseek-v4.1-flash-1214","max_tokens":32,"messages":[{"role":"user","content":"Reply OK"}]}'
+```
+
+Got an error? See [Fix setup errors](/guides/troubleshooting).
+
+## Before and after you set up
+
+<Columns cols={2}>
+  <Card title="Claude Code usage limit reached? How to keep coding" img="https://malibu.tech/images/blog/claude-code-usage-limit.jpg" href="https://malibu.tech/blog/claude-code-usage-limit-reached/" cta="Read the article">
+    Which limit you hit, when it resets, and how to keep working without waiting.
+  </Card>
+  <Card title="DeepSeek V4.1 Flash 1214 for coding: benchmarks and review" img="https://malibu.tech/images/blog/deepseek-1214-coding.jpg" href="https://malibu.tech/blog/deepseek-v4-1-flash-1214-for-coding/" cta="Read the article">
+    Independent benchmarks, what it is good for, and when to use another model.
+  </Card>
+</Columns>

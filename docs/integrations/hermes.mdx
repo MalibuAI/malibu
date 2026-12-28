@@ -74,6 +74,15 @@ curl -sS https://api.malibu.tech/v1/chat/completions \
 
 The catalog plugin registers a single `malibu` model-provider profile and adds no tools, hooks, middleware, commands, or background daemons. It disables HTTP redirects on `GET /v1/models` lookups so `MALIBU_API_KEY` never leaves `https://api.malibu.tech/v1` (or your explicit `MALIBU_BASE_URL`), collects no telemetry, performs no self-updates, and uses only the Python standard library.
 
+## Troubleshooting
+
+- **`401`:** the key is missing or wrong. Check `MALIBU_API_KEY` in `~/.hermes/.env` or in the terminal you started Hermes from.
+- **Hermes does not know the `malibu` provider:** run `hermes plugins install malibu`, then start Hermes again.
+- **`402 insufficient_balance`:** the key works, but this model needs the [Unlimited Plan](https://malibu.tech/unlimited/) (`deepseek-v4.1-flash-1214` only) or a [balance](https://malibu.tech/console/balance/).
+- **`400 ehbp_required`:** `-tee` models need the local proxy, as described above.
+
+See [Fix setup errors](/guides/troubleshooting) for every other error.
+
 ## Compare pricing and uncensored models
 
 - [DeepSeek coding plan hub](https://malibu.tech/deepseek-coding-plan/) (live token-mix calculator)

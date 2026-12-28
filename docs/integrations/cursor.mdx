@@ -40,6 +40,16 @@ anthropic/<claude-model-id>
 - Verify key connectivity against [Chat Completions](/api/chat-completions).
 - Dismiss Cursor's built-in `Verify` ping for `gpt-4`, keep Base URL strictly `https://api.malibu.tech/v1` (no `/chat/completions`), and pick `deepseek-v4.1-flash-1214-uncensored-tee` for enclave isolation ([Verify Center](https://malibu.tech/verify/)).
 
+## Troubleshooting
+
+- **`401`:** the key is missing or wrong. Paste it again from [Console API Keys](https://malibu.tech/console/keys/), with no spaces around it.
+- **`404 not_found`:** the base URL must be exactly `https://api.malibu.tech/v1`, with `/v1` and without `/chat/completions`.
+- **A Claude model skips Malibu:** use the ID with the `anthropic/` prefix, as described above.
+- **`404 model_not_found`:** the custom model name must match an ID on [Models](https://malibu.tech/models/) exactly.
+- **`402 insufficient_balance`:** the key works, but this model needs the [Unlimited Plan](https://malibu.tech/unlimited/) (`deepseek-v4.1-flash-1214` only) or a [balance](https://malibu.tech/console/balance/).
+
+See [Fix setup errors](/guides/troubleshooting) for every other error.
+
 ## Compare pricing and uncensored models
 
 - [DeepSeek coding plan hub](https://malibu.tech/deepseek-coding-plan/) (live token-mix calculator)

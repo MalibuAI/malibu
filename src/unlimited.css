@@ -73,6 +73,11 @@ nav[data-nav-pill].unl-nav .nav-links a[aria-current="page"] {
   font-weight: 600;
 }
 
+/* Long languages overflow a small laptop; the section is further down this page. */
+@media (min-width: 961px) and (max-width: 1060px) {
+  nav[data-nav-pill].unl-nav .nav-links a[href="#live-speed"] { display: none; }
+}
+
 .unl-nav-right {
   display: inline-flex;
   align-items: center;
@@ -331,6 +336,24 @@ nav[data-nav-pill].unl-nav .nav-links a[aria-current="page"] {
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
+}
+
+.unl-works-link {
+  display: inline-flex;
+  align-items: center;
+  gap: inherit;
+  color: inherit;
+  text-decoration: none;
+}
+
+.unl-works-link:hover {
+  text-decoration: underline;
+}
+
+.unl-works-also a {
+  color: var(--unl-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .unl-works-also {

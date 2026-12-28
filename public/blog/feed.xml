@@ -5,8 +5,22 @@
     <link>https://malibu.tech/blog/</link>
     <description>Engineering notes and network updates on uncensored AI routing, TEE confidential compute, and the Apple Silicon + NVIDIA fleet behind Malibu.</description>
     <language>en-us</language>
-    <lastBuildDate>Sat, 01 Aug 2026 00:00:00 GMT</lastBuildDate>
+    <lastBuildDate>Mon, 28 Dec 2026 00:00:00 GMT</lastBuildDate>
     <atom:link href="https://malibu.tech/blog/feed.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>Claude Code usage limit reached? How to keep coding</title>
+      <link>https://malibu.tech/blog/claude-code-usage-limit-reached/</link>
+      <guid isPermaLink="true">https://malibu.tech/blog/claude-code-usage-limit-reached/</guid>
+      <pubDate>Mon, 28 Dec 2026 00:00:00 GMT</pubDate>
+      <description>Which Claude Code limit you hit, when it resets, whether switching models helps, and how to keep a second coding command ready for the wait.</description>
+    </item>
+    <item>
+      <title>DeepSeek V4.1 Flash 1214 for coding: benchmarks and review</title>
+      <link>https://malibu.tech/blog/deepseek-v4-1-flash-1214-for-coding/</link>
+      <guid isPermaLink="true">https://malibu.tech/blog/deepseek-v4-1-flash-1214-for-coding/</guid>
+      <pubDate>Mon, 28 Dec 2026 00:00:00 GMT</pubDate>
+      <description>DeepSeek V4.1 Flash 1214 is a clear step up for coding agents. What the independent benchmarks show, what it is good for, and when to use another model.</description>
+    </item>
     <item>
       <title>Malibu&apos;s pre-beta is rolling out, one Mac at a time</title>
       <link>https://malibu.tech/blog/meet-the-first-providers/</link>

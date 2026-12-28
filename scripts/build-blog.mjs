@@ -452,6 +452,7 @@ const POST_STYLE = `  <style>
     .post-body pre { margin: 0 0 26px; padding: 22px 24px; background: rgba(12, 58, 69,0.55); border: 1px solid rgba(250, 251, 255,0.08); border-radius: 14px; overflow-x: auto; font-family: 'JetBrains Mono', monospace; font-size: 13.5px; line-height: 1.55; color: rgba(250, 251, 255,0.9); }
     .post-body pre code { background: none; padding: 0; font-size: inherit; color: inherit; }
     .post-body code { font-family: 'JetBrains Mono', monospace; font-size: 0.88em; padding: 2px 6px; background: rgba(250, 251, 255,0.08); border-radius: 5px; color: #FFC629; }
+    .post-body img { display: block; width: 100%; height: auto; margin: 0 0 26px; border-radius: 16px; border: 1px solid rgba(250, 251, 255,0.1); }
     .post-hr { border: 0; height: 1px; background: rgba(250, 251, 255,0.1); margin: 56px 0 40px; }
     .post-faq { margin: 56px 0 0; }
     .post-faq .faq-item { padding: 22px 0; border-top: 1px solid rgba(250, 251, 255,0.1); }
@@ -694,6 +695,9 @@ const INDEX_STYLE = `  <style>
     .blog-list { display: flex; flex-direction: column; gap: 24px; }
     .blog-card { display: block; padding: 32px clamp(24px, 3vw, 44px); border-radius: 20px; background: rgba(250, 251, 255,0.04); border: 1px solid rgba(250, 251, 255,0.08); transition: background 200ms ease, border-color 200ms ease, transform 200ms ease; }
     .blog-card:hover { background: rgba(250, 251, 255,0.06); border-color: rgba(247, 107, 87,0.4); transform: translateY(-2px); }
+    .blog-card--image { display: grid; grid-template-columns: 300px 1fr; gap: clamp(24px, 3vw, 40px); align-items: center; }
+    .blog-card-image { display: block; width: 100%; height: auto; border-radius: 12px; }
+    @media (max-width: 720px) { .blog-card--image { grid-template-columns: 1fr; } }
     .blog-card-meta { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.24em; text-transform: uppercase; color: #FFC629; margin-bottom: 14px; display: flex; flex-wrap: wrap; gap: 8px 18px; }
     .blog-card-meta .date { color: rgba(250, 251, 255,0.55); }
     .blog-card-title { font-family: 'Hanken Grotesk', sans-serif; font-weight: 500; font-size: clamp(24px, 2.6vw, 34px); line-height: 1.15; letter-spacing: -0.02em; color: #FAFBFF; margin: 0 0 12px; }
@@ -705,7 +709,14 @@ function renderIndexCard(post) {
   const date = post.dateDisplay
     ? `\n            <span class="date">${escText(post.dateDisplay)}</span>`
     : '';
-  return `        <a href="/blog/${post.slug}/" class="blog-card">
+  // Posts with their own artwork get a thumbnail; the shared default hero would repeat.
+  const ownImage = post.heroImage.startsWith('/images/blog/');
+  const open = ownImage
+    ? `        <a href="/blog/${post.slug}/" class="blog-card blog-card--image">
+          <img src="${escAttr(post.heroImage)}" alt="" width="1280" height="714" loading="lazy" class="blog-card-image" />
+          <div>`
+    : `        <a href="/blog/${post.slug}/" class="blog-card">`;
+  return `${open}
           <div class="blog-card-meta">
             <span>${escText(post.category)}</span>${date}
           </div>
@@ -715,7 +726,7 @@ function renderIndexCard(post) {
             Read the post
             <svg width="11" height="8" viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M1 5 H13 M9 1 L13 5 L9 9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </span>
-        </a>`;
+        ${ownImage ? '  </div>\n        ' : ''}</a>`;
 }
 
 function indexJsonLd(posts) {

@@ -16,3 +16,12 @@ Configure `https://api.malibu.tech/v1` in Kilo Code (`OpenAI Compatible`) for 1M
 ```
 
 JSON settings do not expand shell environment variables, so paste your `mp_*` key directly or enter it in the Kilo Code provider UI. Pair fast loops with `glm-5.3-flash-uncensored`, Architect mode with `deepseek-v4.1-flash-uncensored` or `kimi-k3.1-pro-uncensored`, and confidential codebases with `deepseek-v4.1-flash-1214-uncensored-tee` ([Console API Keys](https://malibu.tech/console/keys/), [Chat Completions](/api/chat-completions)).
+
+## Troubleshooting
+
+- **`401`:** the key is missing or wrong. Paste it again from [Console API Keys](https://malibu.tech/console/keys/), with no spaces around it. A value like `$MALIBU_API_KEY` does not work in the JSON settings.
+- **`404 not_found`:** the base URL must be exactly `https://api.malibu.tech/v1`, with `/v1` and without `/chat/completions`.
+- **`402 insufficient_balance`:** the key works, but this model needs the [Unlimited Plan](https://malibu.tech/unlimited/) (`deepseek-v4.1-flash-1214` only) or a [balance](https://malibu.tech/console/balance/).
+- **`400 ehbp_required`:** `-tee` models need the [local proxy](/cli/malibu-proxy). Start it and set the base URL to `http://127.0.0.1:8473/v1`.
+
+See [Fix setup errors](/guides/troubleshooting) for every other error.

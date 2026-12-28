@@ -32,6 +32,8 @@ test('vercel.json enforces permanent www->apex and /docs alias redirects without
     ['/docs/', '/docs/getting-started/introduction'],
     ['/docs/guides/index', '/docs/guides'],
     ['/docs/guides/index/', '/docs/guides'],
+    ['/docs/integrations/index', '/docs/integrations'],
+    ['/integrations', '/docs/integrations'],
   ]) {
     const rule = vercel.redirects.find((r) => r.source === src && r.destination === dest);
     assert.ok(rule, `Missing permanent redirect ${src} -> ${dest}`);

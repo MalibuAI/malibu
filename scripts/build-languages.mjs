@@ -5,7 +5,8 @@
  *
  * Text lives in src/<language>/text.json. A new or reworded English block shows
  * in English until it gets an entry; this script lists it and `npm test` fails.
- * Pages without a translation get the language menu as well.
+ * Pages without a translation get the language menu as well, and every page gets
+ * the Resources menu.
  * It edits the built English pages too, so each run needs a fresh `npm run build`.
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -19,6 +20,7 @@ import { localPath, PAGES, translateText, translateTree } from '../src/i18n/tran
 import vi from '../src/vi/locale.mjs';
 import zh from '../src/zh/locale.mjs';
 import { dom } from './lib/i18n-dom.mjs';
+import { addResourcesMenu } from './lib/resources-menu.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://malibu.tech';
@@ -124,7 +126,7 @@ function main() {
     const file = join(ROOT, 'dist', page, 'index.html');
     const html = readFileSync(file, 'utf8');
     if (html.includes('data-lang-switch')) throw new Error(`${page} already has language links; run npm run build first`);
-    return { page, file, html };
+    return { page, file, html: addResourcesMenu(html, page) };
   });
   for (const lang of LANGUAGES) {
     const missing = new Set();
@@ -146,7 +148,7 @@ function main() {
     const file = join(ROOT, 'dist', name);
     const html = done.has(page) ? '' : readFileSync(file, 'utf8');
     if (!html.includes('<nav data-nav-pill')) continue; // Console and docs have their own nav
-    writeFileSync(file, addHomeLanguageMenu(html, page));
+    writeFileSync(file, addHomeLanguageMenu(addResourcesMenu(html, page), page));
     others += 1;
   }
   console.log(`languages: added the menu to ${others} English-only pages`);

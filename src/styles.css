@@ -271,6 +271,26 @@ nav[data-nav-pill] .nav-cta:active { transform: scale(0.97); }
   }
 }
 
+/* ============ RESOURCES MENU (added by scripts/build-languages.mjs) ============ */
+.resources-menu { position: relative; }
+.resources-menu summary { display: flex; align-items: center; gap: 6px; padding: 8px 0; white-space: nowrap; cursor: pointer; list-style: none; transition: color 150ms ease; }
+.resources-menu summary::-webkit-details-marker { display: none; }
+.resources-menu summary:hover,
+.resources-menu[open] summary { color: #FAFBFF; }
+.resources-menu summary svg { transition: transform 150ms ease; }
+.resources-menu[open] summary svg { transform: rotate(180deg); }
+.resources-menu-list {
+  position: absolute; top: calc(100% + 14px); left: -16px; min-width: 210px; margin: 0; padding: 6px; list-style: none;
+  background: #143A45; border: 1px solid rgba(250, 251, 255, 0.14); border-radius: 16px;
+  box-shadow: 0 24px 64px -18px rgba(6, 18, 26, 0.85);
+}
+.resources-menu-list a { display: block; padding: 10px 12px; border-radius: 10px; font-size: 14px; }
+.resources-menu-list a:hover { background: rgba(250, 251, 255, 0.08); }
+@media (max-width: 960px) {
+  .resources-menu summary { justify-content: space-between; padding: 12px 8px; }
+  .resources-menu-list { position: static; padding: 0 0 6px 12px; border: 0; box-shadow: none; background: none; }
+}
+
 /* ============ LANGUAGE MENU (added by scripts/build-languages.mjs) ============ */
 .language-menu { position: relative; flex-shrink: 0; margin-left: auto; font-family: 'Hanken Grotesk', sans-serif; font-size: 13px; }
 .language-menu summary {

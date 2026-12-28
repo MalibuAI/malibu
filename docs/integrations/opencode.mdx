@@ -48,6 +48,16 @@ Export `MALIBU_API_KEY="mp_your_api_key_here"` and run `opencode`. Switch `"mode
 - **Member Tiers & PAYG:** Compare prepaid PAYG credits and recurring tiers on [malibu.tech/plans](https://malibu.tech/plans/).
 - **Confidential execution:** Use `malibu/deepseek-v4.1-flash-1214-uncensored-tee` for Intel TDX attestation ([Trust Center](https://malibu.tech/trust/)).
 
+## Troubleshooting
+
+- **`401`:** the key is missing or wrong. Check that `MALIBU_API_KEY` is set in the terminal you started OpenCode from.
+- **`404 not_found`:** the base URL must be exactly `https://api.malibu.tech/v1`, with `/v1` and without `/chat/completions`.
+- **OpenCode cannot find the model:** the name after `malibu/` in `"model"` must match a key under `"models"` exactly.
+- **`402 insufficient_balance`:** the key works, but this model needs the [Unlimited Plan](https://malibu.tech/unlimited/) (`deepseek-v4.1-flash-1214` only) or a [balance](https://malibu.tech/console/balance/).
+- **`400 ehbp_required`:** `-tee` models need the [local proxy](/cli/malibu-proxy). Start it and set the base URL to `http://127.0.0.1:8473/v1`.
+
+See [Fix setup errors](/guides/troubleshooting) for every other error.
+
 ## Compare pricing and uncensored models
 
 - [Malibu vs. OpenCode Go](https://malibu.tech/vs/opencode-go/) and [DeepSeek coding plan hub](https://malibu.tech/deepseek-coding-plan/)

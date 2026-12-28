@@ -22,6 +22,7 @@
   },
   "navbar": {
     "links": [
+      { "label": "Setup guides", "href": "https://malibu.tech/docs/integrations" },
       { "label": "Models", "href": "https://malibu.tech/models/" },
       { "label": "Pricing", "href": "https://malibu.tech/plans/" },
       { "label": "Affiliate", "href": "https://malibu.tech/affiliate/" },
@@ -96,6 +97,8 @@
       {
         "group": "Integrations",
         "pages": [
+          "integrations/index",
+          "guides/troubleshooting",
           "integrations/claude-code",
           "integrations/codex-cli",
           "integrations/cursor",

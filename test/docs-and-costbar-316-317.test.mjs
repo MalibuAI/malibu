@@ -35,6 +35,19 @@ const TOOL_INTEGRATION_PAGES = [
   'docs/integrations/chatbox.mdx',
 ];
 
+test('setup guides hub links every tool guide, and the main guides explain setup errors', () => {
+  const hub = readFileSync(resolve(ROOT, 'docs/integrations/index.mdx'), 'utf8');
+  for (const rel of TOOL_INTEGRATION_PAGES) {
+    const slug = rel.replace(/^docs/, '').replace(/\.mdx$/, '');
+    assert.ok(hub.includes(`href="${slug}"`), `setup guides hub does not link ${slug}`);
+  }
+  for (const tool of ['claude-code', 'codex-cli', 'cursor', 'opencode', 'cline', 'roo-code', 'kilo-code', 'hermes']) {
+    const guide = readFileSync(resolve(ROOT, `docs/integrations/${tool}.mdx`), 'utf8');
+    assert.ok(guide.includes('## Troubleshooting'), `${tool} has no troubleshooting section`);
+    assert.ok(guide.includes('](/guides/troubleshooting)'), `${tool} does not link the error guide`);
+  }
+});
+
 test('Claude Code and Codex docs show the setup video, and its files ship with the site', () => {
   for (const rel of ['docs/integrations/claude-code.mdx', 'docs/integrations/codex-cli.mdx']) {
     const video = /<video[\s\S]*?\/>/.exec(readFileSync(resolve(ROOT, rel), 'utf8'))?.[0];
