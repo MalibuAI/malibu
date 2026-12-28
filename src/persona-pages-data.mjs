@@ -5,6 +5,7 @@
 // scripts/build-persona-pages.mjs. Every plan figure derives from
 // src/plans-data.mjs and src/unlimited-config.mjs.
 
+import { codexMalibuSnippet } from './codex-command.mjs';
 import {
   FREE_DAILY_TOKENS,
   MEMBER_COVERED_MODELS,
@@ -151,18 +152,9 @@ claude -p "Reply with the single word: ready"`,
       Object.freeze({
         id: 'codex',
         label: 'Codex CLI',
-        code: `# ~/.codex/malibu.config.toml (dedicated profile)
-model_provider = "malibu"
-model = "${U_MODEL_ID}"
-model_context_window = 1000000
-
-[model_providers.malibu]
-base_url = "https://api.malibu.tech/v1"
-env_key = "MALIBU_API_KEY"
-wire_api = "responses"
-
-# Run without overwriting your default config:
-# codex exec -p malibu "Summarize the test failures."`,
+        code: `# Runs Codex on Malibu. Your normal codex setup does not change.
+export MALIBU_API_KEY="\${MALIBU_API_KEY:-$(cat ~/.config/malibu/api_key 2>/dev/null)}"
+${codexMalibuSnippet(U_MODEL_ID)}`,
       }),
       Object.freeze({
         id: 'opencode',

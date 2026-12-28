@@ -4,6 +4,7 @@
  * Agent Docs, and Console Chat. All model IDs are canonical IDs from the
  * live /v1/models catalog. Static AGENT_SNIPPETS always use placeholders.
  */
+import { codexMalibuSnippet } from '../src/codex-command.mjs';
 import { UNLIMITED_PLAN } from '../src/plans-data.mjs';
 import { SUGGESTED_TOPUP_HREF, SUGGESTED_TOPUP_LABEL, SUGGESTED_TOPUP_USD, suggestedTopupBenefitHtml } from './topup-suggestion.mjs';
 
@@ -109,14 +110,8 @@ export const RAW_AGENT_SNIPPETS = [
     codeForTier(tier) {
       const model = modelForTier(tier, CANONICAL_SNIPPET_MODELS.codex);
       return [
-        // Codex can ignore OPENAI_BASE_URL and call OpenAI, so the provider is set per run.
         'export MALIBU_API_KEY="$MALIBU_API_KEY"',
-        'codex -c model_provider=malibu \\',
-        '  -c model_providers.malibu.name=Malibu \\',
-        '  -c model_providers.malibu.base_url=https://api.malibu.tech/v1 \\',
-        '  -c model_providers.malibu.env_key=MALIBU_API_KEY \\',
-        '  -c model_providers.malibu.wire_api=responses \\',
-        `  -m "${model}"`,
+        codexMalibuSnippet(model),
       ].join('\n');
     },
   },
