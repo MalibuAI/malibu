@@ -38,7 +38,7 @@ anthropic/<claude-model-id>
 
 - Verify key connectivity against [Chat Completions](/api/chat-completions).
 - Dismiss Cursor's built-in `Verify` ping for `gpt-4` and keep Base URL strictly `https://api.malibu.tech/v1` (no `/chat/completions`).
-- Confidential `-tee` models do not work in Cursor. They need a [local proxy](/cli/malibu-proxy), and Cursor sends requests from its own servers, which cannot reach it. Use Claude Code, OpenCode or Hermes for confidential work.
+- Confidential models such as `deepseek-v4.1-flash-1214-uncensored-tee` do not work in Cursor. They need a [local proxy](/cli/malibu-proxy), and Cursor sends requests from its own servers, which cannot reach it. Use Claude Code, OpenCode or Hermes for confidential work.
 
 ## Troubleshooting
 
