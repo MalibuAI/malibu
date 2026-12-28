@@ -44,8 +44,8 @@ function normalizeClaimStatus(value) {
 
 function normalizeActiveTier(value) {
   const s = typeof value === 'string' ? value.trim().toLowerCase() : '';
-  if (s === '10x') return '10x';
-  if (s === '5x') return '5x';
+  if (s === '10x' || s === '10x_native') return '10x';
+  if (s === '5x' || s === '5x_bridge') return '5x';
   return '';
 }
 
@@ -175,10 +175,12 @@ export function normalizeFlopMiner(raw, idx = 0) {
     : toNonNegNumber(passivePoints + activePoints);
   const activeTier = normalizeActiveTier(raw.active_tier ?? raw.activeTier);
   const externalUnverified = Boolean(raw.external_unverified ?? raw.externalUnverified);
+  const routedCount = toInt(raw.routed_count ?? raw.routedCount);
+  const routedGn = toNonNegNumber(raw.routed_gn ?? raw.routedGn);
   const rawActiveBridge = raw.active_bridge ?? raw.activeBridge ?? raw.bridge_active ?? raw.bridgeActive ?? raw.routed;
   const activeBridge = rawActiveBridge !== undefined
     ? Boolean(rawActiveBridge)
-    : (activePoints > 0 || activeTier === '5x' || activeTier === '10x');
+    : (routedCount > 0 || activePoints > 0 || activeTier === '5x' || activeTier === '10x');
 
   return {
     rank: toInt(raw.rank) || idx + 1,
@@ -192,6 +194,8 @@ export function normalizeFlopMiner(raw, idx = 0) {
     capGflops: toNonNegNumber(raw.cap_gflops_per_sec ?? raw.cap_gflops ?? raw.capGflops),
     settledCount: toInt(raw.settled_count ?? raw.settledCount),
     settledGn: toNonNegNumber(raw.settled_gn ?? raw.settledGn),
+    routedCount,
+    routedGn,
     gflopsPerToken: toNonNegNumber(raw.gflops_per_token ?? raw.gflopsPerToken),
     estimatedTokens: toInt(raw.estimated_tokens ?? raw.estimatedTokens)
       || estimateFlopTokens(toNonNegNumber(raw.settled_gn ?? raw.settledGn), model, toNonNegNumber(raw.gflops_per_token ?? raw.gflopsPerToken)),

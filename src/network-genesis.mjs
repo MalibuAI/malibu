@@ -67,6 +67,13 @@ function cleanXHandle(value) {
   return value.trim().replace(/^@+/, '');
 }
 
+function normalizeActiveTier(value) {
+  const s = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  if (s === '10x' || s === '10x_native') return '10x';
+  if (s === '5x' || s === '5x_bridge') return '5x';
+  return '';
+}
+
 export function displayNodeName(node) {
   if (!node || typeof node !== 'object') return '';
   const display = typeof (node.displayHandle ?? node.display_handle) === 'string'
@@ -338,10 +345,13 @@ export function normalizeGenesisPayload(payload, { nowMs = Date.now() } = {}) {
       const estimatedTokens = rawEstTok > 0
         ? rawEstTok
         : (isFlop && settledGn > 0 ? estimateFlopTokens(settledGn, warmModel, gflopsPerToken) : 0);
+      const activeTier = normalizeActiveTier(node.active_tier ?? node.activeTier);
+      const activePoints = toNonNegNumber(node.active_points ?? node.activePoints);
+      const routedCount = toInt(node.routed_count ?? node.routedCount);
       const rawActiveBridge = node.active_bridge ?? node.activeBridge ?? node.bridge_active ?? node.bridgeActive ?? node.routed;
       const activeBridge = rawActiveBridge !== undefined
         ? Boolean(rawActiveBridge)
-        : (isFlop && (node.active_tier === '5x' || node.active_tier === '10x' || Number(node.active_points) > 0));
+        : (isFlop && (routedCount > 0 || activeTier === '5x' || activeTier === '10x' || activePoints > 0));
       return {
         rank: toInt(node.rank) || idx + 1,
         handle: typeof node.handle === 'string' && node.handle.trim() ? node.handle.trim() : `node-${idx + 1}`,
@@ -357,11 +367,12 @@ export function normalizeGenesisPayload(payload, { nowMs = Date.now() } = {}) {
         ss58Short: typeof node.ss58_short === 'string' ? node.ss58_short.trim() : '',
         externalUnverified: Boolean(node.external_unverified ?? node.externalUnverified),
         activeBridge,
+        activePoints,
         capGflops,
         settledGn,
         gflopsPerToken,
         estimatedTokens,
-        activeTier: typeof node.active_tier === 'string' ? node.active_tier.trim() : '',
+        activeTier,
         speedEstimated: Boolean(node.speed_estimated),
         prizeEligible: node.prize_eligible !== undefined ? Boolean(node.prize_eligible) : true,
         hardwareClass,
@@ -592,6 +603,8 @@ export function enrichGenesisNodesFromFlop(genesisView, flopView) {
       operator: n.operator || match.operator || '',
       externalUnverified: Boolean(n.externalUnverified || match.externalUnverified),
       activeBridge: Boolean(n.activeBridge || match.activeBridge),
+      activePoints: Math.max(toNonNegNumber(n.activePoints), toNonNegNumber(match.activePoints)),
+      activeTier: normalizeActiveTier(n.activeTier) || normalizeActiveTier(match.activeTier),
     };
   });
   return { ...genesisView, nodes };
@@ -630,6 +643,8 @@ export function mergeUnifiedFlopMiners(genesisView, flopView) {
         })
       : rawPts;
     const isClaimed = m.claimStatus === 'claimed';
+    const activePoints = toNonNegNumber(m.activePoints);
+    const activeTier = normalizeActiveTier(m.activeTier);
     return {
       rank: 0,
       handle: m.handle || m.ss58Short || m.ss58Address,
@@ -642,12 +657,13 @@ export function mergeUnifiedFlopMiners(genesisView, flopView) {
       ss58Address: m.ss58Address || '',
       ss58Short: m.ss58Short || '',
       externalUnverified: Boolean(m.externalUnverified),
-      activeBridge: Boolean(m.activeBridge || m.activePoints > 0 || m.activeTier === '5x' || m.activeTier === '10x'),
+      activeBridge: Boolean(m.activeBridge || activePoints > 0 || activeTier === '5x' || activeTier === '10x'),
+      activePoints,
       capGflops,
       settledGn,
       gflopsPerToken,
       estimatedTokens,
-      activeTier: m.activeTier || '',
+      activeTier,
       speedEstimated: estTokS > 0,
       prizeEligible: true,
       hardwareClass: 'flop',
@@ -790,7 +806,8 @@ export function filterSprintParticipants(nodes) {
     if (!n || typeof n !== 'object') return false;
     const isFlop = n.hardwareClass === 'flop' || n.source === 'flop';
     if (!isFlop) return true;
-    return n.claimStatus === 'claimed' || Boolean(n.activeBridge);
+    const tier = normalizeActiveTier(n.activeTier);
+    return n.claimStatus === 'claimed' || toNonNegNumber(n.activePoints) > 0 || tier === '5x' || tier === '10x';
   });
 }
 
@@ -808,7 +825,8 @@ export function filterNetworkRows(nodes, { source = 'all', model = 'all', query 
     if (normSource === 'malibu' && isFlop) return false;
     if (normSource === 'flop' && !isFlop) return false;
     if (normSource === 'active_bridge') {
-      const routed = Boolean(n.activeBridge) || (isFlop && (n.activeTier === '5x' || n.activeTier === '10x'));
+      const tier = normalizeActiveTier(n.activeTier);
+      const routed = Boolean(n.activeBridge) || (isFlop && (tier === '5x' || tier === '10x'));
       if (!routed) return false;
     }
     if (normSource === 'claimed' && n.claimStatus !== 'claimed') return false;

@@ -19,6 +19,7 @@ import {
   formatTflopsClean,
   normalizeFlopCatalogSnapshot,
   normalizeFlopHighlights,
+  normalizeFlopMiner,
   normalizeFlopPayload,
   requestFlopChallenge,
   resolveNetworkInitialView,
@@ -837,4 +838,29 @@ test('FLOP directory formatters, stats, sorting, filtering, highlights, and norm
   assert.deepEqual(buildFlopDirectoryHighlights(rawOnlyGn).topTokens.map((m) => m.handle), ['raw-b', 'raw-a']);
   assert.match(decodeURIComponent(buildFlopShareToXUrl(rawOnlyGn[1], 1)), /2\.00M tokens est\./);
   assert.doesNotMatch(decodeURIComponent(buildFlopShareToXUrl(rawOnlyGn[1], 1)), /~2\.00M tokens/);
+
+  const telemetryMiner = normalizeFlopMiner({
+    active_bridge: true,
+    routed_count: 20,
+    routed_gn: 361197,
+    active_tier: 'none',
+    active_points: 0,
+  });
+  assert.equal(telemetryMiner.activeBridge, true);
+  assert.equal(telemetryMiner.routedCount, 20);
+  assert.equal(telemetryMiner.routedGn, 361197);
+  assert.equal(telemetryMiner.activeTier, '');
+  assert.equal(telemetryMiner.activePoints, 0);
+
+  const inferredRouted = normalizeFlopMiner({ routed_count: 3, routed_gn: 48000 });
+  assert.equal(inferredRouted.activeBridge, true);
+  assert.equal(inferredRouted.routedCount, 3);
+
+  const bridgeTierMiner = normalizeFlopMiner({ active_tier: '5x_bridge' });
+  assert.equal(bridgeTierMiner.activeTier, '5x');
+  assert.equal(bridgeTierMiner.activeBridge, true);
+
+  const nativeTierMiner = normalizeFlopMiner({ active_tier: '10x_native' });
+  assert.equal(nativeTierMiner.activeTier, '10x');
+  assert.equal(nativeTierMiner.activeBridge, true);
 });

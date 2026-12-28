@@ -2517,10 +2517,23 @@ function paintFlopDirHighlights(miners) {
 }
 
 function flopStatusPillHtml(m) {
-  const isRouted = Boolean(m.activeBridge || m.activePoints > 0 || m.activeTier === '5x' || m.activeTier === '10x');
+  const isRouted = Boolean(
+    m.activeBridge
+    || m.activePoints > 0
+    || m.activeTier === '5x'
+    || m.activeTier === '10x'
+    || m.activeTier === '5x_bridge'
+    || m.activeTier === '10x_native',
+  );
+  const routedCount = Number.isFinite(Number(m.routedCount)) && Number(m.routedCount) > 0
+    ? Math.round(Number(m.routedCount))
+    : 0;
   let html = '';
   if (isRouted) {
-    html += '<span class="net-claim-pill is-claimed">Active</span>';
+    const routedTitle = routedCount > 0
+      ? ` title="${escHtml(`Routed via Malibu (${routedCount.toLocaleString('en-US')} verified ${routedCount === 1 ? 'turn' : 'turns'})`)}"`
+      : '';
+    html += `<span class="net-claim-pill is-claimed"${routedTitle}>Active</span>`;
   } else if (m.claimStatus === 'claimed') {
     html += '<span class="net-claim-pill is-claimed">Claimed</span>';
   } else {
