@@ -207,8 +207,8 @@ function nfmt(n) {
 const NETWORK_METRICS = [
   'tokens_served_total', 'requests_total', 'nodes_online', 'bandwidth_gb_per_s',
   'gpu_cores_total', 'cpu_cores_total', 'unified_ram_gb_total', 'models_serving',
-  'tokens_in_total', 'tokens_out_total', 'tokens_24h', 'models_total_count',
-  'network_power_kw',
+  'tokens_in_total', 'tokens_out_total', 'tokens_24h', 'requests_24h',
+  'models_total_count', 'models_catalog_count', 'network_power_kw',
 ];
 
 function fillNetworkMetrics(html, overview) {
@@ -216,11 +216,13 @@ function fillNetworkMetrics(html, overview) {
   const router = overview?.router || {};
   const derived = {
     ...n,
+    today_tokens_utc: router?.today_utc?.tokens,
+    today_requests_utc: router?.today_utc?.requests,
     router_models_count: Array.isArray(router.models) ? router.models.length : undefined,
     router_tee_count: Array.isArray(router.models) ? router.models.filter((m) => m.tee).length : undefined,
   };
   let out = html;
-  for (const name of [...NETWORK_METRICS, 'router_models_count', 'router_tee_count']) {
+  for (const name of [...NETWORK_METRICS, 'today_tokens_utc', 'today_requests_utc', 'router_models_count', 'router_tee_count']) {
     if (derived[name] === undefined) continue;
     const re = new RegExp(`(data-metric="${name}"[^>]*>)—(<)`, 'g');
     out = out.replace(re, `$1${escapeHtml(nfmt(derived[name]))}$2`);
@@ -377,7 +379,7 @@ export function transformLiveHtml(html, data) {
     out = replaceRegion(out, 'host-fit-source', escapeHtml(hostFitSourceText(fit)));
   }
   if (out.includes('data-metric=')) {
-    const combinedOverview = mergeRouterStats(overview, routerStats);
+    const combinedOverview = mergeRouterStats(overview, routerStats, { liveModels });
     out = fillNetworkMetrics(out, combinedOverview);
     out = replaceRegion(out, 'network-asof', escapeHtml(asOfText(overview, sources.overview)));
   }

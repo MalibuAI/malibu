@@ -61,6 +61,7 @@ document.querySelectorAll('[data-copy-setup-prompt]').forEach((btn) => {
 
 const STATS_URL = '/v1/stats/overview';
 const ROUTER_STATS_URL = '/v1/stats/router.json';
+const LIVE_MODELS_URL = '/v1/models';
 const STATUS_URL = '/api/mp/v1/status';
 
 function nfmt(n) {
@@ -83,6 +84,8 @@ function paintMetric(name, value) {
 
 let routerEtag = '';
 let cachedRouterStats = null;
+let cachedLiveModels = null;
+let lastLiveModelsAt = 0;
 
 async function fetchRouterStats() {
   try {
@@ -100,19 +103,38 @@ async function fetchRouterStats() {
   }
 }
 
+async function fetchLiveModels() {
+  const now = Date.now();
+  if (now - lastLiveModelsAt < 60000) return cachedLiveModels;
+  try {
+    const res = await fetch(LIVE_MODELS_URL, { headers: { Accept: 'application/json' }, cache: 'no-cache' });
+    if (!res.ok) {
+      lastLiveModelsAt = now - 50000;
+      return cachedLiveModels;
+    }
+    cachedLiveModels = await res.json();
+    lastLiveModelsAt = now;
+    return cachedLiveModels;
+  } catch {
+    lastLiveModelsAt = now - 50000;
+    return cachedLiveModels;
+  }
+}
+
 async function refreshLiveStats() {
   try {
-    const [statsRes, statusRes, routerStats] = await Promise.all([
+    const [statsRes, statusRes, routerStats, liveModels] = await Promise.all([
       fetch(STATS_URL, { cache: 'no-store' }).catch(() => null),
       fetch(STATUS_URL, { cache: 'no-store' }).catch(() => null),
       fetchRouterStats(),
+      fetchLiveModels(),
     ]);
 
     let overview = statsRes?.ok ? await statsRes.json().catch(() => null) : null;
     if (!overview && routerStats) {
       overview = { network: {} };
     }
-    const merged = overview ? mergeRouterStats(overview, routerStats) : null;
+    const merged = overview ? mergeRouterStats(overview, routerStats, { liveModels }) : null;
     const n = merged?.network || {};
     const router = merged?.router || {};
 
@@ -168,7 +190,7 @@ async function refreshLiveStats() {
     const routerModels = Array.isArray(router.models) ? router.models : [];
     const isTeeModel = (m) => (typeof m?.tee === 'boolean' ? m.tee : /-tee$/i.test(String(m?.id || m?.slug || '')));
     const teeCount = routerModels.filter(isTeeModel).length;
-    const { total: totalModels } = countLiveModels({ overviewNetwork: n, router });
+    const { total: totalModels } = countLiveModels({ overviewNetwork: n, router, liveModels });
     if (totalModels > 0) {
       paintMetric('models_total_count', nfmt(totalModels));
       const splitSub = document.querySelector('[data-metric="models_split_sub"]');
