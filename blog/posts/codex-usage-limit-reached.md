@@ -21,6 +21,7 @@ Codex runs on the allowance in your ChatGPT plan. When it runs out, you can wait
 
 - **Plus and Business Standard:** a five-hour limit and a weekly limit
 - **Pro and Business Premium:** a weekly limit only
+- **Go:** [a monthly allowance](https://help.openai.com/en/articles/20001498)
 
 On Plus, Pro and eligible Business seats, ChatGPT and Codex can [share one allowance](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan). Work you do in ChatGPT can leave less for your terminal.
 
@@ -32,7 +33,7 @@ The five-hour period does not run on a fixed clock. After one ends, [your next r
 
 ## Your options at the limit
 
-**Check for a saved reset.** OpenAI sometimes gives accounts a reset to keep for later. In Codex CLI, enter `/usage` and select [**Redeem reset**](https://help.openai.com/en/articles/20001498) if you have one. It brings each limit it covers back to 100%, so it is worth most when you are nearly empty. Saved resets expire, so check the date.
+**Check for a saved reset.** OpenAI sometimes gives accounts a reset to keep for later. In Codex CLI, enter `/usage` and select [**Redeem reset**](https://help.openai.com/en/articles/20001498) if you have one. If the option is missing, look in the desktop app or on the web. It brings each limit it covers back to 100%, so it is worth most when you are nearly empty. Saved resets expire, so check the date.
 
 **Wait.** For a five-hour limit, this is often the best answer, and it is free.
 
@@ -63,28 +64,18 @@ npm install -g @malibu-ai/sdk
 malibu login
 ```
 
-**2. Add the provider.** Put this at the end of `~/.codex/config.toml`:
-
-```toml
-[model_providers.malibu]
-name = "Malibu"
-base_url = "https://api.malibu.tech/v1"
-env_key = "MALIBU_API_KEY"
-wire_api = "responses"
-```
-
-**3. Add the command.** Put these lines in `~/.zshrc` or `~/.bashrc`, then open a new terminal:
+**2. Add the command.** Put these lines in your shell startup file, then open a new terminal. That file is `~/.zshrc` for zsh. For bash, it is `~/.bash_profile` on macOS and `~/.bashrc` on Linux.
 
 ```bash
 export MALIBU_API_KEY="$(cat ~/.config/malibu/api_key 2>/dev/null)"
-alias codex-malibu='codex -c model_provider=malibu -m deepseek-v4.1-flash-1214'
+alias codex-malibu='codex -c model_provider=malibu -c model_providers.malibu.name=Malibu -c model_providers.malibu.base_url=https://api.malibu.tech/v1 -c model_providers.malibu.env_key=MALIBU_API_KEY -c model_providers.malibu.wire_api=responses -m deepseek-v4.1-flash-1214'
 ```
 
 Run `codex-malibu` in your project. Its requests use your Malibu key, so they do not count toward your ChatGPT plan. You need the [Unlimited Plan](https://malibu.tech/unlimited/) or a balance on Malibu.
 
-Do not rely on the `OPENAI_BASE_URL` variable for this. When we tested it in Codex CLI 0.133.0, Codex ignored it and called OpenAI anyway. A provider in `config.toml` worked.
+Do not rely on the `OPENAI_BASE_URL` variable for this. When we tested it in Codex CLI 0.133.0, Codex ignored it and called OpenAI anyway. Setting the provider with `-c`, as above, worked.
 
-Would you rather make Malibu the default? Skip steps 2 and 3 and run `malibu connect codex --model deepseek-v4.1-flash-1214`. To go back, run `malibu disconnect codex`. If you get an error, our guide to [custom API errors](/blog/custom-api-errors-coding-agents/) explains what each one means.
+Would you rather make Malibu the default? Keep the `export` line from step 2, skip the alias, and run `malibu connect codex --model deepseek-v4.1-flash-1214`. To go back, run `malibu disconnect codex`. If you get an error, our guide to [custom API errors](/blog/custom-api-errors-coding-agents/) explains what each one means.
 
 ## Hand the task over
 

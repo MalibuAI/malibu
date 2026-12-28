@@ -191,23 +191,14 @@ never switch models on your own.
        file can override claude-malibu.
      Tell me to open a new terminal and run claude-malibu.
    - Codex: create a separate codex-malibu command and leave my normal codex
-     command alone. Do not use OPENAI_BASE_URL, because Codex can ignore it.
-     Add this table at the end of ~/.codex/config.toml, without the
-     indentation. If the file already has a [model_providers.malibu] table,
-     leave the file as it is:
-
-     [model_providers.malibu]
-     name = "Malibu"
-     base_url = "https://api.malibu.tech/v1"
-     env_key = "MALIBU_API_KEY"
-     wire_api = "responses"
-
-     Then add this alias to the same startup file as in step 3, and tell me to
-     open a new terminal and run codex-malibu:
-     alias codex-malibu='codex -c model_provider=malibu -m MODEL'
+     command and ~/.codex/config.toml alone. Do not use OPENAI_BASE_URL, because
+     Codex can ignore it. Add this alias, on one line, to the same startup file
+     as in step 3, then tell me to open a new terminal and run codex-malibu:
+     alias codex-malibu='codex -c model_provider=malibu -c model_providers.malibu.name=Malibu -c model_providers.malibu.base_url=https://api.malibu.tech/v1 -c model_providers.malibu.env_key=MALIBU_API_KEY -c model_providers.malibu.wire_api=responses -m MODEL'
      If the file already defines codex-malibu and that line contains
-     api.malibu.tech or model_provider=malibu, replace that line with this one.
-     If it contains neither, leave it and tell me.
+     api.malibu.tech, replace it with this line. If the old line also had
+     options or commands of my own, show me both lines and ask first. If it does
+     not contain api.malibu.tech, leave it and tell me.
    - OpenCode: add a "malibu" provider to ~/.config/opencode/opencode.json with
      npm "@ai-sdk/openai-compatible", options.baseURL
      https://api.malibu.tech/v1, options.apiKey "{env:MALIBU_API_KEY}", and a

@@ -109,9 +109,14 @@ export const RAW_AGENT_SNIPPETS = [
     codeForTier(tier) {
       const model = modelForTier(tier, CANONICAL_SNIPPET_MODELS.codex);
       return [
-        'export OPENAI_BASE_URL="https://api.malibu.tech/v1"',
-        'export OPENAI_API_KEY="$MALIBU_API_KEY"',
-        `codex -m "${model}"`,
+        // Codex can ignore OPENAI_BASE_URL and call OpenAI, so the provider is set per run.
+        'export MALIBU_API_KEY="$MALIBU_API_KEY"',
+        'codex -c model_provider=malibu \\',
+        '  -c model_providers.malibu.name=Malibu \\',
+        '  -c model_providers.malibu.base_url=https://api.malibu.tech/v1 \\',
+        '  -c model_providers.malibu.env_key=MALIBU_API_KEY \\',
+        '  -c model_providers.malibu.wire_api=responses \\',
+        `  -m "${model}"`,
       ].join('\n');
     },
   },

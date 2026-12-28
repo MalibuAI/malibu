@@ -102,7 +102,7 @@ The usual causes:
 
 The key works, but the account cannot use this model.
 
-- **402** means nothing pays for the request. On Malibu, the [Unlimited Plan](https://malibu.tech/unlimited/) covers `deepseek-v4.1-flash-1214`, and other paid models need a [balance](https://malibu.tech/console/balance/).
+- **402** usually means nothing pays for the request. It can also mean the key reached its own spending limit, so read the code first. On Malibu, the [Unlimited Plan](https://malibu.tech/unlimited/) covers `deepseek-v4.1-flash-1214`, and other paid models need a [balance](https://malibu.tech/console/balance/).
 - **403** usually means the key was revoked or is not allowed to use the model.
 
 Trying again does not help with either.
@@ -117,11 +117,11 @@ Subagents are a common cause, because each one sends its own requests. A Malibu 
 
 These are usually not your settings. Wait a moment and try again.
 
-Your tool already retries. Claude Code tries again [up to 10 times](https://code.claude.com/docs/en/env-vars) by default, and Codex [4 times](https://learn.chatgpt.com/docs/config-file/config-reference). When you finally see the error, give it a few minutes before you press Enter again.
+Your tool already retries. Claude Code tries again [up to 10 times](https://code.claude.com/docs/en/env-vars) by default, and Codex [4 times for a request and 5 for a dropped stream](https://learn.chatgpt.com/docs/config-file/config-reference). When you finally see the error, give it a few minutes before you press Enter again.
 
 ## Three traps
 
-**Codex ignores `OPENAI_BASE_URL`.** In our test, Codex CLI 0.133.0 called `api.openai.com` even with that variable set to our address. Add a provider in `config.toml` instead. The steps are in our [Codex guide](/blog/codex-usage-limit-reached/).
+**Codex ignores `OPENAI_BASE_URL`.** In our test, Codex CLI 0.133.0 called `api.openai.com` even with that variable set to our address. Set Malibu as a provider instead. The steps are in our [Codex guide](/blog/codex-usage-limit-reached/).
 
 **Codex speaks only one format.** Its docs list `responses` as the [only supported value](https://learn.chatgpt.com/docs/config-file/config-reference) for `wire_api`. A provider that offers only `/chat/completions` will not work in Codex, whatever address you enter.
 

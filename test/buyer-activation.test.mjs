@@ -42,7 +42,7 @@ test('renderAgentSnippet pre-fills active session key safely and falls back to $
 
   // Fallback when no key is provided
   assert.ok(renderAgentSnippet('claude-code').includes('ANTHROPIC_AUTH_TOKEN="$MALIBU_API_KEY"'));
-  assert.ok(renderAgentSnippet('codex-cli').includes('OPENAI_API_KEY="$MALIBU_API_KEY"'));
+  assert.ok(renderAgentSnippet('codex-cli').includes('export MALIBU_API_KEY="$MALIBU_API_KEY"'));
   assert.equal(JSON.parse(renderAgentSnippet('opencode')).provider.malibu.options.apiKey, '{env:MALIBU_API_KEY}');
   assert.equal(JSON.parse(renderAgentSnippet('pi')).providers.malibu.apiKey, 'MALIBU_API_KEY');
   assert.ok(renderAgentSnippet('cursor').includes('$MALIBU_API_KEY'));
@@ -52,6 +52,10 @@ test('renderAgentSnippet pre-fills active session key safely and falls back to $
   const trickyKey = 'mp_live_abc"def$&$ghi$$';
   const claudeFilled = renderAgentSnippet('claude-code', { apiKey: trickyKey });
   assert.ok(claudeFilled.includes('ANTHROPIC_AUTH_TOKEN="mp_live_abc\\"def\\$&\\$ghi\\$\\$"'));
+
+  const codexFilled = renderAgentSnippet('codex-cli', { apiKey: trickyKey });
+  assert.ok(codexFilled.includes('export MALIBU_API_KEY="mp_live_abc\\"def\\$&\\$ghi\\$\\$"'));
+  assert.ok(codexFilled.includes('env_key=MALIBU_API_KEY'));
 
   const curlFilled = renderAgentSnippet('curl-free', { apiKey: trickyKey });
   assert.ok(curlFilled.includes('Authorization: Bearer mp_live_abc\\"def\\$&\\$ghi\\$\\$"'));
@@ -260,7 +264,7 @@ test('free tier snippets and key smoke test use a free Apple Silicon pool model'
   assert.ok(renderAgentSnippet('claude-code').includes('CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000'));
   assert.ok(renderAgentSnippet('claude-code', { tier: 'paid' }).includes('CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000'));
   assert.ok(renderAgentSnippet('claude-code', { tier: 'paid' }).includes(`ANTHROPIC_SMALL_FAST_MODEL="${FREE_QUICKSTART_MODEL}"`));
-  assert.ok(renderAgentSnippet('codex-cli', { tier: 'paid' }).includes('codex -m "gpt-6.2-astra"'));
+  assert.ok(renderAgentSnippet('codex-cli', { tier: 'paid' }).includes('-m "gpt-6.2-astra"'));
   assert.ok(renderAgentSnippet('curl-free', { tier: 'paid' }).includes('deepseek-v4.1-flash-uncensored'));
   assert.equal(/\$\d+\.\d{2,3}\/\$\d+\.\d{2,3}/.test(AGENT_SNIPPETS.find((s) => s.id === 'curl-free')?.paidNote || ''), false);
   const apiSrc = await readFile(new URL('../console/api.js', import.meta.url), 'utf8');

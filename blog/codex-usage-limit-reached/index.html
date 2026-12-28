@@ -278,13 +278,14 @@
 <ul>
 <li><strong>Plus and Business Standard:</strong> a five-hour limit and a weekly limit</li>
 <li><strong>Pro and Business Premium:</strong> a weekly limit only</li>
+<li><strong>Go:</strong> <a href="https://help.openai.com/en/articles/20001498" rel="noopener">a monthly allowance</a></li>
 </ul>
 <p>On Plus, Pro and eligible Business seats, ChatGPT and Codex can <a href="https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan" rel="noopener">share one allowance</a>. Work you do in ChatGPT can leave less for your terminal.</p>
 <h2 id="when-does-it-reset">When does it reset?</h2>
 <p>Open <strong>Settings &gt; Usage</strong> in ChatGPT for your remaining allowance and your own reset times. In an open Codex session, you can also enter <code>/status</code>.</p>
 <p>The five-hour period does not run on a fixed clock. After one ends, <a href="https://help.openai.com/en/articles/20001516" rel="noopener">your next request starts the next one</a>. Starting a new chat does not reset anything.</p>
 <h2 id="your-options-at-the-limit">Your options at the limit</h2>
-<p><strong>Check for a saved reset.</strong> OpenAI sometimes gives accounts a reset to keep for later. In Codex CLI, enter <code>/usage</code> and select <a href="https://help.openai.com/en/articles/20001498" rel="noopener"><strong>Redeem reset</strong></a> if you have one. It brings each limit it covers back to 100%, so it is worth most when you are nearly empty. Saved resets expire, so check the date.</p>
+<p><strong>Check for a saved reset.</strong> OpenAI sometimes gives accounts a reset to keep for later. In Codex CLI, enter <code>/usage</code> and select <a href="https://help.openai.com/en/articles/20001498" rel="noopener"><strong>Redeem reset</strong></a> if you have one. If the option is missing, look in the desktop app or on the web. It brings each limit it covers back to 100%, so it is worth most when you are nearly empty. Saved resets expire, so check the date.</p>
 <p><strong>Wait.</strong> For a five-hour limit, this is often the best answer, and it is free.</p>
 <p><strong>Buy credits.</strong> Eligible Plus and Pro users can add credits without changing plans. They <a href="https://help.openai.com/en/articles/12642688" rel="noopener">expire 12 months after purchase</a>, or after 180 days for recent purchases in Japan, and are normally non-refundable. If you turn on automatic reload, set the monthly limit too.</p>
 <p><strong>Use an API key.</strong> Codex then bills at <a href="https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan" rel="noopener">standard API prices</a> instead of using your plan.</p>
@@ -300,20 +301,13 @@
 <pre><code>npm install -g @malibu-ai/sdk
 malibu login
 </code></pre>
-<p><strong>2. Add the provider.</strong> Put this at the end of <code>~/.codex/config.toml</code>:</p>
-<pre><code>[model_providers.malibu]
-name = "Malibu"
-base_url = "https://api.malibu.tech/v1"
-env_key = "MALIBU_API_KEY"
-wire_api = "responses"
-</code></pre>
-<p><strong>3. Add the command.</strong> Put these lines in <code>~/.zshrc</code> or <code>~/.bashrc</code>, then open a new terminal:</p>
+<p><strong>2. Add the command.</strong> Put these lines in your shell startup file, then open a new terminal. That file is <code>~/.zshrc</code> for zsh. For bash, it is <code>~/.bash_profile</code> on macOS and <code>~/.bashrc</code> on Linux.</p>
 <pre><code>export MALIBU_API_KEY="$(cat ~/.config/malibu/api_key 2&gt;/dev/null)"
-alias codex-malibu='codex -c model_provider=malibu -m deepseek-v4.1-flash-1214'
+alias codex-malibu='codex -c model_provider=malibu -c model_providers.malibu.name=Malibu -c model_providers.malibu.base_url=https://api.malibu.tech/v1 -c model_providers.malibu.env_key=MALIBU_API_KEY -c model_providers.malibu.wire_api=responses -m deepseek-v4.1-flash-1214'
 </code></pre>
 <p>Run <code>codex-malibu</code> in your project. Its requests use your Malibu key, so they do not count toward your ChatGPT plan. You need the <a href="https://malibu.tech/unlimited/" rel="noopener">Unlimited Plan</a> or a balance on Malibu.</p>
-<p>Do not rely on the <code>OPENAI_BASE_URL</code> variable for this. When we tested it in Codex CLI 0.133.0, Codex ignored it and called OpenAI anyway. A provider in <code>config.toml</code> worked.</p>
-<p>Would you rather make Malibu the default? Skip steps 2 and 3 and run <code>malibu connect codex --model deepseek-v4.1-flash-1214</code>. To go back, run <code>malibu disconnect codex</code>. If you get an error, our guide to <a href="/blog/custom-api-errors-coding-agents/" rel="noopener">custom API errors</a> explains what each one means.</p>
+<p>Do not rely on the <code>OPENAI_BASE_URL</code> variable for this. When we tested it in Codex CLI 0.133.0, Codex ignored it and called OpenAI anyway. Setting the provider with <code>-c</code>, as above, worked.</p>
+<p>Would you rather make Malibu the default? Keep the <code>export</code> line from step 2, skip the alias, and run <code>malibu connect codex --model deepseek-v4.1-flash-1214</code>. To go back, run <code>malibu disconnect codex</code>. If you get an error, our guide to <a href="/blog/custom-api-errors-coding-agents/" rel="noopener">custom API errors</a> explains what each one means.</p>
 <h2 id="hand-the-task-over">Hand the task over</h2>
 <p>The Codex conversation does not need to move. The files do.</p>
 <ol>

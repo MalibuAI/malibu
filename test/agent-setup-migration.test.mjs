@@ -12,6 +12,7 @@ import {
   migrationNewLines,
   mountGatewayMigrationPanel,
   renderAgentSetupCardHtml,
+  renderAgentSnippet,
 } from '../console/keys-snippets.mjs';
 import { UNLIMITED_PLAN } from '../src/plans-data.mjs';
 import { UNLIMITED_FUNNEL_CONFIG, resolveUnlimitedFeatures } from '../src/unlimited-config.mjs';
@@ -136,15 +137,30 @@ test('SETUP.md keeps the key out of the transcript and the shell', async () => {
   assert.match(setup, /never edit ~\/\.claude\/settings\.json/);
   assert.match(setup, /key not saved; the reply is kept/);
   assert.match(setup, /never read any file in ~\/\.config\/malibu\//);
-  assert.match(setup, /alias codex-malibu='codex -c model_provider=malibu -m MODEL'/);
-  // Codex can ignore OPENAI_BASE_URL and call OpenAI, so it needs its own provider entry.
-  assert.match(setup, /\[model_providers\.malibu\]\n\s+name = "Malibu"\n\s+base_url = "https:\/\/api\.malibu\.tech\/v1"\n\s+env_key = "MALIBU_API_KEY"\n\s+wire_api = "responses"/);
-  assert.doesNotMatch(setup, /OPENAI_BASE_URL=/);
+  assert.match(setup, /alias codex-malibu=/);
   // The only exports are inside the launcher, which sets them for one command.
   const outside = setup.replace(/^( *)#!\/bin\/sh\n[\s\S]*?^\1exec claude "\$@"\n/m, '');
   assert.notEqual(outside, setup);
   assert.doesNotMatch(outside, /^\s*export (ANTHROPIC|OPENAI|CLAUDE_CODE)_/m);
   assert.match(setup, /revoke it/);
+});
+
+// Codex can ignore OPENAI_BASE_URL and call OpenAI, so every surface sets the provider with -c.
+test('every codex-malibu command sets Malibu as the provider', async () => {
+  const expected = (model) => `codex -c model_provider=malibu -c model_providers.malibu.name=Malibu -c model_providers.malibu.base_url=https://api.malibu.tech/v1 -c model_providers.malibu.env_key=MALIBU_API_KEY -c model_providers.malibu.wire_api=responses -m ${model}`;
+  const surfaces = {
+    'public/SETUP.md': 'MODEL',
+    'docs/integrations/codex-cli.mdx': UNLIMITED_PLAN.model,
+    'blog/posts/codex-usage-limit-reached.md': UNLIMITED_PLAN.model,
+  };
+  for (const [file, model] of Object.entries(surfaces)) {
+    const text = await read(file);
+    assert.ok(text.includes(`alias codex-malibu='${expected(model)}'`), file);
+    assert.doesNotMatch(text, /OPENAI_BASE_URL=/, file);
+  }
+  const snippet = renderAgentSnippet('codex-cli', { tier: 'unlimited' });
+  assert.ok(snippet.replace(/ \\\n\s+/g, ' ').includes(expected(`"${UNLIMITED_PLAN.model}"`)));
+  assert.doesNotMatch(snippet, /OPENAI_/);
 });
 
 // The setup prompt and the docs carry the same launcher. MODEL and CONTEXT are
@@ -242,7 +258,7 @@ test('SETUP.md keeps the model the user named and stops for payment', async () =
   assert.match(setup, /HTTP 429 with quota_exhausted: stop\./);
   // Switching to another model also updates an alias written in step 5.
   assert.doesNotMatch(setup, /skip any codex-malibu alias/);
-  assert.match(setup, /api\.malibu\.tech or model_provider=malibu, replace that line with this one/);
+  assert.match(setup, /If the file already defines codex-malibu and that line contains api\.malibu\.tech, replace it with this line/);
   // The offer follows the plan data, so new terms or a new covered model fail here.
   const { trialUsd, trialHours } = UNLIMITED_FUNNEL_CONFIG.pricing;
   assert.equal(setup.includes(`($${trialUsd} for the first ${trialHours} hours, one trial per account and card,`), resolveUnlimitedFeatures().trialEnabled);

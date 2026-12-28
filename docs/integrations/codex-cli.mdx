@@ -4,7 +4,7 @@ description: Configure Codex CLI with api.malibu.tech/v1 for DeepSeek V4.1 Flash
 icon: terminal
 ---
 
-Codex CLI connects over `/v1/responses` and `/v1/chat/completions` at `https://api.malibu.tech/v1`.
+Codex CLI connects over `/v1/responses` at `https://api.malibu.tech/v1`.
 
 ## Three-command setup
 
@@ -46,23 +46,11 @@ Paste `https://malibu.tech/SETUP.md` into Codex CLI to mint an `mp_*` key and sa
 
 ## Shell setup
 
-Keep plain `codex` as it is and add a separate `codex-malibu` command. If you ran `malibu connect codex`, the provider is already there, so skip the first step.
-
-Add the provider at the end of `~/.codex/config.toml`:
-
-```toml theme={null}
-[model_providers.malibu]
-name = "Malibu"
-base_url = "https://api.malibu.tech/v1"
-env_key = "MALIBU_API_KEY"
-wire_api = "responses"
-```
-
-Then add these lines to `~/.zshrc` or `~/.bashrc`, and open a new terminal:
+Add a separate `codex-malibu` command. It does not change `~/.codex/config.toml` or plain `codex`. Put these lines in your shell startup file (`~/.zshrc` for zsh; for bash, `~/.bash_profile` on macOS and `~/.bashrc` on Linux), then open a new terminal:
 
 ```bash theme={null}
 export MALIBU_API_KEY="$(cat ~/.config/malibu/api_key 2>/dev/null)"
-alias codex-malibu='codex -c model_provider=malibu -m deepseek-v4.1-flash-1214'
+alias codex-malibu='codex -c model_provider=malibu -c model_providers.malibu.name=Malibu -c model_providers.malibu.base_url=https://api.malibu.tech/v1 -c model_providers.malibu.env_key=MALIBU_API_KEY -c model_providers.malibu.wire_api=responses -m deepseek-v4.1-flash-1214'
 ```
 
 `malibu login` and `SETUP.md` save your key in that file. For another paid model, change the name after `-m`, for example to `gpt-6.2-astra` or `deepseek-v4.1-flash-uncensored`.
@@ -87,7 +75,7 @@ curl -sS https://api.malibu.tech/v1/responses \
 
 - **`401`:** the key is missing or wrong. Check that `MALIBU_API_KEY` is set in the terminal you started Codex from.
 - **`404 not_found`:** the base URL must be exactly `https://api.malibu.tech/v1`, with `/v1` and without `/chat/completions`.
-- **Codex still uses OpenAI:** run `malibu connect codex --model deepseek-v4.1-flash-1214`, which adds Malibu as a provider, then start Codex again.
+- **Codex still uses OpenAI:** start it with `codex-malibu` from [Shell setup](#shell-setup). An older `codex-malibu` alias that sets `OPENAI_BASE_URL` does not work, so replace it.
 - **`402 insufficient_balance`:** the key works, but this model needs the [Unlimited Plan](https://malibu.tech/unlimited/) (`deepseek-v4.1-flash-1214` only) or a [balance](https://malibu.tech/console/balance/).
 - **`400 ehbp_required`:** `-tee` models do not work in Codex, because the [local proxy](/cli/malibu-proxy) they need does not support the Responses API. For confidential work, use a `-tee` model in Claude Code, OpenCode or Hermes. A model without `-tee` is not hardware-isolated.
 

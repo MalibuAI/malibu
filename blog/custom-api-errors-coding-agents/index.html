@@ -245,7 +245,7 @@
         <span class="sep">·</span>
         <span>Dec 28, 2026</span>
         <span class="sep">·</span>
-        <span>4 min read</span>
+        <span>5 min read</span>
       </div>
       <figure class="post-hero">
         <img src="/images/blog/custom-api-errors.jpg" alt="Cards with the error codes 401, 404 and 429, next to the words Custom API errors" width="1280" height="714" loading="eager" fetchpriority="high" />
@@ -330,7 +330,7 @@ It may not exist or you may not have access to it.
 <h2 id="402-and-403-the-account">402 and 403: the account</h2>
 <p>The key works, but the account cannot use this model.</p>
 <ul>
-<li><strong>402</strong> means nothing pays for the request. On Malibu, the <a href="https://malibu.tech/unlimited/" rel="noopener">Unlimited Plan</a> covers <code>deepseek-v4.1-flash-1214</code>, and other paid models need a <a href="https://malibu.tech/console/balance/" rel="noopener">balance</a>.</li>
+<li><strong>402</strong> usually means nothing pays for the request. It can also mean the key reached its own spending limit, so read the code first. On Malibu, the <a href="https://malibu.tech/unlimited/" rel="noopener">Unlimited Plan</a> covers <code>deepseek-v4.1-flash-1214</code>, and other paid models need a <a href="https://malibu.tech/console/balance/" rel="noopener">balance</a>.</li>
 <li><strong>403</strong> usually means the key was revoked or is not allowed to use the model.</li>
 </ul>
 <p>Trying again does not help with either.</p>
@@ -339,9 +339,9 @@ It may not exist or you may not have access to it.
 <p>Subagents are a common cause, because each one sends its own requests. A Malibu Unlimited seat runs 5 at a time. Up to 2 more wait as long as 10 seconds, and any others get a 429.</p>
 <h2 id="500-502-503-and-timeouts">500, 502, 503 and timeouts</h2>
 <p>These are usually not your settings. Wait a moment and try again.</p>
-<p>Your tool already retries. Claude Code tries again <a href="https://code.claude.com/docs/en/env-vars" rel="noopener">up to 10 times</a> by default, and Codex <a href="https://learn.chatgpt.com/docs/config-file/config-reference" rel="noopener">4 times</a>. When you finally see the error, give it a few minutes before you press Enter again.</p>
+<p>Your tool already retries. Claude Code tries again <a href="https://code.claude.com/docs/en/env-vars" rel="noopener">up to 10 times</a> by default, and Codex <a href="https://learn.chatgpt.com/docs/config-file/config-reference" rel="noopener">4 times for a request and 5 for a dropped stream</a>. When you finally see the error, give it a few minutes before you press Enter again.</p>
 <h2 id="three-traps">Three traps</h2>
-<p><strong>Codex ignores <code>OPENAI_BASE_URL</code>.</strong> In our test, Codex CLI 0.133.0 called <code>api.openai.com</code> even with that variable set to our address. Add a provider in <code>config.toml</code> instead. The steps are in our <a href="/blog/codex-usage-limit-reached/" rel="noopener">Codex guide</a>.</p>
+<p><strong>Codex ignores <code>OPENAI_BASE_URL</code>.</strong> In our test, Codex CLI 0.133.0 called <code>api.openai.com</code> even with that variable set to our address. Set Malibu as a provider instead. The steps are in our <a href="/blog/codex-usage-limit-reached/" rel="noopener">Codex guide</a>.</p>
 <p><strong>Codex speaks only one format.</strong> Its docs list <code>responses</code> as the <a href="https://learn.chatgpt.com/docs/config-file/config-reference" rel="noopener">only supported value</a> for <code>wire_api</code>. A provider that offers only <code>/chat/completions</code> will not work in Codex, whatever address you enter.</p>
 <p><strong>Cursor's override covers every model.</strong> A reply on <a href="https://forum.cursor.com/t/the-custom-override-of-the-openai-base-url-is-unusable/152675" rel="noopener">Cursor's forum</a> calls this a known limitation: the custom address applies to all models, not only yours. If the built-in models stop working, turn the override off.</p>
 <h2 id="still-stuck">Still stuck?</h2>
