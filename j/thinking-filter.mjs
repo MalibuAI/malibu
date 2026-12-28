@@ -105,7 +105,7 @@ export function stripThinkingContent(text) {
 }
 
 export function shouldFilterThinkingContent(modelId) {
-  return /\bqwen/i.test(String(modelId || ''));
+  return /\b(?:qwen|glm)/i.test(String(modelId || ''));
 }
 
 export function shouldSendNoThinkDirective(modelId) {

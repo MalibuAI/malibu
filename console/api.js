@@ -28,6 +28,14 @@ import { createSharedFetch, sessionCacheKey } from './shared-fetch.mjs';
 import { clearSellerSession } from './seller-session.mjs';
 import { loadRateCard } from '../src/rate-card-source.mjs';
 import { loadDisplayRateCard } from '../src/member-display-prices.mjs';
+import {
+  DEMO_MAX_REPLY_TOKENS,
+  DEFAULT_REPLY_TOKENS,
+  MAX_REPLY_TOKENS,
+  resolveEffectiveReplyTokens,
+} from './chat-reply-helpers.mjs';
+
+export { DEMO_MAX_REPLY_TOKENS, DEFAULT_REPLY_TOKENS, MAX_REPLY_TOKENS };
 
 const BASE = '/api/mp';
 const sharedFetch = createSharedFetch();
@@ -36,12 +44,10 @@ const DEMO_STORAGE = 'malibu.demo.token';
 const THREADS_STORAGE = 'malibu.threads';
 const SETTINGS_STORAGE = 'malibu.settings';
 const MAX_THREADS = 40;
-const MIN_REPLY_TOKENS = 64;
-export const MAX_REPLY_TOKENS = 512;
 
 const DEFAULT_SETTINGS = {
   defaultModel: '',
-  maxTokens: MAX_REPLY_TOKENS,
+  maxTokens: DEFAULT_REPLY_TOKENS,
   alertThresholds: [50, 80, 100],
   softSpendLimitUsd: null,
   lastAlertPct: 0,
@@ -55,8 +61,7 @@ const DEFAULT_SETTINGS = {
 };
 
 function clampReplyTokens(value) {
-  const n = Number(value) || MAX_REPLY_TOKENS;
-  return Math.min(MAX_REPLY_TOKENS, Math.max(MIN_REPLY_TOKENS, n));
+  return resolveEffectiveReplyTokens({ requested: value, isDemo: false });
 }
 
 export function loadKey() {
@@ -1490,7 +1495,7 @@ async function fetchChatCompletions({ headers, body, signal }) {
 export async function* chatStream({
   model,
   messages,
-  maxTokens = 1024,
+  maxTokens = DEFAULT_REPLY_TOKENS,
   signal,
   conversationId,
   tools,
@@ -1511,8 +1516,10 @@ export async function* chatStream({
   if (conversationId) headers['X-MacProvider-Conversation'] = conversationId;
 
   const effort = typeof reasoningEffort === 'string' ? reasoningEffort.trim().toLowerCase() : '';
+  const isDemoSession = Boolean(useDemo || !loadKey());
+  const effectiveMaxTokens = resolveEffectiveReplyTokens({ requested: maxTokens, isDemo: isDemoSession });
   const outgoingMessages = tools?.length ? messages : withQwenNoThinkDirective(model, messages);
-  const body = { model, messages: effort ? messages : outgoingMessages, stream: true, max_tokens: maxTokens };
+  const body = { model, messages: effort ? messages : outgoingMessages, stream: true, max_tokens: effectiveMaxTokens };
   if (effort) body.reasoning_effort = effort;
   if (tools?.length) {
     body.tools = tools;

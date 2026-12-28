@@ -638,6 +638,11 @@
   import { setTopupContext } from './topup-value.mjs';
   import { runAgentLoop } from './agent.js';
   import {
+    buildChatFinishNotice,
+    resolveEffectiveReplyTokens,
+    sanitizeStoredReasoningEffort,
+  } from './chat-reply-helpers.mjs';
+  import {
     clearPendingPlan,
     savePendingPlan,
     startEmailOtpSignIn,
@@ -1191,6 +1196,24 @@
     return Boolean(modelEl.value && modelVisionMap.get(modelEl.value));
   }
 
+  const REASONING_EFFORT_STORAGE = 'malibu.console.reasoning_effort';
+
+  function loadStoredReasoningEffort() {
+    try { return localStorage.getItem(REASONING_EFFORT_STORAGE) || ''; } catch { return ''; }
+  }
+
+  function saveStoredReasoningEffort(value) {
+    try {
+      const normalized = typeof value === 'string' ? value.trim().toLowerCase() : '';
+      if (normalized) localStorage.setItem(REASONING_EFFORT_STORAGE, normalized);
+      else localStorage.removeItem(REASONING_EFFORT_STORAGE);
+    } catch { /* storage unavailable */ }
+  }
+
+  reasoningEffortEl?.addEventListener('change', () => {
+    saveStoredReasoningEffort(reasoningEffortEl.value);
+  });
+
   function selectedReasoningEffort() {
     if (!reasoningWrapEl || reasoningWrapEl.hidden || !reasoningEffortEl) return '';
     return String(reasoningEffortEl.value || '').trim().toLowerCase();
@@ -1210,7 +1233,7 @@
       reasoningEffortEl.innerHTML = '';
       return;
     }
-    const prev = reasoningEffortEl.value;
+    const preferred = reasoningEffortEl.value || loadStoredReasoningEffort();
     reasoningEffortEl.innerHTML = '';
     const autoOpt = document.createElement('option');
     autoOpt.value = '';
@@ -1222,7 +1245,7 @@
       opt.textContent = `Effort: ${level}`;
       reasoningEffortEl.appendChild(opt);
     }
-    reasoningEffortEl.value = efforts.includes(prev) ? prev : '';
+    reasoningEffortEl.value = sanitizeStoredReasoningEffort(preferred, efforts);
     reasoningWrapEl.hidden = false;
   }
 
@@ -2164,7 +2187,7 @@
   }
 
   function normalizeMessageForChat(m, idx, arr) {
-    if (!m || !Array.isArray(m.content)) return m;
+    if (!m || !Array.isArray(m.content)) return { role: m?.role, content: m?.content };
     const isLatestTurn = Array.isArray(arr) ? idx === arr.length - 1 : true;
     const parts = m.content.map((part) => {
       if (part?.type === 'image_ref') {
@@ -2178,7 +2201,7 @@
       }
       return part;
     });
-    return { ...m, content: parts };
+    return { role: m.role, content: parts };
   }
 
   function syncBreadcrumb() {
@@ -2229,11 +2252,19 @@
       if (m.role === 'user') addUserMsg(m.content);
       else if (m.role === 'assistant') {
         const ai = addAiMsg(modelEl.options[modelEl.selectedIndex]?.text || t.model || 'Malibu', { live: false });
-        ai.querySelector('.msg-content').textContent = m.content;
+        if (m.reasoning) {
+          setReasoningText(ai, m.reasoning, { open: Boolean(m.finishNotice && !String(m.content || '').trim()) });
+        }
+        ai.querySelector('.msg-content').textContent = m.content || '';
+        if (m.finishNotice) setFinishNotice(ai, m.finishNotice);
         const billEl = ai.querySelector('[data-bill]');
         if (billEl && m.meta) finishBill(billEl, m.usage, m.meta, m.latencyMs, m.timing);
         else if (billEl) setBillStatus(billEl, 'saved');
-        wireAiMessageActions(ai, m.content);
+        if (billEl && m.finishNotice) {
+          const base = billEl.textContent;
+          setBillStatus(billEl, base && base !== 'complete' && base !== 'saved' ? `${base} · truncated` : 'truncated');
+        }
+        if (m.content) wireAiMessageActions(ai, m.content);
       }
     }
     if (!conversation.length) showWelcome();
@@ -2373,6 +2404,49 @@
     return el;
   }
 
+  function ensureReasoningEl(aiEl, { open = false } = {}) {
+    const bodyEl = aiEl.querySelector('.body');
+    const contentEl = aiEl.querySelector('.msg-content');
+    let detailsEl = aiEl.querySelector('.msg-reasoning');
+    if (!detailsEl && bodyEl) {
+      detailsEl = document.createElement('details');
+      detailsEl.className = 'msg-reasoning';
+      const summary = document.createElement('summary');
+      summary.textContent = 'Reasoning';
+      const rBody = document.createElement('div');
+      rBody.className = 'msg-reasoning-body';
+      detailsEl.append(summary, rBody);
+      if (contentEl) bodyEl.insertBefore(detailsEl, contentEl);
+      else bodyEl.appendChild(detailsEl);
+    }
+    if (detailsEl && open) detailsEl.open = true;
+    return detailsEl;
+  }
+
+  function setReasoningText(aiEl, text, { open = false } = {}) {
+    if (!text) return null;
+    const detailsEl = ensureReasoningEl(aiEl, { open });
+    const rBody = detailsEl?.querySelector('.msg-reasoning-body');
+    if (rBody) rBody.textContent = text;
+    return detailsEl;
+  }
+
+  function setFinishNotice(aiEl, notice) {
+    if (!notice) return null;
+    const bodyEl = aiEl.querySelector('.body');
+    const footerEl = aiEl.querySelector('.msg-footer');
+    let noticeEl = aiEl.querySelector('.msg-truncation-notice');
+    if (!noticeEl && bodyEl) {
+      noticeEl = document.createElement('p');
+      noticeEl.className = 'msg-truncation-notice';
+      noticeEl.setAttribute('role', 'status');
+      if (footerEl) bodyEl.insertBefore(noticeEl, footerEl);
+      else bodyEl.appendChild(noticeEl);
+    }
+    if (noticeEl) noticeEl.textContent = notice;
+    return noticeEl;
+  }
+
   function wireAiMessageActions(aiEl, content) {
     attachMessageActions(aiEl.querySelector('.msg-footer'), {
       content,
@@ -2478,7 +2552,8 @@
 
     const settings = loadSettings();
     const mode = settings.chatMode || 'chat';
-    const maxTokens = settings.maxTokens || 1024;
+    const isDemoSession = !loadKey();
+    const maxTokens = resolveEffectiveReplyTokens({ requested: settings.maxTokens, isDemo: isDemoSession });
     const reasoningEffort = selectedReasoningEffort() || undefined;
     const surface = mode === 'agent' ? 'agent' : 'chat';
     const started = performance.now();
@@ -2486,6 +2561,9 @@
     let meta = {};
     let timing = null;
     let buf = '';
+    let reasoningBuf = '';
+    let reasoningEl = null;
+    let finishReason = '';
     let stopped = false;
 
     try {
@@ -2503,6 +2581,12 @@
           autoApprove: !!settings.agentAutoApprove,
           signal,
           onTimeline: addTimelineItem,
+          onStreamReasoning: (reasoning) => {
+            reasoningBuf = reasoning;
+            if (!buf) setBillStatus(billEl, 'thinking…', { live: true });
+            reasoningEl = setReasoningText(ai, reasoningBuf);
+            scroller.follow({ anchorEl: ai });
+          },
           onStreamDelta: (content) => {
             setActivityState(Activity.STREAMING);
             setBillStatus(billEl, 'streaming…', { live: true });
@@ -2520,16 +2604,34 @@
         usage = result.usage;
         meta = result.meta || {};
         buf = result.content || '';
+        finishReason = result.finishReason || '';
+        if (result.reasoning) {
+          reasoningBuf = result.reasoning;
+          reasoningEl = setReasoningText(ai, reasoningBuf);
+        }
         stopped = !!result.cancelled;
         textEl.className = 'msg-content';
         textEl.textContent = buf;
-        if (buf) {
+        const finishNotice = buildChatFinishNotice({
+          finishReason,
+          content: buf,
+          reasoning: reasoningBuf,
+          maxTokens,
+          isDemo: isDemoSession,
+        });
+        if (finishNotice) {
+          setFinishNotice(ai, finishNotice);
+          if (!buf.trim() && reasoningEl) reasoningEl.open = true;
+        }
+        if (buf || reasoningBuf || finishNotice) {
           conversation.push({
             role: 'assistant',
             content: buf,
             model: modelId,
             usage,
             meta,
+            ...(reasoningBuf ? { reasoning: reasoningBuf } : {}),
+            ...(finishNotice ? { finishNotice } : {}),
             surface,
             latencyMs: performance.now() - started,
           });
@@ -2537,6 +2639,10 @@
         finishBill(billEl, usage, meta, performance.now() - started);
         if (result.maxSteps) toast('Agent stopped at max tool steps.');
         if (stopped) setBillStatus(billEl, 'stopped');
+        else if (finishNotice) {
+          const base = billEl.textContent;
+          setBillStatus(billEl, base && base !== 'complete' ? `${base} · truncated` : 'truncated');
+        }
       } else {
         for await (const event of chatStream({
           model: modelId,
@@ -2546,7 +2652,12 @@
           reasoningEffort,
           signal,
         })) {
-          if (event.type === 'delta') {
+          if (event.type === 'reasoning') {
+            reasoningBuf += event.text;
+            if (!buf) setBillStatus(billEl, 'thinking…', { live: true });
+            reasoningEl = setReasoningText(ai, reasoningBuf);
+            scroller.follow({ anchorEl: ai });
+          } else if (event.type === 'delta') {
             if (!buf) {
               setActivityState(Activity.STREAMING);
               setBillStatus(billEl, 'streaming…', { live: true });
@@ -2560,13 +2671,40 @@
             usage = event.usage;
             meta = event.meta || {};
             timing = event.timing || null;
+            finishReason = event.finishReason || '';
             if (event.content) buf = event.content;
           }
         }
         textEl.className = 'msg-content';
         textEl.textContent = buf;
-        conversation.push({ role: 'assistant', content: buf, model: modelId, usage, meta, timing, surface, latencyMs: performance.now() - started });
+        const finishNotice = buildChatFinishNotice({
+          finishReason,
+          content: buf,
+          reasoning: reasoningBuf,
+          maxTokens,
+          isDemo: isDemoSession,
+        });
+        if (finishNotice) {
+          setFinishNotice(ai, finishNotice);
+          if (!buf.trim() && reasoningEl) reasoningEl.open = true;
+        }
+        conversation.push({
+          role: 'assistant',
+          content: buf,
+          model: modelId,
+          usage,
+          meta,
+          timing,
+          ...(reasoningBuf ? { reasoning: reasoningBuf } : {}),
+          ...(finishNotice ? { finishNotice } : {}),
+          surface,
+          latencyMs: performance.now() - started,
+        });
         finishBill(billEl, usage, meta, performance.now() - started, timing);
+        if (finishNotice) {
+          const base = billEl.textContent;
+          setBillStatus(billEl, base && base !== 'complete' ? `${base} · truncated` : 'truncated');
+        }
       }
       if (buf) wireAiMessageActions(ai, buf);
       persistThread();

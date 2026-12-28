@@ -73,6 +73,7 @@ export async function* streamTurn({
   onToolDelta,
 }) {
   let content = '';
+  let reasoning = '';
   let usage = null;
   let meta = {};
   let finishReason = '';
@@ -94,6 +95,9 @@ export async function* streamTurn({
       lastToolCalls = event.toolCalls || [];
       onToolDelta?.(lastToolCalls);
       yield event;
+    } else if (event.type === 'reasoning') {
+      reasoning += event.text;
+      yield event;
     } else if (event.type === 'delta') {
       content += event.text;
       yield event;
@@ -105,6 +109,7 @@ export async function* streamTurn({
       yield {
         type: 'done',
         content: event.content ?? content,
+        reasoning,
         usage,
         meta,
         finishReason,
@@ -151,17 +156,22 @@ export async function runAgentLoop({
   signal,
   onTimeline,
   onStreamDelta,
+  onStreamReasoning,
   onStreamToolDelta,
 }) {
   let steps = 0;
   let lastUsage = null;
   let lastMeta = {};
   let lastContent = '';
+  let lastReasoning = '';
+  let lastFinishReason = '';
 
   while (steps < MAX_AGENT_STEPS) {
     if (signal?.aborted) {
       return {
         content: lastContent || 'Generation stopped.',
+        reasoning: lastReasoning,
+        finishReason: lastFinishReason,
         usage: lastUsage,
         meta: lastMeta,
         cancelled: true,
@@ -173,6 +183,7 @@ export async function runAgentLoop({
     onTimeline?.({ kind: 'step', label: `Model turn ${steps}`, status: 'running' });
 
     let content = '';
+    let reasoning = '';
     let toolCalls = [];
     let finishReason = '';
 
@@ -188,15 +199,21 @@ export async function runAgentLoop({
       onToolDelta: onStreamToolDelta,
     })) {
       if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-      if (event.type === 'delta') {
+      if (event.type === 'reasoning') {
+        reasoning += event.text;
+        onStreamReasoning?.(reasoning);
+      } else if (event.type === 'delta') {
         content += event.text;
         onStreamDelta?.(content);
       } else if (event.type === 'done') {
         content = event.content ?? content;
+        reasoning = event.reasoning ?? reasoning;
         toolCalls = event.toolCalls || [];
         finishReason = event.finishReason || '';
         lastUsage = event.usage;
         lastMeta = event.meta || {};
+        lastReasoning = reasoning;
+        lastFinishReason = finishReason;
       }
     }
 
@@ -212,7 +229,15 @@ export async function runAgentLoop({
 
     if (!toolCalls.length) {
       onTimeline?.({ kind: 'step', label: `Reply complete`, status: 'done' });
-      return { content, usage: lastUsage, meta: lastMeta, toolCalls: null, steps };
+      return {
+        content,
+        reasoning,
+        finishReason,
+        usage: lastUsage,
+        meta: lastMeta,
+        toolCalls: null,
+        steps,
+      };
     }
 
     lastContent = content;
@@ -230,6 +255,8 @@ export async function runAgentLoop({
       onTimeline?.({ kind: 'tools', label: 'Tool calls rejected', status: 'rejected', toolCalls: replayToolCalls });
       return {
         content: content || (signal?.aborted ? 'Generation stopped.' : 'Tool execution cancelled.'),
+        reasoning: lastReasoning,
+        finishReason: lastFinishReason,
         usage: lastUsage,
         meta: lastMeta,
         cancelled: true,
@@ -248,6 +275,8 @@ export async function runAgentLoop({
       if (signal?.aborted) {
         return {
           content: lastContent || 'Generation stopped.',
+          reasoning: lastReasoning,
+          finishReason: lastFinishReason,
           usage: lastUsage,
           meta: lastMeta,
           cancelled: true,
@@ -278,6 +307,8 @@ export async function runAgentLoop({
 
   return {
     content: 'Agent stopped after maximum tool steps.',
+    reasoning: lastReasoning,
+    finishReason: lastFinishReason,
     usage: lastUsage,
     meta: lastMeta,
     maxSteps: true,

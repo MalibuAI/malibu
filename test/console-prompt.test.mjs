@@ -52,12 +52,15 @@ test('chat mode sends the user and assistant conversation through unchanged', ()
   assert.doesNotMatch(consoleSource, /chatMessagesFromConversation/);
 });
 
-test('console clamps reply tokens to the live gateway cap', () => {
-  assert.match(apiSource, /export const MAX_REPLY_TOKENS = 512/);
-  assert.match(apiSource, /maxTokens: MAX_REPLY_TOKENS/);
+test('console clamps reply tokens for demo vs signed-in accounts', () => {
+  assert.match(apiSource, /export \{ DEMO_MAX_REPLY_TOKENS, DEFAULT_REPLY_TOKENS, MAX_REPLY_TOKENS \};/);
+  assert.match(apiSource, /maxTokens: DEFAULT_REPLY_TOKENS/);
   assert.match(apiSource, /settings\.maxTokens = clampReplyTokens\(settings\.maxTokens\)/);
+  assert.match(apiSource, /const isDemoSession = Boolean\(useDemo \|\| !loadKey\(\)\);/);
+  assert.match(apiSource, /max_tokens: effectiveMaxTokens/);
   assert.match(settingsSource, /max="\$\{MAX_REPLY_TOKENS\}"/);
-  assert.match(settingsSource, /maxTokEl\.value = s\.maxTokens \|\| MAX_REPLY_TOKENS/);
+  assert.match(settingsSource, /maxTokEl\.value = s\.maxTokens \|\| DEFAULT_REPLY_TOKENS/);
+  assert.match(settingsSource, /Signed-out demo chats are capped at \$\{DEMO_MAX_REPLY_TOKENS\}\./);
 });
 
 test('agent mode recovers tool calls dumped as assistant text', () => {

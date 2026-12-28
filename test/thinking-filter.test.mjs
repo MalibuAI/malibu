@@ -66,13 +66,18 @@ test('flushes ordinary text that only looks like a partial tag', () => {
   assert.equal(stripThinkingContent('Use <thi as text'), 'Use <thi as text');
 });
 
-test('scopes thinking filtering to Qwen-family models', () => {
+test('scopes thinking filtering to Qwen and GLM models', () => {
   assert.equal(shouldFilterThinkingContent('mlx-community/Qwen3-8B-4bit'), true);
   assert.equal(shouldFilterThinkingContent('mlx-community/Qwen2.5-7B-Instruct-4bit'), true);
+  assert.equal(shouldFilterThinkingContent('glm-5.3-flash-uncensored'), true);
   assert.equal(shouldFilterThinkingContent('openai/gpt-oss-20b'), false);
   assert.equal(
     sanitizeAssistantContent('<think>literal</think>', { model: 'openai/gpt-oss-20b' }),
     '<think>literal</think>',
+  );
+  assert.equal(
+    sanitizeAssistantContent('<think>hidden</think>\nVisible answer.', { model: 'glm-5.3-flash-uncensored' }),
+    'Visible answer.',
   );
 });
 
@@ -80,6 +85,7 @@ test('scopes no-think directives to Qwen3 hybrid-thinking models', () => {
   assert.equal(shouldSendNoThinkDirective('mlx-community/Qwen3-8B-4bit'), true);
   assert.equal(shouldSendNoThinkDirective('Qwen/Qwen3-30B-A3B'), true);
   assert.equal(shouldSendNoThinkDirective('qwen3:8b'), true);
+  assert.equal(shouldSendNoThinkDirective('glm-5.3-flash-uncensored'), false);
   assert.equal(shouldSendNoThinkDirective('Qwen3-235B-A22B-Thinking-2507'), false);
   assert.equal(shouldSendNoThinkDirective('qwen3-next-80b-a3b-thinking'), false);
   assert.equal(shouldSendNoThinkDirective('Qwen3-235B-A22B-Instruct-2507'), false);
