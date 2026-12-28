@@ -1119,39 +1119,6 @@ a.nr-model-link:focus-visible {
   color: rgba(196, 222, 230, 0.68);
 }
 
-/* Attribution & API feeds footer note */
-.nr-footnotes {
-  padding-top: 20px;
-  border-top: 1px solid rgba(250, 251, 255, 0.1);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-family: 'Hanken Grotesk', sans-serif;
-  font-size: 0.8125rem;
-  line-height: 1.55;
-  color: rgba(196, 222, 230, 0.66);
-}
-
-.nr-footnotes p {
-  margin: 0;
-  max-width: 75ch;
-}
-
-.nr-footnotes a,
-.nr-footnotes code {
-  color: rgba(235, 246, 250, 0.88);
-}
-
-.nr-footnotes a {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.nr-footnotes code {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 0.76rem;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .nr-nav-link,
   .nr-seg-btn,

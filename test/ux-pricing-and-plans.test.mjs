@@ -675,7 +675,6 @@ test('DeepSeek comparison names off-peak and peak prices and shows cached input'
   }
   assert.equal(deepseekComparisonHtml({ id: 'deepseek-v4.1-flash', price: { ...price, cached: null } }), '', 'needs every live price');
   // Pages that claim "up to 86%" say it is measured against the peak price.
-  assert.match(read('network/index.html'), /Up to 86% compares DeepSeek V4\.1 Flash with DeepSeek's peak API price/);
   assert.match(read('console/views/dashboard.js'), /Up to 86% cheaper tokens<\/div>\s*<div class="val">DeepSeek V4\.1 Flash<\/div>\s*<div class="hint">Compared with DeepSeek's peak API price\./);
   for (const page of ['models/index.html', 'console/views/models.js']) {
     assert.ok(read(page).includes("DeepSeek V4.1 Flash savings, up to 86%, compare with DeepSeek's peak API price, uncached. Its off-peak price is half."), page);

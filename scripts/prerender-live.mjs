@@ -381,7 +381,6 @@ export function transformLiveHtml(html, data) {
   if (out.includes('data-metric=')) {
     const combinedOverview = mergeRouterStats(overview, routerStats, { liveModels });
     out = fillNetworkMetrics(out, combinedOverview);
-    out = replaceRegion(out, 'network-asof', escapeHtml(asOfText(overview, sources.overview)));
   }
   return out;
 }
