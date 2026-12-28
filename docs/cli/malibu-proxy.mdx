@@ -111,14 +111,14 @@ If you do not want a local proxy process, call `-tee` models directly from `@mal
 
 ## Hybrid local split-routing (`--hybrid`)
 
-In `@malibu-ai/sdk` 0.6.0 or later, `malibu proxy --hybrid` starts a separate loopback proxy on `http://127.0.0.1:8474` that splits traffic locally between your commercial BYOK key (`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`) and Malibu. It sends BYOK requests directly to Anthropic or OpenAI, so Malibu never sees BYOK keys, prompts, or responses. Consumer OAuth or subscription tokens are not collected or proxied.
+In `@malibu-ai/sdk` 0.6.0 or later, `malibu proxy --hybrid` starts a separate loopback proxy on `http://127.0.0.1:8474` that splits traffic locally between your commercial BYOK key (`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`) and Malibu. It sends BYOK requests directly to the configured Anthropic or OpenAI origin without routing them through Malibu, and logs only method, route, lane, model, reason, status, and duration. Consumer OAuth or subscription tokens are not collected or proxied.
 
 ```bash
 export ANTHROPIC_API_KEY="sk-ant-..."
 malibu proxy --hybrid --hybrid-policy balanced
 ```
 
-For Codex CLI, export `OPENAI_API_KEY` instead. If you ran `malibu connect <tool> --hybrid` first, the proxy reads the saved policy, Malibu model, and port from `~/.config/malibu/hybrid.json` as defaults. Explicit flags override those values.
+For Codex CLI, export `OPENAI_API_KEY` instead. If you ran `malibu connect <tool> --hybrid` first, the proxy reads the saved `policy`, `malibuModel`, and `port` from `~/.config/malibu/hybrid.json` (honoring `XDG_CONFIG_HOME`, mode `0600`, no keys) as defaults. Explicit flags override those values.
 
 | Flag | Default | Description |
 | :--- | :--- | :--- |
@@ -126,8 +126,8 @@ For Codex CLI, export `OPENAI_API_KEY` instead. If you ran `malibu connect <tool
 | `--byok-provider <mode>` | `auto` | Choose `anthropic`, `openai`, or `auto` (infers from the endpoint wire format) |
 | `--malibu-model <id>` | `auto` | Target Malibu model for auto-offloaded turns |
 | `--hybrid-policy <policy>` | `balanced` | Routing threshold: `balanced`, `conservative`, or `aggressive` |
-| `--anthropic-url <url>` | `https://api.anthropic.com` | Anthropic API origin for BYOK turns |
-| `--openai-url <url>` | `https://api.openai.com` | OpenAI API origin for BYOK turns |
+| `--anthropic-url <url>` | `https://api.anthropic.com` | Anthropic API origin for BYOK turns (receives `ANTHROPIC_API_KEY`; use only trusted origins) |
+| `--openai-url <url>` | `https://api.openai.com` | OpenAI API origin for BYOK turns (receives `OPENAI_API_KEY`; use only trusted origins) |
 | `--fallback-to-malibu` | `false` | Fall back to Malibu if a BYOK key is missing. By default, missing BYOK credentials fail closed with `401 byok_credential_missing`. |
 
 Hybrid mode serves `POST /v1/messages`, `POST /v1/messages/count_tokens`, `POST /v1/responses`, `POST /v1/chat/completions`, `GET /v1/models`, `GET /_malibu/hybrid/stats`, and `GET /healthz`.

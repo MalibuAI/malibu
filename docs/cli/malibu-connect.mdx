@@ -90,7 +90,7 @@ With `MALIBU_API_KEY` set, `malibu login` saves that key without opening a brows
 
 ## `malibu disconnect <harness>`
 
-Restores each file exactly as it was before `malibu connect`, or deletes it if `malibu connect` created it. If you edited a file after connecting, your edited version is kept next to the backups as `*.before-disconnect`. If the disconnected tool was set up with `--hybrid`, it also removes `~/.config/malibu/hybrid.json`. For Cursor it prints the settings to turn off by hand.
+Restores each file exactly as it was before `malibu connect`, or deletes it if `malibu connect` created it. If you edited a file after connecting, your edited version is kept next to the backups as `*.before-disconnect`. If `~/.config/malibu/hybrid.json` (honoring `XDG_CONFIG_HOME`) records the disconnected tool as its active `harness`, `malibu disconnect` also removes it; if another tool is also using hybrid mode, reconnect it with `--hybrid` to rewrite the file. For Cursor it prints the settings to turn off by hand.
 
 ## `-tee` models (`--tee`)
 
@@ -124,7 +124,7 @@ Hybrid mode keeps your commercial Anthropic or OpenAI API key on your machine wh
   </Tab>
 </Tabs>
 
-Keep `malibu proxy --hybrid` running in a separate terminal while you work. It listens on `http://127.0.0.1:8474`, reads the policy and Malibu model from `~/.config/malibu/hybrid.json` when present, and never writes your API keys into that file.
+Keep `malibu proxy --hybrid` running in a separate terminal while you work. It listens on `http://127.0.0.1:8474` by default, reads the saved `policy`, `malibuModel`, and `port` from `~/.config/malibu/hybrid.json` (honoring `XDG_CONFIG_HOME`, mode `0600`, no keys) when present, and never writes your API keys into that file.
 
 Check or clear the local aggregate usage ledger with `malibu usage`:
 
@@ -134,7 +134,7 @@ malibu usage --json
 malibu usage --reset
 ```
 
-- **Credential custody:** `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` stay in your shell environment and talk directly to Anthropic or OpenAI. Malibu never sees your BYOK keys, BYOK prompts, or BYOK responses. Consumer OAuth or subscription tokens are not collected or proxied.
+- **Credential custody:** `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` stay in your shell environment. The local proxy sends BYOK requests directly to the configured Anthropic or OpenAI origin (without routing them through Malibu) and logs only method, route, lane, model, reason, status, and duration. Consumer OAuth or subscription tokens are not collected or proxied.
 - **Billing separation:** BYOK turns bill directly to your Anthropic or OpenAI account. Malibu turns bill to your Malibu balance or plan. Estimates printed by `malibu usage` use approximate public list prices, not billing truth.
 
 See [CLI: `malibu-proxy`](/cli/malibu-proxy) for hybrid flags, fail-closed errors, artifact pinning, and cache stickiness.
