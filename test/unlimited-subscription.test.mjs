@@ -222,6 +222,7 @@ test('parseUnlimitedSubscription reads the extended /v1/plans/me fields', () => 
       fair_use_units_per_day: 5_000_000,
       slow_lane: false,
       daily_reset_utc: '2026-12-18T00:00:00Z',
+      daily_reset_rolloff_units: 1_250_000,
     },
   }, now);
   assert.equal(sub.hasSubscription, true);
@@ -231,6 +232,11 @@ test('parseUnlimitedSubscription reads the extended /v1/plans/me fields', () => 
   assert.equal(sub.fastPct, 25);
   assert.equal(sub.trialEligible, false);
   assert.equal(sub.resetIso, '2026-12-18T00:00:00Z');
+  assert.equal(sub.resetRolloffUnits, 1_250_000);
+  // Invalid daily_reset_utc clears both resetIso and resetRolloffUnits.
+  const badReset = parseUnlimitedSubscription({ unlimited: { daily_reset_utc: 'not-a-date', daily_reset_rolloff_units: 500_000 } }, now);
+  assert.equal(badReset.resetIso, '');
+  assert.equal(badReset.resetRolloffUnits, 0);
 
   // A 30-day balance purchase has no subscription_status: not a card subscription.
   assert.equal(parseUnlimitedSubscription({ unlimited: { active: true } }).hasSubscription, false);
@@ -413,6 +419,39 @@ test('subscription card has seat stepper, lane meter, UTC reset, cancel and port
   }, now);
   const meteredHtml = renderUnlimitedSubscriptionHtml({ sub: meteredSub });
   assert.match(meteredHtml, /full speed returns 00:00 UTC/);
+  assert.doesNotMatch(meteredHtml, /units roll off/);
+
+  const fastRolloffSub = parseUnlimitedSubscription({
+    unlimited: {
+      active: true, agents: 1, subscription_status: 'active', renewal_date_utc: '2027-01-17T10:00:00Z',
+      lane: 'fast', fair_use_units_24h: 6_600_000, fair_use_units_per_day: 8_000_000, slow_lane: false,
+      daily_reset_utc: '2026-12-18T17:00:00Z', daily_reset_rolloff_units: 1_500_000,
+    },
+  }, now);
+  const fastRolloffHtml = renderUnlimitedSubscriptionHtml({ sub: fastRolloffSub });
+  assert.match(fastRolloffHtml, /1\.5M units roll off at 17:00 UTC/);
+  assert.doesNotMatch(fastRolloffHtml, /next hourly usage rolls off/);
+
+  const slowRolloffSub = parseUnlimitedSubscription({
+    unlimited: {
+      active: true, agents: 1, subscription_status: 'active', renewal_date_utc: '2027-01-17T10:00:00Z',
+      lane: 'slow', fair_use_units_24h: 9_200_000, fair_use_units_per_day: 8_000_000, slow_lane: true,
+      slow_lane_units_per_hour: 200_000, next_admit_utc: '2026-12-17T10:02:00Z',
+      daily_reset_utc: '2026-12-18T09:00:00Z', daily_reset_rolloff_units: 2_700_000,
+    },
+  }, now);
+  const slowRolloffHtml = renderUnlimitedSubscriptionHtml({ sub: slowRolloffSub });
+  assert.match(slowRolloffHtml, /full speed returns 09:00 UTC \(2\.7M units roll off\)/);
+
+  const meteredRolloffSub = parseUnlimitedSubscription({
+    unlimited: {
+      active: true, agents: 1, subscription_status: 'active', renewal_date_utc: '2027-01-17T10:00:00Z',
+      lane: 'metered', fair_use_units_24h: 9_200_000, fair_use_units_per_day: 8_000_000,
+      daily_reset_utc: '2026-12-18T09:00:00Z', daily_reset_rolloff_units: 2_700_000,
+    },
+  }, now);
+  const meteredRolloffHtml = renderUnlimitedSubscriptionHtml({ sub: meteredRolloffSub });
+  assert.match(meteredRolloffHtml, /full speed returns 09:00 UTC \(2\.7M units roll off\)/);
 
   const ending = renderUnlimitedSubscriptionHtml({ sub: { ...sub, cancelAtPeriodEnd: true } });
   assert.doesNotMatch(ending, /data-unl-cancel/);

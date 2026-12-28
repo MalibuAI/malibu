@@ -276,7 +276,10 @@ export function parseUnlimitedSubscription(planData, nowMs = Date.now()) {
   const trialCardRefused = Boolean(raw.trial_card_refused_utc);
   const trialEligibleKnown = typeof raw.trial_eligible === 'boolean';
   const renewalIso = String(raw.renewal_date_utc || raw.paid_through_utc || raw.period_end_utc || '').trim();
-  const resetIso = String(raw.daily_reset_utc || '').trim();
+  const resetIsoRaw = String(raw.daily_reset_utc || '').trim();
+  const resetIso = Number.isFinite(Date.parse(resetIsoRaw)) ? resetIsoRaw : '';
+  const rawRolloff = Number(raw.daily_reset_rolloff_units);
+  const resetRolloffUnits = resetIso && Number.isFinite(rawRolloff) && rawRolloff > 0 ? rawRolloff : 0;
   const nextAdmitIso = String(raw.next_admit_utc || '').trim();
   return {
     hasSubscription,
@@ -308,7 +311,8 @@ export function parseUnlimitedSubscription(planData, nowMs = Date.now()) {
     metered: lane === 'metered',
     slowLaneUnitsPerHour: Math.max(0, Number(raw.slow_lane_units_per_hour) || 0),
     nextAdmitIso: Number.isFinite(Date.parse(nextAdmitIso)) && Date.parse(nextAdmitIso) > nowMs ? nextAdmitIso : '',
-    resetIso: Number.isFinite(Date.parse(resetIso)) ? resetIso : '',
+    resetIso,
+    resetRolloffUnits,
   };
 }
 
@@ -544,8 +548,16 @@ function laneMeterHtml(sub) {
   const when = [];
   if (sub.slowLane && sub.nextAdmitIso) when.push(`next request admitted ${formatUtcClock(sub.nextAdmitIso)}`);
   if (sub.resetIso) {
-    const resetLabel = sub.slowLane || sub.metered ? 'full speed returns' : 'next hourly usage rolls off';
-    when.push(`${resetLabel} ${formatUtcClock(sub.resetIso)}`);
+    const clock = formatUtcClock(sub.resetIso);
+    if (sub.slowLane || sub.metered) {
+      when.push(sub.resetRolloffUnits > 0
+        ? `full speed returns ${clock} (${formatUnits(sub.resetRolloffUnits)} units roll off)`
+        : `full speed returns ${clock}`);
+    } else {
+      when.push(sub.resetRolloffUnits > 0
+        ? `${formatUnits(sub.resetRolloffUnits)} units roll off at ${clock}`
+        : `next hourly usage rolls off ${clock}`);
+    }
   }
   return `<div class="unl-lane ${sub.slowLane || sub.metered ? 'is-slow' : ''}" data-unl-lane>
       <div class="unl-lane-head">
