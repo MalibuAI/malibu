@@ -190,12 +190,24 @@ never switch models on your own.
        print the file. If the count is above 0, tell me that settings in that
        file can override claude-malibu.
      Tell me to open a new terminal and run claude-malibu.
-   - Codex: add this alias to the same startup file, then tell me to open a
-     new terminal and run codex-malibu:
-     alias codex-malibu='OPENAI_BASE_URL=https://api.malibu.tech/v1 OPENAI_API_KEY="$MALIBU_API_KEY" codex -m MODEL'
+   - Codex: create a separate codex-malibu command and leave my normal codex
+     command alone. Do not use OPENAI_BASE_URL, because Codex can ignore it.
+     Add this table at the end of ~/.codex/config.toml, without the
+     indentation. If the file already has a [model_providers.malibu] table,
+     leave the file as it is:
+
+     [model_providers.malibu]
+     name = "Malibu"
+     base_url = "https://api.malibu.tech/v1"
+     env_key = "MALIBU_API_KEY"
+     wire_api = "responses"
+
+     Then add this alias to the same startup file as in step 3, and tell me to
+     open a new terminal and run codex-malibu:
+     alias codex-malibu='codex -c model_provider=malibu -m MODEL'
      If the file already defines codex-malibu and that line contains
-     api.malibu.tech, change only the model after -m. If it does not, leave it
-     and tell me.
+     api.malibu.tech or model_provider=malibu, replace that line with this one.
+     If it contains neither, leave it and tell me.
    - OpenCode: add a "malibu" provider to ~/.config/opencode/opencode.json with
      npm "@ai-sdk/openai-compatible", options.baseURL
      https://api.malibu.tech/v1, options.apiKey "{env:MALIBU_API_KEY}", and a

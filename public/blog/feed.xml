@@ -15,6 +15,20 @@
       <description>Which Claude Code limit you hit, when it resets, whether switching models helps, and how to keep a second coding command ready for the wait.</description>
     </item>
     <item>
+      <title>Codex usage limit reached? What to do next</title>
+      <link>https://malibu.tech/blog/codex-usage-limit-reached/</link>
+      <guid isPermaLink="true">https://malibu.tech/blog/codex-usage-limit-reached/</guid>
+      <pubDate>Mon, 28 Dec 2026 00:00:00 GMT</pubDate>
+      <description>Which Codex limits your ChatGPT plan has, how to check the reset time, what a smaller model does for you, and how to keep a second Codex command ready.</description>
+    </item>
+    <item>
+      <title>Custom API errors in Claude Code, Codex and Cursor</title>
+      <link>https://malibu.tech/blog/custom-api-errors-coding-agents/</link>
+      <guid isPermaLink="true">https://malibu.tech/blog/custom-api-errors-coding-agents/</guid>
+      <pubDate>Mon, 28 Dec 2026 00:00:00 GMT</pubDate>
+      <description>We broke the setup on purpose in Claude Code and Codex. What 401, 404, 402, 429 and model errors really mean with a custom API, and how to fix them.</description>
+    </item>
+    <item>
       <title>DeepSeek V4.1 Flash 1214 for coding: benchmarks and review</title>
       <link>https://malibu.tech/blog/deepseek-v4-1-flash-1214-for-coding/</link>
       <guid isPermaLink="true">https://malibu.tech/blog/deepseek-v4-1-flash-1214-for-coding/</guid>

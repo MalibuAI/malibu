@@ -58,7 +58,7 @@ Already at the limit? Claude Code cannot run the prompt for you, so follow the [
 
 The new command sends its own key, so its requests do not count toward your Claude plan. You need the [Unlimited Plan](https://malibu.tech/unlimited/) or a balance on Malibu.
 
-Anthropic does not [support non-Claude models in Claude Code](https://code.claude.com/docs/en/llm-gateway), so this is your own setup, and we help with it if you get stuck. Prefer another tool? The same model works in [OpenCode, Codex and Cline](https://malibu.tech/docs/integrations).
+Anthropic does not [support non-Claude models in Claude Code](https://code.claude.com/docs/en/llm-gateway), so this is your own setup, and we help with it if you get stuck. Prefer another tool? The same model works in [OpenCode, Codex and Cline](https://malibu.tech/docs/integrations). If Codex stopped you too, read [what to do at a Codex limit](/blog/codex-usage-limit-reached/).
 
 DeepSeek is not as strong as Claude on the hardest problems. That is why we suggest splitting the work, not replacing Claude. [Our review of 1214](/blog/deepseek-v4-1-flash-1214-for-coding/) shows which jobs suit it.
 

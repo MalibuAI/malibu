@@ -46,14 +46,28 @@ Paste `https://malibu.tech/SETUP.md` into Codex CLI to mint an `mp_*` key and sa
 
 ## Shell setup
 
-```bash theme={null}
-export OPENAI_BASE_URL="https://api.malibu.tech/v1"
-export OPENAI_API_KEY="$MALIBU_API_KEY"
-codex -m "deepseek-v4.1-flash-1214"
-# Or other paid routes: codex -m "gpt-6.2-astra" | codex -m "deepseek-v4.1-flash-uncensored"
+Keep plain `codex` as it is and add a separate `codex-malibu` command. If you ran `malibu connect codex`, the provider is already there, so skip the first step.
+
+Add the provider at the end of `~/.codex/config.toml`:
+
+```toml theme={null}
+[model_providers.malibu]
+name = "Malibu"
+base_url = "https://api.malibu.tech/v1"
+env_key = "MALIBU_API_KEY"
+wire_api = "responses"
 ```
 
-Or define `alias codex-malibu='OPENAI_BASE_URL=https://api.malibu.tech/v1 OPENAI_API_KEY="$MALIBU_API_KEY" codex -m deepseek-v4.1-flash-1214'` in `~/.zshrc`.
+Then add these lines to `~/.zshrc` or `~/.bashrc`, and open a new terminal:
+
+```bash theme={null}
+export MALIBU_API_KEY="$(cat ~/.config/malibu/api_key 2>/dev/null)"
+alias codex-malibu='codex -c model_provider=malibu -m deepseek-v4.1-flash-1214'
+```
+
+`malibu login` and `SETUP.md` save your key in that file. For another paid model, change the name after `-m`, for example to `gpt-6.2-astra` or `deepseek-v4.1-flash-uncensored`.
+
+Do not use `OPENAI_BASE_URL` for this. Codex CLI 0.133.0 ignored it in our test and sent requests to OpenAI.
 
 ## Smoke test & models
 
@@ -77,7 +91,7 @@ curl -sS https://api.malibu.tech/v1/responses \
 - **`402 insufficient_balance`:** the key works, but this model needs the [Unlimited Plan](https://malibu.tech/unlimited/) (`deepseek-v4.1-flash-1214` only) or a [balance](https://malibu.tech/console/balance/).
 - **`400 ehbp_required`:** `-tee` models do not work in Codex, because the [local proxy](/cli/malibu-proxy) they need does not support the Responses API. For confidential work, use a `-tee` model in Claude Code, OpenCode or Hermes. A model without `-tee` is not hardware-isolated.
 
-See [Fix setup errors](/guides/troubleshooting) for every other error.
+See [Fix setup errors](/guides/troubleshooting) for every other error. If Codex itself stopped you, read [what to do at a Codex usage limit](https://malibu.tech/blog/codex-usage-limit-reached/).
 
 ## Compare pricing and uncensored models
 
