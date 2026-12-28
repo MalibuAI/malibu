@@ -156,8 +156,8 @@
         How Malibu collects, uses, and protects personal data across malibu.tech, the console, the provider app, and community channels.
       </p>
       <div class="legal-meta">
-        <div><strong>Last updated</strong> December 27, 2026</div>
-        <div><strong>Effective</strong> December 22, 2026 for new accounts, January 5, 2027 for existing accounts. The parts about partner applications apply to everyone from December 26, 2026. The parts about account deletion apply to everyone from December 27, 2026</div>
+        <div><strong>Last updated</strong> December 28, 2026</div>
+        <div><strong>Effective</strong> December 22, 2026 for new accounts, January 5, 2027 for existing accounts. The parts about partner applications apply to everyone from December 26, 2026. The parts about account deletion apply to everyone from December 27, 2026. The parts about guest chat in the Malibu iPhone app apply to everyone from December 28, 2026</div>
       </div>
       <div class="region-tabs" role="tablist" aria-label="Policy region">
         <button type="button" role="tab" id="tab-global" aria-selected="true" aria-controls="region-global" data-region-tab="global">Global</button>
@@ -176,6 +176,7 @@
         <li>The informational website at malibu.tech and its subdomains</li>
         <li>The Malibu console at malibu.tech/console/</li>
         <li>The Malibu provider desktop application for macOS</li>
+        <li>The Malibu app for iPhone</li>
         <li>Community communication channels administered by Malibu, including forums, GitHub Discussions, and messaging platforms</li>
         <li>Analytics, support, and technical tools associated with the foregoing (collectively, the &ldquo;Services&rdquo;)</li>
       </ul>
@@ -249,6 +250,18 @@
       <h3>(e) Aggregated or de-identified information</h3>
       <p>We may create aggregated or de-identified information for analytical and operational purposes. Such information does not identify, and cannot reasonably be used to identify, an individual.</p>
 
+      <h3 id="iphone-guest-chat">(f) Guest chat in the Malibu iPhone app</h3>
+      <p>You can chat in the Malibu iPhone app without signing in. To set up a guest account, the app asks Apple&rsquo;s App Attest service to confirm that it is a genuine copy of the Malibu app. Malibu doesn&rsquo;t get your Apple ID. For each iPhone that uses guest chat, Malibu stores:</p>
+      <ul>
+        <li>An anonymous guest account and guest key. No name, email address or other account is attached to them.</li>
+        <li>The App Attest key ID that the app creates on that iPhone, its public key and a counter we use to check later requests from the same app.</li>
+        <li>When the record was created, last used and last given a guest key, and whether the iPhone has been blocked for abuse.</li>
+        <li>If the iPhone is linked to your account (see below), which account and account key it is linked to.</li>
+        <li>A count of that iPhone&rsquo;s free messages for each day, so we can enforce the free daily limit and stop abuse.</li>
+      </ul>
+      <p>Guest messages are sent to a Confidential TEE route, described in (c) above. Free messages leave no billing record. Guest chat stores no prompts, replies or Apple attestation receipts, and it does not store your IP address itself. To limit how many new guest devices can come from one network, it stores a keyed hash of the address (for IPv6, of its first 64 bits) for 8 days. Our general web server logs, described in Section 08, still apply.</p>
+      <p>If you sign in on that iPhone, the app links the iPhone&rsquo;s record to your account so free messages are counted once per iPhone, and the guest key is revoked. If you are signed in and your balance runs low, the app can also ask Apple to confirm it is genuine, and Malibu then keeps the same record for that iPhone, linked to your account. The link ends when that account key is revoked, and deleting your account removes it.</p>
+
       <h2><span class="n">04</span>Information we do not collect</h2>
       <p>Malibu does not intentionally collect:</p>
       <ul>
@@ -271,6 +284,7 @@
         <li>To review partner applications, run the partner program and pay partners</li>
         <li>If you join a waitlist, such as the Malibu Unlimited pilot at malibu.tech/pilot, to store your email address and signup time, send one confirmation email, and email you when the pilot opens; every email has a one-click unsubscribe link</li>
         <li>If you sign in with GitHub, to send an optional daily email when your free token quota refills, using your verified GitHub email address, only after a day of active free-tier use and never to paying accounts; every email has a one-click unsubscribe link</li>
+        <li>To run guest chat in the Malibu iPhone app: to check with Apple App Attest that the app is genuine, enforce the free daily limit and stop abuse</li>
         <li>To monitor, analyze, and improve system performance and security</li>
         <li>To prevent fraud, abuse, and unauthorized activity</li>
         <li>To comply with applicable legal and regulatory obligations</li>
@@ -316,8 +330,9 @@
         <li><strong>Billing and usage records, one-way hashes of requests and outputs, and database backups:</strong> no fixed deletion date.</li>
       </ul>
       <p><strong>Confidential TEE routes</strong> run inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing and do not retain prompt caches on community Macs.</p>
+      <p><strong>Guest chat in the iPhone app:</strong> an iPhone&rsquo;s record is deleted 30 days after it was last used, and its guest key is revoked. Records of iPhones blocked for abuse have no fixed deletion date, so the block holds. The anonymous guest account stays, with no working key. Daily free-message counts, the keyed hash of your IP address and records of each free message reservation are deleted after 8 days. Used app check challenges (a hash and an expiry time) are deleted when they expire, 5 minutes after they are issued.</p>
       <h3 id="after-deletion">When you ask us to delete your account</h3>
-      <p>To delete your account, write to <a href="mailto:team@malibu.tech">team@malibu.tech</a>. We will ask you to confirm that the account is yours. After that, we remove your profile, sign-in details and saved card from our active systems, normally within 30 days. If a card payment is being disputed, we remove them after the dispute ends. A partner application you sent from the account is removed with it. If you also run a Mac provider, say so in your request: its sign-in and payout details are handled separately. Logs are removed on the schedules listed above. Database backups have no fixed deletion date, so a copy can stay in them for longer. Payment, usage and staking records, including wallet addresses recorded with payments and payouts and the GitHub account number recorded with a stake, the card identifier we use to prevent repeat trials and fraud, and records of security and account actions, including the deletion itself, also have no fixed deletion date. We keep them for legal, tax, security, fraud-prevention or dispute reasons, to keep payments, earnings and stakes correct, and for statistics that do not identify you.</p>
+      <p>To delete your account, write to <a href="mailto:team@malibu.tech">team@malibu.tech</a>. We will ask you to confirm that the account is yours. After that, we remove your profile, sign-in details and saved card from our active systems, normally within 30 days. If a card payment is being disputed, we remove them after the dispute ends. A partner application you sent from the account is removed with it, and so are links between the account and an iPhone. If you also run a Mac provider, say so in your request: its sign-in and payout details are handled separately. Logs are removed on the schedules listed above. Database backups have no fixed deletion date, so a copy can stay in them for longer. Payment, usage and staking records, including wallet addresses recorded with payments and payouts and the GitHub account number recorded with a stake, the card identifier we use to prevent repeat trials and fraud, and records of security and account actions, including the deletion itself, also have no fixed deletion date. We keep them for legal, tax, security, fraud-prevention or dispute reasons, to keep payments, earnings and stakes correct, and for statistics that do not identify you.</p>
       <p>Public blockchain data is retained indefinitely by the applicable blockchain networks and is not subject to our retention controls.</p>
 
       <h2><span class="n">09</span>Your privacy rights</h2>
@@ -348,7 +363,7 @@
       <p>The Services rely on globally distributed infrastructure and service providers. As a result, personal data processed in connection with the Services may be transferred to, stored in, or accessed from jurisdictions with data-protection laws that may differ from those of your home jurisdiction. By accessing the Services, you acknowledge that such cross-border processing may occur.</p>
 
       <h2><span class="n">13</span>Changes to this Privacy Policy</h2>
-      <p>We may update this Privacy Policy from time to time. The &ldquo;Last updated&rdquo; date above shows when the current version was published, and the &ldquo;Effective&rdquo; date shows when it applies to you. If your account existed before December 22, 2026, the previous version (last updated December 16, 2026) applies to you until January 5, 2027, except for the parts about partner applications and account deletion, which already apply; write to <a href="mailto:team@malibu.tech">team@malibu.tech</a> for a copy. For material changes, we will provide reasonable notice through the console, the provider app, or by email, and we encourage you to review updates when notified.</p>
+      <p>We may update this Privacy Policy from time to time. The &ldquo;Last updated&rdquo; date above shows when the current version was published, and the &ldquo;Effective&rdquo; date shows when it applies to you. If your account existed before December 22, 2026, the previous version (last updated December 16, 2026) applies to you until January 5, 2027, except for the parts about partner applications, account deletion and guest chat in the iPhone app, which already apply; write to <a href="mailto:team@malibu.tech">team@malibu.tech</a> for a copy. For material changes, we will provide reasonable notice through the console, the provider app, or by email, and we encourage you to review updates when notified.</p>
 
       <h2><span class="n">14</span>Contact</h2>
       <p>Questions about this Privacy Policy, or requests regarding your personal data, can be sent to <a href="mailto:team@malibu.tech">team@malibu.tech</a>.</p>
@@ -368,6 +383,7 @@
         <li>The informational website at malibu.tech and its subdomains</li>
         <li>The Malibu console at malibu.tech/console/</li>
         <li>The Malibu provider desktop application for macOS</li>
+        <li>The Malibu app for iPhone</li>
         <li>Community channels administered by Malibu</li>
         <li>Analytics, support, and technical tools associated with the foregoing (collectively, the &ldquo;Services&rdquo;)</li>
       </ul>
@@ -405,6 +421,7 @@
         <li>Prompt routing metadata (model requested, token counts, response latency, provider assignment)</li>
         <li>Prompt inputs and model outputs, processed according to the route tier you select: <strong>Confidential TEE routes</strong> run inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing (backed by RFC 9458 EHBP and Confined ZDR Tier 1/2 proofs, live on Intel TDX at <code>api.malibu.tech</code> and verifiable at <a href="/verify/">malibu.tech/verify</a>); <strong>Standard / Community Apple Silicon pool routes</strong> (clearly labeled per route) process prompts in host memory (not a hardware TEE) on the serving community Mac, with opt-in <code>operator_constrained_beta_v1</code> hiding transit content from the gateway and coordinator (see Section 07); <strong>Routed models</strong> (router models without <code>-tee</code> in their ID) are sent over TLS to outside inference hosts that generate the response</li>
         <li>Node telemetry from the provider app, including hardware and OS characteristics, uptime, latency, and throughput</li>
+        <li>If you use guest chat in the Malibu iPhone app: an anonymous guest account and key, the App Attest key ID, public key and counter for the app on your iPhone, when the record was created and last used, whether it is blocked for abuse, a daily count of its free messages, the account and account key it is linked to if you sign in, and a keyed hash of your IP address used to limit new guest devices per network. Malibu doesn&rsquo;t get your Apple ID, and guest chat stores no prompts or replies. If you sign in, the record can be linked to your account so free messages are counted once per iPhone (see Section 03(f) of the Global policy)</li>
         <li>Technical data, including IP address, browser type and version, operating system, device identifiers, access times, and usage logs</li>
         <li>If you apply to our partner program: your company or project name, website, contact details, and what you tell us about your business, audience and plans</li>
       </ul>
@@ -426,6 +443,7 @@
           <tr><td>Waitlists you join, such as the Malibu Unlimited pilot: storing your email address and signup time, one confirmation email, and an email when the pilot opens, with a one-click unsubscribe link in every email</td><td>Consent (Art. 6(1)(a))</td><td>&mdash;</td></tr>
           <tr><td>Optional daily free-quota refill emails to accounts signed in with GitHub, sent to the verified GitHub email address only after a day of active free-tier use, never to paying accounts, with a one-click unsubscribe link in every email</td><td>Legitimate interests (Art. 6(1)(f))</td><td>Telling active free-tier users that their daily quota is available again</td></tr>
           <tr><td>Reviewing partner applications, running the partner program and paying partners</td><td>Steps before a contract and performance of a contract (Art. 6(1)(b)) where you apply for yourself; otherwise legitimate interests (Art. 6(1)(f))</td><td>Choosing who we work with</td></tr>
+          <tr><td>Guest chat in the Malibu iPhone app: checking with Apple App Attest that the app is genuine, counting free messages per iPhone and stopping abuse</td><td>Legitimate interests (Art. 6(1)(f))</td><td>Offering free chat without an account while keeping it within its daily limit and preventing abuse</td></tr>
           <tr><td>Analytics, performance monitoring, fraud prevention, and security</td><td>Legitimate interests (Art. 6(1)(f))</td><td>Network security, fraud prevention, and service reliability</td></tr>
           <tr><td>Compliance with applicable legal obligations</td><td>Legal obligation (Art. 6(1)(c))</td><td>&mdash;</td></tr>
         </tbody>
@@ -472,8 +490,9 @@
         <li><strong>Billing and usage records, one-way hashes of requests and outputs, and database backups:</strong> no fixed deletion date.</li>
       </ul>
       <p><strong>Confidential TEE routes</strong> run inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing and do not retain prompt caches on community Macs.</p>
+      <p><strong>Guest chat in the iPhone app:</strong> an iPhone&rsquo;s record is deleted 30 days after it was last used, and its guest key is revoked. Records of iPhones blocked for abuse have no fixed deletion date, so the block holds. The anonymous guest account stays, with no working key. Daily free-message counts, the keyed hash of your IP address and records of each free message reservation are deleted after 8 days. Used app check challenges (a hash and an expiry time) are deleted when they expire, 5 minutes after they are issued.</p>
       <h3>When you ask us to delete your account</h3>
-      <p>To delete your account, write to <a href="mailto:team@malibu.tech">team@malibu.tech</a>. We will ask you to confirm that the account is yours. After that, we remove your profile, sign-in details and saved card from our active systems, normally within 30 days. If a card payment is being disputed, we remove them after the dispute ends. A partner application you sent from the account is removed with it. If you also run a Mac provider, say so in your request: its sign-in and payout details are handled separately. Logs are removed on the schedules listed above. Database backups have no fixed deletion date, so a copy can stay in them for longer. Payment, usage and staking records, including wallet addresses recorded with payments and payouts and the GitHub account number recorded with a stake, the card identifier we use to prevent repeat trials and fraud, and records of security and account actions, including the deletion itself, also have no fixed deletion date. We keep them for legal, tax, security, fraud-prevention or dispute reasons, to keep payments, earnings and stakes correct, and for statistics that do not identify you.</p>
+      <p>To delete your account, write to <a href="mailto:team@malibu.tech">team@malibu.tech</a>. We will ask you to confirm that the account is yours. After that, we remove your profile, sign-in details and saved card from our active systems, normally within 30 days. If a card payment is being disputed, we remove them after the dispute ends. A partner application you sent from the account is removed with it, and so are links between the account and an iPhone. If you also run a Mac provider, say so in your request: its sign-in and payout details are handled separately. Logs are removed on the schedules listed above. Database backups have no fixed deletion date, so a copy can stay in them for longer. Payment, usage and staking records, including wallet addresses recorded with payments and payouts and the GitHub account number recorded with a stake, the card identifier we use to prevent repeat trials and fraud, and records of security and account actions, including the deletion itself, also have no fixed deletion date. We keep them for legal, tax, security, fraud-prevention or dispute reasons, to keep payments, earnings and stakes correct, and for statistics that do not identify you.</p>
       <p>Information recorded on public blockchain networks is retained permanently by those networks and is not subject to Malibu&rsquo;s retention controls.</p>
 
       <h2><span class="n">10</span>Your GDPR rights</h2>
@@ -497,7 +516,7 @@
       <p>However, no system, network, or method of electronic transmission is completely secure. While we seek to protect personal data, we cannot guarantee its absolute security, particularly where information is transmitted over the internet or interacts with decentralized networks beyond Malibu&rsquo;s control.</p>
 
       <h2><span class="n">13</span>Changes to this Privacy Notice</h2>
-      <p>We may update this Privacy Notice from time to time. The &ldquo;Last updated&rdquo; date above shows when the current version was published, and the &ldquo;Effective&rdquo; date shows when it applies to you. If your account existed before December 22, 2026, the previous version (last updated December 16, 2026) applies to you until January 5, 2027, except for the parts about partner applications and account deletion, which already apply; write to <a href="mailto:team@malibu.tech">team@malibu.tech</a> for a copy. For material changes, we will provide reasonable notice through the console, the provider app, or by email, and we encourage you to review updates when notified.</p>
+      <p>We may update this Privacy Notice from time to time. The &ldquo;Last updated&rdquo; date above shows when the current version was published, and the &ldquo;Effective&rdquo; date shows when it applies to you. If your account existed before December 22, 2026, the previous version (last updated December 16, 2026) applies to you until January 5, 2027, except for the parts about partner applications, account deletion and guest chat in the iPhone app, which already apply; write to <a href="mailto:team@malibu.tech">team@malibu.tech</a> for a copy. For material changes, we will provide reasonable notice through the console, the provider app, or by email, and we encourage you to review updates when notified.</p>
 
     </div>
   </section>
