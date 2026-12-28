@@ -1,6 +1,6 @@
 ---
 title: Using Uncensored Models in Coding Agents
-description: Route Claude Code, Cursor, Cline, Roo Code, OpenCode, and Codex to uncensored and TEE models on Malibu without proxy binaries.
+description: Route Claude Code, Cursor, Cline, Roo Code, OpenCode, and Codex to uncensored models on Malibu, with confidential TEE models in Claude Code and OpenCode.
 icon: terminal
 ---
 
@@ -42,7 +42,7 @@ export ANTHROPIC_API_KEY="$MALIBU_API_KEY"
 claude --model deepseek-v4.1-flash-uncensored
 ```
 
-For proprietary repositories or vulnerability assessments that must remain inside a hardware enclave, swap `--model` to `deepseek-v4.1-flash-1214-uncensored-tee` and inspect live attestation at [malibu.tech/verify](https://malibu.tech/verify/).
+For proprietary repositories or vulnerability assessments that must remain inside a hardware enclave, use `deepseek-v4.1-flash-1214-uncensored-tee` through the local proxy: run `malibu connect claude-code --tee` and keep `malibu proxy` running (see [malibu login & connect](/cli/malibu-connect)). Calling a `-tee` model without the proxy returns `400 ehbp_required`. You can inspect live attestation at [malibu.tech/verify](https://malibu.tech/verify/).
 
 ## Codex, Cline, Roo Code & OpenCode (`OPENAI_BASE_URL`)
 

@@ -62,9 +62,9 @@ MALIBU_BASE_URL=http://127.0.0.1:8473/v1 hermes --provider malibu
 
 Select `deepseek-v4.1-flash-1214-uncensored-tee` as the model. See [Using Malibu with Hermes Agent](/integrations/hermes).
 
-### Cursor
+### Cursor and Codex
 
-In **Cursor Settings -> Models**, enable **Override OpenAI Base URL** and set it to `http://127.0.0.1:8473/v1`. Enter any placeholder API key (when the proxy has `MALIBU_API_KEY` or `~/.config/malibu/api_key` configured) or your `mp_...` key, and add `deepseek-v4.1-flash-1214-uncensored-tee` as a custom model. See [Using Malibu with Cursor](/integrations/cursor).
+Not supported. Cursor sends requests from its own servers, which cannot reach a proxy on your computer. Codex uses the Responses API, which the proxy does not encrypt.
 
 ### OpenCode
 
