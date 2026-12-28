@@ -1610,6 +1610,8 @@ export async function* chatStream({
     usage,
     meta,
     finishReason,
+    maxTokens: effectiveMaxTokens,
+    isDemo: isDemoSession,
     toolCalls: toolList(toolAcc),
     timing: {
       decodeMs: firstTokenAt != null && lastTokenAt != null ? lastTokenAt - firstTokenAt : null,

@@ -2186,8 +2186,10 @@
     });
   }
 
+  // Chat mode sends only user/assistant turns (agent mode uses apiMessagesFromConversation
+  // to preserve tool_calls, tool_call_id, and name).
   function normalizeMessageForChat(m, idx, arr) {
-    if (!m || !Array.isArray(m.content)) return { role: m?.role, content: m?.content };
+    if (!m || !Array.isArray(m.content)) return { role: m?.role, content: m?.content ?? '' };
     const isLatestTurn = Array.isArray(arr) ? idx === arr.length - 1 : true;
     const parts = m.content.map((part) => {
       if (part?.type === 'image_ref') {
@@ -2564,6 +2566,8 @@
     let reasoningBuf = '';
     let reasoningEl = null;
     let finishReason = '';
+    let effectiveMaxTokens = maxTokens;
+    let effectiveIsDemo = isDemoSession;
     let stopped = false;
 
     try {
@@ -2605,6 +2609,8 @@
         meta = result.meta || {};
         buf = result.content || '';
         finishReason = result.finishReason || '';
+        effectiveMaxTokens = result.maxTokens ?? effectiveMaxTokens;
+        effectiveIsDemo = typeof result.isDemo === 'boolean' ? result.isDemo : effectiveIsDemo;
         if (result.reasoning) {
           reasoningBuf = result.reasoning;
           reasoningEl = setReasoningText(ai, reasoningBuf);
@@ -2616,8 +2622,8 @@
           finishReason,
           content: buf,
           reasoning: reasoningBuf,
-          maxTokens,
-          isDemo: isDemoSession,
+          maxTokens: effectiveMaxTokens,
+          isDemo: effectiveIsDemo,
         });
         if (finishNotice) {
           setFinishNotice(ai, finishNotice);
@@ -2672,6 +2678,8 @@
             meta = event.meta || {};
             timing = event.timing || null;
             finishReason = event.finishReason || '';
+            effectiveMaxTokens = event.maxTokens ?? effectiveMaxTokens;
+            effectiveIsDemo = typeof event.isDemo === 'boolean' ? event.isDemo : effectiveIsDemo;
             if (event.content) buf = event.content;
           }
         }
@@ -2681,8 +2689,8 @@
           finishReason,
           content: buf,
           reasoning: reasoningBuf,
-          maxTokens,
-          isDemo: isDemoSession,
+          maxTokens: effectiveMaxTokens,
+          isDemo: effectiveIsDemo,
         });
         if (finishNotice) {
           setFinishNotice(ai, finishNotice);

@@ -87,9 +87,10 @@ test('console/index.html wires reasoning display, finish notices, persistence, a
   assert.match(consoleSource, /if \(event\.type === 'reasoning'\)/);
   assert.match(consoleSource, /onStreamReasoning:/);
   assert.match(consoleSource, /buildChatFinishNotice\(\{/);
+  assert.match(consoleSource, /effectiveMaxTokens = event\.maxTokens \?\? effectiveMaxTokens/);
   assert.match(consoleSource, /msg-reasoning/);
   assert.match(consoleSource, /msg-truncation-notice/);
-  assert.match(consoleSource, /return \{ role: m\?\.role, content: m\?\.content \};/);
+  assert.match(consoleSource, /return \{ role: m\?\.role, content: m\?\.content \?\? '' \};/);
   assert.match(consoleSource, /return \{ role: m\.role, content: parts \};/);
   assert.match(cssSource, /\.msg-reasoning\b/);
   assert.match(cssSource, /\.msg-truncation-notice\b/);
