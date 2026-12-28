@@ -8,8 +8,31 @@
   <script>
     (function () {
       var params = new URLSearchParams(location.search);
+      var rawHash = location.hash ? location.hash.slice(1) : '';
+      var hasHashKv = rawHash.indexOf('=') !== -1;
+      var hashParams = hasHashKv ? new URLSearchParams(rawHash) : null;
+      var ticket = params.get('ticket') || (hashParams ? hashParams.get('ticket') : '') || '';
+      var validTicket = /^[A-Za-z0-9_-]{1,64}$/.test(ticket) ? ticket : '';
+      params.delete('ticket');
+      if (hashParams) hashParams.delete('ticket');
       params.set('view', 'tickets');
-      location.replace('/console/?' + params.toString());
+      var stored = false;
+      if (validTicket) {
+        try {
+          sessionStorage.setItem('malibu.console.pending_ticket', validTicket);
+          stored = true;
+        } catch (e) {}
+      }
+      var nextHash = hashParams ? hashParams.toString() : rawHash;
+      if (validTicket && !stored) {
+        if (hashParams) {
+          hashParams.set('ticket', validTicket);
+          nextHash = hashParams.toString();
+        } else {
+          nextHash = 'ticket=' + validTicket;
+        }
+      }
+      location.replace('/console/?' + params.toString() + (nextHash ? '#' + nextHash : ''));
     })();
   </script>
 </head>

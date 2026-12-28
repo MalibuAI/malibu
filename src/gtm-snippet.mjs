@@ -63,6 +63,9 @@ export const GTM_BODY_NOSCRIPT = `<!-- Google Tag Manager (noscript) -->
 <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=${GTM_CONTAINER_ID}" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <!-- End Google Tag Manager (noscript) -->`;
 
+export const CONSOLE_PRIVACY_SCRUB_SNIPPET = `<!-- Scrub private Console params before GTM loads -->
+<script>(function(){try{var p=new URLSearchParams(location.search),rh=location.hash?location.hash.slice(1):'',hp=rh.indexOf('=')!==-1?new URLSearchParams(rh):null,q=p.get('q'),ht=p.get('thread'),hh=hp?hp.get('thread'):null,tk=p.get('ticket'),htk=hp?hp.get('ticket'):null,hasQ=p.has('q'),hasTh=p.has('thread')||!!(hp&&hp.has('thread')),hasTk=p.has('ticket')||!!(hp&&hp.has('ticket'));if(!hasQ&&!hasTh&&!hasTk)return;var now=Date.now(),mRe=/^[a-zA-Z0-9._:\\/-]+$/,tRe=/^[A-Za-z0-9_-]{1,64}$/,thRe=/^[A-Za-z0-9_-]{1,128}$/;if(typeof q==='string'){var cp=q.trim().slice(0,2000);if(cp){try{var ex=sessionStorage.getItem('malibu.console.pending_chat'),validEx=false;if(ex){var o=JSON.parse(ex);if(o&&typeof o==='object'&&!Array.isArray(o)&&typeof o.prompt==='string'&&o.prompt.trim()){var ts=Number(o.ts),om=o.model;if(isFinite(ts)&&ts>0&&now-ts<=1800000&&ts-now<=300000&&(om===undefined||om===null||om===''||(typeof om==='string'&&om.trim().length<=160&&mRe.test(om.trim())))){validEx=true;}}}if(!validEx){var rm=p.get('model'),sm='glm-5.3-flash-uncensored';if(typeof rm==='string'&&rm.trim()&&rm.trim().length<=160&&mRe.test(rm.trim()))sm=rm.trim();sessionStorage.setItem('malibu.console.pending_chat',JSON.stringify({model:sm,prompt:cp,ts:now}));}}catch(e){}}}var th=(ht||hh||'').trim();if(th&&thRe.test(th)){try{sessionStorage.setItem('malibu.console.active_thread',th);}catch(e){}}var tv=(tk||htk||'').trim(),validTk=tRe.test(tv);if(validTk){try{sessionStorage.setItem('malibu.console.pending_ticket',tv);}catch(e){}}if(hasTk&&validTk&&!p.has('view')){p.set('view','tickets');}else if((hasQ||hasTh)&&!p.has('view')){p.set('view','chat');}p.delete('q');p.delete('thread');p.delete('ticket');if(hp){hp.delete('thread');hp.delete('ticket');}var qs=p.toString(),nh=hp?hp.toString():rh,clean=location.pathname+(qs?'?'+qs:'')+(nh?'#'+nh:'');history.replaceState(history.state,'',clean);}catch(e){}})();</script>`;
+
 /**
  * Idempotently injects GTM head script immediately after <head> and noscript
  * iframe immediately after <body> for eligible pages.
@@ -74,7 +77,11 @@ export function injectGtmSnippets(html, rawPath = '') {
     return html;
   }
 
-  let out = html.replace(/<head\b[^>]*>/i, (match) => `${match}\n${GTM_HEAD_SNIPPET}`);
+  const headBlock = normalizeRelPath(rawPath) === 'console/index.html'
+    ? `${CONSOLE_PRIVACY_SCRUB_SNIPPET}\n${GTM_HEAD_SNIPPET}`
+    : GTM_HEAD_SNIPPET;
+
+  let out = html.replace(/<head\b[^>]*>/i, (match) => `${match}\n${headBlock}`);
   out = out.replace(/<body\b[^>]*>/i, (match) => `${match}\n${GTM_BODY_NOSCRIPT}`);
   out = out.replace(
     /(<footer\b[\s\S]*?)(\s*)(<a href="\/privacy\/"[^>]*>Privacy Policy<\/a>)/i,

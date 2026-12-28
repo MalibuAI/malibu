@@ -1154,12 +1154,14 @@
       initConsoleSupportChat({
         getApiKey: loadKey,
         onOpenTickets: (ticketId) => {
-          if (ticketId) {
-            const params = new URLSearchParams(location.search);
-            params.set('view', 'tickets');
-            params.set('ticket', ticketId);
-            history.replaceState({}, '', `${location.pathname}?${params.toString()}`);
+          const validTicket = typeof ticketId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(ticketId) ? ticketId : '';
+          if (validTicket) {
+            try { sessionStorage.setItem('malibu.console.pending_ticket', validTicket); } catch {}
           }
+          const params = new URLSearchParams(location.search);
+          params.set('view', 'tickets');
+          params.delete('ticket');
+          history.replaceState({}, '', `${location.pathname}?${params.toString()}`);
           workspace.open('tickets');
         },
       });
@@ -1785,24 +1787,23 @@
   refreshAuthBadge();
 
   const params = new URLSearchParams(location.search);
-  const q = params.get('q');
   const modelParam = params.get('model');
   const signinParam = params.get('signin');
-  const threadParam = params.get('thread');
+  let threadParam = '';
+  try { threadParam = sessionStorage.getItem('malibu.console.active_thread') || ''; } catch {}
   const modeParam = params.get('mode');
   const demoParam = params.get('demo');
   const authParam = params.get('auth');
   if (params.get('embed') === '1') document.querySelector('.app')?.classList.add('embed');
   setChatMode(modeParam === 'agent' ? 'agent' : (loadSettings().chatMode || 'chat'));
   const agentDemoPrompt = 'Driving from Malibu to Hearst Castle at 55 mph — how long is the trip? Use tools if helpful.';
-  if (q) input.value = q;
-  else if (demoParam === 'agent') input.value = agentDemoPrompt;
+  if (demoParam === 'agent') input.value = agentDemoPrompt;
 
   function grow() {
     input.style.height = 'auto';
     input.style.height = Math.min(200, input.scrollHeight) + 'px';
   }
-  if (q || demoParam === 'agent') grow();
+  if (demoParam === 'agent') grow();
   input.addEventListener('input', grow);
 
   function openBalanceWorkspace(planId = '', topupUsd = 0) {
@@ -2239,7 +2240,10 @@
     if (isBusy()) return;
     workspace.close();
     const t = getThread(id);
-    if (!t) return;
+    if (!t) {
+      try { sessionStorage.removeItem('malibu.console.active_thread'); } catch {}
+      return;
+    }
     const threadIndex = loadThreads().findIndex((thread) => thread.id === id);
     if (threadIndex >= RECENT_COLLAPSED_LIMIT) recentExpanded = true;
     threadId = t.id;
@@ -2273,7 +2277,11 @@
     syncBreadcrumb();
     renderRecent();
     scroller.follow({ force: true });
-    history.replaceState({}, '', location.pathname + (threadId ? `?thread=${threadId}` : ''));
+    try {
+      if (threadId) sessionStorage.setItem('malibu.console.active_thread', threadId);
+      else sessionStorage.removeItem('malibu.console.active_thread');
+    } catch {}
+    history.replaceState({}, '', location.pathname);
   }
 
   recentToggleEl?.addEventListener('click', () => {
@@ -2319,7 +2327,7 @@
   setInterval(refreshUsage, 60_000);
   renderRecent();
 
-  if (threadParam) loadThread(threadParam);
+  if (threadParam && !workspace.activeView()) loadThread(threadParam);
 
   function dismissWelcome() {
     const w = stream.querySelector('.welcome');
@@ -2985,6 +2993,7 @@
     input.focus();
     syncBreadcrumb();
     renderRecent();
+    try { sessionStorage.removeItem('malibu.console.active_thread'); } catch {}
     history.replaceState({}, '', location.pathname);
   });
 

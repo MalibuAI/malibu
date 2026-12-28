@@ -96,7 +96,6 @@ export function createWorkspace({
 
   function updateUrl(viewId) {
     const params = new URLSearchParams(location.search);
-    const thread = params.get('thread');
     if (viewId === 'chat') {
       params.set('view', 'chat');
     } else if (viewId && viewId !== 'dashboard') {
@@ -106,7 +105,7 @@ export function createWorkspace({
     }
     const qs = params.toString();
     const path = location.pathname;
-    history.replaceState({}, '', qs ? `${path}?${qs}` : path + (thread ? `?thread=${thread}` : ''));
+    history.replaceState({}, '', qs ? `${path}?${qs}` : path);
   }
 
   function close() {
@@ -195,10 +194,8 @@ export function createWorkspace({
   const viewParam = params.get('view');
   const wantsChat = viewParam === 'chat'
     || params.has('model')
-    || params.has('q')
     // `mode=trial` belongs to the Unlimited checkout, not chat.
     || (params.has('mode') && params.get('mode') !== 'trial')
-    || params.has('thread')
     || params.has('demo')
     || params.get('embed') === '1';
 

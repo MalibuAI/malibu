@@ -34,10 +34,42 @@ export function mount(root, { esc, toast, openSignIn, onAuthChanged }) {
   let disposed = false;
   let renderSeq = 0;
 
-  const urlTicket = new URLSearchParams(window.location.search).get('ticket');
-  if (urlTicket && /^[A-Za-z0-9_-]{1,64}$/.test(urlTicket)) {
+  const TICKET_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+  function takePendingTicket() {
+    let stored = '';
+    try {
+      stored = sessionStorage.getItem('malibu.console.pending_ticket') || '';
+      sessionStorage.removeItem('malibu.console.pending_ticket');
+    } catch {
+      // ignore
+    }
+    if (stored && TICKET_ID_RE.test(stored)) return stored;
+    try {
+      const rawHash = window.location.hash ? window.location.hash.slice(1) : '';
+      if (rawHash && rawHash.includes('=')) {
+        const hp = new URLSearchParams(rawHash);
+        const hashTicket = hp.get('ticket') || '';
+        if (hp.has('ticket')) {
+          hp.delete('ticket');
+          const nextHash = hp.toString();
+          history.replaceState(
+            history.state,
+            '',
+            `${window.location.pathname}${window.location.search}${nextHash ? `#${nextHash}` : ''}`,
+          );
+        }
+        if (hashTicket && TICKET_ID_RE.test(hashTicket)) return hashTicket;
+      }
+    } catch {
+      // ignore
+    }
+    return '';
+  }
+
+  const pendingTicket = takePendingTicket();
+  if (pendingTicket) {
     mode = 'detail';
-    activeTicketId = urlTicket;
+    activeTicketId = pendingTicket;
   }
 
   root.innerHTML = `
@@ -67,12 +99,11 @@ export function mount(root, { esc, toast, openSignIn, onAuthChanged }) {
     if (!opened) toast?.('Support chat is unavailable right now.');
   }
 
-  function setTicketQuery(id) {
+  function setTicketQuery() {
     try {
       const params = new URLSearchParams(window.location.search);
       params.set('view', 'tickets');
-      if (id) params.set('ticket', id);
-      else params.delete('ticket');
+      params.delete('ticket');
       history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`);
     } catch {
       // ignore

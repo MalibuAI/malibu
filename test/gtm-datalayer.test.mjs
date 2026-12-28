@@ -705,3 +705,161 @@ test('api/consent-region classifies EEA/UK/CH and unknown countries as opt-in an
   assert.equal(postRes.statusCode, 405);
   assert.equal(postRes.headers.allow, 'GET, HEAD');
 });
+
+function runInlineScrubber(scriptCode, { href, storage, state = { kept: true } }) {
+  const url = new URL(href);
+  const replaced = [];
+  const locationObj = {
+    pathname: url.pathname,
+    search: url.search,
+    hash: url.hash,
+  };
+  const historyObj = {
+    state,
+    replaceState(s, _title, nextUrl) {
+      replaced.push({ state: s, url: nextUrl });
+      const updated = new URL(nextUrl, url.origin);
+      locationObj.pathname = updated.pathname;
+      locationObj.search = updated.search;
+      locationObj.hash = updated.hash;
+    },
+  };
+  const fn = new Function('location', 'history', 'sessionStorage', 'URLSearchParams', 'Date', scriptCode);
+  fn(locationObj, historyObj, storage, URLSearchParams, Date);
+  return { replaced, location: locationObj };
+}
+
+test('console pre-GTM scrubber injects only on console/index.html strictly before gtm.js and is idempotent', () => {
+  const baseHtml = '<!doctype html><html><head><title>Console</title></head><body><h1>Hi</h1></body></html>';
+  const consoleOut = injectGtmSnippets(baseHtml, '/console/index.html');
+  const scrubIdx = consoleOut.indexOf('Scrub private Console params before GTM loads');
+  const gtmIdx = consoleOut.indexOf('https://www.googletagmanager.com/gtm.js');
+  assert.ok(scrubIdx > 0, 'scrubber must be injected on console/index.html');
+  assert.ok(gtmIdx > scrubIdx, 'scrubber must run strictly before gtm.js');
+  assert.equal(injectGtmSnippets(consoleOut, '/console/index.html'), consoleOut, 'console injection must be idempotent');
+
+  for (const other of ['/index.html', '/unlimited/index.html', '/plans/index.html', '/privacy/index.html']) {
+    const out = injectGtmSnippets(baseHtml, other);
+    assert.equal(out.includes('Scrub private Console params before GTM loads'), false, `scrubber must not be injected on ${other}`);
+  }
+});
+
+test('console pre-GTM scrubber moves private params to sessionStorage and keeps benign params', () => {
+  const baseHtml = '<!doctype html><html><head><title>Console</title></head><body></body></html>';
+  const consoleOut = injectGtmSnippets(baseHtml, 'console/index.html');
+  const match = consoleOut.match(/<!-- Scrub private Console params before GTM loads -->\s*<script>([\s\S]*?)<\/script>/);
+  assert.ok(match, 'expected inline scrubber script');
+  const scriptCode = match[1];
+
+  // Strips q, thread, ticket from query and thread/ticket from hash, preserves benign params.
+  const store1 = memoryStorage();
+  const res1 = runInlineScrubber(scriptCode, {
+    href: 'https://malibu.tech/console/?q=hello%20world&thread=thread_abc&ticket=tkt_123&model=deepseek-v4.1-flash&plan=starter&mode=trial&billing=monthly&payment=card&seats=1&go=1&checkout=1&utm_source=google&gclid=g1&wbraid=w1&gbraid=gb1&fbclid=fb1&rdt_cid=r1&twclid=t1&ref=friend&partner=p1&promo=SAVE&src=nav#foo=bar&thread=thread_hash&ticket=tkt_hash',
+    storage: store1,
+  });
+  assert.equal(res1.replaced.length, 1);
+  assert.deepEqual(res1.replaced[0].state, { kept: true });
+  const parsedPending = JSON.parse(store1.getItem('malibu.console.pending_chat'));
+  assert.equal(parsedPending.prompt, 'hello world');
+  assert.equal(parsedPending.model, 'deepseek-v4.1-flash');
+  assert.ok(Number.isFinite(parsedPending.ts) && parsedPending.ts > 0);
+  assert.equal(store1.getItem('malibu.console.active_thread'), 'thread_abc');
+  assert.equal(store1.getItem('malibu.console.pending_ticket'), 'tkt_123');
+  assert.equal(res1.location.search.includes('q='), false);
+  assert.equal(res1.location.search.includes('thread='), false);
+  assert.equal(res1.location.search.includes('ticket='), false);
+  assert.equal(res1.location.hash, '#foo=bar');
+  const outParams = new URLSearchParams(res1.location.search);
+  assert.equal(outParams.get('view'), 'tickets');
+  for (const [k, v] of Object.entries({
+    model: 'deepseek-v4.1-flash',
+    plan: 'starter',
+    mode: 'trial',
+    billing: 'monthly',
+    payment: 'card',
+    seats: '1',
+    go: '1',
+    checkout: '1',
+    utm_source: 'google',
+    gclid: 'g1',
+    wbraid: 'w1',
+    gbraid: 'gb1',
+    fbclid: 'fb1',
+    rdt_cid: 'r1',
+    twclid: 't1',
+    ref: 'friend',
+    partner: 'p1',
+    promo: 'SAVE',
+    src: 'nav',
+  })) {
+    assert.equal(outParams.get(k), v, `expected benign param ${k} preserved`);
+  }
+
+  // Does not clobber a fresher valid pending_chat record.
+  const existingRecord = JSON.stringify({ model: 'glm-5.3-flash-uncensored', prompt: 'existing prompt', ts: Date.now() });
+  const store2 = memoryStorage({ 'malibu.console.pending_chat': existingRecord });
+  const res2 = runInlineScrubber(scriptCode, {
+    href: 'https://malibu.tech/console/?q=older%20url%20prompt',
+    storage: store2,
+  });
+  assert.equal(store2.getItem('malibu.console.pending_chat'), existingRecord);
+  assert.equal(res2.location.search, '?view=chat');
+
+  // Hash-only ticket sets view=tickets and scrubs hash; preserves plain anchor hash.
+  const store3 = memoryStorage();
+  const res3 = runInlineScrubber(scriptCode, {
+    href: 'https://malibu.tech/console/#ticket=tkt_hash_99',
+    storage: store3,
+  });
+  assert.equal(store3.getItem('malibu.console.pending_ticket'), 'tkt_hash_99');
+  assert.equal(res3.location.search, '?view=tickets');
+  assert.equal(res3.location.hash, '');
+
+  // Throwing sessionStorage still scrubs URL before GTM loads.
+  const throwingStorage = {
+    getItem() { throw new Error('blocked'); },
+    setItem() { throw new Error('blocked'); },
+  };
+  const res4 = runInlineScrubber(scriptCode, {
+    href: 'https://malibu.tech/console/?q=secret&thread=th_1&ticket=tkt_1#thread=th_2&ticket=tkt_2',
+    storage: throwingStorage,
+  });
+  assert.equal(res4.location.search.includes('q='), false);
+  assert.equal(res4.location.search.includes('thread='), false);
+  assert.equal(res4.location.search.includes('ticket='), false);
+  assert.equal(res4.location.hash, '');
+
+  // Benign URLs are untouched (no replaceState call).
+  const res5 = runInlineScrubber(scriptCode, {
+    href: 'https://malibu.tech/console/?view=balance&plan=starter#section1',
+    storage: memoryStorage(),
+  });
+  assert.equal(res5.replaced.length, 0);
+});
+
+test('console sources no longer read or write q, thread, or ticket in the query string', () => {
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const indexHtml = readFileSync(join(root, 'console/index.html'), 'utf8');
+  const workspaceJs = readFileSync(join(root, 'console/workspace.js'), 'utf8');
+  const ticketsJs = readFileSync(join(root, 'console/views/tickets.js'), 'utf8');
+
+  for (const [name, src] of [
+    ['console/index.html', indexHtml],
+    ['console/workspace.js', workspaceJs],
+    ['console/views/tickets.js', ticketsJs],
+  ]) {
+    assert.doesNotMatch(src, /params\.(?:get|set|has)\('(?:q|thread|ticket)'\)/, `${name} must not read/write q/thread/ticket in query params`);
+    assert.doesNotMatch(src, /URLSearchParams\([^)]*\)\.get\('(?:q|thread|ticket)'\)/, `${name} must not read q/thread/ticket via URLSearchParams`);
+    assert.doesNotMatch(src, /\?(?:q|thread|ticket)=/, `${name} must not construct ?q=/?thread=/?ticket= URLs`);
+  }
+
+  assert.match(indexHtml, /malibu\.console\.active_thread/);
+  assert.match(indexHtml, /malibu\.console\.pending_ticket/);
+  assert.match(ticketsJs, /malibu\.console\.pending_ticket/);
+
+  for (const stub of ['console/tickets/index.html', 'console/support/index.html']) {
+    const html = readFileSync(join(root, stub), 'utf8');
+    assert.match(html, /malibu\.console\.pending_ticket/);
+    assert.match(html, /params\.delete\('ticket'\)/);
+  }
+});
