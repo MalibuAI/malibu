@@ -12,6 +12,7 @@ import {
   injectGtmSnippets,
   shouldInjectGtm,
 } from '../src/gtm-snippet.mjs';
+import { normalizePendingChat, PENDING_CHAT_KEY } from '../console/pending-chat.mjs';
 import {
   AD_ATTRIBUTION_COOKIE_NAME,
   AD_ATTRIBUTION_STORAGE_KEY,
@@ -759,7 +760,9 @@ test('console pre-GTM scrubber moves private params to sessionStorage and keeps 
   });
   assert.equal(res1.replaced.length, 1);
   assert.deepEqual(res1.replaced[0].state, { kept: true });
-  const parsedPending = JSON.parse(store1.getItem('malibu.console.pending_chat'));
+  const rawPending = store1.getItem(PENDING_CHAT_KEY);
+  const parsedPending = normalizePendingChat(rawPending);
+  assert.ok(parsedPending, 'scrubber pending_chat payload must satisfy normalizePendingChat()');
   assert.equal(parsedPending.prompt, 'hello world');
   assert.equal(parsedPending.model, 'deepseek-v4.1-flash');
   assert.ok(Number.isFinite(parsedPending.ts) && parsedPending.ts > 0);
@@ -855,6 +858,11 @@ test('console sources no longer read or write q, thread, or ticket in the query 
 
   assert.match(indexHtml, /malibu\.console\.active_thread/);
   assert.match(indexHtml, /malibu\.console\.pending_ticket/);
+  assert.match(indexHtml, /const pending = takePendingChat\(\)/);
+  assert.match(indexHtml, /restorePendingChat\(\)/);
+  assert.match(indexHtml, /initialPendingChat\?\.prompt/);
+  assert.match(indexHtml, /sessionStorage\.removeItem\('malibu\.console\.active_thread'\)/);
+  assert.match(indexHtml, /loadThread\(threadParam,\s*\{\s*persist:\s*false\s*\}\)/);
   assert.match(ticketsJs, /malibu\.console\.pending_ticket/);
 
   for (const stub of ['console/tickets/index.html', 'console/support/index.html']) {

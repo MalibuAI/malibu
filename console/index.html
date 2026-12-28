@@ -1790,7 +1790,10 @@
   const modelParam = params.get('model');
   const signinParam = params.get('signin');
   let threadParam = '';
-  try { threadParam = sessionStorage.getItem('malibu.console.active_thread') || ''; } catch {}
+  try {
+    threadParam = sessionStorage.getItem('malibu.console.active_thread') || '';
+    if (threadParam) sessionStorage.removeItem('malibu.console.active_thread');
+  } catch {}
   const modeParam = params.get('mode');
   const demoParam = params.get('demo');
   const authParam = params.get('auth');
@@ -2236,7 +2239,7 @@
     renderRecent();
   }
 
-  function loadThread(id) {
+  function loadThread(id, { persist = true } = {}) {
     if (isBusy()) return;
     workspace.close();
     const t = getThread(id);
@@ -2278,7 +2281,7 @@
     renderRecent();
     scroller.follow({ force: true });
     try {
-      if (threadId) sessionStorage.setItem('malibu.console.active_thread', threadId);
+      if (persist && threadId) sessionStorage.setItem('malibu.console.active_thread', threadId);
       else sessionStorage.removeItem('malibu.console.active_thread');
     } catch {}
     history.replaceState({}, '', location.pathname);
@@ -2327,7 +2330,7 @@
   setInterval(refreshUsage, 60_000);
   renderRecent();
 
-  if (threadParam && !workspace.activeView()) loadThread(threadParam);
+  if (threadParam && !workspace.activeView()) loadThread(threadParam, { persist: false });
 
   function dismissWelcome() {
     const w = stream.querySelector('.welcome');
@@ -3033,6 +3036,10 @@
     history.replaceState({}, '', `${cleaned.pathname}${cleaned.search}`);
   };
   const initialPendingChat = peekPendingChat();
+  if (authMode() !== 'key' && initialPendingChat?.prompt && !input.value) {
+    input.value = initialPendingChat.prompt;
+    grow();
+  }
   if (authMode() !== 'key' && !modelParam && initialPendingChat?.model) {
     pendingChatModel = initialPendingChat.model;
   }
