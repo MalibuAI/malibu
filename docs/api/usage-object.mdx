@@ -4,8 +4,6 @@ description: "OpenAI usage shape plus cached_prompt_tokens, and the /v1/usage qu
 icon: chart-column
 ---
 
-> OpenAI usage shape plus cached_prompt_tokens, and the /v1/usage quota endpoint.
-
 Every chat completion includes a `usage` object in OpenAI's shape. It carries both OpenAI's nested cache field and a Malibu field that tracks billing.
 
 ## Shape
@@ -58,7 +56,7 @@ Rate-card rows carry `prompt_rate_per_mtok`, `completion_rate_per_mtok`, and `pr
 history = [{"role": "user", "content": "Summarize our plan so far."}]
 
 resp = client.chat.completions.create(
-    model="llama-3.2-3b-instruct",
+    model="deepseek-v4.1-flash-1214",
     messages=history,  # your full message list
 )
 

@@ -44,6 +44,7 @@ export const CORE_ROUTES = [
   '/id/unlimited/',
   '/id/uncensored/',
   '/verify/',
+  '/api-reference/',
   '/affiliate/',
   '/ambassadors/',
   '/partners/',

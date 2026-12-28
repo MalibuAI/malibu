@@ -41,6 +41,7 @@ const PUBLIC_PAGES = [
 
 // Pages with the standard nav and footer but their own hero: nav and footer checked, hero imagery not.
 const OWN_HERO_PAGES = [
+  'api-reference/index.html',
   'ambassadors/index.html',
   'partners/index.html',
   'uncensored/shell/index.html',
@@ -189,7 +190,7 @@ test('docs/docs.json aligns dark default, nav links w/ Plans+Network, Get API ke
   assert.equal(docsJson.appearance?.default, 'dark');
   assert.equal(docsJson.navbar?.primary?.label, 'Get API key');
   const labels = (docsJson.navbar?.links || []).map((l) => l.label);
-  assert.deepEqual(labels, ['Setup guides', 'Models', 'Pricing', 'Affiliate', 'Network', 'Host']);
+  assert.deepEqual(labels, ['Models', 'Pricing', 'Unlimited', 'Affiliate', 'Network', 'Verify', 'Setup guides']);
   assert.equal(docsJson.footer?.socials?.x, 'https://x.com/malibuonbase');
   assert.equal(docsJson.footer?.socials?.instagram, 'https://www.instagram.com/askmalibu/');
   assert.equal(docsJson.footer?.socials?.threads, 'https://www.threads.com/@askmalibu');

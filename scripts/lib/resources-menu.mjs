@@ -7,7 +7,7 @@
 export const RESOURCES = [
   ['/docs/integrations', 'Setup guides'],
   ['/docs/guides/troubleshooting', 'Fix setup errors'],
-  ['/docs/api/chat-completions', 'API reference'],
+  ['/api-reference/', 'API reference'],
   ['/docs/getting-started/introduction', 'All docs'],
 ];
 

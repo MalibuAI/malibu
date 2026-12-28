@@ -20,14 +20,24 @@
   "appearance": {
     "default": "dark"
   },
+  "background": {
+    "color": {
+      "light": "#FAFBFF",
+      "dark": "#0C2F3A"
+    }
+  },
+  "fonts": {
+    "family": "Hanken Grotesk"
+  },
   "navbar": {
     "links": [
-      { "label": "Setup guides", "href": "https://malibu.tech/docs/integrations" },
       { "label": "Models", "href": "https://malibu.tech/models/" },
       { "label": "Pricing", "href": "https://malibu.tech/plans/" },
+      { "label": "Unlimited", "href": "https://malibu.tech/unlimited/" },
       { "label": "Affiliate", "href": "https://malibu.tech/affiliate/" },
       { "label": "Network", "href": "https://malibu.tech/network/" },
-      { "label": "Host", "href": "https://malibu.tech/host/" }
+      { "label": "Verify", "href": "https://malibu.tech/verify/" },
+      { "label": "Setup guides", "href": "https://malibu.tech/docs/integrations" }
     ],
     "primary": {
       "type": "button",

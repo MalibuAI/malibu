@@ -4,8 +4,6 @@ description: POST /v1/responses — a stateless OpenAI Responses facade over cha
 icon: arrow-right-left
 ---
 
-> POST /v1/responses — a stateless OpenAI Responses facade over chat completions.
-
 `POST /v1/responses` accepts the OpenAI Responses request shape and translates it into a [chat completion](/api/chat-completions). It then translates the result back into a Responses `response` object or Responses SSE events. Routing, quota, sticky conversations, and settlement are the same as for `/v1/chat/completions`.
 
 The facade is **stateless**. Send the full conversation in `input` on every call.
@@ -26,10 +24,10 @@ from openai import OpenAI
 client = OpenAI(base_url="https://api.malibu.tech/v1", api_key="<your-malibu-api-key>")
 
 resp = client.responses.create(
-    model="llama-3.2-3b-instruct",
+    model="deepseek-v4.1-flash-1214",
     instructions="Answer in one sentence.",
     input="What is unified memory on Apple Silicon?",
-    max_output_tokens=128,
+    max_output_tokens=2000,
     store=False,
 )
 print(resp.output_text)
@@ -60,13 +58,13 @@ Response shape. This one is a live 23 Sep 2026 response to the prompt `Say hi`, 
 | --- | --- |
 | `model` | Required unless `models` is provided. Same IDs as [`/v1/models`](/api/models), including `-<effort>` reasoning aliases (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`). Conflicting `reasoning.effort` returns `400 invalid_request`. |
 | `models` | Optional ordered fallback array of 1 to 5 model IDs evaluated pre-stream before headers flush or charges commit. Pair with the `X-Malibu-Sort` header (`latency`, `throughput`, `price`, `privacy`) just like `/v1/chat/completions`. |
-| `input` | Required. A string, or a list of message items plus `function_call` / `function_call_output` items. |
+| `input` | Required. A string, or a list of message items plus `function_call` / `function_call_output` items. Messages can include `input_image` as a base64 data URL on models with `capabilities.vision: true`. |
 | `instructions` | Becomes a leading `system` message. |
 | `max_output_tokens` | Becomes `max_tokens`. Values above the model's output limit are clamped to that limit, not rejected. |
 | `reasoning` | Optional `{"effort": "<level>"}` object for reasoning-capable models (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, or `max`). |
 | `stream` | Emits Responses SSE events: `response.created`, `response.output_text.delta`, `response.function_call_arguments.delta`, `response.completed`, and so on. |
-| `tools` | Function tools are passed through. `namespace` tools are flattened into functions. Hosted tools that cannot run on a provider are dropped. |
-| `tool_choice` | Only `auto` takes effect. `required` and a named function tool are accepted but treated as `auto` (not forced). `none` returns `400 unsupported_tool_choice`; omit `tools` instead. |
+| `tools` | Function tools are passed through. `namespace` tools are flattened into functions. Custom tools work too, including `apply_patch` sent as `type: "custom"`. Hosted tools such as `web_search` do not run: they are left out and named in the `X-Malibu-Unserved-Tools` response header. `local_shell` returns `400 unsupported_tool_type`. |
+| `tool_choice` | `auto`, `none`, `required` and a named tool, on models that list them in `capabilities.tool_choice` on [`/v1/models`](/api/models). A model without the choice you ask for can return `400 unsupported_tool_choice`. |
 | `text.format` | `text`, `json_object`, or `json_schema` (requires `name` and `schema`). |
 | `parallel_tool_calls`, `temperature`, `top_p`, `user` | Passed through. |
 
@@ -79,7 +77,7 @@ These return `400` with `code: "unsupported_parameter"` and a `param` naming the
 * `truncation` other than `"disabled"`.
 * `response_format`. Use `text.format` instead.
 
-Image, file, or audio input items, and built-in tool call items (web search, file search, computer use, code interpreter, MCP), are also rejected, but with `400 invalid_request` and `param: null`.
+File or audio input items, and built-in tool call items (web search, file search, computer use, code interpreter, MCP), are also rejected, but with `400 invalid_request` and `param: null`.
 
 ## Notes
 

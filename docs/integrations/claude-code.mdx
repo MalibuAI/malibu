@@ -112,7 +112,7 @@ curl -sS https://api.malibu.tech/v1/messages -H "x-api-key: $MALIBU_API_KEY" -H 
 
 ## Troubleshooting
 
-- **`401`:** the key is missing or wrong. If you used `malibu connect`, run `unset MALIBU_API_KEY`, then `malibu login --force`, then the same `malibu connect claude-code` command again. If your shell startup file sets an old key, remove that line too. If you use `claude-malibu`, save the key again in `~/.config/malibu/api_key` (step 1 of the manual setup).
+- **`401`:** the key is missing or wrong. If you used `malibu connect`, run `unset MALIBU_API_KEY`, then `malibu login --force`, then the same `malibu connect claude-code` command again. If your shell startup file sets an old key, remove that line too. If you use `--tee`, restart `malibu proxy` as well. If you use `claude-malibu`, save the key again in `~/.config/malibu/api_key` (step 1 of the manual setup).
 - **`404 not_found`:** the base URL must be `https://api.malibu.tech`, without `/v1`. Claude Code adds the path itself.
 - **Replies still come from Claude:** run `/status`. It should show `https://api.malibu.tech`, or an address starting with `http://127.0.0.1` if you set up `--tee` or `--hybrid`. In hybrid mode, some replies do come from Claude. If you used `malibu connect`, run that command again and restart `claude`. If you use the launcher, start `claude-malibu`, not `claude`. If `/status` is still wrong there, remove the `ANTHROPIC_` entries under `env` in `~/.claude/settings.json`.
 - **`402 insufficient_balance`:** the key works, but this model needs the [Unlimited Plan](https://malibu.tech/unlimited/) (`deepseek-v4.1-flash-1214` only) or a [balance](https://malibu.tech/console/balance/).

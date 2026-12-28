@@ -270,6 +270,7 @@ export default defineConfig({
         terms: resolve(__dirname, 'terms/index.html'),
         trust: resolve(__dirname, 'trust/index.html'),
         verify: resolve(__dirname, 'verify/index.html'),
+        apiReference: resolve(__dirname, 'api-reference/index.html'),
         ...partnerInputs(),
         ...blogInputs(),
         ...vsInputs(),

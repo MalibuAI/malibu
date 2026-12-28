@@ -4,17 +4,14 @@ description: GET /v1/models — list live routed models across uncensored, Confi
 icon: boxes
 ---
 
-> `GET /v1/models` — list models routable on Malibu right now.
-
 An OpenAI-shaped `/v1/models` endpoint returning live routable models across Malibu's **uncensored, TEE, and frontier catalog**: uncensored and abliterated builds, **Intel TDX & NVIDIA Confidential Compute TEE** routes, frontier models (Claude, GPT, Gemini, DeepSeek, Kimi, GLM), and warm community Apple Silicon MLX models.
 
-**Authentication required.** Unauthenticated calls return `401 missing_bearer_token`.
+No API key is needed to read the list.
 
 ## Endpoint
 
 ```
 GET https://api.malibu.tech/v1/models
-Authorization: Bearer <MALIBU_API_KEY>
 ```
 
 ## Response
@@ -152,7 +149,7 @@ A model appears when **at least one routable backend or provider** is serving it
 
 For public discovery without a key:
 
-* `GET https://api.malibu.tech/v1/stats/router.json` — router catalog across Confidential TEE, frontier, and Apple Silicon pools, with `tee`, `uncensored`, modality flags, and 24h volume. Call `GET /v1/models` with an API key for currently callable models.
+* `GET https://api.malibu.tech/v1/stats/router.json` — router catalog across Confidential TEE, frontier, and Apple Silicon pools, with `tee`, `uncensored`, modality flags, and 24h volume. Call `GET /v1/models` for the models you can use; entries with `available: false` cannot be called right now.
 * `GET https://api.malibu.tech/v1/stats/routability` — live warm availability for the community Apple Silicon pool ([routability snapshot](/api/network-stats#routability)).
 * `GET https://api.malibu.tech/v1/stats/models` — per-model TTFT, tokens/s, uptime, and cache hit rate over 24 hours ([per-model telemetry](/api/network-stats#per-model-telemetry)).
 

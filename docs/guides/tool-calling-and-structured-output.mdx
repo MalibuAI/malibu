@@ -45,7 +45,7 @@ Which models emit `tool_calls[]`:
 * **gpt-oss** (`gpt-oss-20b`, `gpt-oss-120b`). First-turn tool calls only. Sending tool results back returns `400 unsupported_modelID_for_multi_turn`.
 * **Other Apple Silicon MLX models** (Llama 3.1 / 3.2, Gemma 4, Nemotron). They accept `tools` but reply with plain assistant text.
 
-`tool_choice` supports `"auto"`. `"required"` and named-function choices are accepted but handled as `"auto"`, and `"none"` returns `400`. Full model list, multi-turn example, streaming reassembly, and caps: [Agentic tooling → Tool calling](/agentic/tool-calling).
+`tool_choice` takes `"auto"`, `"none"`, `"required"` or a named function, on models that list them in `capabilities.tool_choice` on [`/v1/models`](/api/models). A model without the choice you ask for can return `400 unsupported_tool_choice`. Full model list, multi-turn example, streaming reassembly, and caps: [Agentic tooling → Tool calling](/agentic/tool-calling).
 
 ### Buyer-side validation obligation
 

@@ -4,12 +4,10 @@ description: POST /v1/messages — Anthropic Messages API for live Claude, uncen
 icon: messages-square
 ---
 
-> `POST /v1/messages` — Anthropic Messages API over Malibu's router.
-
 `POST /v1/messages` accepts the Anthropic Messages API wire format and returns an Anthropic `message` object, or Anthropic SSE events when streaming. It supports live Claude models (`claude-opus-5.5`, `claude-sonnet-5.5`, `claude-fable-5.2`) as well as Malibu's uncensored, Confidential TEE, and open-weight models. Routing, quota, sticky conversations, and billing work the same as `/v1/chat/completions`.
 
 <Note>
-  `POST /v1/messages` supports the wire subset listed below across Claude and open-weight models. Check the rejected-fields list below if your client sends Anthropic beta headers or multimodal file blocks.
+  `POST /v1/messages` supports the wire subset listed below across Claude and open-weight models. Check the rejected-fields list below if your client sends server tools or document blocks.
 </Note>
 
 ## Endpoint
@@ -65,7 +63,8 @@ Example response:
 * `thinking` (`enabled`, `adaptive`, `disabled`) and `output_config.effort` (`low`, `medium`, `high`, `xhigh`, `max`). Model suffix aliases work for all levels advertised in `GET /v1/models` (including `none` and `minimal`). When using a `-<effort>` alias with `thinking: {"type": "adaptive"}` and no explicit `output_config.effort`, the gateway uses the alias effort and keeps thinking blocks enabled; explicit conflicting `thinking` or `output_config.effort` values return `400`.
 * `system`, as a string or text-only content blocks
 * `messages[]` with user and assistant text blocks, assistant `tool_use`, and user `tool_result`
-* `tools[]` with `input_schema`, and `tool_choice`. Only `auto` takes effect: `any` and `tool` are accepted but treated as `auto` (not forced), and `none` returns `400 unsupported_tool_choice`
+* `image` blocks with a base64 source, on models with `capabilities.vision: true`: PNG, JPEG, WebP or GIF, up to 4 MB each
+* `tools[]` with `input_schema`, and `tool_choice`: `auto`, `any`, `tool` and `none`, on models that list them in `capabilities.tool_choice` on [`/v1/models`](/api/models) (`any` is listed there as `required`, `tool` as `named`)
 * `stream`, which emits `message_start`, `content_block_start` / `_delta` / `_stop`, `message_delta`, and `message_stop`. Tool arguments stream as `input_json_delta`.
 * `stop_sequences`, `temperature`, `top_p`
 
@@ -73,10 +72,15 @@ Example response:
 
 These are rejected before any quota is reserved, with an Anthropic-shaped error that carries `code` and `retryable`:
 
-* image, document, or file content blocks, and unknown block types
+* document and file content blocks, and unknown block types
 * server tools
-* `Anthropic-Beta` headers or beta body fields
 * `top_k`
+
+`Anthropic-Beta` headers and most unknown top-level fields are accepted and ignored. `provider` returns `400 unsupported_parameter`.
+
+## Count tokens
+
+`POST /v1/messages/count_tokens` takes the same request and returns an estimate, such as `{"input_tokens": 39}`.
 
 ## Errors
 

@@ -4,8 +4,6 @@ description: Request and response headers on the Malibu buyer API.
 icon: hash
 ---
 
-> Request and response headers on the Malibu buyer API.
-
 Standard OpenAI client headers are accepted. Malibu adds optional request headers for route sorting and sticky conversations, plus response headers for attribution, receipts, and quota.
 
 <Note>
@@ -21,6 +19,7 @@ Standard OpenAI client headers are accepted. Malibu adds optional request header
 | `X-MacProvider-Conversation`             | Optional sticky-conversation tag. 1–128 characters from `[A-Za-z0-9._:-]`. An empty header is ignored. Invalid tags (whitespace-only, too long, or other characters) return `400 invalid_conversation_tag`. | [Sticky conversations](/guides/sticky-conversations) |
 | `Idempotency-Key`                        | Optional. Resending the same key returns `409 idempotency_key_replayed` (same body) or `409 idempotency_key_body_mismatch` (different body). Restricts `models: [...]` arrays to the first resolved candidate only. | [Chat completions](/api/chat-completions) |
 | `X-Request-ID`                           | Optional UUID v4 (generated if omitted/malformed). Reusing an ID returns `409 duplicate_request_id`. Restricts `models: [...]` arrays to the first resolved candidate only. | [Chat completions](/api/chat-completions) |
+| `X-Wait-For-Slot` | Optional, Unlimited Plan. `false` returns `429 plan_slots_busy` at once when all your streams are in use, instead of waiting. | [Unlimited limits](/network/metering-and-billing) |
 | `X-Api-Key`                              | Alternative to `Authorization` on the [Anthropic Messages facade](/api/messages) only. Do not send both. | [Messages](/api/messages)                            |
 
 `X-MacProvider-Internal-*` request headers are stripped before routing. Other unknown `X-Malibu-*` or `X-MacProvider-*` headers have no effect on routing or retries. Buyers cannot pin a specific node through headers. See [Provider attribution](/guides/pinning).
@@ -30,7 +29,7 @@ Standard OpenAI client headers are accepted. Malibu adds optional request header
 | Header                                   | When                         | Purpose                                                                                     | Reference                                             |
 | ---------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
 | `X-Request-ID`                           | Every response               | Request identifier. Use it in bug reports and with `GET /v1/receipts/{request_id}`.          | [Signed receipts](/guides/receipts)                   |
-| `X-Provider-Id`                          | When a provider was selected | Opaque ID of the provider Mac that served the request. Informational only.                  | [Provider attribution](/guides/pinning)               |
+| `X-Provider-Id`                          | When a provider was selected | Opaque ID of the provider that served the request. Informational only.                  | [Provider attribution](/guides/pinning)               |
 | `X-MacProvider-Receipt`                  | Some non-streaming successes | v0.3 Ed25519-signed receipt, `<base64 tuple>.<base64 signature>`. Currently on roughly a quarter to a third of non-streaming responses. Never sent on streams. For the rest, use `GET /v1/receipts`. | [Signed receipts](/guides/receipts) |
 | `X-MacProvider-Streaming-Mode`           | Streaming success            | `incremental`, `buffered_kill_switch`, or `buffered_provider_downgrade`. For observation only. | —                                                  |
 | `X-RateLimit-Limit`                      | Authenticated requests       | Your daily token quota.                                                                     | [Usage object](/api/usage-object)                     |
@@ -38,6 +37,8 @@ Standard OpenAI client headers are accepted. Malibu adds optional request header
 | `X-RateLimit-Reset`                      | Authenticated requests       | Unix timestamp when the daily window resets (UTC midnight).                                 | —                                                     |
 | `X-RateLimit-Limit-Requests` / `-Remaining-Requests` | Chat requests | Per-account concurrency: the maximum number of requests in flight, and how many slots remain after this one. | — |
 | `X-RateLimit-Reset-Requests` | Concurrency 429 | Unix timestamp after which to retry. It matches `Retry-After`. | — |
+| `X-Malibu-Priority` | Unlimited Plan requests | `fast` or `slow`. | [Unlimited limits](/network/metering-and-billing) |
+| `X-Malibu-Unserved-Tools` | Responses requests with hosted tools | The hosted tools Malibu did not run. | [Responses](/api/responses) |
 | `Retry-After`                            | Retryable 429 / 503 / 504    | Seconds to wait before retrying.                                                            | [Errors](/api/chat-completions#errors)                |
 
 ## Reading response headers from openai-python
@@ -46,7 +47,7 @@ The high-level client hides response headers. Use `with_raw_response` to get the
 
 ```python theme={null}
 raw = client.chat.completions.with_raw_response.create(
-    model="llama-3.2-3b-instruct",
+    model="deepseek-v4.1-flash-1214",
     messages=[{"role": "user", "content": "Hello"}],
 )
 resp = raw.parse()
@@ -60,7 +61,7 @@ TypeScript:
 
 ```typescript theme={null}
 const { data, response } = await client.chat.completions
-  .create({ model: "llama-3.2-3b-instruct", messages: [{ role: "user", content: "Hello" }] })
+  .create({ model: "deepseek-v4.1-flash-1214", messages: [{ role: "user", content: "Hello" }] })
   .withResponse();
 const provider = response.headers.get("X-Provider-Id");
 const receipt  = response.headers.get("X-MacProvider-Receipt");

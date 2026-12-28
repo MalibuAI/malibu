@@ -42,6 +42,7 @@ export const PUBLIC_HTML_PAGES = Object.freeze([
   'models/detail/index.html',
   'plans/index.html',
   'verify/index.html',
+  'api-reference/index.html',
   'affiliate/index.html',
   'network/index.html',
   'host/index.html',

@@ -1,0 +1,77 @@
+/* /api-reference/: one page with every endpoint, parameter, limit and error. */
+.apiref { position: relative; max-width: 1180px; margin: 0 auto; padding: 150px clamp(20px, 4vw, 40px) 110px; color: #FAFBFF; font-family: 'Hanken Grotesk', sans-serif; }
+.apiref a { color: #FF8672; text-underline-offset: 3px; }
+.apiref code { font-family: 'JetBrains Mono', monospace; font-size: 0.86em; padding: 2px 6px; border-radius: 6px; background: rgba(250, 251, 255, 0.08); color: #FFD76A; overflow-wrap: anywhere; }
+
+.apiref-hero { padding: clamp(28px, 4vw, 52px); border: 1px solid rgba(250, 251, 255, 0.12); border-radius: 28px; background: radial-gradient(700px 360px at 92% 0%, rgba(247, 107, 87, 0.2), transparent 70%), rgba(12, 47, 58, 0.86); }
+.apiref-eyebrow { font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: #FFC629; }
+.apiref-hero h1 { margin: 14px 0 16px; font-size: clamp(42px, 6vw, 68px); font-weight: 600; line-height: 1; letter-spacing: -0.035em; }
+.apiref-hero p { max-width: 46em; margin: 0; font-size: 19px; line-height: 1.55; color: rgba(250, 251, 255, 0.82); }
+.apiref-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 22px; }
+.apiref-chips span, .apiref-chips a { padding: 7px 14px; border: 1px solid rgba(250, 251, 255, 0.16); border-radius: 999px; font-size: 15px; color: #FAFBFF; text-decoration: none; }
+.apiref-chips span { color: rgba(250, 251, 255, 0.76); }
+.apiref-chips a:hover, .apiref-chips a:focus-visible { border-color: #F76B57; }
+.apiref-chips b { margin-right: 4px; font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; color: #FFC629; }
+
+.apiref-layout { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: clamp(32px, 4vw, 60px); margin-top: 52px; }
+.apiref-toc { position: sticky; top: 130px; align-self: start; max-height: calc(100vh - 160px); overflow-y: auto; }
+.apiref-toc div { margin-bottom: 12px; font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(250, 251, 255, 0.62); }
+.apiref-toc ul { margin: 0; padding: 0; list-style: none; border-left: 1px solid rgba(250, 251, 255, 0.14); }
+.apiref-toc a { display: block; margin-left: -1px; padding: 8px 14px; border-left: 2px solid transparent; font-size: 15px; color: rgba(250, 251, 255, 0.74); text-decoration: none; }
+.apiref-toc a:hover, .apiref-toc a:focus-visible { color: #FAFBFF; border-left-color: #F76B57; }
+
+.apiref-body section { scroll-margin-top: 130px; }
+.apiref-body section + section { margin-top: 62px; }
+.apiref-body h2 { margin: 0 0 16px; font-size: 32px; font-weight: 600; letter-spacing: -0.025em; }
+.apiref-body h3 { margin: 28px 0 8px; font-size: 20px; font-weight: 600; }
+.apiref-body p, .apiref-body li { font-size: 16.5px; line-height: 1.6; color: rgba(250, 251, 255, 0.84); }
+.apiref-body p { margin: 0 0 16px; }
+.apiref-body ul { margin: 0 0 16px; padding-left: 22px; }
+.apiref-body li { margin-bottom: 8px; }
+
+.apiref-grid { display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; margin-bottom: 18px; border: 1px solid rgba(250, 251, 255, 0.13); border-radius: 18px; background: rgba(12, 47, 58, 0.86); }
+.apiref-grid > div { padding: 20px 22px; border: 0 solid rgba(250, 251, 255, 0.13); }
+.apiref-grid > div:nth-child(even) { border-left-width: 1px; }
+.apiref-grid > div:nth-child(n + 3) { border-top-width: 1px; }
+.apiref-grid dt, .apiref-label { margin-bottom: 8px; font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(250, 251, 255, 0.64); }
+.apiref-grid strong { display: block; margin-bottom: 4px; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+.apiref-grid p { margin: 8px 0 0; font-size: 15px; }
+.apiref-grid p:first-of-type { margin-top: 0; }
+.apiref-grid dd { margin: 0; }
+.apiref-copyrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+.apiref-copy { flex: none; padding: 6px 13px; border: 1px solid rgba(250, 251, 255, 0.2); border-radius: 9px; background: rgba(250, 251, 255, 0.06); font: 500 14px 'Hanken Grotesk', sans-serif; color: #FAFBFF; cursor: pointer; }
+.apiref-copy:hover, .apiref-copy:focus-visible { border-color: #F76B57; }
+
+.apiref-code { overflow: hidden; margin: 0 0 18px; border: 1px solid rgba(250, 251, 255, 0.13); border-radius: 18px; background: #082530; }
+.apiref-code figcaption { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px 10px 20px; border-bottom: 1px solid rgba(250, 251, 255, 0.1); font-family: 'JetBrains Mono', monospace; font-size: 13px; color: rgba(250, 251, 255, 0.7); }
+.apiref-code pre { overflow-x: auto; margin: 0; padding: 18px 20px; font: 14px/1.6 'JetBrains Mono', monospace; color: #E8EEF1; }
+.apiref-code pre code { padding: 0; background: none; font-size: inherit; color: inherit; overflow-wrap: normal; }
+
+.apiref-table { overflow-x: auto; margin-bottom: 18px; border: 1px solid rgba(250, 251, 255, 0.13); border-radius: 18px; background: rgba(12, 47, 58, 0.86); }
+.apiref-table table { width: 100%; border-collapse: collapse; }
+.apiref-table th { padding: 13px 20px; font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 500; letter-spacing: 0.1em; text-align: left; text-transform: uppercase; color: rgba(250, 251, 255, 0.64); }
+.apiref-table td { padding: 14px 20px; border-top: 1px solid rgba(250, 251, 255, 0.1); font-size: 15.5px; line-height: 1.55; vertical-align: top; color: rgba(250, 251, 255, 0.86); }
+.apiref-table td:first-child { width: 36%; }
+.apiref-req { display: block; margin-top: 5px; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: #FF8672; }
+.apiref-method { display: inline-block; min-width: 38px; font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600; color: #FFC629; }
+.apiref-method--get { color: #7FD6C2; }
+
+@media (max-width: 900px) {
+  .apiref { padding-top: 120px; }
+  .apiref-layout { grid-template-columns: minmax(0, 1fr); gap: 32px; margin-top: 32px; }
+  .apiref-toc { position: static; max-height: none; }
+  .apiref-toc ul { display: flex; flex-wrap: wrap; gap: 8px; border: 0; }
+  .apiref-toc a { margin: 0; padding: 7px 13px; border: 1px solid rgba(250, 251, 255, 0.16); border-radius: 999px; }
+}
+@media (max-width: 640px) {
+  .apiref-grid { grid-template-columns: 1fr; }
+  .apiref-grid > div:nth-child(even) { border-left-width: 0; }
+  .apiref-grid > div:nth-child(n + 2) { border-top-width: 1px; }
+  .apiref-table thead { display: none; }
+  .apiref-table tr { display: block; border-top: 1px solid rgba(250, 251, 255, 0.1); }
+  .apiref-table tbody tr:first-child { border-top: 0; }
+  .apiref-table td, .apiref-table td:first-child { display: block; width: auto; border: 0; padding: 6px 18px; }
+  .apiref-table td:first-child { padding-top: 14px; }
+  .apiref-table td:last-child { padding-bottom: 14px; }
+}

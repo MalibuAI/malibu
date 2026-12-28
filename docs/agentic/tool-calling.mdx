@@ -74,10 +74,12 @@ What you get back when the model calls a tool:
 | Request value                                                | Behavior                                                                         |
 | ------------------------------------------------------------ | -------------------------------------------------------------------------------- |
 | `tool_choice` omitted, `null`, or `"auto"`                   | The model decides whether to call a tool.                                        |
-| `tool_choice: "required"`                                    | Accepted but treated as `"auto"`. The model is **not** forced to call a tool.    |
-| `tool_choice: {"type": "function", "function": {"name": …}}` | Accepted but treated as `"auto"`. The named function is **not** forced.          |
-| `tool_choice: "none"`                                        | `400 unsupported_tool_choice`. To turn tools off, leave `tools` out of the request. |
+| `tool_choice: "required"`                                    | Asks the model to call a tool, on models that support it.                        |
+| `tool_choice: {"type": "function", "function": {"name": …}}` | Asks the model to call that function, on models that support it (`named`).       |
+| `tool_choice: "none"`                                        | The model answers without tools, on models that support it. |
 | `parallel_tool_calls`                                        | Accepted. See the note below.                                                    |
+
+`capabilities.tool_choice` on [`/v1/models`](/api/models) lists the choices each model supports. Any other choice can return `400 unsupported_tool_choice`.
 
 If your agent requires a tool call, check `finish_reason` and re-prompt whenever it isn't `"tool_calls"`.
 
