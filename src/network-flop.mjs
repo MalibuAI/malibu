@@ -108,14 +108,24 @@ export function resolveFlopEstimatedTokens(miner) {
 }
 
 export function resolveNetworkInitialView(search = '', hash = '') {
-  const tabParam = new URLSearchParams(String(search || '')).get('tab');
+  const params = new URLSearchParams(String(search || ''));
+  const tabParam = params.get('tab');
   const t = tabParam ? tabParam.trim().toLowerCase() : '';
-  if (t === 'stats') return 'stats';
+  if (t === 'stats' || t === 'rankings') return 'stats';
   if (t === 'verify') return 'verify';
   if (t === 'leaderboard' || t === 'sprint') return 'leaderboard';
   if (t === 'flop') return 'flop';
+  const metricParam = (params.get('metric') || '').trim().toLowerCase();
+  if (metricParam === 'tokens' || metricParam === 'requests') return 'stats';
   const h = String(hash || '').trim().toLowerCase();
-  if (h === '#stats') return 'stats';
+  if (
+    h === '#stats' ||
+    h === '#rankings' ||
+    h === '#daily-volume' ||
+    h === '#market-share' ||
+    h === '#top-models' ||
+    h === '#router-tokens'
+  ) return 'stats';
   if (h === '#verify') return 'verify';
   if (h === '#genesis-leaderboard' || h === '#join-genesis') return 'leaderboard';
   return 'flop';

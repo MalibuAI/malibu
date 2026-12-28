@@ -52,8 +52,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/src/styles.css" />
   <link rel="stylesheet" href="/src/verify.css" />
+  <link rel="stylesheet" href="/src/network-rankings.css" />
 </head>
-<body class="page-has-atmosphere has-news-banner">
+<body class="page-has-atmosphere network-page has-news-banner">
 
 <a href="#main-content" class="skip-link">Skip to content</a>
 
@@ -157,195 +158,227 @@
 
   <!-- ============ VIEW: LIVE NETWORK STATS ============ -->
   <div class="net-view-panel" data-net-view-panel="stats" hidden>
+    <div class="nr-wrap">
+      <!-- 5-cell reconciled telemetry strip -->
+      <dl class="nr-ledger" aria-label="Network totals">
+        <div class="nr-ledger-cell">
+          <dt class="nr-ledger-label">All-time tokens routed</dt>
+          <dd class="nr-ledger-value" data-metric="tokens_served_total">—</dd>
+          <dd class="nr-ledger-sub" data-nr-io-split><span data-metric="tokens_in_total">—</span> in · <span data-metric="tokens_out_total">—</span> out</dd>
+        </div>
+        <div class="nr-ledger-cell">
+          <dt class="nr-ledger-label">24h routed volume</dt>
+          <dd class="nr-ledger-value" data-metric="tokens_24h">—</dd>
+          <dd class="nr-ledger-sub" data-metric="run_rate_sub">Live 24h velocity</dd>
+        </div>
+        <div class="nr-ledger-cell">
+          <dt class="nr-ledger-label"><span class="nr-live-dot" aria-hidden="true"></span>Today (UTC live)</dt>
+          <dd class="nr-ledger-value" data-metric="today_tokens_utc">—</dd>
+          <dd class="nr-ledger-sub" data-nr-today-pace>Current UTC day</dd>
+        </div>
+        <div class="nr-ledger-cell">
+          <dt class="nr-ledger-label">Requests routed</dt>
+          <dd class="nr-ledger-value" data-metric="requests_total">—</dd>
+          <dd class="nr-ledger-sub" data-nr-requests-sub>All-time completed prompts</dd>
+        </div>
+        <div class="nr-ledger-cell">
+          <dt class="nr-ledger-label">Live models</dt>
+          <dd class="nr-ledger-value" data-metric="models_total_count">—</dd>
+          <dd class="nr-ledger-sub" data-metric="models_split_sub">Active across text, image &amp; video</dd>
+        </div>
+      </dl>
 
-  <!-- ============ PRIMARY COUNTERS ============ -->
-  <section style="position: relative; padding: 0 clamp(20px, 5vw, 80px) clamp(28px, 4vh, 44px);">
-    <div style="position: relative; max-width: 1240px; margin: 0 auto;">
-      <div class="net-counter-grid">
-        <div class="net-counter" data-accent="coral">
-          <div class="net-counter-label">Tokens routed</div>
-          <div class="net-counter-value" data-metric="tokens_served_total">—</div>
-          <div class="net-counter-sub">
-            All-time · in + out
-            <span class="net-kpi-pill" data-metric="tokens_24h_pill" hidden></span>
+      <div class="nr-layout">
+        <!-- Sticky Section Navigation -->
+        <aside class="nr-sidebar" aria-label="Rankings sections">
+          <a href="#daily-volume" class="nr-nav-link is-active" data-nr-nav="daily-volume">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 13.5h12"/><rect x="3" y="7" width="2.2" height="4.5" rx="0.5"/><rect x="6.9" y="4.5" width="2.2" height="7" rx="0.5"/><rect x="10.8" y="2.5" width="2.2" height="9" rx="0.5"/></svg>
+            <span>Daily Volume</span>
+          </a>
+          <a href="#market-share" class="nr-nav-link" data-nr-nav="market-share">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12.5l3.5-4 3 2.5 4.5-6"/><path d="M10.5 5h3v3"/></svg>
+            <span>Market Share</span>
+          </a>
+          <a href="#top-models" class="nr-nav-link" data-nr-nav="top-models">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5h6v3a3 3 0 0 1-6 0v-3z"/><path d="M5 3.5H3.2a1.2 1.2 0 0 0 0 2.4H5"/><path d="M11 3.5h1.8a1.2 1.2 0 0 1 0 2.4H11"/><path d="M8 8.5v3"/><path d="M5.5 13.5h5"/></svg>
+            <span>Top Models</span>
+          </a>
+          <div class="nr-sidebar-divider" role="separator"></div>
+          <div class="nr-sidebar-meta">
+            Public unauthenticated feeds refresh every 20s. Verify enclave quotes on <a href="/verify/">Verify</a> or compare rates on <a href="/models/">Models</a>.
           </div>
-        </div>
-        <div class="net-counter" data-accent="yellow">
-          <div class="net-counter-label">24h routed volume</div>
-          <div class="net-counter-value" data-metric="tokens_24h">—</div>
-          <div class="net-counter-sub" data-metric="run_rate_sub">Live router velocity</div>
-        </div>
-        <div class="net-counter" data-accent="aqua">
-          <div class="net-counter-label">Models live</div>
-          <div class="net-counter-value" data-metric="models_total_count">—</div>
-          <div class="net-counter-sub" data-metric="models_split_sub">Up to 86% off · 1M/day free</div>
-        </div>
-        <div class="net-counter" data-accent="cream">
-          <div class="net-counter-label">Requests routed</div>
-          <div class="net-counter-value" data-metric="requests_total">—</div>
-          <div class="net-counter-sub">Prompts routed across the network</div>
+        </aside>
+
+        <!-- Main Rankings Column -->
+        <div class="nr-main">
+          <header class="nr-page-head">
+            <div>
+              <h2 class="nr-page-title">Router &amp; Model Rankings</h2>
+              <p class="nr-page-sub">Live rankings of routed volume, model family share, and active endpoints across the Malibu API and Intel TDX enclave.</p>
+            </div>
+            <div class="nr-global-controls">
+              <div class="nr-segmented" role="group" aria-label="Rank by metric">
+                <button type="button" class="nr-seg-btn" data-nr-metric="tokens" aria-pressed="true">Tokens</button>
+                <button type="button" class="nr-seg-btn" data-nr-metric="requests" aria-pressed="false">Requests</button>
+              </div>
+              <div class="nr-segmented" role="group" aria-label="Daily chart window">
+                <button type="button" class="nr-seg-btn" data-nr-days="7" aria-pressed="false">7D</button>
+                <button type="button" class="nr-seg-btn" data-nr-days="30" aria-pressed="true">30D</button>
+                <button type="button" class="nr-seg-btn" data-nr-days="90" aria-pressed="false">90D</button>
+              </div>
+            </div>
+          </header>
+
+          <!-- SECTION 1: DAILY ROUTED VOLUME -->
+          <section id="daily-volume" class="nr-section" aria-labelledby="nr-daily-heading">
+            <div class="nr-section-head">
+              <div>
+                <div class="nr-section-title-row">
+                  <svg class="nr-section-icon" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 15.5h13"/><rect x="3.5" y="8" width="2.5" height="5.5" rx="0.6"/><rect x="7.75" y="5" width="2.5" height="8.5" rx="0.6"/><rect x="12" y="2.5" width="2.5" height="11" rx="0.6"/></svg>
+                  <h2 id="nr-daily-heading" class="nr-section-title" data-nr-daily-title>Daily Routed Tokens</h2>
+                </div>
+                <p class="nr-section-sub" data-nr-daily-sub>Daily prompt and completion tokens routed across Malibu by UTC day, with today hatched live.</p>
+              </div>
+            </div>
+
+            <div class="nr-window-strip">
+              <div class="nr-window-primary">
+                <span class="nr-window-total" data-nr-window-total>—</span>
+                <span class="nr-window-caption" data-nr-window-caption>Last 30 UTC days + today live</span>
+              </div>
+              <span class="nr-window-delta" data-nr-window-delta>Loading daily history…</span>
+            </div>
+
+            <div class="nr-chart-stage" data-nr-chart-stage>
+              <div class="nr-tooltip" data-nr-tooltip hidden>
+                <div class="nr-tooltip-date" data-nr-tooltip-date></div>
+                <div class="nr-tooltip-card" data-nr-tooltip-body></div>
+              </div>
+              <svg class="nr-chart-svg" data-nr-daily-svg viewBox="0 0 960 292" role="group" aria-label="Daily routed volume by UTC day">
+                <defs>
+                  <pattern id="nr-today-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                    <rect width="7" height="7" fill="rgba(247, 107, 87, 0.22)" />
+                    <line x1="0" y1="0" x2="0" y2="7" stroke="#F76B57" stroke-width="3.2" />
+                  </pattern>
+                </defs>
+                <g data-nr-daily-grid></g>
+                <g data-nr-daily-bars></g>
+                <g data-nr-daily-axis></g>
+              </svg>
+              <div class="nr-chart-legend-strip">
+                <div class="nr-legend-items" data-nr-daily-legend>
+                  <span class="nr-legend-item"><span class="nr-legend-swatch" style="background: #4BB8D0;"></span><span>Prompt (input)</span></span>
+                  <span class="nr-legend-item"><span class="nr-legend-swatch" style="background: #FFC629;"></span><span>Completion (output)</span></span>
+                  <span class="nr-legend-item"><span class="nr-legend-swatch nr-legend-swatch--hatched"></span><span>Today (live UTC)</span></span>
+                </div>
+                <span data-nr-scrub-hint>Hover or focus any day for exact breakdown</span>
+              </div>
+            </div>
+
+            <div class="nr-breakdown-grid" data-nr-daily-breakdown aria-live="polite"></div>
+          </section>
+
+          <!-- SECTION 2: MARKET SHARE -->
+          <section id="market-share" class="nr-section" aria-labelledby="nr-share-heading">
+            <div class="nr-section-head">
+              <div>
+                <div class="nr-section-title-row">
+                  <svg class="nr-section-icon" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 14l4-4.5 3.5 2.8 5.5-6.8"/><path d="M12 5.5h3.5V9"/></svg>
+                  <h2 id="nr-share-heading" class="nr-section-title">Market Share</h2>
+                </div>
+                <p class="nr-section-sub" data-nr-share-sub>Share of routed tokens by model family across active Malibu endpoints.</p>
+              </div>
+              <div class="nr-global-controls">
+                <div class="nr-segmented" role="group" aria-label="Group market share by">
+                  <button type="button" class="nr-seg-btn" data-nr-share-group="family" aria-pressed="true">Families</button>
+                  <button type="button" class="nr-seg-btn" data-nr-share-group="route" aria-pressed="false">Route Classes</button>
+                </div>
+                <div class="nr-segmented" role="group" aria-label="Market share time window">
+                  <button type="button" class="nr-seg-btn" data-nr-share-window="24h" aria-pressed="true">24h</button>
+                  <button type="button" class="nr-seg-btn" data-nr-share-window="total" aria-pressed="false">All-Time</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="nr-share-stage">
+              <div class="nr-share-bar" data-nr-share-bar role="group" aria-label="Proportional market share distribution"></div>
+              <div class="nr-share-axis">
+                <span>0%</span>
+                <span>25%</span>
+                <span>50%</span>
+                <span>75%</span>
+                <span>100%</span>
+              </div>
+            </div>
+
+            <div class="nr-breakdown-grid" data-nr-share-legend></div>
+          </section>
+
+          <!-- SECTION 3: TOP MODELS LEADERBOARD -->
+          <section id="top-models" class="nr-section" aria-labelledby="nr-models-heading">
+            <div class="nr-section-head">
+              <div>
+                <div class="nr-section-title-row">
+                  <svg class="nr-section-icon" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 2.5h7v3.5a3.5 3.5 0 0 1-7 0V2.5z"/><path d="M5.5 3.8H3.6a1.4 1.4 0 0 0 0 2.8h1.9"/><path d="M12.5 3.8h1.9a1.4 1.4 0 0 1 0 2.8h-1.9"/><path d="M9 9.5v3.5"/><path d="M6 15.5h6"/></svg>
+                  <h2 id="nr-models-heading" class="nr-section-title">Top Models</h2>
+                </div>
+                <p class="nr-section-sub" data-nr-models-sub>Models ranked by live routed tokens, share of network volume, and verification status.</p>
+              </div>
+            </div>
+
+            <div class="nr-models-toolbar">
+              <div class="nr-filter-pills" role="group" aria-label="Filter ranked models">
+                <button type="button" class="nr-pill-btn" data-nr-model-filter="all" aria-pressed="true">All</button>
+                <button type="button" class="nr-pill-btn" data-nr-model-filter="uncensored" aria-pressed="false">Uncensored</button>
+                <button type="button" class="nr-pill-btn" data-nr-model-filter="tee" aria-pressed="false">TEE Enclave</button>
+                <button type="button" class="nr-pill-btn" data-nr-model-filter="text" aria-pressed="false">Text</button>
+                <button type="button" class="nr-pill-btn" data-nr-model-filter="media" aria-pressed="false">Image &amp; Video</button>
+              </div>
+              <div class="nr-models-inputs">
+                <label for="nr-model-search" class="sr-only">Search ranked models</label>
+                <input id="nr-model-search" class="nr-search-input" type="search" placeholder="Filter by model or family…" data-nr-model-search autocomplete="off" spellcheck="false" />
+                <label for="nr-model-window" class="sr-only">Leaderboard time window</label>
+                <select id="nr-model-window" class="nr-window-select" data-nr-model-window>
+                  <option value="24h" selected>Last 24 Hours</option>
+                  <option value="total">All-Time Routed</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="nr-table-shell">
+              <table class="nr-table" aria-label="Top routed models on Malibu">
+                <thead>
+                  <tr>
+                    <th scope="col">Rank</th>
+                    <th scope="col">Model</th>
+                    <th scope="col" class="is-num" data-nr-col-primary>Routed tokens</th>
+                    <th scope="col" class="is-num">Share</th>
+                    <th scope="col" class="is-num" data-nr-col-secondary>Requests</th>
+                    <th scope="col" class="is-num">Status &amp; Telemetry</th>
+                  </tr>
+                </thead>
+                <tbody data-nr-models-tbody>
+                  <tr>
+                    <td colspan="6" class="nr-empty-state">Loading live model rankings…</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="nr-table-more" data-nr-models-more-wrap hidden>
+              <button type="button" class="nr-more-btn" data-nr-models-more>Show all models</button>
+            </div>
+          </section>
+
+          <!-- ATTRIBUTION & METHODOLOGY -->
+          <footer class="nr-footnotes">
+            <p><!--live:network-asof--><!--/live:network-asof--></p>
+            <p>Rankings combine public rollup counters from <code>/v1/stats/overview</code>, per-model router telemetry from <code>/v1/stats/router.json</code> and <code>/v1/stats/models</code>, and live availability from <code>/v1/models</code>. Overlapping direct-routed totals are deduplicated by UTC day.</p>
+            <p>Up to 86% compares DeepSeek V4.1 Flash with DeepSeek's peak API price, uncached.</p>
+          </footer>
         </div>
       </div>
-      <p class="home-asof" style="margin-top: 12px;"><!--live:network-asof--><!--/live:network-asof--></p>
-      <p class="home-asof" style="margin-top: 6px;">Up to 86% compares DeepSeek V4.1 Flash with DeepSeek's peak API price, uncached.</p>
     </div>
-  </section>
-
-  <!-- ============ GROWTH & LIVE CHARTS ============ -->
-  <section style="position: relative; padding: 0 clamp(20px, 5vw, 80px) clamp(40px, 5.5vh, 64px);">
-    <div style="position: relative; max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px;">
-      <article class="net-growth-card">
-        <div class="net-chart-head">
-          <div>
-            <div class="net-chart-eyebrow">Routing growth · cumulative + daily</div>
-            <div class="net-chart-title" data-growth-title>Cumulative tokens routed</div>
-          </div>
-          <div class="net-growth-tools">
-            <button type="button" class="net-growth-window" data-growth-window="7" aria-pressed="false">7d</button>
-            <button type="button" class="net-growth-window" data-growth-window="30" aria-pressed="true">30d</button>
-            <button type="button" class="net-growth-window" data-growth-window="90" aria-pressed="false">90d</button>
-            <button type="button" class="net-growth-live" data-growth-live aria-expanded="false">Live · last 30 min</button>
-          </div>
-        </div>
-        <div class="net-growth-stats">
-          <div>
-            <div class="net-growth-value">
-              <span data-growth-total>—</span>
-            </div>
-            <div class="net-growth-compare" data-growth-compare>Loading daily history…</div>
-          </div>
-          <div class="net-today-pill" data-growth-today hidden>
-            <span class="net-today-dot" aria-hidden="true"></span>
-            <span data-growth-today-text></span>
-          </div>
-        </div>
-        <div class="net-growth-plot">
-          <svg data-growth-chart viewBox="0 0 720 372" role="img" aria-label="Cumulative tokens routed">
-            <defs>
-              <linearGradient id="growth-area" x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0%" stop-color="#FFC629" stop-opacity="0.42"/>
-                <stop offset="100%" stop-color="#FFC629" stop-opacity="0.02"/>
-              </linearGradient>
-            </defs>
-            <g data-growth-grid></g>
-            <path data-growth-area d="" fill="url(#growth-area)"></path>
-            <g data-growth-bars></g>
-            <path data-growth-line d="" fill="none" stroke="#FFC629" stroke-width="2.75" stroke-linejoin="round" stroke-linecap="round"></path>
-            <circle data-growth-end r="5" fill="#FFC629" stroke="#143A45" stroke-width="2" visibility="hidden"></circle>
-            <text data-growth-end-label visibility="hidden"></text>
-            <g data-growth-axis></g>
-          </svg>
-        </div>
-        <div class="net-chart-legend">
-          <span class="net-chart-legend-dot" style="background: #FFC629;"></span>
-          <span>Running total</span>
-          <span class="net-chart-legend-dot" style="background: #4BB8D0; margin-left: 14px;"></span>
-          <span>Complete UTC day</span>
-          <span class="net-chart-legend-dot" style="background: #F76B57; margin-left: 14px;"></span>
-          <span>Today (live UTC)</span>
-        </div>
-        <p class="net-growth-note">The gold line tracks the running total over the selected window. Bars below show daily routed tokens on their own scale, with today's live UTC bar highlighted in coral.</p>
-      </article>
-
-      <div class="net-live-panel" data-live-panel hidden>
-        <div class="net-live-kicker">Last 30 minutes · live</div>
-        <div class="net-chart-grid">
-          <div class="net-chart-card">
-            <div class="net-chart-head">
-              <div>
-                <div class="net-chart-eyebrow">Requests / min · last 30m</div>
-                <div class="net-chart-title">Traffic</div>
-              </div>
-              <div class="net-chart-legend">
-                <span class="net-chart-legend-dot" style="background: #F76B57;"></span>
-                <span>rpm</span>
-              </div>
-            </div>
-            <div class="net-chart-body">
-              <svg data-chart="rpm" viewBox="0 0 600 220" preserveAspectRatio="none" role="img" aria-label="Requests per minute over the last 30 minutes">
-                <defs>
-                  <linearGradient id="grad-rpm" x1="0" x2="0" y1="0" y2="1">
-                    <stop offset="0%" stop-color="#F76B57" stop-opacity="0.55"/>
-                    <stop offset="100%" stop-color="#F76B57" stop-opacity="0"/>
-                  </linearGradient>
-                </defs>
-                <g data-chart-grid></g>
-                <path data-chart-area d="" fill="url(#grad-rpm)"/>
-                <path data-chart-line d="" fill="none" stroke="#F76B57" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-              <div class="net-chart-empty" data-chart-empty="rpm" hidden>Awaiting first traffic.</div>
-            </div>
-            <div class="net-chart-foot">
-              <span>Peak <strong data-chart-peak="rpm">—</strong></span>
-              <span>Now <strong data-chart-now="rpm">—</strong></span>
-            </div>
-          </div>
-
-          <div class="net-chart-card" data-chart-card="tpm" hidden>
-            <div class="net-chart-head">
-              <div>
-                <div class="net-chart-eyebrow">Tokens / min · last 30m</div>
-                <div class="net-chart-title">Aggregate network throughput</div>
-              </div>
-              <div class="net-chart-legend">
-                <span class="net-chart-legend-dot" style="background: #4BB8D0;"></span><span>in</span>
-                <span class="net-chart-legend-dot" style="background: #FFC629; margin-left: 12px;"></span><span>out</span>
-              </div>
-            </div>
-            <div class="net-chart-body">
-              <svg data-chart="tpm" viewBox="0 0 600 220" preserveAspectRatio="none" role="img" aria-label="Tokens per minute, input and output, over the last 30 minutes">
-                <defs>
-                  <linearGradient id="grad-tpm-in" x1="0" x2="0" y1="0" y2="1">
-                    <stop offset="0%" stop-color="#4BB8D0" stop-opacity="0.42"/>
-                    <stop offset="100%" stop-color="#4BB8D0" stop-opacity="0"/>
-                  </linearGradient>
-                  <linearGradient id="grad-tpm-out" x1="0" x2="0" y1="0" y2="1">
-                    <stop offset="0%" stop-color="#FFC629" stop-opacity="0.42"/>
-                    <stop offset="100%" stop-color="#FFC629" stop-opacity="0"/>
-                  </linearGradient>
-                </defs>
-                <g data-chart-grid></g>
-                <path data-chart-area-in d="" fill="url(#grad-tpm-in)"/>
-                <path data-chart-area-out d="" fill="url(#grad-tpm-out)"/>
-                <path data-chart-line-in d="" fill="none" stroke="#4BB8D0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                <path data-chart-line-out d="" fill="none" stroke="#FFC629" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-              <div class="net-chart-empty" data-chart-empty="tpm" hidden>No throughput in the last 30 minutes.</div>
-            </div>
-            <div class="net-chart-foot">
-              <span>In peak <strong data-chart-peak="tpm-in">—</strong></span>
-              <span>Out peak <strong data-chart-peak="tpm-out">—</strong></span>
-            </div>
-            <p class="net-decode-note" style="margin-top: 14px;">Total tokens across every request running at once — it rises as the pool absorbs concurrent load.</p>
-          </div>
-
-          <div class="net-chart-card net-decode-card" data-chart-card="decode" hidden>
-            <div class="net-chart-head">
-              <div>
-                <div class="net-chart-eyebrow">Per-request · decode</div>
-                <div class="net-chart-title">Stream speed</div>
-              </div>
-              <div class="net-chart-legend"><span>single stream</span></div>
-            </div>
-            <div class="net-decode-body">
-              <div class="net-decode-median">
-                <span data-decode-median>—</span><span class="net-decode-unit">tok/s</span><span class="net-decode-median-label">median</span>
-              </div>
-              <div class="net-decode-range">
-                <span class="net-decode-range-label">p10–p90</span>
-                <strong data-decode-range>—</strong>
-              </div>
-            </div>
-            <div class="net-decode-foot">
-              <p class="net-decode-note">The speed a single stream sees — separate from the aggregate throughput total, and typically lower as the pool fills.</p>
-              <span data-decode-samples class="net-decode-samples"></span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
   </div><!-- /data-net-view-panel="stats" -->
 
   <!-- ============ VIEW: SEASON 1 LEADERBOARD ============ -->
