@@ -411,10 +411,12 @@ export function buildAgentSetupPrompt(toolId = 'claude-code', protocol = 'messag
           `Model: ${mainModel}`,
         ],
         [
-          'If my shell startup file does not load MALIBU_API_KEY yet, add: export MALIBU_API_KEY="$(cat ~/.config/malibu/api_key 2>/dev/null)"',
-          `Add this alias to the same file, on one line: alias codex-malibu='${codexMalibuCommand(mainModel)}'. If codex-malibu is already defined, show me the old line and ask before you replace it.`,
+          'If ~/.config/malibu/api_key is missing or empty, stop and ask me to save my key there with chmod 600. Never print the key.',
+          'If my shell startup file does not load MALIBU_API_KEY yet, add: export MALIBU_API_KEY="${MALIBU_API_KEY:-$(cat ~/.config/malibu/api_key 2>/dev/null)}"',
+          `Add this alias to the same file, on one line: alias codex-malibu='${codexMalibuCommand(mainModel)}'. If codex-malibu is already defined, show me the old line with any key hidden and ask before you replace it.`,
           'Leave ~/.codex/config.toml untouched, and do not use OPENAI_BASE_URL, because Codex can ignore it.',
-          'Test with the full command from the alias, followed by: exec "Reply with the single word: ready". Then tell me to open a new terminal and run codex-malibu.',
+          'Test with the full command from the alias, followed by: exec --skip-git-repo-check "Reply with the single word: ready". Load MALIBU_API_KEY from the key file for that one command.',
+          'Check that the test output says "provider: malibu". If it names another provider, tell me that a default profile in ~/.codex/config.toml overrides it. If the test worked, tell me to open a new terminal and run codex-malibu.',
         ],
       );
 

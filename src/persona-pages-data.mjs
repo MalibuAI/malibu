@@ -114,7 +114,7 @@ export const PERSONA_PAGES = Object.freeze([
       Object.freeze({
         tag: '03 · Zero-Drift Setup',
         heading: 'Connect tools in three commands',
-        body: 'Use malibu login and malibu connect to wire Claude Code, Codex CLI, OpenCode, Cline, Cursor, or Hermes, or copy the provider config below. Keep existing vendor profiles intact by using dedicated Malibu profiles.',
+        body: 'Use malibu login and malibu connect to wire Claude Code, Codex CLI, OpenCode, Cline, Cursor, or Hermes, or copy a snippet below. The Codex snippet leaves your normal codex setup unchanged.',
       }),
       Object.freeze({
         tag: '04 · Optional TEE Privacy',
@@ -152,8 +152,7 @@ claude -p "Reply with the single word: ready"`,
       Object.freeze({
         id: 'codex',
         label: 'Codex CLI',
-        code: `# Runs Codex on Malibu. Your normal codex setup does not change.
-export MALIBU_API_KEY="\${MALIBU_API_KEY:-$(cat ~/.config/malibu/api_key 2>/dev/null)}"
+        code: `export MALIBU_API_KEY="\${MALIBU_API_KEY:-$(cat ~/.config/malibu/api_key 2>/dev/null)}"
 ${codexMalibuSnippet(U_MODEL_ID)}`,
       }),
       Object.freeze({

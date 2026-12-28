@@ -161,6 +161,16 @@ test('every codex-malibu command sets Malibu as the provider', async () => {
   }
   const prompt = buildAgentSetupPrompt('codex', 'responses', 'standard', { model1214Live: true });
   assert.ok(prompt.includes(`alias codex-malibu='${expected(UNLIMITED_PLAN.model)}'`));
+  // The alias follows the selected model.
+  for (const [plan, features] of [['standard', { model1214Live: false }], ['pro', { model1214Live: true, proTierEnabled: true }]]) {
+    const other = buildAgentSetupPrompt('codex', 'responses', plan, features);
+    const model = other.match(/^- Model: (.+)$/m)[1];
+    assert.notEqual(model, UNLIMITED_PLAN.model);
+    assert.ok(other.includes(`alias codex-malibu='${expected(model)}'`), plan);
+  }
+  // A missing key file must never blank a key that already works.
+  assert.match(prompt, /api_key is missing or empty, stop and ask me/);
+  assert.ok(prompt.includes('export MALIBU_API_KEY="${MALIBU_API_KEY:-$(cat ~/.config/malibu/api_key 2>/dev/null)}"'));
   const personaSnippets = PERSONA_PAGES.flatMap((page) => page.snippets || []).filter((s) => s.id === 'codex').map((s) => s.code);
   assert.ok(personaSnippets.length > 0);
   for (const snippet of [renderAgentSnippet('codex-cli', { tier: 'unlimited' }), ...personaSnippets]) {
