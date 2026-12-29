@@ -39,13 +39,15 @@ test('Earn inline styles inherit color scheme and use technical tokens for .earn
 // #286: lean sidebar. Earn removed from primary navigation.
 const railNav = (html) => html.match(/<nav class="rail-section rail-nav"[^>]*>([\s\S]*?)<\/nav>/)[1];
 
-test('primary sidebar has the 9 agreed rows, in order, with Unlimited above Pricing & Billing, Support visible, and Earn removed', async () => {
+test('primary sidebar has the 9 agreed rows, in order, with Unlimited right below Chat, Support visible, and Earn removed', async () => {
   const html = await read('console/index.html');
   const rows = [...railNav(html).matchAll(/data-workspace="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(rows, ['dashboard', 'chat', 'models', 'studio', 'keys', 'usage', 'unlimited', 'balance', 'tickets']);
+  assert.deepEqual(rows, ['dashboard', 'chat', 'unlimited', 'models', 'studio', 'keys', 'usage', 'balance', 'tickets']);
   for (const gone of ['Agent SDK', 'API Docs', 'Telegram', '$MALIBU', "What's new", 'Referrals', 'Team', 'Settings', 'Earn']) {
     assert.equal(railNav(html).includes(gone), false, `${gone} should not be a primary row`);
   }
+  assert.match(railNav(html), /class="item rail-item-unlimited"[^>]*data-workspace="unlimited"/);
+  assert.match(railNav(html), /data-rail-unl-meta/);
 });
 
 test("What's new is an icon button in the rail header with its unread dot", async () => {

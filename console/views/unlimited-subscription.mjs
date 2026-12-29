@@ -714,55 +714,89 @@ export function renderUnlimitedOfferHtml(state = {}) {
 }
 
 export function laneMeterHtml(sub, { nowMs = Date.now(), busyBehavior = null } = {}) {
-  const rawPct = sub.slowLane || sub.metered ? 100 : Math.round(Number(sub.fastPct) || 0);
+  const isSlowOrMetered = Boolean(sub.slowLane || sub.metered);
+  const rawPct = isSlowOrMetered ? 100 : Math.round(Number(sub.fastPct) || 0);
   const pct = Math.min(100, Math.max(0, rawPct));
   const pctLeft = Math.min(100, Math.max(0, 100 - pct));
-  const status = sub.metered
-    ? '24h full-speed allowance used · PAYG active'
-    : sub.slowLane
-      ? 'Unlimited (paced speed)'
-      : 'Full speed';
-  const summary = sub.metered
-    ? 'Billed at PAYG rates'
-    : sub.slowLane
-      ? '24h full-speed allowance used'
-      : sub.perDay > 0
-        ? `${pctLeft}% left`
-        : 'Active';
-  const when = [];
+  const clock = sub.resetIso ? formatUtcClock(sub.resetIso) : '';
+  const cd = sub.resetIso ? formatCountdown(sub.resetIso, nowMs) : '';
+  const freed = sub.resetRolloffUnits > 0 ? `+${formatUnits(sub.resetRolloffUnits)}` : '';
+
+  let leftHtml = '';
+  let rightHtml = '';
+  let detailTimeNote = '';
+
+  if (sub.metered) {
+    leftHtml = '<strong>Daily allowance used</strong> <span class="unl-lane-muted">· PAYG active</span>';
+    if (clock) {
+      const rightText = cd ? `Full speed in ${cd}` : `Full speed at ${clock}`;
+      const rightTitle = freed
+        ? `Full speed returns at ${clock} (${freed} units freed)`
+        : `Full speed returns at ${clock}`;
+      rightHtml = `<span class="unl-lane-right" title="${esc(rightTitle)}">${esc(rightText)}</span>`;
+      detailTimeNote = freed
+        ? ` Full speed returns at ${clock} (${freed} units freed).`
+        : ` Full speed returns at ${clock}.`;
+    } else {
+      rightHtml = '<span class="unl-lane-right">Billed at PAYG rates</span>';
+    }
+  } else if (sub.slowLane) {
+    leftHtml = '<strong>Unlimited (paced speed)</strong> <span class="unl-lane-muted">· 24h full-speed used</span>';
+    if (clock) {
+      const rightText = cd ? `Full speed in ${cd}` : `Full speed at ${clock}`;
+      const rightTitle = freed
+        ? `Full speed returns at ${clock} (${freed} units freed)`
+        : `Full speed returns at ${clock}`;
+      rightHtml = `<span class="unl-lane-right" title="${esc(rightTitle)}">${esc(rightText)}</span>`;
+      detailTimeNote = freed
+        ? ` Full speed returns at ${clock} (${freed} units freed).`
+        : ` Full speed returns at ${clock}.`;
+    } else {
+      rightHtml = '<span class="unl-lane-right">Paced speed</span>';
+    }
+  } else {
+    const usageMeta = sub.perDay > 0
+      ? ` <span class="unl-lane-muted">· ${esc(`${formatUnits(sub.used24h)} / ${formatUnits(sub.perDay)} units (24h)`)}</span>`
+      : '';
+    leftHtml = `<strong>Full speed</strong>${usageMeta}`;
+    if (sub.perDay > 0) {
+      if (clock && sub.used24h > 0) {
+        const rightReset = freed
+          ? (cd ? `${freed} in ${cd}` : `${freed} at ${clock}`)
+          : (cd ? `refills in ${cd}` : `refills at ${clock}`);
+        const rightTitle = freed
+          ? `Next rolloff: ${freed} units at ${clock}`
+          : `Next refill at ${clock}`;
+        rightHtml = `<span class="unl-lane-right" title="${esc(rightTitle)}"><strong>${pctLeft}% left</strong> <span class="unl-lane-muted">· ${esc(rightReset)}</span></span>`;
+        detailTimeNote = freed
+          ? ` Next rolloff: ${freed} units at ${clock}.`
+          : ` Next refill at ${clock}.`;
+      } else {
+        rightHtml = `<span class="unl-lane-right"><strong>${pctLeft}% left</strong></span>`;
+        if (clock) detailTimeNote = ` Next refill at ${clock}.`;
+      }
+    } else {
+      rightHtml = '<span class="unl-lane-right"><strong>Active</strong></span>';
+    }
+  }
+
+  let nextAdmitPrefix = '';
   if (sub.slowLane && sub.nextAdmitIso) {
     const admitClock = formatUtcClock(sub.nextAdmitIso);
     const admitCd = formatCountdown(sub.nextAdmitIso, nowMs);
-    when.push(admitCd ? `Next request in ${admitCd} (${admitClock})` : `Next request at ${admitClock}`);
+    nextAdmitPrefix = admitCd
+      ? `Next request in ${admitCd} (${admitClock}). `
+      : `Next request at ${admitClock}. `;
+    detailTimeNote = ` ${admitCd ? `Next request in ${admitCd} (${admitClock}).` : `Next request at ${admitClock}.`}${detailTimeNote}`;
   }
-  if (sub.resetIso) {
-    const clock = formatUtcClock(sub.resetIso);
-    const cd = formatCountdown(sub.resetIso, nowMs);
-    const freed = sub.resetRolloffUnits > 0 ? `+${formatUnits(sub.resetRolloffUnits)} units` : '';
-    if (sub.slowLane || sub.metered) {
-      if (cd && freed) when.push(`Full speed returns in ${cd} (${clock}, ${freed} freed)`);
-      else if (cd) when.push(`Full speed returns in ${cd} (${clock})`);
-      else if (freed) when.push(`Full speed returns at ${clock} (${freed} freed)`);
-      else when.push(`Full speed returns at ${clock}`);
-    } else if (cd && freed) {
-      when.push(`Refills continuously (rolling 24h) · next ${freed} in ${cd} (${clock})`);
-    } else if (cd) {
-      when.push(`Refills continuously (rolling 24h) · next refill in ${cd} (${clock})`);
-    } else if (freed) {
-      when.push(`Refills continuously (rolling 24h) · next ${freed} at ${clock}`);
-    } else {
-      when.push(`Refills continuously (rolling 24h) · next refill at ${clock}`);
-    }
-  } else if (!sub.slowLane && !sub.metered && sub.perDay > 0) {
-    when.push('Refills continuously (rolling 24h)');
-  }
+
   const overflowActive = Boolean(
     busyBehavior && busyBehavior.busyBehavior === 'payg_overflow' && busyBehavior.slowLaneOverflow,
   );
   const cueHtml = sub.slowLane
-    ? `<div class="unl-lane-cue${overflowActive ? ' is-active' : ''}">${overflowActive
+    ? `<div class="unl-lane-cue${overflowActive ? ' is-active' : ''}">${esc(overflowActive
       ? 'PAYG overflow is on: paced requests run at full speed on your credit balance.'
-      : 'Keep running at $0 extra, or turn on PAYG overflow below for full speed now.'}</div>`
+      : `${nextAdmitPrefix}Keep running at $0 extra, or turn on PAYG overflow below for full speed now.`)}</div>`
     : '';
   const paceNote = sub.slowLane && sub.slowLaneUnitsPerHour > 0
     ? ` Paced at ${formatUnits(sub.slowLaneUnitsPerHour)} units/hr.`
@@ -770,19 +804,21 @@ export function laneMeterHtml(sub, { nowMs = Date.now(), busyBehavior = null } =
   const ratioNote = 'Output tokens count 1:1, fresh input is 4x cheaper, and cached input is 200x cheaper (a 100k cached turn with 1k output uses less than 0.02% of your full-speed allowance). Space frees up automatically every hour as usage from 24 hours ago expires.';
   const detailsHtml = `<details class="unl-lane-details">
         <summary>How usage is counted</summary>
-        <p>${esc(sub.perDay > 0
+        <p>${esc((sub.perDay > 0
           ? `${formatUnits(sub.used24h)} of ${formatUnits(sub.perDay)} units used in the last 24h.${paceNote} ${ratioNote}`
-          : ratioNote)}</p>
+          : ratioNote) + detailTimeNote)}</p>
       </details>`;
-  return `<div class="unl-lane ${sub.slowLane || sub.metered ? 'is-slow' : ''}" data-unl-lane>
+  const fillStyle = !isSlowOrMetered && pct > 0
+    ? `width:${pct}%;background-size:${Math.max(100, Math.round((100 / pct) * 100))}% 100%`
+    : `width:${pct}%`;
+  return `<div class="unl-lane ${isSlowOrMetered ? 'is-slow' : ''}" data-unl-lane>
       <div class="unl-lane-head">
-        <strong>${esc(status)}</strong>
-        <span>${esc(summary)}</span>
+        <span class="unl-lane-left">${leftHtml}</span>
+        ${rightHtml}
       </div>
       <div class="unl-lane-track" role="meter" aria-label="Rolling 24-hour full-speed allowance used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}">
-        <div class="unl-lane-fill" style="width:${pct}%"></div>
+        <div class="unl-lane-fill" style="${fillStyle}"></div>
       </div>
-      ${when.length ? `<div class="unl-lane-foot">${esc(when.join(' · '))}</div>` : ''}
       ${cueHtml}
       ${detailsHtml}
     </div>`;
@@ -1133,6 +1169,35 @@ export function unlimitedChatState(planData, { signedIn = false, features = UNLI
   if (!signedIn || !planData || planData.unavailable) return '';
   const sub = parseUnlimitedSubscription(planData, nowMs);
   return sub.active && !sub.unpaid ? 'covered' : '';
+}
+
+/**
+ * Sidebar status dot + pill for the primary Unlimited nav button, or null
+ * when the flag is off or a signed-in account's plan is still loading.
+ */
+export function unlimitedRailBadge(planData, { signedIn = false, features = UNLIMITED_FUNNEL_CONFIG.features } = {}) {
+  if (!features.cardSubscriptionEnabled) return null;
+  if (signedIn && (!planData || planData.unavailable)) return null;
+  if (signedIn) {
+    const sub = parseUnlimitedSubscription(planData);
+    if (sub.hasSubscription || sub.active) {
+      if (sub.unpaid || sub.pastDue || sub.refusedTrialOpen) {
+        const text = sub.pastDue ? 'Past due' : sub.refusedTrialOpen ? 'Declined' : sub.status === 'paused' ? 'Paused' : 'Pending';
+        return { tone: 'warn', text };
+      }
+      if (sub.metered) return { tone: 'slow', text: 'PAYG' };
+      if (sub.slowLane) return { tone: 'slow', text: 'Paced' };
+      const pct = Math.min(100, Math.max(0, Math.round(Number(sub.fastPct) || 0)));
+      const pctLeft = Math.min(100, Math.max(0, 100 - pct));
+      return { tone: 'fast', text: sub.perDay > 0 ? `${pctLeft}% left` : 'Active' };
+    }
+  }
+  const state = unlimitedOfferState(planData, { signedIn, features });
+  if (!isUnlimitedPurchaseOffer(state)) return null;
+  return {
+    tone: 'offer',
+    text: state.kind === 'trial' ? `${money(PRICING.trialUsd)} trial` : `${money(PRICING.monthlyUsd)}/mo`,
+  };
 }
 
 /**

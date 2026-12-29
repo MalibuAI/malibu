@@ -431,13 +431,12 @@ test('subscription card has seat stepper, lane meter, UTC reset, cancel and port
   assert.match(html, /data-unl-seat-step/);
   assert.match(html, /data-unl-seats-save/);
   assert.match(html, /Unlimited \(paced speed\)/);
-  assert.match(html, /24h full-speed allowance used/);
-  assert.match(html, /Next request in 2m \(10:02 UTC\)/);
-  assert.match(html, /Full speed returns in 14h \(00:00 UTC\)/);
-  assert.match(html, /Keep running at \$0 extra, or turn on PAYG overflow below for full speed now\./);
+  assert.match(html, /24h full-speed used/);
+  assert.match(html, /title="Full speed returns at 00:00 UTC">Full speed in 14h<\/span>/);
+  assert.match(html, /Next request in 2m \(10:02 UTC\)\. Keep running at \$0 extra, or turn on PAYG overflow below for full speed now\./);
   assert.match(html, /<details class="unl-lane-details">/);
   assert.match(html, /How usage is counted/);
-  assert.match(html, /2\.5M of 2\.5M units used in the last 24h\. Paced at 200k units\/hr\. Output tokens count 1:1, fresh input is 4x cheaper, and cached input is 200x cheaper \(a 100k cached turn with 1k output uses less than 0\.02% of your full-speed allowance\)\. Space frees up automatically every hour as usage from 24 hours ago expires\./);
+  assert.match(html, /2\.5M of 2\.5M units used in the last 24h\. Paced at 200k units\/hr\. Output tokens count 1:1, fresh input is 4x cheaper, and cached input is 200x cheaper \(a 100k cached turn with 1k output uses less than 0\.02% of your full-speed allowance\)\. Space frees up automatically every hour as usage from 24 hours ago expires\. Next request in 2m \(10:02 UTC\)\. Full speed returns at 00:00 UTC\./);
   assert.doesNotMatch(html, /0\.25x fresh input|0\.005x cached input/);
   const noCapSub = parseUnlimitedSubscription({
     unlimited: { active: true, agents: 1, subscription_status: 'active', renewal_date_utc: '2027-01-17T10:00:00Z', fair_use_units_per_day: 0 },
@@ -466,14 +465,26 @@ test('subscription card has seat stepper, lane meter, UTC reset, cancel and port
     },
   }, now);
   const fastHtml = renderUnlimitedSubscriptionHtml({ sub: fastSub, nowMs: now });
-  assert.match(fastHtml, /Full speed/);
-  assert.match(fastHtml, /17% left/);
-  assert.match(fastHtml, /Refills continuously \(rolling 24h\) · next refill in 20h \(06:00 UTC\)/);
+  assert.match(fastHtml, /<strong>Full speed<\/strong> <span class="unl-lane-muted">· 6\.6M \/ 8M units \(24h\)<\/span>/);
+  assert.match(fastHtml, /title="Next refill at 06:00 UTC"><strong>17% left<\/strong> <span class="unl-lane-muted">· refills in 20h<\/span>/);
+  assert.match(fastHtml, /Next refill at 06:00 UTC\./);
+  assert.match(fastHtml, /background-size:\d+% 100%/);
   assert.doesNotMatch(fastHtml, /Full speed returns|PAYG overflow below/);
+
+  // Zero usage fast lane shows clean 100% left without empty reset copy.
+  const zeroSub = parseUnlimitedSubscription({
+    unlimited: {
+      active: true, agents: 1, subscription_status: 'active', renewal_date_utc: '2027-01-17T10:00:00Z',
+      lane: 'fast', fair_use_units_24h: 0, fair_use_units_per_day: 8_000_000, slow_lane: false,
+    },
+  }, now);
+  const zeroHtml = renderUnlimitedSubscriptionHtml({ sub: zeroSub, nowMs: now });
+  assert.match(zeroHtml, /<strong>100% left<\/strong><\/span>/);
+  assert.doesNotMatch(zeroHtml, /refills in/);
 
   // Past timestamp falls back cleanly without negative countdown.
   const pastHtml = renderUnlimitedSubscriptionHtml({ sub: fastSub, nowMs: Date.parse('2026-12-18T06:05:00Z') });
-  assert.match(pastHtml, /Refills continuously \(rolling 24h\) · next refill at 06:00 UTC/);
+  assert.match(pastHtml, /<strong>17% left<\/strong> <span class="unl-lane-muted">· refills at 06:00 UTC<\/span>/);
 
   const meteredSub = parseUnlimitedSubscription({
     unlimited: {
@@ -483,8 +494,9 @@ test('subscription card has seat stepper, lane meter, UTC reset, cancel and port
     },
   }, now);
   const meteredHtml = renderUnlimitedSubscriptionHtml({ sub: meteredSub, nowMs: now });
-  assert.match(meteredHtml, /24h full-speed allowance used · PAYG active/);
-  assert.match(meteredHtml, /Full speed returns in 14h \(00:00 UTC\)/);
+  assert.match(meteredHtml, /<strong>Daily allowance used<\/strong> <span class="unl-lane-muted">· PAYG active<\/span>/);
+  assert.match(meteredHtml, /title="Full speed returns at 00:00 UTC">Full speed in 14h<\/span>/);
+  assert.match(meteredHtml, /Full speed returns at 00:00 UTC\./);
   assert.doesNotMatch(meteredHtml, /units freed/);
 
   const fastRolloffSub = parseUnlimitedSubscription({
@@ -495,8 +507,9 @@ test('subscription card has seat stepper, lane meter, UTC reset, cancel and port
     },
   }, now);
   const fastRolloffHtml = renderUnlimitedSubscriptionHtml({ sub: fastRolloffSub, nowMs: now });
-  assert.match(fastRolloffHtml, /Refills continuously \(rolling 24h\) · next \+1\.5M units in 45m \(10:45 UTC\)/);
-  assert.doesNotMatch(fastRolloffHtml, /next refill in/);
+  assert.match(fastRolloffHtml, /title="Next rolloff: \+1\.5M units at 10:45 UTC"><strong>17% left<\/strong> <span class="unl-lane-muted">· \+1\.5M in 45m<\/span>/);
+  assert.match(fastRolloffHtml, /Next rolloff: \+1\.5M units at 10:45 UTC\./);
+  assert.doesNotMatch(fastRolloffHtml, /refills in/);
 
   const slowRolloffSub = parseUnlimitedSubscription({
     unlimited: {
@@ -508,7 +521,8 @@ test('subscription card has seat stepper, lane meter, UTC reset, cancel and port
   }, now);
   const slowRolloffHtml = renderUnlimitedSubscriptionHtml({ sub: slowRolloffSub, nowMs: now });
   assert.match(slowRolloffHtml, /Next request in &lt;1m \(10:00 UTC\)/);
-  assert.match(slowRolloffHtml, /Full speed returns in 3h 20m \(13:20 UTC, \+2\.7M units freed\)/);
+  assert.match(slowRolloffHtml, /title="Full speed returns at 13:20 UTC \(\+2\.7M units freed\)">Full speed in 3h 20m<\/span>/);
+  assert.match(slowRolloffHtml, /Full speed returns at 13:20 UTC \(\+2\.7M units freed\)\./);
 
   const meteredRolloffSub = parseUnlimitedSubscription({
     unlimited: {
@@ -518,7 +532,8 @@ test('subscription card has seat stepper, lane meter, UTC reset, cancel and port
     },
   }, now);
   const meteredRolloffHtml = renderUnlimitedSubscriptionHtml({ sub: meteredRolloffSub, nowMs: now });
-  assert.match(meteredRolloffHtml, /Full speed returns in 3h 20m \(13:20 UTC, \+2\.7M units freed\)/);
+  assert.match(meteredRolloffHtml, /title="Full speed returns at 13:20 UTC \(\+2\.7M units freed\)">Full speed in 3h 20m<\/span>/);
+  assert.match(meteredRolloffHtml, /Full speed returns at 13:20 UTC \(\+2\.7M units freed\)\./);
 
   const ending = renderUnlimitedSubscriptionHtml({ sub: { ...sub, cancelAtPeriodEnd: true } });
   assert.doesNotMatch(ending, /data-unl-cancel/);
@@ -610,8 +625,8 @@ test('Console matches the PR 2B card API shapes', async () => {
   assert.equal(annual.metered, true);
   assert.equal(annual.slowLane, false);
   const html = renderUnlimitedSubscriptionHtml({ sub: annual });
-  assert.match(html, /24h full-speed allowance used · PAYG active/);
-  assert.match(html, /Billed at PAYG rates/);
+  assert.match(html, /<strong>Daily allowance used<\/strong> <span class="unl-lane-muted">· PAYG active<\/span>/);
+  assert.match(html, /Full speed in|Full speed at/);
   assert.match(html, /2 seats until the next renewal, then 1/);
   assert.equal(parseUnlimitedSubscription({ unlimited: { lane: 'slow' } }).slowLane, true);
   // The mode stays 'trial' until the first monthly invoice is paid; only the status decides.
@@ -776,9 +791,25 @@ test('the sidebar offers Unlimited only to accounts known not to have it', async
   assert.equal(offer({ active: false, subscription_status: 'past_due' }), null);
   assert.equal(unlimitedRailOffer(null, { signedIn: false, features: { cardSubscriptionEnabled: false } }), null);
 
+  const { unlimitedRailBadge } = await import('../console/views/unlimited-subscription.mjs');
   const html = read('console/index.html');
-  assert.match(html, /<a class="rail-unlimited"[^>]* data-rail-unlimited[^>]* data-workspace="unlimited"[^>]* hidden><\/a>/);
-  assert.match(html, /unlimitedRailOffer\(rail\.plan, \{ signedIn/);
+  assert.doesNotMatch(html, /class="rail-unlimited"/);
+  assert.doesNotMatch(html, /data-rail-unlimited(?![a-z-])/);
+  assert.match(html, /class="item rail-item-unlimited"[^>]*data-workspace="unlimited"[^>]*data-rail-unlimited-item/);
+  assert.match(html, /data-rail-unl-meta hidden/);
+  assert.match(html, /unlimitedRailBadge\(rail\.plan, \{ signedIn/);
+  assert.deepEqual(unlimitedRailBadge(null, { signedIn: false }), { tone: 'offer', text: '$1 trial' });
+  assert.deepEqual(unlimitedRailBadge(null, { signedIn: false, features: { cardSubscriptionEnabled: true, trialEnabled: false } }), { tone: 'offer', text: '$29/mo' });
+  assert.equal(unlimitedRailBadge(null, { signedIn: false, features: { cardSubscriptionEnabled: false } }), null);
+  assert.equal(unlimitedRailBadge(null, { signedIn: true }), null);
+  assert.equal(unlimitedRailBadge({ unavailable: true }, { signedIn: true }), null);
+  assert.deepEqual(unlimitedRailBadge({ unlimited: { active: false, trial_eligible: true } }, { signedIn: true }), { tone: 'offer', text: '$1 trial' });
+  assert.deepEqual(unlimitedRailBadge({ unlimited: { active: false, trial_eligible: false } }, { signedIn: true }), { tone: 'offer', text: '$29/mo' });
+  assert.deepEqual(unlimitedRailBadge({ unlimited: { active: true, subscription_status: 'active', fair_use_units_24h: 5_100_000, fair_use_units_per_day: 8_000_000 } }, { signedIn: true }), { tone: 'fast', text: '36% left' });
+  assert.deepEqual(unlimitedRailBadge({ unlimited: { active: true, subscription_status: 'active', fair_use_units_per_day: 0 } }, { signedIn: true }), { tone: 'fast', text: 'Active' });
+  assert.deepEqual(unlimitedRailBadge({ unlimited: { active: true, subscription_status: 'active', lane: 'slow', slow_lane: true } }, { signedIn: true }), { tone: 'slow', text: 'Paced' });
+  assert.deepEqual(unlimitedRailBadge({ unlimited: { active: true, subscription_status: 'active', lane: 'metered' } }, { signedIn: true }), { tone: 'slow', text: 'PAYG' });
+  assert.deepEqual(unlimitedRailBadge({ unlimited: { active: false, subscription_status: 'past_due' } }, { signedIn: true }), { tone: 'warn', text: 'Past due' });
 
   // A link to the offer lands on its tab, and checkout messages show there.
   const balance = read('console/views/balance.js');
