@@ -12,6 +12,7 @@ import { buildDemandRankMap as buildDemandRankMapBase, minPositiveRank } from '.
 import { resolvePriceComparison } from './pricing-benchmarks.mjs';
 import { formatDiscountBpsPct } from './plans-data.mjs';
 import {
+  isMediaModelEntry,
   compareModelsByDemand,
   compareModelsUncensoredFirst,
   extractLiveCapabilities,
@@ -575,7 +576,7 @@ export function isTeeModelId(id) {
 // each request, so they have no price of their own: the request is billed at
 // the rate of the model that answers.
 export function isAutoRoutingId(id) {
-  return /^(?:malibu\/)?auto(?:-[a-z0-9-]+)?$/i.test(String(id || '').trim());
+  return /^(?:auto|malibu\/auto(?:-[a-z0-9-]+)?)$/i.test(String(id || '').trim());
 }
 
 // Badge for a row with no discount against an official price.
@@ -1274,9 +1275,8 @@ function canonicalPricingKey(slug) {
 
 // Complete pricing catalog merging live Apple Silicon routability, signed MLX
 // entries, live Router/TEE models, live /v1/models capabilities, and every
-// distinct model row from rateCard. Models without a price are left out unless
-// includeUnpriced is set, which keeps the live ones (free and Auto models).
-export function buildPricingCatalog({ routability, routerStats, rateCard, liveModels = null, includeUnpriced = false } = {}) {
+// distinct model row from rateCard.
+export function buildPricingCatalog({ routability, routerStats, rateCard, liveModels = null } = {}) {
   const items = buildUnifiedCatalog({ routability, routerStats, rateCard, liveModels, includeOffline: true });
   const seenKeys = new Set();
   for (const it of items) {
@@ -1341,13 +1341,35 @@ export function buildPricingCatalog({ routability, routerStats, rateCard, liveMo
 
   const enrichedItems = enrichPublicCatalogWithLiveModels(items, liveModels);
   // Media studio models are listed with or without a published price.
-  const pricedItems = enrichedItems.filter((it) => it.price != null
-    || it.mediaStudio
-    || (includeUnpriced && it.status !== 'off'));
+  const pricedItems = enrichedItems.filter((it) => it.price != null || it.mediaStudio);
 
   pricedItems.sort(compareModelsByDemand);
 
   return pricedItems;
+}
+
+// The live text model behind a /models/<slug>/ page that has no listed price
+// (Auto, free models), or null. Matches ids in the /v1/models feed only, never
+// aliases, so it cannot stand in for a priced or media model.
+export function findUnpricedLiveModel(feeds, slug) {
+  const data = feeds.liveModels?.data;
+  const raw = String(slug || '').trim().toLowerCase();
+  if (!raw || !Array.isArray(data)) return null;
+  const idOf = (entry) => String(entry?.id || '').trim().toLowerCase();
+  const matches = data.filter((entry) => idOf(entry)
+    && !isMediaModelEntry(entry)
+    && (idOf(entry) === raw || modelPageSlug(idOf(entry)) === raw));
+  const entry = matches.find((e) => idOf(e) === raw)
+    || matches.find((e) => idOf(e) === `malibu/${raw}`)
+    || matches[0];
+  if (!entry) return null;
+  const id = idOf(entry);
+  const items = buildUnifiedCatalog({ ...feeds, includeOffline: false });
+  const item = items.find((it) => it.id.toLowerCase() === id)
+    || items.find((it) => it.id.toLowerCase() === canonicalCatalogId(id));
+  if (!item || item.mediaStudio || item.modality !== 'text') return null;
+  // From this entry itself: catalog matching also goes through aliases.
+  return { ...item, freeAccess: parseFreeAccess(entry) };
 }
 
 export function unifiedModelMatchesFilter(item, filter = 'all', query = '', liveOnly = false) {

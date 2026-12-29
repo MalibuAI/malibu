@@ -6,6 +6,7 @@ import {
   consoleTryHref,
   escapeHtml,
   findCatalogItemBySlug,
+  findUnpricedLiveModel,
   formatPlanPillHtml,
   isAutoRoutingId,
   macFitLabel,
@@ -24,6 +25,7 @@ import { deepseekComparisonHtml, resolvePriceComparison } from './pricing-benchm
 import { formatContextWindow, formatMediaUsd, normalizeReasoningEfforts } from '../console/catalog-helpers.mjs';
 import { candidateSlugs, checkBundle, serviceSummary, formatUtc } from './model-verify.mjs';
 import { loadDisplayRateCard } from './member-display-prices.mjs';
+import { isFallbackRateCard } from './rate-card-source.mjs';
 
 const ROUTABILITY_URL = '/v1/stats/routability';
 const ROUTER_STATS_URL = '/v1/stats/router.json';
@@ -154,6 +156,34 @@ function renderNotFound(root, slug) {
         <a href="/console/" class="home-btn home-btn-ghost">Open Console</a>
       </div>
     </section>`;
+}
+
+function renderLoadError(root, slug) {
+  ensureRobotsMeta('noindex, follow');
+  root.innerHTML = `
+    <section class="model-detail-hero">
+      <h1 style="margin:0 0 10px;">Could not load this model</h1>
+      <p class="model-detail-summary">Live details for <code>${escapeHtml(slug || 'unknown')}</code> are not available right now. Reload the page to try again.</p>
+      <div class="model-detail-actions">
+        <a href="/models/" class="home-btn home-btn-primary">Browse all models →</a>
+        <a href="/console/" class="home-btn home-btn-ghost">Open Console</a>
+      </div>
+    </section>`;
+}
+
+// Decides what /models/<slug>/ shows once the live feeds have settled. Priced
+// and media models win. A model without a price is shown only when that is
+// known to be true: Auto, a free model, or a fully loaded rate card without it.
+export function resolveModelPage(feeds, slug) {
+  const items = buildPricingCatalog(feeds);
+  const priced = findCatalogItemBySlug(items, slug);
+  if (priced) return { view: 'detail', item: priced, items };
+  if (!feeds.liveModels) return { view: 'loadError', item: null, items };
+  const item = findUnpricedLiveModel(feeds, slug);
+  if (!item) return { view: 'notFound', item: null, items };
+  const cardLoaded = Boolean(feeds.rateCard) && !isFallbackRateCard(feeds.rateCard);
+  if (item.price || item.freeAccess || isAutoRoutingId(item.id) || cardLoaded) return { view: 'detail', item, items };
+  return { view: 'loadError', item: null, items };
 }
 
 function renderMediaDetail(root, item, allItems) {
@@ -397,7 +427,7 @@ function renderDetail(root, item, allItems) {
   const cacheRate = Number.isFinite(cacheRateRaw) ? cacheRateRaw : inRate;
 
   const related = allItems
-    .filter((it) => it.id !== item.id && it.price)
+    .filter((it) => it.id !== item.id)
     .filter((it) => it.kind === item.kind || it.source === item.source)
     .slice(0, 4);
 
@@ -759,10 +789,9 @@ async function init() {
   const anyLiveFeed = Boolean(routability || routerStats || rateCard || liveModels);
   if (isPrerendered && !anyLiveFeed) return;
 
-  const items = buildPricingCatalog({ routability, routerStats, rateCard, liveModels, includeUnpriced: true });
-  const match = findCatalogItemBySlug(items, slug);
-  if (!match) {
-    if (!isPrerendered) renderNotFound(root, slug);
+  const { view, item: match, items } = resolveModelPage({ routability, routerStats, rateCard, liveModels }, slug);
+  if (view !== 'detail') {
+    if (!isPrerendered) (view === 'loadError' ? renderLoadError : renderNotFound)(root, slug);
     return;
   }
   renderDetail(root, match, items);

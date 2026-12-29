@@ -212,12 +212,12 @@
     { "source": "/models/deepseek-v4.1-flash-uncensored-tee/", "destination": "/models/deepseek-v4.1-flash-1214-uncensored-tee/", "permanent": true },
     { "source": "/models/deepseek-v4.1-flash-uncensored-tee.md", "destination": "/models/deepseek-v4.1-flash-1214-uncensored-tee.md", "permanent": true },
     {
-      "source": "/models/:vendor(deepseek|zai-org|z-ai|moonshotai|minimaxai|meta-llama|openai|anthropic|thinkingmachines|openuncensored|cognitivecomputations|liquidai|hygaard|radixark|ricursiveai|prism-ml)/:slug",
+      "source": "/models/:vendor(deepseek|zai-org|z-ai|moonshotai|minimaxai|meta-llama|openai|anthropic|thinkingmachines|openuncensored|cognitivecomputations|liquidai|hygaard|radixark|ricursiveai|prism-ml|tencent)/:slug",
       "destination": "/models/:slug/",
       "permanent": true
     },
     {
-      "source": "/models/:vendor(deepseek|zai-org|z-ai|moonshotai|minimaxai|meta-llama|openai|anthropic|thinkingmachines|openuncensored|cognitivecomputations|liquidai|hygaard|radixark|ricursiveai|prism-ml)/:slug/",
+      "source": "/models/:vendor(deepseek|zai-org|z-ai|moonshotai|minimaxai|meta-llama|openai|anthropic|thinkingmachines|openuncensored|cognitivecomputations|liquidai|hygaard|radixark|ricursiveai|prism-ml|tencent)/:slug/",
       "destination": "/models/:slug/",
       "permanent": true
     }

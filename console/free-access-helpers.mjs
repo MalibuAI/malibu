@@ -59,7 +59,7 @@ export function sanitizeModelSlug(raw) {
 
 export function getFreeAccessTier(minTier) {
   const key = String(minTier || '').trim().toLowerCase();
-  return FREE_ACCESS_TIER_MAP[key] || null;
+  return Object.hasOwn(FREE_ACCESS_TIER_MAP, key) ? FREE_ACCESS_TIER_MAP[key] : null;
 }
 
 /**
@@ -72,7 +72,7 @@ export function parseFreeAccess(entry) {
   const minTier = String(raw.min_tier || '').trim().toLowerCase();
   const rawRequires = String(raw.requires || '').trim().toLowerCase();
   // Fail closed when min_tier is explicitly provided with an unrecognized value.
-  const tier = minTier ? getFreeAccessTier(minTier) : (TIER_BY_REQUIRES[rawRequires] || null);
+  const tier = minTier ? getFreeAccessTier(minTier) : (Object.hasOwn(TIER_BY_REQUIRES, rawRequires) ? TIER_BY_REQUIRES[rawRequires] : null);
   if (!tier) return null;
   const paidAlternative = sanitizeModelSlug(raw.paid_alternative);
   return {
