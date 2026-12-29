@@ -4,7 +4,8 @@ import { readFile } from 'node:fs/promises';
 import * as helpers from '../console/account-deletion.mjs';
 
 const TICKET = `madt_${'a'.repeat(64)}`;
-const source = (await readFile(new URL('../console/views/account-deletion-panel.js', import.meta.url), 'utf8'))
+const file = await readFile(new URL('../console/views/account-deletion-panel.js', import.meta.url), 'utf8');
+const source = file
   .replace(/^import \{[\s\S]*?\} from '[^']+';\n/gm, '')
   .replace('export function mountAccountDeletion', 'function mountAccountDeletion');
 
@@ -32,6 +33,7 @@ function element() {
   };
 }
 
+const refuse = (code, status = 403) => { throw Object.assign(new Error(code), { status, body: { error: { code } } }); };
 const settle = () => new Promise((r) => { setTimeout(r, 5); });
 
 // Mounts the panel with a proven sign-in. It only looks up its own
@@ -55,17 +57,19 @@ async function mount(t, { preview = {}, remove }) {
   helpers.saveDeleteTicket(TICKET);
 
   const els = new Map();
+  let markup = '';
   page.$ = (name) => {
+    assert.match(markup, new RegExp(`data-del-${name}[ >]`), `the panel has no ${name} element`);
     if (!els.has(name)) els.set(name, element());
     return els.get(name);
   };
   const panel = { ...element(), querySelector: (s) => page.$(s.match(/data-del-([a-z-]+)/)[1]) };
-  const root = { children: [], insertAdjacentHTML() {}, querySelector: () => panel };
+  const root = { children: [], insertAdjacentHTML: (_, html) => { markup = html; }, querySelector: () => panel };
   const deps = {
     ...helpers,
     OAUTH_ORIGIN: 'https://api.malibu.tech', authCallbackUrl: () => 'https://malibu.tech/cb',
     loadKey: () => localStorage.getItem('malibu.mp.key') || '',
-    getAccountDeletion: async () => page.preview,
+    getAccountDeletion: async () => page.preview || refuse('account_deleted'),
     deleteAccount: async (...args) => { page.sent.push(args); return remove(page); },
     discoverWalletProviders: async () => ({ detected: [] }),
   };
@@ -80,7 +84,6 @@ async function mount(t, { preview = {}, remove }) {
   return page;
 }
 
-const refuse = (code, status = 403) => { throw Object.assign(new Error(code), { status, body: { error: { code } } }); };
 const status = (page) => page.$('status').textContent;
 
 test('a finished deletion clears this browser and reloads', async (t) => {
@@ -94,7 +97,7 @@ test('a finished deletion clears this browser and reloads', async (t) => {
 });
 
 test('an account that signed in meanwhile keeps its key and chats', async (t) => {
-  for (const [outcome, text] of [['deleted', /not changed/], ['needs_support', /support team has been told/]]) {
+  for (const [outcome, text] of [['deleted', /not changed\. Chats saved in this browser are still here/], ['needs_support', /support team has been told.*still here/]]) {
     const page = await mount(t, { remove: () => { localStorage.setItem('malibu.mp.key', 'key-b'); return { status: outcome }; } });
     await page.confirm();
     assert.equal(page.left, '');
@@ -102,6 +105,26 @@ test('an account that signed in meanwhile keeps its key and chats', async (t) =>
     assert.equal(localStorage.getItem('malibu.threads'), 'chats');
     assert.equal(helpers.loadDeleteTicket(), '');
     assert.match(status(page), text);
+  }
+});
+
+test('a new key of the deleted account is cleared with it', async (t) => {
+  const page = await mount(t, {
+    remove: (p) => { localStorage.setItem('malibu.mp.key', 'key-a2'); p.preview = null; return { status: 'deleted' }; },
+  });
+  await page.confirm();
+  assert.equal(page.left, helpers.DELETE_RETURN_URL);
+  assert.equal(localStorage.length, 0);
+});
+
+test('every name the panel imports exists', async () => {
+  const imports = [...file.matchAll(/^import \{([\s\S]*?)\} from '([^']+)';/gm)];
+  assert.equal(imports.length, 4);
+  for (const [, names, path] of imports) {
+    const module = await readFile(new URL(path, new URL('../console/views/', import.meta.url)), 'utf8');
+    for (const name of names.split(',').map((n) => n.trim()).filter(Boolean)) {
+      assert.match(module, new RegExp(`export (async function|function|const) ${name}\\b`), `${path} exports ${name}`);
+    }
   }
 });
 

@@ -67,8 +67,8 @@ const DELETED_TEXT = {
 
 // Shown when this browser has signed in to another account meanwhile.
 const OTHER_ACCOUNT_DELETED = {
-  deleted: 'The account you deleted is closed. This browser is now signed in to another account, which was not changed.',
-  needs_support: 'The account you deleted is closed, but we could not close its billing. Our support team has been told. This browser is now signed in to another account, which was not changed.',
+  deleted: 'The account you deleted is closed. This browser is now signed in to another account, which was not changed. Chats saved in this browser are still here; clear them in your browser if they are not yours.',
+  needs_support: 'The account you deleted is closed, but we could not close its billing. Our support team has been told. This browser is now signed in to another account, which was not changed. Chats saved in this browser are still here; clear them in your browser if they are not yours.',
 };
 
 function showDeleted(root, outcome) {
@@ -124,11 +124,22 @@ export function mountAccountDeletion(root) {
     status('');
   }
 
+  // Whether the key now in this browser belongs to a deleted account too: a new
+  // key of the same one. No clear answer counts as another account.
+  async function keyIsDeleted() {
+    try {
+      await getAccountDeletion();
+      return false;
+    } catch (err) {
+      return Boolean(deletionOutcome({ code: errorCode(err) }));
+    }
+  }
+
   // The chat and other views still hold the account in memory, so reload the
   // console before saying it is done.
-  function finished(outcome) {
+  async function finished(outcome) {
     const current = loadKey();
-    if (current && accountKey && current !== accountKey) {
+    if (current && accountKey && current !== accountKey && !(await keyIsDeleted())) {
       // Another tab signed in as someone else meanwhile: that account's key
       // and chats are not ours to remove.
       close();
@@ -140,12 +151,12 @@ export function mountAccountDeletion(root) {
     location.replace(DELETE_RETURN_URL);
   }
 
-  function handleError(err) {
+  async function handleError(err) {
     const code = errorCode(err);
     const outcome = deletionOutcome({ code });
     if (outcome) {
       // An earlier answer was lost, but that deletion went through.
-      finished(outcome);
+      await finished(outcome);
     } else if (err?.status === 404) {
       status('');
       $('status').innerHTML = `Account deletion is not available here yet. Write to ${SUPPORT}.`;
@@ -168,11 +179,11 @@ export function mountAccountDeletion(root) {
     busy = true;
     if (accountKey && accountKey !== loadKey()) {
       close();
-      status('You signed in to another account in this browser. Nothing was deleted. Start again.');
+      status('The sign-in in this browser changed. Nothing was deleted. Start again.');
       busy = false;
       return;
     }
-    try { await fn(); } catch (err) { handleError(err); } finally { busy = false; }
+    try { await fn(); } catch (err) { await handleError(err); } finally { busy = false; }
   }
 
   function addButton(label, onClick) {
@@ -295,7 +306,7 @@ export function mountAccountDeletion(root) {
       status('Deleting your account…');
       try {
         const res = await deleteAccount(ticket, shown, waivable);
-        finished(deletionOutcome({ status: res.status || 'in_progress' }));
+        await finished(deletionOutcome({ status: res.status || 'in_progress' }));
       } catch (err) {
         ready();
         if (errorCode(err) === 'deletion_sign_in_required') {
