@@ -364,9 +364,11 @@ jobs:
             -H "X-GitHub-Api-Version: 2022-11-28" \
             "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/compare/${base_sha}...${head_owner}:${RUN_HEAD_SHA}")"
           # skip_reason: oversize (refused or truncated by GitHub), hidden-unicode, or binary (a binary file that is not a
-          # known media or font type, whose content the reviewer cannot see). Each fails the review without running the
-          # model; the review is advisory, see AGENTS.md. Diffs over the reviewer's own size budget are cut by
-          # scripts/ci/pr_review.py, which then withholds a clean verdict.
+          # known media/font type or one of the two CI-verified detached Ed25519 enclave signature files,
+          # public/.well-known/malibu-enclave-releases.json.sig and public/.well-known/malibu-enclave-denylist.json.sig,
+          # whose content the reviewer cannot see). Each fails the review without running the model; the review is
+          # advisory, see AGENTS.md. Diffs over the reviewer's own size budget are cut by scripts/ci/pr_review.py,
+          # which then withholds a clean verdict.
           skip_reason=""
           if [[ "$code" == 406 ]]; then
             skip_reason=oversize
@@ -391,10 +393,12 @@ jobs:
               fi
               LC_ALL=C.UTF-8 grep -qaP "[\x{00AD}\x{034F}\x{061C}\x{115F}\x{1160}\x{17B4}\x{17B5}\x{180B}-\x{180F}\x{200B}\x{200C}\x{200E}\x{200F}\x{2028}-\x{202E}\x{2060}-\x{206F}\x{3164}\x{FE00}-\x{FE0E}\x{FEFF}\x{FFA0}\x{FFF0}-\x{FFF8}\x{1BCA0}-\x{1BCA3}\x{1D173}-\x{1D17A}\x{E0000}-\x{E0FFF}]|(?<!\p{Extended_Pictographic})(?<![0-9#*])\x{FE0F}|(?<=[0-9#*])\x{FE0F}(?!\x{20E3})|(?<![\p{Extended_Pictographic}\x{1F3FB}-\x{1F3FF}\x{FE0F}])\x{200D}|\x{200D}(?!\p{Extended_Pictographic})" \
                 "$RUNNER_TEMP/added-lines.txt" .pr-review/pull-request.json || hidden=$?
-              # Allowed: known media/font types added or changed, and any deletion. The whole line must match.
+              # Allowed: known media/font types added or changed, the two CI-verified detached Ed25519 enclave signature
+              # files (verified against pinned keys by test/enclave-releases.test.mjs and
+              # test/enclave-denylist.test.mjs), and any deletion. The whole line must match.
               grep -aE '^Binary files ' .pr-review/diff.patch > "$RUNNER_TEMP/binary-files.txt" || true
               unknown_binary=0
-              grep -viP '^Binary files (("?a/.+"?|/dev/null) and "?b/.+\.(png|jpe?g|gif|webp|avif|ico|icns|bmp|tiff?|pdf|woff2?|ttf|otf|eot|mp3|mp4|m4a|wav|webm|mov)"?|"?a/(?:(?! and "?b/).)+"? and /dev/null) differ$' \
+              grep -viP '^Binary files (("?a/.+"?|/dev/null) and "?b/(.+\.(png|jpe?g|gif|webp|avif|ico|icns|bmp|tiff?|pdf|woff2?|ttf|otf|eot|mp3|mp4|m4a|wav|webm|mov)|public/\.well-known/malibu-enclave-(releases|denylist)\.json\.sig)"?|"?a/(?:(?! and "?b/).)+"? and /dev/null) differ$' \
                 "$RUNNER_TEMP/binary-files.txt" > /dev/null || unknown_binary=$?
             fi
             if [[ -n "$skip_reason" ]]; then

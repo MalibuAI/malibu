@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -365,6 +366,44 @@ class PostTests(unittest.TestCase):
         self.head = "d" * 40
         self.post(self.result("ready"))
         self.assertTrue(any(path.endswith(f"/statuses/{self.SHA}") for _, path, _ in self.calls))
+
+
+class BinaryAllowlistTests(unittest.TestCase):
+    WORKFLOW = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "pr-reviewer.yml"
+
+    @classmethod
+    def setUpClass(cls):
+        text = cls.WORKFLOW.read_text(encoding="utf-8")
+        match = re.search(r"grep -viP '([^']+)'", text)
+        assert match, "Could not find grep -viP binary allowlist regex in pr-reviewer.yml"
+        cls.pattern = re.compile(match.group(1), re.IGNORECASE)
+
+    def test_allows_media_fonts_deletions_and_enclave_signatures(self):
+        allowed = [
+            "Binary files /dev/null and b/public/images/hero.png differ",
+            "Binary files a/public/fonts/inter.woff2 and b/public/fonts/inter.woff2 differ",
+            "Binary files a/foo.bin and /dev/null differ",
+            "Binary files /dev/null and b/public/.well-known/malibu-enclave-releases.json.sig differ",
+            "Binary files a/public/.well-known/malibu-enclave-releases.json.sig and b/public/.well-known/malibu-enclave-releases.json.sig differ",
+            "Binary files /dev/null and b/public/.well-known/malibu-enclave-denylist.json.sig differ",
+            "Binary files a/public/.well-known/malibu-enclave-denylist.json.sig and b/public/.well-known/malibu-enclave-denylist.json.sig differ",
+        ]
+        for line in allowed:
+            with self.subTest(line=line):
+                self.assertIsNotNone(self.pattern.search(line))
+
+    def test_rejects_unlisted_signatures_and_binaries(self):
+        rejected = [
+            "Binary files /dev/null and b/foo/evil.sig differ",
+            "Binary files a/foo/evil.sig and b/foo/evil.sig differ",
+            "Binary files /dev/null and b/sub/public/.well-known/malibu-enclave-releases.json.sig differ",
+            "Binary files a/public/.well-known/malibu-enclave-releases.json.sig.bak and b/public/.well-known/malibu-enclave-releases.json.sig.bak differ",
+            "Binary files /dev/null and b/public/blob.bin differ",
+            "Binary files a/public/blob.bin and b/public/blob.bin differ",
+        ]
+        for line in rejected:
+            with self.subTest(line=line):
+                self.assertIsNone(self.pattern.search(line))
 
 
 if __name__ == "__main__":
