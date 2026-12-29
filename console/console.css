@@ -42,6 +42,9 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
 .btn.ghost:hover { background: var(--color-hover); color: var(--color-ink); }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .btn.danger { background: transparent; color: var(--color-ink-3); border: 1px solid var(--color-accent-line); }
+.account-delete p:not(.hint), .account-delete li, .account-delete [data-del-waive-row] { font-size: 14px; }
+.account-delete .hint a { text-decoration: underline; }
+.account-delete [data-del-waive-row] { display: flex; gap: 8px; align-items: baseline; margin-bottom: 14px; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
 .table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .table th, .table td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--color-line); }

@@ -76,6 +76,7 @@ export function saveKey(key) {
     try {
       sessionStorage.removeItem('malibu.earn.seller_bind');
       sessionStorage.removeItem('malibu.earn.seller_bind_state');
+      sessionStorage.removeItem('malibu.account.delete_ticket');
     } catch { /* noop */ }
     clearSellerSession();
     localStorage.removeItem('malibu.auth.wallet');
@@ -987,6 +988,48 @@ async function deviceAuthCall(path, body, fallback) {
     throw err;
   }
   return j;
+}
+
+// Permanent account deletion (SPEC-006 §5.16): what is lost and what blocks
+// it, the wallet or email proof, and the deletion itself. Straight to the
+// gateway, for the same reason: it limits codes and challenges per client.
+async function accountDeletionCall(path, body, fallback) {
+  const r = await fetch(`${DEVICE_AUTH_ORIGIN}/v1/account/deletion${path}`, {
+    method: body ? 'POST' : 'GET',
+    mode: 'cors',
+    credentials: 'omit',
+    cache: 'no-store',
+    headers: { Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}), ...authHeaders() },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, fallback);
+  return j;
+}
+
+export function getAccountDeletion() {
+  return accountDeletionCall('', null, 'Could not check your account.');
+}
+
+export function createDeletionWalletChallenge({ chain, address }) {
+  return accountDeletionCall('/wallet/challenge', { chain, address }, 'Could not start the wallet check.');
+}
+
+export function verifyDeletionWallet({ chain, address, nonce, signature }) {
+  return accountDeletionCall('/wallet/verify', { chain, address, nonce, signature }, 'Could not check the wallet signature.');
+}
+
+export function sendDeletionCode() {
+  return accountDeletionCall('/email/start', {}, 'Could not send the code.');
+}
+
+export function verifyDeletionCode({ challengeId, code }) {
+  return accountDeletionCall('/email/verify', { challenge_id: challengeId, code }, 'Could not check the code.');
+}
+
+// waive is the unpaid referral amount the owner was shown and gives up, or ''.
+export function deleteAccount(ticket, waive = '') {
+  return accountDeletionCall('', { confirm: 'DELETE', ticket, ...(waive ? { waive_referral_earnings: waive } : {}) }, 'Could not delete your account.');
 }
 
 // lookupDeviceAuthorization returns {user_code, client_name, requested_at,

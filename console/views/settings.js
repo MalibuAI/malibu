@@ -4,6 +4,7 @@ import {
   exportThreadsBundle, importThreadsBundle, filterPoolModels,
   DEFAULT_REPLY_TOKENS, DEMO_MAX_REPLY_TOKENS, MAX_REPLY_TOKENS,
 } from '../api.js';
+import { mountAccountDeletion } from './account-deletion-panel.js';
 
 export const title = 'Settings';
 
@@ -238,6 +239,7 @@ export function mount(root, { navigate, toast }) {
   root.addEventListener('click', onClick);
 
   loadModels().then(applySettings);
+  mountAccountDeletion(root);
 
   return () => {
     form.removeEventListener('submit', onSubmit);
