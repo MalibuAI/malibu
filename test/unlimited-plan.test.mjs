@@ -503,7 +503,7 @@ test('unlimited/index.html FAQ and JSON-LD state slow-lane in-flight concurrency
     }
   }
   const byName = new Map(faqItems.map((q) => [q.name, q.acceptedAnswer?.text || '']));
-  assert.match(byName.get('Is the Unlimited Plan really unlimited?') || '', /up to 5 in-flight requests per seat/);
+  assert.match(byName.get('Is the Unlimited Plan really an unlimited LLM API?') || '', /up to 5 in-flight requests per seat/);
   assert.match(byName.get('How many concurrent streams are included per $29?') || '', /up to 5 in-flight requests per seat/);
   assert.match(byName.get('What happens on very heavy days?') || '', /up to 5 in-flight requests per seat/);
 });
