@@ -325,6 +325,7 @@ const KNOWN_LEGACY_VENDOR_PREFIXES = new Set([
   'ricursiveai',
   'hygaard',
   'prism-ml',
+  'tencent',
 ]);
 
 const ROUTER_CANONICAL_ALIASES = Object.freeze({
@@ -568,6 +569,21 @@ export function modelFamilyLogo(itemOrSlug) {
 
 export function isTeeModelId(id) {
   return /-tee$/i.test(String(id || '').trim());
+}
+
+// Auto presets (malibu/auto, malibu/auto-coding, ...) pick another model for
+// each request, so they have no price of their own: the request is billed at
+// the rate of the model that answers.
+export function isAutoRoutingId(id) {
+  return /^(?:malibu\/)?auto(?:-[a-z0-9-]+)?$/i.test(String(id || '').trim());
+}
+
+// Badge for a row with no discount against an official price.
+export function neutralPriceLabel(item) {
+  if (isAutoRoutingId(item.id)) return 'Varies by model';
+  if (item.freeAccess && !item.price) return 'Free';
+  if (item.tee) return 'NVIDIA TEE';
+  return item.kind === 'uncensored' ? 'Uncensored' : 'Direct rate';
 }
 
 export function consoleTryHref(itemOrId) {
@@ -1258,8 +1274,9 @@ function canonicalPricingKey(slug) {
 
 // Complete pricing catalog merging live Apple Silicon routability, signed MLX
 // entries, live Router/TEE models, live /v1/models capabilities, and every
-// distinct model row from rateCard.
-export function buildPricingCatalog({ routability, routerStats, rateCard, liveModels = null } = {}) {
+// distinct model row from rateCard. Models without a price are left out unless
+// includeUnpriced is set, which keeps the live ones (free and Auto models).
+export function buildPricingCatalog({ routability, routerStats, rateCard, liveModels = null, includeUnpriced = false } = {}) {
   const items = buildUnifiedCatalog({ routability, routerStats, rateCard, liveModels, includeOffline: true });
   const seenKeys = new Set();
   for (const it of items) {
@@ -1324,7 +1341,9 @@ export function buildPricingCatalog({ routability, routerStats, rateCard, liveMo
 
   const enrichedItems = enrichPublicCatalogWithLiveModels(items, liveModels);
   // Media studio models are listed with or without a published price.
-  const pricedItems = enrichedItems.filter((it) => it.price != null || it.mediaStudio);
+  const pricedItems = enrichedItems.filter((it) => it.price != null
+    || it.mediaStudio
+    || (includeUnpriced && it.status !== 'off'));
 
   pricedItems.sort(compareModelsByDemand);
 

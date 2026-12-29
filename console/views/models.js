@@ -17,6 +17,7 @@ import {
   modelFamilyBadge,
   modelFamilyLogo,
   modelPageHref,
+  neutralPriceLabel,
   unifiedModelMatchesFilter,
 } from '../../src/models-data.mjs';
 import { resolvePriceComparison } from '../../src/pricing-benchmarks.mjs';
@@ -389,7 +390,7 @@ export function mount(root, { navigate, esc, toast }) {
             const pageHref = modelPageHref(item);
             const cmp = cmpMap.get(item) || resolvePriceComparison(item.id, item.price, canonicalCatalogId);
             const showRef = cmp.discountPct > 0;
-            const fallbackLabel = item.tee ? 'NVIDIA TEE' : (item.kind === 'uncensored' ? 'Uncensored' : 'Direct rate');
+            const fallbackLabel = neutralPriceLabel(item);
             const discountHtml = showRef
               ? `<div class="pricing-discount-stack"><span class="pricing-discount-pill" title="vs ${esc(cmp.benchmarkBasis)}">-${cmp.discountPct}%</span></div>`
               : `<div class="pricing-discount-stack"><span class="pricing-neutral-pill">${esc(fallbackLabel)}</span></div>`;

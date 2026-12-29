@@ -7,6 +7,7 @@ import {
   escapeHtml,
   findCatalogItemBySlug,
   formatPlanPillHtml,
+  isAutoRoutingId,
   macFitLabel,
   modelFamilyBadge,
   modelPageHref,
@@ -40,7 +41,8 @@ export function shouldLoadKbf(itemOrSlug) {
     return shouldLoadKbf(itemOrSlug.id || itemOrSlug.serveId || '');
   }
   const id = String(itemOrSlug).trim().toLowerCase();
-  return Boolean(id) && !MEDIA_MODEL_IDS.has(id);
+  // Auto has no checks of its own: they run on the models it picks.
+  return Boolean(id) && !MEDIA_MODEL_IDS.has(id) && !isAutoRoutingId(id);
 }
 
 async function getJson(url) {
@@ -314,6 +316,42 @@ function renderMediaDetail(root, item, allItems) {
   });
 }
 
+// What the price and quota tiles say for a live model without a price of its
+// own: Auto, free models, and models with no listed price.
+export function unpricedCopy(item) {
+  if (item.price) return null;
+  if (isAutoRoutingId(item.id)) {
+    return {
+      price: 'Varies',
+      priceSub: 'Rate of the model that answers',
+      pool: 'Auto routing',
+      quotaTitle: 'Pay-As-You-Go',
+      quotaSub: 'Each request bills at the rate of the model that answers',
+      summary: 'Auto picks a model for you. You pay the listed rate of the model that answers, and the X-Malibu-Auto-Model response header tells you which one it was.',
+    };
+  }
+  const free = item.freeAccess;
+  if (free) {
+    const quota = `${free.dailyLimit} requests/day`;
+    return {
+      price: 'Free',
+      priceSub: quota,
+      pool: null,
+      quotaTitle: `${free.tierLabel} · ${quota}`,
+      quotaSub: free.requirement,
+      summary: null,
+    };
+  }
+  return {
+    price: null,
+    priceSub: 'No listed price right now',
+    pool: null,
+    quotaTitle: 'Pay-As-You-Go',
+    quotaSub: 'No listed price right now',
+    summary: null,
+  };
+}
+
 function renderDetail(root, item, allItems) {
   if (item.mediaStudio) {
     renderMediaDetail(root, item, allItems);
@@ -322,15 +360,16 @@ function renderDetail(root, item, allItems) {
   document.title = `${item.name} · Pricing & API · Malibu`;
   const badge = modelFamilyBadge(item);
   const isTextModel = (item.modality || 'text') === 'text';
+  const unpriced = unpricedCopy(item);
   const consoleHref = consoleTryHref(item);
   const snips = snippets(item.id);
   const ctxTokens = item.liveCaps?.contextLength || item.maxContextTokens || 0;
   const maxOutTokens = item.liveCaps?.maxOutputTokens || item.maxOutputTokens || 0;
   const reasoningEfforts = normalizeReasoningEfforts(item.liveCaps?.supportedReasoningEfforts);
   const capsBadgesHtml = renderPublicCapabilityBadgesHtml(item, { detailed: true });
-  const poolLabel = item.source === 'apple_silicon'
+  const poolLabel = unpriced?.pool || (item.source === 'apple_silicon'
     ? 'Apple Silicon MLX'
-    : (item.tee ? 'NVIDIA TEE' : 'Malibu Router');
+    : (item.tee ? 'NVIDIA TEE' : 'Malibu Router'));
   const statusLabel = item.status === 'live'
     ? 'Live now'
     : (item.status === 'busy' ? 'Slots busy' : 'Listed API rate');
@@ -342,10 +381,10 @@ function renderDetail(root, item, allItems) {
       ? `${compactNum(item.tokens24h)} tok · ${compactNum(item.requests24h)} req (24h)`
       : (item.tee ? 'Hardware-isolated TEE enclave' : 'OpenAI-compatible Malibu Router'));
 
-  const quotaTitle = item.source === 'apple_silicon' ? '1M/day Mac Pool' : 'Pay-As-You-Go';
-  const quotaSub = item.source === 'apple_silicon'
+  const quotaTitle = unpriced?.quotaTitle || (item.source === 'apple_silicon' ? '1M/day Mac Pool' : 'Pay-As-You-Go');
+  const quotaSub = unpriced?.quotaSub || (item.source === 'apple_silicon'
     ? 'Free daily tokens with Google, GitHub, active wallet, or $1+ deposit (subject to live slots), then USDC Base x402'
-    : 'Bills per million tokens via Card (Stripe), USDC on Base, or USDT on Tron';
+    : 'Bills per million tokens via Card (Stripe), USDC on Base, or USDT on Tron');
 
   const prov = item.provenance;
   const cmp = resolvePriceComparison(item.id, item.price, canonicalCatalogId);
@@ -358,7 +397,7 @@ function renderDetail(root, item, allItems) {
   const cacheRate = Number.isFinite(cacheRateRaw) ? cacheRateRaw : inRate;
 
   const related = allItems
-    .filter((it) => it.id !== item.id)
+    .filter((it) => it.id !== item.id && it.price)
     .filter((it) => it.kind === item.kind || it.source === item.source)
     .slice(0, 4);
 
@@ -371,7 +410,7 @@ function renderDetail(root, item, allItems) {
             <div class="model-detail-badges">
               <span class="payg-pill ${item.status === 'live' ? 'payg-pill--live' : ''}">${item.status === 'live' ? '<span class="payg-dot"></span>' : ''}${escapeHtml(statusLabel)}</span>
               <span class="payg-pill">${escapeHtml(poolLabel)}</span>
-              ${item.kind === 'uncensored' ? '<span class="model-kind" data-kind="uncensored">Uncensored</span>' : '<span class="model-kind" data-kind="stock">Stock</span>'}
+              ${isAutoRoutingId(item.id) ? '' : item.kind === 'uncensored' ? '<span class="model-kind" data-kind="uncensored">Uncensored</span>' : '<span class="model-kind" data-kind="stock">Stock</span>'}
               ${item.tee ? '<span class="payg-pill">TEE Attested</span>' : ''}
               ${cmp.discountPct > 0 ? `<span class="pricing-discount-pill">-${cmp.discountPct}% vs ${escapeHtml(cmp.benchmarkBasis)}</span>` : ''}
               ${cmp.planBest && cmp.planDiscountPct > 0 ? formatPlanPillHtml(cmp) : ''}
@@ -385,7 +424,7 @@ function renderDetail(root, item, allItems) {
         </div>
       </div>
 
-      <p class="model-detail-summary">${escapeHtml(item.summary || 'Open-weight model available through the unified OpenAI-compatible Malibu API.')}</p>
+      <p class="model-detail-summary">${escapeHtml(unpriced?.summary || item.summary || 'Open-weight model available through the unified OpenAI-compatible Malibu API.')}</p>
 
       <div class="model-detail-actions">
         ${isTextModel ? `<a class="home-btn home-btn-primary" href="${escapeHtml(consoleHref)}">Try in Console →</a>` : ''}
@@ -398,18 +437,18 @@ function renderDetail(root, item, allItems) {
     <section class="model-detail-stats" aria-label="Token pricing and specifications">
       <div class="model-detail-stat">
         <div class="model-detail-stat-lbl">Input / 1M</div>
-        <div class="model-detail-stat-val">${renderPriceValue(item.price?.prompt, showRef ? cmp.officialPrompt : null)}${memberPriceMarkHtml(item.price)}</div>
-        <div class="model-detail-stat-sub">${showRef && cmp.officialPrompt ? `vs ${escapeHtml(cmp.officialPrompt)} ${escapeHtml(cmp.benchmarkLabel)}` : 'Standard prompt tokens'}</div>
+        <div class="model-detail-stat-val">${renderPriceValue(unpriced ? unpriced.price : item.price?.prompt, showRef ? cmp.officialPrompt : null)}${memberPriceMarkHtml(item.price)}</div>
+        <div class="model-detail-stat-sub">${showRef && cmp.officialPrompt ? `vs ${escapeHtml(cmp.officialPrompt)} ${escapeHtml(cmp.benchmarkLabel)}` : escapeHtml(unpriced?.priceSub || 'Standard prompt tokens')}</div>
       </div>
       <div class="model-detail-stat">
         <div class="model-detail-stat-lbl">Output / 1M</div>
-        <div class="model-detail-stat-val">${renderPriceValue(item.price?.completion, showRef ? cmp.officialCompletion : null, 'pricing-price-out')}${memberPriceMarkHtml(item.price)}</div>
-        <div class="model-detail-stat-sub">${showRef && cmp.officialCompletion ? `vs ${escapeHtml(cmp.officialCompletion)} ${escapeHtml(cmp.benchmarkLabel)}` : 'Generated tokens'}</div>
+        <div class="model-detail-stat-val">${renderPriceValue(unpriced ? unpriced.price : item.price?.completion, showRef ? cmp.officialCompletion : null, 'pricing-price-out')}${memberPriceMarkHtml(item.price)}</div>
+        <div class="model-detail-stat-sub">${showRef && cmp.officialCompletion ? `vs ${escapeHtml(cmp.officialCompletion)} ${escapeHtml(cmp.benchmarkLabel)}` : escapeHtml(unpriced?.priceSub || 'Generated tokens')}</div>
       </div>
       <div class="model-detail-stat">
         <div class="model-detail-stat-lbl">Cached Input / 1M</div>
-        <div class="model-detail-stat-val">${renderPriceValue(item.price?.cached, showRef ? item.price?.originalCached : null)}${item.price?.cached ? memberPriceMarkHtml(item.price) : ''}</div>
-        <div class="model-detail-stat-sub">With <code>X-MacProvider-Conversation</code></div>
+        <div class="model-detail-stat-val">${renderPriceValue(unpriced ? unpriced.price : item.price?.cached, showRef ? item.price?.originalCached : null)}${item.price?.cached ? memberPriceMarkHtml(item.price) : ''}</div>
+        <div class="model-detail-stat-sub">${unpriced ? escapeHtml(unpriced.priceSub) : 'With <code>X-MacProvider-Conversation</code>'}</div>
       </div>
       <div class="model-detail-stat">
         <div class="model-detail-stat-lbl">Context &amp; Output</div>
@@ -720,7 +759,7 @@ async function init() {
   const anyLiveFeed = Boolean(routability || routerStats || rateCard || liveModels);
   if (isPrerendered && !anyLiveFeed) return;
 
-  const items = buildPricingCatalog({ routability, routerStats, rateCard, liveModels });
+  const items = buildPricingCatalog({ routability, routerStats, rateCard, liveModels, includeUnpriced: true });
   const match = findCatalogItemBySlug(items, slug);
   if (!match) {
     if (!isPrerendered) renderNotFound(root, slug);
