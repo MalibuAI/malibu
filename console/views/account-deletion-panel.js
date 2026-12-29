@@ -126,12 +126,13 @@ export function mountAccountDeletion(root) {
 
   // Whether the key now in this browser belongs to a deleted account too: a new
   // key of the same one. No clear answer counts as another account.
-  async function keyIsDeleted() {
+  async function keyIsDeleted(key) {
     try {
       await getAccountDeletion();
       return false;
     } catch (err) {
-      return Boolean(deletionOutcome({ code: errorCode(err) }));
+      // Yet another sign-in may have replaced the key while this was checked.
+      return loadKey() === key && Boolean(deletionOutcome({ code: errorCode(err) }));
     }
   }
 
@@ -139,7 +140,7 @@ export function mountAccountDeletion(root) {
   // console before saying it is done.
   async function finished(outcome) {
     const current = loadKey();
-    if (current && accountKey && current !== accountKey && !(await keyIsDeleted())) {
+    if (current && accountKey && current !== accountKey && !(await keyIsDeleted(current))) {
       // Another tab signed in as someone else meanwhile: that account's key
       // and chats are not ours to remove.
       close();

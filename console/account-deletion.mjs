@@ -108,7 +108,7 @@ const ERRORS = {
   email_code_invalid: 'That code is not right. Check your email and try again.',
   email_code_expired: 'That code expired. Request a new one.',
   email_code_locked: 'Too many wrong codes. Request a new one.',
-  email_auth_rate_limited: 'Too many codes requested. Wait a bit, then try again.',
+  email_auth_rate_limited: 'Too many codes requested. Try again in an hour. After 5 codes in one day, wait until the next day.',
   wallet_challenge_rate_limited: 'Too many attempts. Wait a few minutes, then try again.',
   email_send_failed: 'We could not send the email. Nothing was deleted. Try again.',
   deletion_wallet_mismatch: 'That wallet does not sign in to this account. Connect the one that does.',

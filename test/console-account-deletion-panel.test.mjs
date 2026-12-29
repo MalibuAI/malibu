@@ -69,7 +69,7 @@ async function mount(t, { preview = {}, remove }) {
     ...helpers,
     OAUTH_ORIGIN: 'https://api.malibu.tech', authCallbackUrl: () => 'https://malibu.tech/cb',
     loadKey: () => localStorage.getItem('malibu.mp.key') || '',
-    getAccountDeletion: async () => page.preview || refuse('account_deleted'),
+    getAccountDeletion: async () => (page.onCheck?.(), page.preview) || refuse('account_deleted'),
     deleteAccount: async (...args) => { page.sent.push(args); return remove(page); },
     discoverWalletProviders: async () => ({ detected: [] }),
   };
@@ -115,6 +115,16 @@ test('a new key of the deleted account is cleared with it', async (t) => {
   await page.confirm();
   assert.equal(page.left, helpers.DELETE_RETURN_URL);
   assert.equal(localStorage.length, 0);
+});
+
+test('a sign-in during that check keeps its key and chats', async (t) => {
+  const page = await mount(t, {
+    remove: (p) => { localStorage.setItem('malibu.mp.key', 'key-a2'); p.preview = null; p.onCheck = () => localStorage.setItem('malibu.mp.key', 'key-c'); return { status: 'deleted' }; },
+  });
+  await page.confirm();
+  assert.equal(page.left, '');
+  assert.equal(localStorage.getItem('malibu.mp.key'), 'key-c');
+  assert.equal(localStorage.getItem('malibu.threads'), 'chats');
 });
 
 test('every name the panel imports exists', async () => {
