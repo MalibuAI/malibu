@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {
-  DELETE_TICKET_TTL_MS, acceptDeleteCallback, blockerMessages, clearLocalAccountData, deletionLosses,
-  hasWithdrawableCrypto, loadDeleteTicket, saveDeleteTicket, startDeleteSignIn, takeDeleteError, waivableReferrals,
+  DELETE_TICKET_TTL_MS, acceptDeleteCallback, blockerMessages, clearLocalAccountData, deleteErrorMessage, deletionLosses,
+  deletionOutcome, hasWithdrawableCrypto, loadDeleteTicket, saveDeleteTicket, shownLosses, startDeleteSignIn, takeDeleteError, waivableReferrals,
 } from '../console/account-deletion.mjs';
 
 const TICKET = `madt_${'a'.repeat(64)}`;
@@ -67,6 +67,24 @@ test('only referral earnings, and only on their own, can be given up here', () =
   assert.equal(waivableReferrals({ affiliate_unpaid: '3.20', blockers: ['affiliate_earnings_unpaid'] }), '3.20');
   assert.equal(waivableReferrals({ affiliate_unpaid: '3.20', blockers: ['affiliate_earnings_unpaid', 'amount_owed'] }), '');
   assert.equal(waivableReferrals({ seller_unpaid: '3.20', blockers: ['seller_earnings_unpaid'] }), '');
+});
+
+test('only the gateway can say that an account is deleted', () => {
+  assert.equal(deletionOutcome({ status: 'deleted' }), 'deleted');
+  assert.equal(deletionOutcome({ status: 'in_progress' }), 'in_progress');
+  assert.equal(deletionOutcome({ status: 'needs_support' }), 'needs_support');
+  assert.equal(deletionOutcome({ code: 'account_deleted' }), 'in_progress');
+  assert.equal(deletionOutcome({ code: 'account_deletion_needs_support' }), 'needs_support');
+  for (const code of ['api_key_revoked', 'account_blocked', 'invalid_api_key', 'account_deletion_unavailable', '']) {
+    assert.equal(deletionOutcome({ code }), '', code);
+  }
+  for (const code of ['api_key_revoked', 'account_blocked', 'account_deletion_changed']) assert.match(deleteErrorMessage(code), /Nothing was deleted/);
+});
+
+test('the request repeats what the owner was shown', () => {
+  assert.deepEqual(shownLosses({ unspent_balance: '4.50', promo_credit: '0', subscription_active: true, affiliate_unpaid: '1' }),
+    { unspent_balance: '4.50', promo_credit: '0', subscription_active: true });
+  assert.deepEqual(shownLosses(), { unspent_balance: '', promo_credit: '', subscription_active: false });
 });
 
 test('deletion clears the account from this browser and nothing else', () => {

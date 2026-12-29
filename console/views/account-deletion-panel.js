@@ -5,8 +5,8 @@ import {
 } from '../api.js';
 import {
   DELETE_CONFIRM_WORD, DELETE_RETURN_URL, blockerMessages, clearDeleteTicket, clearLocalAccountData, deleteErrorMessage,
-  deletionLosses, hasWithdrawableCrypto, isAccountGone, loadDeleteTicket, saveDeleteTicket,
-  saveDeletedNotice, startDeleteSignIn, takeDeleteError, takeDeletedNotice, usd, waivableReferrals,
+  deletionLosses, deletionOutcome, hasWithdrawableCrypto, loadDeleteTicket, saveDeleteTicket,
+  saveDeletedNotice, shownLosses, startDeleteSignIn, takeDeleteError, takeDeletedNotice, usd, waivableReferrals,
 } from '../account-deletion.mjs';
 import { connectWalletAccount, discoverWalletProviders, signChallengeWithWallet } from '../../src/wallet-auth.mjs';
 
@@ -20,8 +20,10 @@ const MARKUP = `
       <button class="btn danger" type="button" data-del-open>Delete account…</button>
     </div>
     <div data-del-body hidden>
+      <p class="hint" data-del-account></p>
       <p>You will lose:</p>
       <ul data-del-losses></ul>
+      <p data-del-seller hidden>Your wallet also has a separate seller account. This does not delete it. Write to ${SUPPORT} if you want it deleted too.</p>
       <p class="hint">If you want a refund, <a href="/terms/#refunds" target="_blank" rel="noopener">ask for it</a> at ${SUPPORT} before you delete. <span data-del-crypto hidden>Part of your balance came from crypto, and some earlier USDC deposits can still be withdrawn.</span></p>
       <p class="hint">Do not send crypto to your deposit address after this: it will not reach any account. We keep payment and usage records without your profile. If you open a new account with the same sign-in or email within 30 days, it gets no free quota, promo codes or referral credit until the 30 days are over. See the <a href="/privacy/#after-deletion" target="_blank" rel="noopener">Privacy Policy</a>.</p>
       <div data-del-blocked hidden>
@@ -57,7 +59,13 @@ function errorCode(err) {
   return String(err?.body?.error?.code || '');
 }
 
-function showDeleted(root, inProgress) {
+const DELETED_TEXT = {
+  deleted: 'Your account is closed, your keys no longer work, and your personal data has been removed from our active systems.',
+  in_progress: 'Your account is closed and your keys no longer work. We are still removing your data; you do not need to do anything.',
+  needs_support: `Your account is closed and your keys no longer work, but we could not close its billing. Our support team has been told. Write to ${SUPPORT} if you had a subscription or have questions.`,
+};
+
+function showDeleted(root, outcome) {
   for (const el of root.children) el.hidden = true;
   root.insertAdjacentHTML('beforeend', `
     <div class="panel" data-account-deleted>
@@ -65,16 +73,14 @@ function showDeleted(root, inProgress) {
       <p role="status"></p>
       <div class="row"><a class="btn" href="/">Go to malibu.tech</a></div>
     </div>`);
-  root.querySelector('[data-account-deleted] p').textContent = inProgress
-    ? 'Your account is closed and your keys no longer work. We are still removing your data; you do not need to do anything.'
-    : 'Your account is closed, your keys no longer work, and your personal data has been removed from our active systems.';
+  root.querySelector('[data-account-deleted] p').innerHTML = DELETED_TEXT[outcome] || DELETED_TEXT.in_progress;
 }
 
 /** Adds the Delete account panel to the Settings view. */
 export function mountAccountDeletion(root) {
   const deleted = takeDeletedNotice();
   if (deleted) {
-    showDeleted(root, deleted === 'in_progress');
+    showDeleted(root, deleted);
     return;
   }
   if (!loadKey()) return;
@@ -84,6 +90,9 @@ export function mountAccountDeletion(root) {
   let busy = false;
   let waivable = '';
   let challengeId = '';
+  let shown = shownLosses();
+  // Another tab can sign in as someone else while this panel is open.
+  let accountKey = '';
 
   function status(text) {
     $('status').textContent = text;
@@ -97,6 +106,7 @@ export function mountAccountDeletion(root) {
   }
 
   function close() {
+    accountKey = '';
     clearDeleteTicket();
     $('word').value = '';
     $('waive').checked = false;
@@ -110,22 +120,24 @@ export function mountAccountDeletion(root) {
 
   // The chat and other views still hold the account in memory, so reload the
   // console before saying it is done.
-  function finished(inProgress) {
+  function finished(outcome) {
     clearLocalAccountData();
-    saveDeletedNotice(inProgress);
+    saveDeletedNotice(outcome);
     location.replace(DELETE_RETURN_URL);
   }
 
   function handleError(err) {
     const code = errorCode(err);
-    if (isAccountGone(code)) {
-      status(deleteErrorMessage('account_blocked'));
+    const outcome = deletionOutcome({ code });
+    if (outcome) {
+      // An earlier answer was lost, but that deletion went through.
+      finished(outcome);
     } else if (err?.status === 404) {
       status('');
       $('status').innerHTML = `Account deletion is not available here yet. Write to ${SUPPORT}.`;
       $('status').hidden = false;
     } else {
-      status(code ? deleteErrorMessage(code) : 'Could not reach Malibu. Try again.');
+      status(code ? deleteErrorMessage(code) : 'We got no answer from Malibu. Try again, or write to team@malibu.tech.');
     }
   }
 
@@ -140,6 +152,12 @@ export function mountAccountDeletion(root) {
   async function run(fn) {
     if (busy) return;
     busy = true;
+    if (accountKey && accountKey !== loadKey()) {
+      close();
+      status('You signed in to another account in this browser. Nothing was deleted. Start again.');
+      busy = false;
+      return;
+    }
     try { await fn(); } catch (err) { handleError(err); } finally { busy = false; }
   }
 
@@ -161,8 +179,7 @@ export function mountAccountDeletion(root) {
       const signature = await signChallengeWithWallet(wallet, challenge.message, challenge.address, { chainId: challenge.chain_id });
       const { ticket } = await verifyDeletionWallet({ chain, address: challenge.address, nonce: challenge.nonce, signature });
       if (!saveDeleteTicket(ticket)) throw new Error('Your browser blocks site data. Nothing was deleted.');
-      status('');
-      showStep();
+      await open(); // the balance may have changed since the page asked
     } catch (err) {
       if (err?.status) throw err;
       status(err?.code === 4001 ? 'You declined the request in your wallet. Nothing was deleted.' : String(err?.message || 'The wallet did not sign. Nothing was deleted.'));
@@ -186,8 +203,7 @@ export function mountAccountDeletion(root) {
       return;
     }
     $('code-form').hidden = true;
-    status('');
-    showStep();
+    await open(); // the balance may have changed since the page asked
   }
 
   async function renderProviders(providers, emailHint) {
@@ -218,8 +234,14 @@ export function mountAccountDeletion(root) {
 
   async function open() {
     status('Checking your account…');
+    accountKey = loadKey();
     const preview = await getAccountDeletion();
     status('');
+    shown = shownLosses(preview);
+    $('word').value = '';
+    $('waive').checked = false;
+    $('account').textContent = preview.account_id ? `Account ${preview.account_id}` : '';
+    $('seller').hidden = !preview.separate_seller_account;
     fill($('losses'), deletionLosses(preview));
     $('crypto').hidden = !hasWithdrawableCrypto(preview);
     waivable = waivableReferrals(preview);
@@ -258,19 +280,17 @@ export function mountAccountDeletion(root) {
       $('submit').disabled = true;
       status('Deleting your account…');
       try {
-        const res = await deleteAccount(ticket, waivable);
-        finished(res.status !== 'deleted');
+        const res = await deleteAccount(ticket, shown, waivable);
+        finished(deletionOutcome({ status: res.status || 'in_progress' }));
       } catch (err) {
-        $('submit').disabled = false;
+        ready();
         if (errorCode(err) === 'deletion_sign_in_required') {
           clearDeleteTicket();
           showStep();
-        } else if (errorCode(err) === 'account_deletion_blocked') {
-          // Something changed since the page asked, such as new referral earnings.
+        } else if (['account_deletion_blocked', 'account_deletion_changed'].includes(errorCode(err))) {
+          // Something changed since the page asked: show it before asking again.
           await open();
-        } else if (isAccountGone(errorCode(err))) {
-          // The first answer was lost, but the deletion went through.
-          finished(true);
+          status(deleteErrorMessage($('blocked').hidden ? 'account_deletion_changed' : 'account_deletion_blocked'));
           return;
         }
         throw err;

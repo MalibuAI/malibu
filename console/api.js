@@ -1027,9 +1027,10 @@ export function verifyDeletionCode({ challengeId, code }) {
   return accountDeletionCall('/email/verify', { challenge_id: challengeId, code }, 'Could not check the code.');
 }
 
-// waive is the unpaid referral amount the owner was shown and gives up, or ''.
-export function deleteAccount(ticket, waive = '') {
-  return accountDeletionCall('', { confirm: 'DELETE', ticket, ...(waive ? { waive_referral_earnings: waive } : {}) }, 'Could not delete your account.');
+// shown is what the owner was told they lose; the gateway deletes nothing when
+// it is more by now. waive is the unpaid referral amount they give up, or ''.
+export function deleteAccount(ticket, shown, waive = '') {
+  return accountDeletionCall('', { confirm: 'DELETE', ticket, shown, ...(waive ? { waive_referral_earnings: waive } : {}) }, 'Could not delete your account.');
 }
 
 // lookupDeviceAuthorization returns {user_code, client_name, requested_at,

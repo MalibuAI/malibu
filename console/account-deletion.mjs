@@ -94,8 +94,8 @@ export function takeDeleteError(storage) {
 }
 
 // Shown once by Settings after the console reloads without the account.
-export function saveDeletedNotice(inProgress, storage) {
-  try { store(storage).setItem(DELETED_NOTICE_KEY, inProgress ? 'in_progress' : 'deleted'); } catch { /* storage blocked */ }
+export function saveDeletedNotice(status, storage) {
+  try { store(storage).setItem(DELETED_NOTICE_KEY, status); } catch { /* storage blocked */ }
 }
 
 export function takeDeletedNotice(storage) {
@@ -114,7 +114,10 @@ const ERRORS = {
   deletion_wallet_mismatch: 'That wallet does not sign in to this account. Connect the one that does.',
   account_deletion_unavailable: 'Account deletion is unavailable right now. Nothing was deleted. Try again in a minute.',
   account_deletion_blocked: 'This account cannot be deleted here yet. Nothing was deleted.',
-  account_blocked: 'This account is suspended or already being deleted. Write to team@malibu.tech.',
+  account_deletion_changed: 'Your account has more to lose than this page showed. Nothing was deleted. Check the list again.',
+  account_blocked: 'This account is suspended. Nothing was deleted. Write to team@malibu.tech.',
+  api_key_revoked: 'The key in this browser no longer works. Nothing was deleted. Sign in again, then come back here.',
+  invalid_api_key: 'The key in this browser no longer works. Nothing was deleted. Sign in again, then come back here.',
   rate_limited: 'Too many attempts. Wait a minute, then try again.',
 };
 
@@ -122,9 +125,22 @@ export function deleteErrorMessage(code) {
   return Object.hasOwn(ERRORS, code) ? ERRORS[code] : 'The sign-in did not finish. Nothing was deleted. Try again.';
 }
 
-// The key stopped working: an earlier request already deleted the account.
-export function isAccountGone(code) {
-  return code === 'account_blocked' || code === 'api_key_revoked';
+// What a started deletion is reported as: 'deleted', 'in_progress' or
+// 'needs_support', from the answer's status or an error code. '' means that the
+// account is not deleted: a revoked key or a suspension is no proof of it.
+export function deletionOutcome({ status = '', code = '' } = {}) {
+  if (status) return status === 'deleted' || status === 'needs_support' ? status : 'in_progress';
+  if (code === 'account_deleted') return 'in_progress';
+  return code === 'account_deletion_needs_support' ? 'needs_support' : '';
+}
+
+// The part of the preview the gateway compares before it deletes.
+export function shownLosses(p = {}) {
+  return {
+    unspent_balance: String(p.unspent_balance ?? ''),
+    promo_credit: String(p.promo_credit ?? ''),
+    subscription_active: p.subscription_active === true,
+  };
 }
 
 const BLOCKERS = {
