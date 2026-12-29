@@ -90,7 +90,7 @@ chmod 755 ~/.local/bin/claude-malibu
 To use another model, change `model` and set `context` to that model's `context_length` from [`GET /v1/models`](https://api.malibu.tech/v1/models). Claude Code can assume 1M tokens for a model that has less here, so long sessions need this value to compact in time.
 
 <Note>
-On the Unlimited Plan, a long session's prompt cache stays reliably warm for about 45 to 60 seconds between turns in our measurements. For agent loops that run around the clock, run `/compact` before the session reaches about 100k to 150k tokens, so a turn that misses the cache re-reads less.
+On the Unlimited Plan, the prompt cache uses memory-based (LRU) eviction rather than a fixed 60-second timer. In live traffic, active sessions commonly stay warm across pauses of several minutes (often 5 to 15 minutes depending on load, not a guarantee) before gradually evicting over longer idle gaps. A cold miss re-reads input uncached (50x more fair-use units than cached reads), so for agent loops that run around the clock, run `/compact` before the session reaches about 100k to 150k tokens.
 </Note>
 
 <Note>

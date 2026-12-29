@@ -121,7 +121,7 @@ export function renderBusyBehaviorHtml(state) {
 
   const offer = !(draft.busyBehavior === 'payg_overflow' && draft.slowLaneOverflow);
   const tip = state.slowLane && !saved.slowLaneOverflow ? `
-    <p class="unl-busy-tip" data-busy-tip><strong>You are in the slow lane.</strong> To skip its waits, run delayed requests on your PAYG credits at standard rates.${offer ? ` <button type="button" class="unl-link-btn" data-busy-use-credits${disabled}>Use credits in the slow lane</button>` : ''}</p>` : '';
+    <p class="unl-busy-tip" data-busy-tip><strong>Unlimited (paced speed).</strong> Skip slow-lane waits by running paced requests on PAYG credits at standard rates.${offer ? ` <button type="button" class="unl-link-btn" data-busy-use-credits${disabled}>Use credits in the slow lane</button>` : ''}</p>` : '';
 
   const options = OPTIONS.map((o) => {
     const checked = draft.busyBehavior === o.value;
@@ -140,7 +140,7 @@ export function renderBusyBehaviorHtml(state) {
       <input type="checkbox" data-busy-slow-lane${draft.slowLaneOverflow ? ' checked' : ''}${disabled} aria-describedby="unl-busy-slow-desc" />
       <span>
         <span class="unl-busy-opt-title">Also overflow when slow-lane paced</span>
-        <span class="unl-busy-opt-desc" id="unl-busy-slow-desc">After the rolling 24h full-speed allowance is used, paced requests also run on PAYG credits instead of waiting. Off by default.</span>
+        <span class="unl-busy-opt-desc" id="unl-busy-slow-desc">After your rolling 24h full-speed allowance is used, paced requests run on PAYG credits instead of waiting. Off by default.</span>
       </span>
     </label>` : '';
 
@@ -241,6 +241,7 @@ export function createBusyBehaviorPanel(mount, api) {
       state.draft = { ...state.saved };
       state.status = 'ready';
       say('');
+      api.onChange?.(state.saved);
     } catch (err) {
       if (destroyed || myGen !== gen) return;
       // Not deployed yet: hide. Anything else: a quiet line with Retry.
@@ -262,6 +263,7 @@ export function createBusyBehaviorPanel(mount, api) {
       state.saved = body && typeof body === 'object' && body.busy_behavior ? parseBusyBehavior(body) : wanted;
       state.draft = { ...state.saved };
       say('Saved.', 'ok');
+      api.onChange?.(state.saved);
     } catch (err) {
       if (destroyed || myGen !== gen) return;
       if (isBusyBehaviorUnsupported(err)) {

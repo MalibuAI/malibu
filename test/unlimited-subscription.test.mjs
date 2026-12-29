@@ -424,16 +424,29 @@ test('subscription card has seat stepper, lane meter, UTC reset, cancel and port
       slow_lane_units_per_hour: 200_000, next_admit_utc: '2026-12-17T10:02:00Z', daily_reset_utc: '2026-12-18T00:00:00Z',
     },
   }, now);
-  const html = renderUnlimitedSubscriptionHtml({ sub, pendingSeats: 2, highlightCancel: true });
+  const html = renderUnlimitedSubscriptionHtml({ sub, pendingSeats: 2, highlightCancel: true, nowMs: now });
   assert.match(html, /data-unl-seat-step/);
   assert.match(html, /data-unl-seats-save/);
-  assert.match(html, /Slow lane, paced to 200k units an hour/);
-  assert.match(html, /next request admitted 10:02 UTC/);
-  assert.match(html, /full speed returns 00:00 UTC/);
+  assert.match(html, /Unlimited \(paced speed\)/);
+  assert.match(html, /24h full-speed allowance used/);
+  assert.match(html, /Next request in 2m \(10:02 UTC\)/);
+  assert.match(html, /Full speed returns in 14h \(00:00 UTC\)/);
+  assert.match(html, /Keep running at \$0 extra, or turn on PAYG overflow below for full speed now\./);
+  assert.match(html, /<details class="unl-lane-details">/);
+  assert.match(html, /How usage is counted/);
+  assert.match(html, /paced at 200k units\/hr/);
+  assert.match(html, /1x output &amp; reasoning, 0\.25x fresh input, 0\.005x cached input \(50x cache discount\)/);
   assert.match(html, /data-unl-cancel/);
   assert.match(html, /data-unl-portal/);
   assert.match(html, /Jan 17, 2027, 10:00 UTC/);
   assert.match(html, /One click cancels renewal/);
+
+  // Slow lane with PAYG overflow already on shows active cue.
+  const slowOverflowOn = renderUnlimitedSubscriptionHtml({
+    sub, nowMs: now, busyBehavior: { busyBehavior: 'payg_overflow', slowLaneOverflow: true },
+  });
+  assert.match(slowOverflowOn, /PAYG overflow is on: paced requests run at full speed on your credit balance\./);
+  assert.match(slowOverflowOn, /unl-lane-cue is-active/);
 
   const fastSub = parseUnlimitedSubscription({
     unlimited: {
@@ -442,10 +455,15 @@ test('subscription card has seat stepper, lane meter, UTC reset, cancel and port
       daily_reset_utc: '2026-12-18T06:00:00Z',
     },
   }, now);
-  const fastHtml = renderUnlimitedSubscriptionHtml({ sub: fastSub });
-  assert.match(fastHtml, /Fast lane/);
-  assert.match(fastHtml, /next hourly usage rolls off 06:00 UTC/);
-  assert.doesNotMatch(fastHtml, /full speed (resets|returns)/);
+  const fastHtml = renderUnlimitedSubscriptionHtml({ sub: fastSub, nowMs: now });
+  assert.match(fastHtml, /Full speed/);
+  assert.match(fastHtml, /17% left/);
+  assert.match(fastHtml, /Refills continuously \(rolling 24h\) · next refill in 20h \(06:00 UTC\)/);
+  assert.doesNotMatch(fastHtml, /Full speed returns|PAYG overflow below/);
+
+  // Past timestamp falls back cleanly without negative countdown.
+  const pastHtml = renderUnlimitedSubscriptionHtml({ sub: fastSub, nowMs: Date.parse('2026-12-18T06:05:00Z') });
+  assert.match(pastHtml, /Refills continuously \(rolling 24h\) · next refill at 06:00 UTC/);
 
   const meteredSub = parseUnlimitedSubscription({
     unlimited: {
@@ -454,41 +472,43 @@ test('subscription card has seat stepper, lane meter, UTC reset, cancel and port
       daily_reset_utc: '2026-12-18T00:00:00Z',
     },
   }, now);
-  const meteredHtml = renderUnlimitedSubscriptionHtml({ sub: meteredSub });
-  assert.match(meteredHtml, /full speed returns 00:00 UTC/);
-  assert.doesNotMatch(meteredHtml, /units roll off/);
+  const meteredHtml = renderUnlimitedSubscriptionHtml({ sub: meteredSub, nowMs: now });
+  assert.match(meteredHtml, /24h full-speed allowance used · PAYG active/);
+  assert.match(meteredHtml, /Full speed returns in 14h \(00:00 UTC\)/);
+  assert.doesNotMatch(meteredHtml, /units freed/);
 
   const fastRolloffSub = parseUnlimitedSubscription({
     unlimited: {
       active: true, agents: 1, subscription_status: 'active', renewal_date_utc: '2027-01-17T10:00:00Z',
       lane: 'fast', fair_use_units_24h: 6_600_000, fair_use_units_per_day: 8_000_000, slow_lane: false,
-      daily_reset_utc: '2026-12-18T17:00:00Z', daily_reset_rolloff_units: 1_500_000,
+      daily_reset_utc: '2026-12-17T10:45:00Z', daily_reset_rolloff_units: 1_500_000,
     },
   }, now);
-  const fastRolloffHtml = renderUnlimitedSubscriptionHtml({ sub: fastRolloffSub });
-  assert.match(fastRolloffHtml, /1\.5M units roll off at 17:00 UTC/);
-  assert.doesNotMatch(fastRolloffHtml, /next hourly usage rolls off/);
+  const fastRolloffHtml = renderUnlimitedSubscriptionHtml({ sub: fastRolloffSub, nowMs: now });
+  assert.match(fastRolloffHtml, /Refills continuously \(rolling 24h\) · next \+1\.5M units in 45m \(10:45 UTC\)/);
+  assert.doesNotMatch(fastRolloffHtml, /next refill in/);
 
   const slowRolloffSub = parseUnlimitedSubscription({
     unlimited: {
       active: true, agents: 1, subscription_status: 'active', renewal_date_utc: '2027-01-17T10:00:00Z',
       lane: 'slow', fair_use_units_24h: 9_200_000, fair_use_units_per_day: 8_000_000, slow_lane: true,
-      slow_lane_units_per_hour: 200_000, next_admit_utc: '2026-12-17T10:02:00Z',
-      daily_reset_utc: '2026-12-18T09:00:00Z', daily_reset_rolloff_units: 2_700_000,
+      slow_lane_units_per_hour: 200_000, next_admit_utc: '2026-12-17T10:00:30Z',
+      daily_reset_utc: '2026-12-17T13:20:00Z', daily_reset_rolloff_units: 2_700_000,
     },
   }, now);
-  const slowRolloffHtml = renderUnlimitedSubscriptionHtml({ sub: slowRolloffSub });
-  assert.match(slowRolloffHtml, /full speed returns 09:00 UTC \(2\.7M units roll off\)/);
+  const slowRolloffHtml = renderUnlimitedSubscriptionHtml({ sub: slowRolloffSub, nowMs: now });
+  assert.match(slowRolloffHtml, /Next request in &lt;1m \(10:00 UTC\)/);
+  assert.match(slowRolloffHtml, /Full speed returns in 3h 20m \(13:20 UTC, \+2\.7M units freed\)/);
 
   const meteredRolloffSub = parseUnlimitedSubscription({
     unlimited: {
       active: true, agents: 1, subscription_status: 'active', renewal_date_utc: '2027-01-17T10:00:00Z',
       lane: 'metered', fair_use_units_24h: 9_200_000, fair_use_units_per_day: 8_000_000,
-      daily_reset_utc: '2026-12-18T09:00:00Z', daily_reset_rolloff_units: 2_700_000,
+      daily_reset_utc: '2026-12-17T13:20:00Z', daily_reset_rolloff_units: 2_700_000,
     },
   }, now);
-  const meteredRolloffHtml = renderUnlimitedSubscriptionHtml({ sub: meteredRolloffSub });
-  assert.match(meteredRolloffHtml, /full speed returns 09:00 UTC \(2\.7M units roll off\)/);
+  const meteredRolloffHtml = renderUnlimitedSubscriptionHtml({ sub: meteredRolloffSub, nowMs: now });
+  assert.match(meteredRolloffHtml, /Full speed returns in 3h 20m \(13:20 UTC, \+2\.7M units freed\)/);
 
   const ending = renderUnlimitedSubscriptionHtml({ sub: { ...sub, cancelAtPeriodEnd: true } });
   assert.doesNotMatch(ending, /data-unl-cancel/);
@@ -580,7 +600,8 @@ test('Console matches the PR 2B card API shapes', async () => {
   assert.equal(annual.metered, true);
   assert.equal(annual.slowLane, false);
   const html = renderUnlimitedSubscriptionHtml({ sub: annual });
-  assert.match(html, /bill at pay-as-you-go rates/);
+  assert.match(html, /24h full-speed allowance used · PAYG active/);
+  assert.match(html, /Billed at PAYG rates/);
   assert.match(html, /2 seats until the next renewal, then 1/);
   assert.equal(parseUnlimitedSubscription({ unlimited: { lane: 'slow' } }).slowLane, true);
   // The mode stays 'trial' until the first monthly invoice is paid; only the status decides.

@@ -677,7 +677,7 @@
         </details>
         <details name="unl-faq">
           <summary>How do I keep a 24/7 agent loop fast?</summary>
-          <p>Keep turns close together and keep the context short. In our measurements, the prompt cache of a long conversation stays reliably warm for about 45 to 60 seconds between turns. After a longer pause the next turn can re-read the whole prompt uncached, which counts many times more fair-use units and, on a heavy day, makes slow-lane waits longer. For agents that run around the clock, compact long sessions (for example with <code>/compact</code> in Claude Code) before they reach about 100k to 150k tokens. See <a href="https://malibu.tech/docs/network/metering-and-billing">metering and billing</a>.</p>
+          <p>Keep turns steady and keep the context short. The prompt cache uses memory-based (LRU) eviction rather than a fixed 60-second timer. In live traffic, active sessions commonly stay warm across pauses of several minutes (often 5 to 15 minutes depending on load, not a guarantee) before gradually evicting over longer idle gaps. A cold miss re-reads input uncached (50x more fair-use units than cached reads). For agents that run around the clock, compact long sessions (for example with <code>/compact</code> in Claude Code) before they reach about 100k to 150k tokens. See <a href="https://malibu.tech/docs/network/metering-and-billing">metering and billing</a>.</p>
         </details>
         <details name="unl-faq" data-feature="imageInputEnabled">
           <summary>Can I send screenshots and images?</summary>

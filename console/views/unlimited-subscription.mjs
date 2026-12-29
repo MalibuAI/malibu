@@ -78,6 +78,21 @@ function formatUnits(n) {
   return String(Math.round(v));
 }
 
+/** Formats the time left until targetIso/ms as "<1m", "45m", "2h", or "3h 20m". */
+export function formatCountdown(target, nowMs = Date.now()) {
+  const targetMs = typeof target === 'number' ? target : Date.parse(String(target || ''));
+  if (!Number.isFinite(targetMs) || !Number.isFinite(nowMs)) return '';
+  const diffMs = targetMs - nowMs;
+  if (diffMs <= 0) return '';
+  const totalMin = Math.floor(diffMs / 60_000);
+  if (totalMin < 1) return '<1m';
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  if (h === 0) return `${m}m`;
+  if (m === 0) return `${h}h`;
+  return `${h}h ${m}m`;
+}
+
 /**
  * Reads the Unlimited funnel params from a /console/balance/ query string.
  * Unknown or malformed values are dropped.
@@ -679,39 +694,77 @@ export function renderUnlimitedOfferHtml(state = {}) {
     </div>`;
 }
 
-function laneMeterHtml(sub) {
-  const pct = sub.slowLane || sub.metered ? 100 : sub.fastPct;
+export function laneMeterHtml(sub, { nowMs = Date.now(), busyBehavior = null } = {}) {
+  const rawPct = sub.slowLane || sub.metered ? 100 : Math.round(Number(sub.fastPct) || 0);
+  const pct = Math.min(100, Math.max(0, rawPct));
+  const pctLeft = Math.min(100, Math.max(0, 100 - pct));
   const status = sub.metered
-    ? 'Allowance used: covered requests bill at pay-as-you-go rates'
+    ? '24h full-speed allowance used · PAYG active'
     : sub.slowLane
-      ? `Slow lane${sub.slowLaneUnitsPerHour ? `, paced to ${formatUnits(sub.slowLaneUnitsPerHour)} units an hour` : ''}`
-      : 'Fast lane';
-  const detail = sub.perDay > 0
-    ? `${formatUnits(sub.used24h)} of ${formatUnits(sub.perDay)} full-speed units used in the last 24h`
-    : 'Full speed';
+      ? 'Unlimited (paced speed)'
+      : 'Full speed';
+  const summary = sub.metered
+    ? 'Billed at PAYG rates'
+    : sub.slowLane
+      ? '24h full-speed allowance used'
+      : sub.perDay > 0
+        ? `${pctLeft}% left`
+        : 'Active';
   const when = [];
-  if (sub.slowLane && sub.nextAdmitIso) when.push(`next request admitted ${formatUtcClock(sub.nextAdmitIso)}`);
+  if (sub.slowLane && sub.nextAdmitIso) {
+    const admitClock = formatUtcClock(sub.nextAdmitIso);
+    const admitCd = formatCountdown(sub.nextAdmitIso, nowMs);
+    when.push(admitCd ? `Next request in ${admitCd} (${admitClock})` : `Next request at ${admitClock}`);
+  }
   if (sub.resetIso) {
     const clock = formatUtcClock(sub.resetIso);
+    const cd = formatCountdown(sub.resetIso, nowMs);
+    const freed = sub.resetRolloffUnits > 0 ? `+${formatUnits(sub.resetRolloffUnits)} units` : '';
     if (sub.slowLane || sub.metered) {
-      when.push(sub.resetRolloffUnits > 0
-        ? `full speed returns ${clock} (${formatUnits(sub.resetRolloffUnits)} units roll off)`
-        : `full speed returns ${clock}`);
+      if (cd && freed) when.push(`Full speed returns in ${cd} (${clock}, ${freed} freed)`);
+      else if (cd) when.push(`Full speed returns in ${cd} (${clock})`);
+      else if (freed) when.push(`Full speed returns at ${clock} (${freed} freed)`);
+      else when.push(`Full speed returns at ${clock}`);
+    } else if (cd && freed) {
+      when.push(`Refills continuously (rolling 24h) · next ${freed} in ${cd} (${clock})`);
+    } else if (cd) {
+      when.push(`Refills continuously (rolling 24h) · next refill in ${cd} (${clock})`);
+    } else if (freed) {
+      when.push(`Refills continuously (rolling 24h) · next ${freed} at ${clock}`);
     } else {
-      when.push(sub.resetRolloffUnits > 0
-        ? `${formatUnits(sub.resetRolloffUnits)} units roll off at ${clock}`
-        : `next hourly usage rolls off ${clock}`);
+      when.push(`Refills continuously (rolling 24h) · next refill at ${clock}`);
     }
+  } else if (!sub.slowLane && !sub.metered && sub.perDay > 0) {
+    when.push('Refills continuously (rolling 24h)');
   }
+  const overflowActive = Boolean(
+    busyBehavior && busyBehavior.busyBehavior === 'payg_overflow' && busyBehavior.slowLaneOverflow,
+  );
+  const cueHtml = sub.slowLane
+    ? `<div class="unl-lane-cue${overflowActive ? ' is-active' : ''}">${overflowActive
+      ? 'PAYG overflow is on: paced requests run at full speed on your credit balance.'
+      : 'Keep running at $0 extra, or turn on PAYG overflow below for full speed now.'}</div>`
+    : '';
+  const paceNote = sub.slowLane && sub.slowLaneUnitsPerHour > 0
+    ? ` · paced at ${formatUnits(sub.slowLaneUnitsPerHour)} units/hr`
+    : '';
+  const detailsHtml = sub.perDay > 0
+    ? `<details class="unl-lane-details">
+        <summary>How usage is counted</summary>
+        <p>${esc(`${formatUnits(sub.used24h)} of ${formatUnits(sub.perDay)} weighted units used in the last 24h${paceNote}. 1x output & reasoning, 0.25x fresh input, 0.005x cached input (50x cache discount). Usage drops out hour by hour 24 hours after each turn.`)}</p>
+      </details>`
+    : '';
   return `<div class="unl-lane ${sub.slowLane || sub.metered ? 'is-slow' : ''}" data-unl-lane>
       <div class="unl-lane-head">
         <strong>${esc(status)}</strong>
-        <span>${esc(detail)}</span>
+        <span>${esc(summary)}</span>
       </div>
-      <div class="unl-lane-track" role="meter" aria-label="Full-speed allowance used today" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}">
+      <div class="unl-lane-track" role="meter" aria-label="Rolling 24-hour full-speed allowance used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}">
         <div class="unl-lane-fill" style="width:${pct}%"></div>
       </div>
       ${when.length ? `<div class="unl-lane-foot">${esc(when.join(' · '))}</div>` : ''}
+      ${cueHtml}
+      ${detailsHtml}
     </div>`;
 }
 
@@ -876,7 +929,7 @@ export function renderUnlimitedSubscriptionHtml(state = {}) {
       <dl class="unl-sub-rows">
         ${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}
       </dl>
-      ${sub.unpaid ? '' : laneMeterHtml(sub)}
+      ${sub.unpaid ? '' : laneMeterHtml(sub, { nowMs: state.nowMs, busyBehavior: state.busyBehavior })}
       <div class="unl-sub-seats">
         ${seatStepperHtml({ seats: pending, max: seatMax, disabled: seatLocked })}
         ${seatsChanged && !seatLocked ? `<button type="button" class="btn sm" data-unl-seats-save>Change to ${pending} seat${pending === 1 ? '' : 's'}</button>` : ''}

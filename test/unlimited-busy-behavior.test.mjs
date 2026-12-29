@@ -190,7 +190,7 @@ test('slow-lane tip: shown only in the slow lane without slow-lane overflow', ()
   const slots = { busyBehavior: 'payg_overflow', slowLaneOverflow: false };
   const slow = { busyBehavior: 'payg_overflow', slowLaneOverflow: true };
   const html = (saved, extra = {}) => renderBusyBehaviorHtml({ status: 'ready', saved, draft: saved, slowLane: true, ...extra });
-  assert.match(html(wait), /You are in the slow lane\..*on your PAYG credits at standard rates/);
+  assert.match(html(wait), /Unlimited \(paced speed\)\..*on PAYG credits at standard rates/);
   assert.match(html(slots), /data-busy-use-credits/);
   assert.doesNotMatch(html(slow), /data-busy-tip/);
   assert.doesNotMatch(html(wait, { slowLane: false }), /data-busy-tip/);

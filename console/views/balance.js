@@ -1080,6 +1080,9 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     ? createBusyBehaviorPanel(busyMount, {
       load: getUnlimitedBusyBehavior,
       save: updateUnlimitedBusyBehavior,
+      onChange: () => {
+        if (lastPlan) paintUnlimitedCard(lastPlan);
+      },
       // The long-wait email links here with ?action=unlimited-overflow.
       onShown: () => {
         if (unlParams.action !== 'unlimited-overflow') return;
@@ -1781,13 +1784,20 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         unlState.pendingSeats = sub.seats;
         unlState.seatsSeed = sub.seats;
       }
+      const laneDetailsOpen = Boolean(wrap.querySelector('.unl-lane-details')?.open);
+      const savedBusy = busyPanel?.state?.status === 'ready' ? busyPanel.state.saved : null;
       wrap.innerHTML = renderUnlimitedSubscriptionHtml({
         sub,
         pendingSeats: unlState.pendingSeats,
         busy: unlState.busy,
         highlightCancel: unlState.highlightCancel,
         features: unlFeatures,
+        busyBehavior: savedBusy,
       });
+      if (laneDetailsOpen) {
+        const d = wrap.querySelector('.unl-lane-details');
+        if (d) d.open = true;
+      }
       // Never focus Cancel: a stray Enter or Space must not cancel renewal.
       if (unlState.highlightCancel) scrollUnlimitedIntoView('');
       return true;
@@ -1902,12 +1912,12 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         ${u.fairUseDailyLimit > 0 ? `<div><span>Rolling 24h full speed</span><strong>${esc(u.fairUseDailyPct)}% used (${esc(formatTokenCount(u.fairUseUnits24h))} / ${esc(formatTokenCount(u.fairUseDailyLimit))} eq.)</strong></div>` : ''}
       </div>
       ${u.slowLane && !u.fairUseExceeded
-        ? `<p class="hint" style="margin:8px 0 0;color:var(--color-warning);">Slow lane: the rolling 24-hour full-speed allowance is used up. Covered requests keep running free${u.slowLaneUnitsPerHour > 0 ? ` at about ${esc(formatTokenCount(u.slowLaneUnitsPerHour))} eq. units per hour` : ''}; a paced request may wait or get HTTP 429 with Retry-After. Full speed returns as usage ages out of the 24h window.</p>`
+        ? `<p class="hint" style="margin:8px 0 0;color:var(--color-warning);">Unlimited (paced speed): 24h full-speed allowance used. Requests keep running at $0 extra${u.slowLaneUnitsPerHour > 0 ? ` (${esc(formatTokenCount(u.slowLaneUnitsPerHour))} eq. units/hr)` : ''}; paced requests may wait or return HTTP 429 with Retry-After. Full speed returns as usage drops out of the rolling 24h window.</p>`
         : (u.fairUseExceeded || u.fairUseDailyExceeded)
         ? (u.fairUseDailyExceeded && (u.fairUseLimit === 0 || u.fairUseUnits < u.fairUseLimit)
-            ? '<p class="hint" style="margin:8px 0 0;color:var(--color-warning);">Rolling 24-hour allowance reached. Covered requests continue at standard PAYG rates until usage ages out of the 24h window.</p>'
+            ? '<p class="hint" style="margin:8px 0 0;color:var(--color-warning);">24h full-speed allowance used. Requests continue at standard PAYG rates until usage drops out of the rolling 24h window.</p>'
             : '<p class="hint" style="margin:8px 0 0;color:var(--color-warning);">Fair-use allowance reached for this period. Covered requests continue at standard PAYG rates until your next period.</p>')
-        : '<p class="hint" style="margin:8px 0 0;">Send <code>X-Wait-For-Slot: false</code> to fail fast with HTTP 429 when both slots are busy. Normal renewal opens 7 days before expiry.</p>'}
+        : '<p class="hint" style="margin:8px 0 0;">Send <code>X-Wait-For-Slot: false</code> to fail fast with HTTP 429 when all slots are busy. Normal renewal opens 7 days before expiry.</p>'}
       ${specsGridHtml}`
       : specsGridHtml;
 

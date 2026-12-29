@@ -2323,6 +2323,34 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
 .unl-lane-fill { height: 100%; border-radius: 4px; background: var(--color-positive); transition: width 300ms ease; }
 .unl-lane.is-slow .unl-lane-fill { background: var(--color-warning); }
 .unl-lane-foot { margin-top: 6px; font-size: 12px; color: var(--color-ink-3); font-variant-numeric: tabular-nums; }
+.unl-lane-cue {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--color-ink-2);
+}
+.unl-lane-cue.is-active { color: var(--color-positive); }
+.unl-lane-details { margin-top: 8px; }
+.unl-lane-details summary {
+  font-size: 12px;
+  color: var(--color-ink-3);
+  cursor: pointer;
+  user-select: none;
+  width: fit-content;
+  border-radius: 4px;
+}
+.unl-lane-details summary:hover { color: var(--color-ink-2); }
+.unl-lane-details summary:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.unl-lane-details p {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--color-ink-3);
+  font-variant-numeric: tabular-nums;
+}
 .unl-cancel-btn { color: var(--color-accent); }
 /* ?action=cancel-unlimited: point at the subscription card and its Cancel button. */
 .pass-unlimited-card.unl-sub.is-requested { border-color: var(--color-warning-line); }
