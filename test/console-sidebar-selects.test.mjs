@@ -39,10 +39,10 @@ test('Earn inline styles inherit color scheme and use technical tokens for .earn
 // #286: lean sidebar. Earn removed from primary navigation.
 const railNav = (html) => html.match(/<nav class="rail-section rail-nav"[^>]*>([\s\S]*?)<\/nav>/)[1];
 
-test('primary sidebar has the 8 agreed rows, in order, with Support visible and Earn removed', async () => {
+test('primary sidebar has the 9 agreed rows, in order, with Unlimited above Pricing & Billing, Support visible, and Earn removed', async () => {
   const html = await read('console/index.html');
   const rows = [...railNav(html).matchAll(/data-workspace="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(rows, ['dashboard', 'chat', 'models', 'studio', 'keys', 'usage', 'balance', 'tickets']);
+  assert.deepEqual(rows, ['dashboard', 'chat', 'models', 'studio', 'keys', 'usage', 'unlimited', 'balance', 'tickets']);
   for (const gone of ['Agent SDK', 'API Docs', 'Telegram', '$MALIBU', "What's new", 'Referrals', 'Team', 'Settings', 'Earn']) {
     assert.equal(railNav(html).includes(gone), false, `${gone} should not be a primary row`);
   }
@@ -104,7 +104,7 @@ test('every grouped tab is a registered view and every legacy deep link still fo
     }
   }
   assert.match(workspace, /if \(viewParam && \(VIEWS\[viewParam\] \|\| GROUPS\[viewParam\]\)\) open\(viewParam\);/);
-  for (const route of ['balance', 'images', 'videos', 'limits', 'agent-docs', 'team', 'settings', 'affiliates', 'partner', 'flop', 'earn', 'activity', 'keys', 'models']) {
+  for (const route of ['unlimited', 'balance', 'images', 'videos', 'limits', 'agent-docs', 'team', 'settings', 'affiliates', 'partner', 'flop', 'earn', 'activity', 'keys', 'models']) {
     const stub = await read(`console/${route}/index.html`);
     assert.match(stub, new RegExp(`params\\.set\\('view', '${route}'\\)`), `/console/${route}/ forward`);
   }

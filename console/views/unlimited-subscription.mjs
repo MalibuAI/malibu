@@ -127,6 +127,19 @@ export function parseUnlimitedFunnelParams(search = '', { maxSeats = PRICING.max
 }
 
 /**
+ * True when a /console/balance/ query string targets the Unlimited funnel or
+ * return flow, so existing links and Stripe redirects route directly to the
+ * dedicated Unlimited view while preserving every query param.
+ */
+export function isUnlimitedDeepLink(search = '') {
+  const p = parseUnlimitedFunnelParams(search);
+  if (p.plan === 'unlimited') return true;
+  if (p.checkout === 'success' || p.checkout === 'cancel') return true;
+  if (p.action === 'cancel-unlimited' || p.action === 'unlimited-overflow') return true;
+  return false;
+}
+
+/**
  * The checkout a ?go=checkout link asks to open right away, or '' when the
  * link is not a direct-checkout link. Crypto and legacy never auto-start.
  */
@@ -746,14 +759,15 @@ export function laneMeterHtml(sub, { nowMs = Date.now(), busyBehavior = null } =
       : 'Keep running at $0 extra, or turn on PAYG overflow below for full speed now.'}</div>`
     : '';
   const paceNote = sub.slowLane && sub.slowLaneUnitsPerHour > 0
-    ? ` · paced at ${formatUnits(sub.slowLaneUnitsPerHour)} units/hr`
+    ? ` Paced at ${formatUnits(sub.slowLaneUnitsPerHour)} units/hr.`
     : '';
-  const detailsHtml = sub.perDay > 0
-    ? `<details class="unl-lane-details">
+  const ratioNote = 'Output tokens count 1:1, fresh input is 4x cheaper, and cached input is 200x cheaper (a 100k cached turn with 1k output uses less than 0.02% of your full-speed allowance). Space frees up automatically every hour as usage from 24 hours ago expires.';
+  const detailsHtml = `<details class="unl-lane-details">
         <summary>How usage is counted</summary>
-        <p>${esc(`${formatUnits(sub.used24h)} of ${formatUnits(sub.perDay)} weighted units used in the last 24h${paceNote}. 1x output & reasoning, 0.25x fresh input, 0.005x cached input (50x cache discount). Usage drops out hour by hour 24 hours after each turn.`)}</p>
-      </details>`
-    : '';
+        <p>${esc(sub.perDay > 0
+          ? `${formatUnits(sub.used24h)} of ${formatUnits(sub.perDay)} units used in the last 24h.${paceNote} ${ratioNote}`
+          : ratioNote)}</p>
+      </details>`;
   return `<div class="unl-lane ${sub.slowLane || sub.metered ? 'is-slow' : ''}" data-unl-lane>
       <div class="unl-lane-head">
         <strong>${esc(status)}</strong>
@@ -1125,9 +1139,36 @@ export function unlimitedRailOffer(planData, { signedIn = false, features = UNLI
   if (!isUnlimitedPurchaseOffer(state)) return null;
   return {
     label: `Unlimited \u00b7 ${money(PRICING.monthlyUsd)}/mo`,
-    // Same choice as the banner. No go=checkout: Billing shows the terms first.
-    href: `/console/balance/?plan=unlimited&${state.kind === 'trial' ? 'mode=trial' : 'billing=monthly'}&src=console-sidebar`,
+    // Same choice as the banner. No go=checkout: Unlimited shows the terms first.
+    href: `/console/unlimited/?plan=unlimited&${state.kind === 'trial' ? 'mode=trial' : 'billing=monthly'}&src=console-sidebar`,
   };
+}
+
+/** Compact 1-row pointer on Pricing & Billing linking to the Unlimited page. */
+export function renderUnlimitedPointerCardHtml({ active = false } = {}) {
+  const title = active ? `Your ${UNLIMITED_FUNNEL_CONFIG.brand.planName}` : UNLIMITED_FUNNEL_CONFIG.brand.planName;
+  const copy = active
+    ? 'Manage seats, your rolling 24h allowance, and PAYG overflow on the Unlimited page.'
+    : `Flat-rate ${unlimitedStandardModel().name} (${money(PRICING.monthlyUsd)}/mo per seat, ${PRICING.concurrentStreamsPerSeat} concurrent streams, no monthly token cap).`;
+  const cta = active ? 'Manage Unlimited \u2192' : 'Open Unlimited \u2192';
+  return `<div class="billing-pointer" data-unlimited-pointer>
+      <div class="billing-pointer-copy">
+        <strong>${esc(title)}</strong>
+        <span>${esc(copy)}</span>
+      </div>
+      <button type="button" class="btn ghost sm" data-open-unlimited>${esc(cta)}</button>
+    </div>`;
+}
+
+/** Subtle 1-row pointer on Unlimited linking to Pricing & Billing. */
+export function renderBillingPointerCardHtml() {
+  return `<div class="billing-pointer is-subtle" data-billing-pointer>
+      <div class="billing-pointer-copy">
+        <strong>Need PAYG credits or Member Tiers?</strong>
+        <span>Top up by Card, Base USDC, or Tron USDT, and unlock deposit discounts for other models.</span>
+      </div>
+      <button type="button" class="btn ghost sm" data-open-billing>Pricing &amp; Billing \u2192</button>
+    </div>`;
 }
 
 /**

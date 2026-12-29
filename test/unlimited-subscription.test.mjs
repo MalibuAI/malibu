@@ -29,6 +29,9 @@ import {
   pickPayMethod,
   initialBillingTab,
   billingPlanLine,
+  isUnlimitedDeepLink,
+  renderUnlimitedPointerCardHtml,
+  renderBillingPointerCardHtml,
   unlimitedCheckoutUnavailableReason,
   unlimitedAutoCheckoutDecision,
   unlimitedTrialUsedNoticeHtml,
@@ -434,8 +437,15 @@ test('subscription card has seat stepper, lane meter, UTC reset, cancel and port
   assert.match(html, /Keep running at \$0 extra, or turn on PAYG overflow below for full speed now\./);
   assert.match(html, /<details class="unl-lane-details">/);
   assert.match(html, /How usage is counted/);
-  assert.match(html, /paced at 200k units\/hr/);
-  assert.match(html, /1x output &amp; reasoning, 0\.25x fresh input, 0\.005x cached input \(50x cache discount\)/);
+  assert.match(html, /2\.5M of 2\.5M units used in the last 24h\. Paced at 200k units\/hr\. Output tokens count 1:1, fresh input is 4x cheaper, and cached input is 200x cheaper \(a 100k cached turn with 1k output uses less than 0\.02% of your full-speed allowance\)\. Space frees up automatically every hour as usage from 24 hours ago expires\./);
+  assert.doesNotMatch(html, /0\.25x fresh input|0\.005x cached input/);
+  const noCapSub = parseUnlimitedSubscription({
+    unlimited: { active: true, agents: 1, subscription_status: 'active', renewal_date_utc: '2027-01-17T10:00:00Z', fair_use_units_per_day: 0 },
+  }, now);
+  const noCapHtml = renderUnlimitedSubscriptionHtml({ sub: noCapSub, nowMs: now });
+  assert.match(noCapHtml, /How usage is counted/);
+  assert.match(noCapHtml, /Output tokens count 1:1, fresh input is 4x cheaper, and cached input is 200x cheaper/);
+  assert.doesNotMatch(noCapHtml, /of 0 units used|0\.25x|0\.005x/);
   assert.match(html, /data-unl-cancel/);
   assert.match(html, /data-unl-portal/);
   assert.match(html, /Jan 17, 2027, 10:00 UTC/);
@@ -751,8 +761,8 @@ test('the sidebar names the Unlimited plan and unpaid plans get no deposit offer
 test('the sidebar offers Unlimited only to accounts known not to have it', async () => {
   const { unlimitedRailOffer } = await import('../console/views/unlimited-subscription.mjs');
   const offer = (unlimited) => unlimitedRailOffer({ unlimited }, { signedIn: true });
-  const link = { label: 'Unlimited · $29/mo', href: '/console/balance/?plan=unlimited&billing=monthly&src=console-sidebar' };
-  const trialLink = { ...link, href: '/console/balance/?plan=unlimited&mode=trial&src=console-sidebar' };
+  const link = { label: 'Unlimited · $29/mo', href: '/console/unlimited/?plan=unlimited&billing=monthly&src=console-sidebar' };
+  const trialLink = { ...link, href: '/console/unlimited/?plan=unlimited&mode=trial&src=console-sidebar' };
 
   assert.deepEqual(unlimitedRailOffer(null, { signedIn: false }), trialLink);
   assert.deepEqual(offer({ active: false, trial_eligible: true }), trialLink);
@@ -767,7 +777,7 @@ test('the sidebar offers Unlimited only to accounts known not to have it', async
   assert.equal(unlimitedRailOffer(null, { signedIn: false, features: { cardSubscriptionEnabled: false } }), null);
 
   const html = read('console/index.html');
-  assert.match(html, /<a class="rail-unlimited"[^>]* data-rail-unlimited hidden><\/a>/);
+  assert.match(html, /<a class="rail-unlimited"[^>]* data-rail-unlimited[^>]* data-workspace="unlimited"[^>]* hidden><\/a>/);
   assert.match(html, /unlimitedRailOffer\(rail\.plan, \{ signedIn/);
 
   // A link to the offer lands on its tab, and checkout messages show there.
@@ -1203,4 +1213,62 @@ test('the return from a wallet payment is recognised', () => {
   assert.equal(parseUnlimitedFunnelParams('?plan=unlimited&checkout=success&payment=wallet').payment, 'wallet');
   assert.equal(parseUnlimitedFunnelParams('?payment=other').payment, '');
   assert.equal(new URLSearchParams(extractPreservedReturnQuery('?plan=unlimited&payment=wallet')).get('payment'), 'wallet', 'kept through sign-in');
+});
+
+test('dedicated Unlimited route, Pricing & Billing hierarchy, and balance/?plan=unlimited backwards compatibility', async () => {
+  const stub = read('console/unlimited/index.html');
+  assert.match(stub, /url=\/console\/\?view=unlimited"/);
+  assert.match(stub, /params\.set\('view', 'unlimited'\)/);
+  assert.match(stub, /location\.replace\('\/console\/\?' \+ params\.toString\(\)\)/);
+
+  const vite = read('vite.config.js');
+  assert.match(vite, /consoleUnlimited:\s*resolve\(__dirname,\s*'console\/unlimited\/index\.html'\)/);
+
+  const unlView = read('console/views/unlimited.js');
+  assert.match(unlView, /export const title = 'Unlimited';/);
+  assert.match(unlView, /mountBalance\(root,\s*\{\s*\.\.\.ctx,\s*pageMode:\s*'unlimited'\s*\}\)/);
+
+  const ws = read('console/workspace.js');
+  assert.match(ws, /import \* as unlimited from '\.\/views\/unlimited\.js';/);
+  assert.match(ws, /const VIEWS = \{[\s\S]*?\bunlimited,/);
+  assert.match(ws, /const initialUnlimitedDeepLink = isUnlimitedDeepLink\(location\.search\);/);
+  assert.match(ws, /if \(viewParam === 'balance' && initialUnlimitedDeepLink\) open\('unlimited'\);/);
+
+  // Deep-link classifier routes Unlimited funnel/return queries and leaves PAYG/Member Tiers on Billing.
+  for (const q of [
+    '?plan=unlimited',
+    '?plan=unlimited&mode=trial&go=checkout',
+    '?plan=unlimited&billing=monthly',
+    '?plan=unlimited&payment=crypto',
+    '?plan=unlimited&payment=wallet&checkout=success',
+    '?plan=unlimited&checkout=cancel',
+    '?plan=unlimited&stripe=success',
+    '?action=cancel-unlimited',
+    '?action=unlimited-overflow',
+  ]) {
+    assert.equal(isUnlimitedDeepLink(q), true, `expected Unlimited deep link: ${q}`);
+  }
+  for (const q of ['', '?topup=25', '?plan=starter', '?plan=builder', '?stripe=success', '?view=balance']) {
+    assert.equal(isUnlimitedDeepLink(q), false, `expected Billing view: ${q}`);
+  }
+
+  // Pointer cards use clean copy and no em/en dashes.
+  const toUnl = renderUnlimitedPointerCardHtml();
+  assert.match(toUnl, /data-open-unlimited/);
+  assert.match(toUnl, /Open Unlimited/);
+  assert.equal(/[—–]/.test(toUnl), false);
+  const toUnlActive = renderUnlimitedPointerCardHtml({ active: true });
+  assert.match(toUnlActive, /Manage Unlimited/);
+  assert.equal(/[—–]/.test(toUnlActive), false);
+  const toBil = renderBillingPointerCardHtml();
+  assert.match(toBil, /data-open-billing/);
+  assert.match(toBil, /Pricing &amp; Billing/);
+  assert.equal(/[—–]/.test(toBil), false);
+
+  // balance.js separates Unlimited mode from Pricing & Billing without tabs.
+  const bal = read('console/views/balance.js');
+  assert.doesNotMatch(bal, /class="billing-tabs"/);
+  assert.match(bal, /root\.innerHTML = `\$\{trialUsedSlotHtml\}\$\{billingStatsHtml\}\$\{sharedConfirmHtml\}\$\{unlimitedSectionHtml\}\$\{renderBillingPointerCardHtml\(\)\}`;/);
+  assert.match(bal, /\$\{addBalanceSectionHtml\}\$\{memberTiersHtml\}<div data-unlimited-pointer-slot>\$\{renderUnlimitedPointerCardHtml\(\)\}<\/div>\$\{billingExtrasHtml\}/);
+  assert.match(bal, /const urlPlanId = !isUnlimitedMode && rawUrlPlanId === UNLIMITED_PLAN\.id \? '' : rawUrlPlanId;/);
 });
