@@ -976,7 +976,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   }
 
   async function refreshActivePromos() {
-    if (authMode() !== 'key') return;
+    if (isUnlimitedMode || authMode() !== 'key') return;
     const myGen = ++activePromosGen;
     try {
       const data = await getActivePromos();
@@ -2107,6 +2107,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   }
 
   function paintStripeCardState() {
+    if (isUnlimitedMode) return;
     const comingSoon = el('stripe-coming-soon');
     const liveWrap = el('stripe-live');
     if (!comingSoon || !liveWrap) return;
@@ -2174,6 +2175,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   }
 
   function paintBaseDepositAddressBox(balance = lastBalance, intent = activeAddressIntent) {
+    if (isUnlimitedMode) return;
     const view = resolveBaseDepositAddressDisplay(balance, intent);
     const addrEl = el('deposit-address');
     const copyBtn = el('copy-deposit');
@@ -2233,6 +2235,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   }
 
   async function ensureBaseAddressIntent() {
+    if (isUnlimitedMode) return null;
     const preResolved = resolveBaseDepositAddressDisplay(lastBalance, activeAddressIntent);
     if (preResolved.dedicated && preResolved.ready) {
       baseIntentError = '';
@@ -2279,6 +2282,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   }
 
   async function ensureTronDepositAddress() {
+    if (isUnlimitedMode) return;
     if (tronIntent?.deposit_address || tronIntentLoading) return;
     tronIntentLoading = true;
     el('tron-address').textContent = 'Loading…';
@@ -2308,6 +2312,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   }
 
   function selectDepositRail(rail) {
+    if (isUnlimitedMode) return;
     let next = DEPOSIT_RAIL_BASE;
     if (rail === DEPOSIT_RAIL_TRON && isTronRailEnabled(lastBalance)) {
       next = DEPOSIT_RAIL_TRON;
@@ -2351,13 +2356,12 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   }
 
   function syncWithdrawPanel() {
-    const wp = el('withdraw-panel');
-    const row = el('show-withdraw-row');
-    if (wp) wp.hidden = !withdrawShown;
-    if (row) row.hidden = withdrawShown || (!lastSummary && !lastSummaryError);
+    if (el('withdraw-panel')) el('withdraw-panel').hidden = !withdrawShown;
+    if (el('show-withdraw-row')) el('show-withdraw-row').hidden = withdrawShown || (!lastSummary && !lastSummaryError);
   }
 
   function paintSummary(sum) {
+    if (isUnlimitedMode) return;
     lastSummary = sum;
     lastSummaryError = null;
     el('payout-load-error').textContent = '';
@@ -3328,6 +3332,13 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         paintConfirmBar();
       }
       if (isUnlimitedMode) {
+        if (tierObj.id === UNLIMITED_PLAN.id) {
+          try {
+            const url = new URL(window.location.href);
+            ['plan', 'mode', 'billing', 'payment', 'go'].forEach((k) => url.searchParams.delete(k));
+            window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+          } catch {}
+        }
         navigate?.('balance');
         return;
       }
@@ -3967,6 +3978,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   }
 
   function showAutoRechargePanel() {
+    if (isUnlimitedMode || !el('auto-recharge-panel')) return;
     el('auto-recharge-panel').hidden = !autoRechargePanelVisible(stripeMeta, { enabled: arState.data?.enabled, unavailable: arUnavailable });
   }
 
@@ -4069,7 +4081,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   }
 
   async function loadAutoRecharge() {
-    if (!(stripeMeta.enabled || stripeMeta.accountDisabled) || !stripeMeta.autoRechargeSupported || arLoading || arUnavailable) return;
+    if (isUnlimitedMode || !(stripeMeta.enabled || stripeMeta.accountDisabled) || !stripeMeta.autoRechargeSupported || arLoading || arUnavailable) return;
     arLoading = true;
     try {
       const payload = await getAutoRecharge();
@@ -4190,6 +4202,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   }
 
   async function loadAlert() {
+    if (isUnlimitedMode) return;
     try {
       const [payload, keys] = await Promise.all([getBalanceAlert(), listApiKeys().catch(() => null)]);
       if (closed) return;
@@ -4346,7 +4359,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
           if (closed || !stripeSuccessPending) return;
           await refreshAll();
           if (closed || !stripeSuccessPending) return;
-          if (stepIdx === 0 && stripeMeta.enabled && stripeMeta.autoRechargeSupported) loadAutoRecharge();
+          if (!isUnlimitedMode && stepIdx === 0 && stripeMeta.enabled && stripeMeta.autoRechargeSupported) loadAutoRecharge();
           if (stepIdx + 1 < pollDelaysMs.length) {
             runStripePoll(stepIdx + 1);
             return;

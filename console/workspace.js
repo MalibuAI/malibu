@@ -218,7 +218,7 @@ export function createWorkspace({
   if (viewParam === 'balance' && initialUnlimitedDeepLink) open('unlimited');
   else if (viewParam && (VIEWS[viewParam] || GROUPS[viewParam])) open(viewParam);
   else if (wantsChat) close();
-  else if (params.has('plan') && initialUnlimitedDeepLink) open('unlimited');
+  else if (initialUnlimitedDeepLink) open('unlimited');
   else if (params.has('plan')) open('balance');
   else open('dashboard');
 

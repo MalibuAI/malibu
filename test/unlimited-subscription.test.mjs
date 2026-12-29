@@ -1272,3 +1272,100 @@ test('dedicated Unlimited route, Pricing & Billing hierarchy, and balance/?plan=
   assert.match(bal, /\$\{addBalanceSectionHtml\}\$\{memberTiersHtml\}<div data-unlimited-pointer-slot>\$\{renderUnlimitedPointerCardHtml\(\)\}<\/div>\$\{billingExtrasHtml\}/);
   assert.match(bal, /const urlPlanId = !isUnlimitedMode && rawUrlPlanId === UNLIMITED_PLAN\.id \? '' : rawUrlPlanId;/);
 });
+
+test('createWorkspace boots into the right view for Unlimited deep links, return params, and normal Billing', async () => {
+  const unlSubUrl = new URL('../console/views/unlimited-subscription.mjs', import.meta.url).href;
+  const groupsUrl = new URL('../console/workspace-groups.mjs', import.meta.url).href;
+  const stubViewUrl = `data:text/javascript,${encodeURIComponent('export const title = "Stub"; export function mount() { return () => {}; }')}`;
+  const rewritten = read('console/workspace.js')
+    .replaceAll("'./views/unlimited-subscription.mjs'", JSON.stringify(unlSubUrl))
+    .replaceAll("'./workspace-groups.mjs'", JSON.stringify(groupsUrl))
+    .replace(/from '\.\/views\/[^']+\.js'/g, `from ${JSON.stringify(stubViewUrl)}`);
+  const { createWorkspace } = await import(`data:text/javascript,${encodeURIComponent(rewritten)}`);
+
+  const prevLocation = globalThis.location;
+  const prevHistory = globalThis.history;
+  const prevDocument = globalThis.document;
+  try {
+    const boot = (search) => {
+      let currentUrl = `/console/${search}`;
+      const locationMock = {
+        origin: 'https://malibu.tech',
+        get pathname() { return currentUrl.split('?')[0]; },
+        get search() {
+          const i = currentUrl.indexOf('?');
+          return i >= 0 ? currentUrl.slice(i) : '';
+        },
+      };
+      const historyMock = {
+        replaceState(_s, _t, next) { currentUrl = String(next); },
+      };
+      const classSet = new Set();
+      const panelEl = { classList: { add: (c) => classSet.add(c), remove: (c) => classSet.delete(c) }, dataset: {} };
+      const titleEl = { textContent: '' };
+      const contentEl = { innerHTML: '' };
+      const listeners = [];
+      const railUnlimitedBtn = {
+        dataset: { workspace: 'unlimited' },
+        href: 'https://malibu.tech/console/unlimited/?plan=unlimited&mode=trial&src=console-sidebar',
+        hasAttribute: (name) => name === 'data-rail-unlimited' || name === 'data-rail-nav-ignore',
+        addEventListener: (type, fn) => { if (type === 'click') listeners.push(fn); },
+        classList: { toggle() {} },
+        setAttribute() {},
+        removeAttribute() {},
+      };
+      const railEl = {
+        querySelectorAll: (sel) => (sel === '[data-workspace]' ? [railUnlimitedBtn] : []),
+      };
+      globalThis.location = locationMock;
+      globalThis.history = historyMock;
+      globalThis.document = { hidden: false };
+      const ws = createWorkspace({
+        panelEl,
+        workspaceContentEl: contentEl,
+        workspaceTitleEl: titleEl,
+        railEl,
+      });
+      return { active: ws.activeView(), url: currentUrl, clickRailUnlimited: () => listeners[0]?.({ preventDefault() {} }), ws };
+    };
+
+    const cases = [
+      ['?view=balance&plan=unlimited&mode=trial&go=checkout', 'unlimited', 'plan=unlimited'],
+      ['?view=balance&plan=unlimited&checkout=success', 'unlimited', 'checkout=success'],
+      ['?checkout=success', 'unlimited', 'checkout=success'],
+      ['?checkout=cancel', 'unlimited', 'checkout=cancel'],
+      ['?action=cancel-unlimited', 'unlimited', 'action=cancel-unlimited'],
+      ['?action=unlimited-overflow', 'unlimited', 'action=unlimited-overflow'],
+      ['?plan=unlimited', 'unlimited', 'plan=unlimited'],
+      ['?view=unlimited', 'unlimited', 'view=unlimited'],
+      ['?view=balance', 'balance', 'view=balance'],
+      ['?view=balance&topup=25', 'balance', 'topup=25'],
+      ['?plan=starter', 'balance', 'plan=starter'],
+      ['?view=models&checkout=success', 'models', 'checkout=success'],
+      ['?model=deepseek-v4.1-flash', null, 'model=deepseek-v4.1-flash'],
+      ['?mode=agent', null, 'mode=agent'],
+      ['', 'dashboard', '/console/'],
+    ];
+    for (const [search, expectedView, expectedSubstr] of cases) {
+      const res = boot(search);
+      assert.equal(res.active, expectedView, `search=${search}`);
+      assert.ok(res.url.includes(expectedSubstr), `expected ${res.url} to include ${expectedSubstr}`);
+    }
+
+    // Clicking .rail-unlimited keeps existing referral params and merges mode/src without colliding billing/mode.
+    const fromRef = boot('?view=models&ref=PARTNER1&billing=monthly');
+    fromRef.clickRailUnlimited();
+    assert.equal(fromRef.ws.activeView(), 'unlimited');
+    const merged = new URLSearchParams(globalThis.location.search);
+    assert.equal(merged.get('ref'), 'PARTNER1');
+    assert.equal(merged.get('plan'), 'unlimited');
+    assert.equal(merged.get('mode'), 'trial');
+    assert.equal(merged.get('src'), 'console-sidebar');
+    assert.equal(merged.has('billing'), false);
+    assert.equal(merged.get('view'), 'unlimited');
+  } finally {
+    globalThis.location = prevLocation;
+    globalThis.history = prevHistory;
+    globalThis.document = prevDocument;
+  }
+});

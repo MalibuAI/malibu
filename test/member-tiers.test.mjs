@@ -446,8 +446,8 @@ test('DEFAULT_MEMBER_TIERS_CATALOG normalizes to the built-in tiers and 11 cover
 test('signed-out Console billing paints built-in member tiers first, never the retired Tier 2 plans', async () => {
   const { readFileSync } = await import('node:fs');
   const balanceJs = readFileSync(new URL('../console/views/balance.js', import.meta.url), 'utf8');
-  assert.match(balanceJs, /let memberTiers = normalizeMemberTiersCatalog\(DEFAULT_MEMBER_TIERS_CATALOG\);[\s\S]*?\n    paintSignedOut\(\);\n    getPlansCatalog\(\)/);
-  assert.match(balanceJs, /root\.innerHTML = renderSignedOutHtml\(targetPlan, undefined, \{ \.\.\.signedOutOpts, memberTiers, tierValue \}\);/);
+  assert.match(balanceJs, /let memberTiers = normalizeMemberTiersCatalog\(DEFAULT_MEMBER_TIERS_CATALOG\);[\s\S]*?\n    paintSignedOut\(\);\n    if \(!isUnlimitedMode\) \{\n      getPlansCatalog\(\)/);
+  assert.match(balanceJs, /root\.innerHTML = renderSignedOutHtml\(targetPlan, undefined, \{\s*\.\.\.signedOutOpts,\s*unlimitedCardHtml: renderUnlimitedPointerCardHtml\(\),\s*memberTiers,\s*tierValue,\s*\}\);/);
   const { renderSignedOutHtml } = await import('../console/views/balance-helpers.mjs');
   const { DEFAULT_MEMBER_TIERS_CATALOG, normalizeMemberTiersCatalog } = await import('../src/plans-data.mjs');
   const html = renderSignedOutHtml('builder', undefined, { memberTiers: normalizeMemberTiersCatalog(DEFAULT_MEMBER_TIERS_CATALOG) });
