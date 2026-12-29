@@ -27,8 +27,10 @@ Install prebuilt binaries with Homebrew or the checksum-verified installer:
 # macOS and Linux (Homebrew)
 brew install TheFreeIntelligenceCompany/tap/verso
 
-# Or one-line installer (macOS arm64, Linux x86_64/arm64)
-curl -fsSL https://raw.githubusercontent.com/TheFreeIntelligenceCompany/verso/main/scripts/install.sh | sh
+# Or inspect and run the release installer script directly
+curl -fsSLO https://raw.githubusercontent.com/TheFreeIntelligenceCompany/verso/main/scripts/install.sh
+less install.sh
+sh install.sh
 ```
 
 Check your host confinement backend:
@@ -93,7 +95,7 @@ Host-side injection protects your key from sandboxed code; combine it with Malib
 
 ## Trust boundary and caveats
 
-- **Third-party pre-1.0 software:** Verso (`v0.1.2`) is MIT-licensed third-party software and states that it has not undergone an independent third-party security audit. Review its [security documentation](https://github.com/TheFreeIntelligenceCompany/verso/blob/main/SECURITY.md) before using it in sensitive environments.
+- **External pre-1.0 software:** Verso (`v0.1.2`) is MIT-licensed open-source software maintained outside Malibu and states that it has not undergone an independent security audit. Review its [security documentation](https://github.com/TheFreeIntelligenceCompany/verso/blob/main/SECURITY.md) before using it in sensitive environments.
 - **Trailing slash matters:** Always include the trailing `/` in `@api.malibu.tech/v1/` and `@exchange.malibu.tech/v1/` so substitution stays scoped to the exact API path prefix.
 - **Key rotation remains cheap:** Even with host-side secret injection, rotate or revoke keys in [Console API keys](https://malibu.tech/console/keys/) if a host machine or CI runner is compromised.
 - **What this does not protect against:** Host-side injection prevents sandboxed processes from reading your raw API key. It does not hide prompt contents from the model endpoint itself; use `-tee` routes with [malibu-proxy](/cli/malibu-proxy) when prompt confidentiality is required.
