@@ -1,0 +1,99 @@
+---
+title: Sandboxed agents without exposing API keys
+description: Call api.malibu.tech and exchange.malibu.tech from parallel coding-agent sandboxes with Verso TLS 1.3 secret injection so raw API keys never enter sandbox RAM or environment variables.
+icon: shield-check
+---
+
+When you run dozens of parallel coding agents against untrusted repositories, passing a live `MALIBU_API_KEY` into the sandbox environment exposes it to prompt injection, compromised test scripts, crash dumps, and `/proc/*/cmdline`.
+
+[Verso](https://github.com/TheFreeIntelligenceCompany/verso) is a zero-Docker OS sandbox (MIT-licensed, macOS Apple Silicon, Linux, and Windows) that keeps real API keys on the host. Agents see only a placeholder value and call Malibu through a host-managed HTTPS gateway that injects your key on the wire only when the target host and path prefix match.
+
+## How host-side secret injection works
+
+Passing `-s MALIBU_API_KEY@api.malibu.tech/v1/` starts a local broker outside the sandbox:
+
+1. Inside the sandbox, `$MALIBU_API_KEY` contains a disposable placeholder string rather than your real `mp_...` key.
+2. Sandboxed commands send requests to `$VERSO_HTTPS_GATEWAY/api.malibu.tech/v1/...`.
+3. The host broker verifies the target host and canonical `/v1/` path prefix, substitutes your real key from the host environment, and opens a verified TLS 1.3 connection to `api.malibu.tech`.
+4. Requests to any other host or path do not receive the key.
+
+Sandboxes remain air-gapped from the general internet by default and run on a copy-on-write layer over your repo so host files stay untouched unless you pass `-c` / `--commit`.
+
+## Install Verso
+
+Install prebuilt binaries with Homebrew or the checksum-verified installer:
+
+```bash
+# macOS and Linux (Homebrew)
+brew install TheFreeIntelligenceCompany/tap/verso
+
+# Or one-line installer (macOS arm64, Linux x86_64/arm64)
+curl -fsSL https://raw.githubusercontent.com/TheFreeIntelligenceCompany/verso/main/scripts/install.sh | sh
+```
+
+Check your host confinement backend:
+
+```bash
+verso info
+```
+
+## Quickstart with `api.malibu.tech/v1`
+
+Create a dedicated, budgeted key in [Console API keys](https://malibu.tech/console/keys/), export it on the host (never inside a committed `.env`), and run a sandboxed request:
+
+```bash
+export MALIBU_API_KEY="mp_your_api_key_here"
+
+verso run -d . \
+  -s MALIBU_API_KEY@api.malibu.tech/v1/ -- \
+  /bin/sh -c '
+    echo "Inside sandbox: $MALIBU_API_KEY"
+    curl -sS "$VERSO_HTTPS_GATEWAY/api.malibu.tech/v1/chat/completions" \
+      -H "Authorization: Bearer $MALIBU_API_KEY" \
+      -H "Content-Type: application/json" \
+      -d "{\"model\":\"deepseek-v4.1-flash-1214\",\"max_tokens\":64,\"messages\":[{\"role\":\"user\",\"content\":\"Reply OK\"}]}"
+  '
+```
+
+The first line prints only the placeholder. The response still returns normally from `https://api.malibu.tech/v1/chat/completions`.
+
+### Applying edits only on exit `0`
+
+To let an agent edit, build, and test a repo copy and commit changes back only when the command succeeds, pass `-c` (`--commit`):
+
+```bash
+verso run -d . -t 60s -c \
+  -s MALIBU_API_KEY@api.malibu.tech/v1/ -- \
+  your-agent-command
+```
+
+If the command fails or times out, your working directory is unchanged.
+
+## Using with `exchange.malibu.tech/v1`
+
+Pin the key to the Malibu Exchange path prefix with the same pattern:
+
+```bash
+export MALIBU_EXCHANGE_KEY="your_exchange_key_here"
+
+verso run -d . \
+  -s MALIBU_EXCHANGE_KEY@exchange.malibu.tech/v1/ -- \
+  /bin/sh -c '
+    curl -sS "$VERSO_HTTPS_GATEWAY/exchange.malibu.tech/v1/models" \
+      -H "Authorization: Bearer $MALIBU_EXCHANGE_KEY"
+  '
+```
+
+## Pairing with Malibu key controls and TEE routes
+
+Host-side injection protects your key from sandboxed code; combine it with Malibu's own controls for defense in depth:
+
+- **Per-project budgeted keys:** Mint separate keys with strict spend limits in [Console API keys](https://malibu.tech/console/keys/) so one runaway swarm cannot drain your account balance. See [Get an API key](/getting-started/api-key).
+- **Hardware-isolated `-tee` routes:** For prompts that must stay unreadable to the API host as well, run [malibu-proxy](/cli/malibu-proxy) (`npx @malibu-ai/sdk proxy`) on loopback (`http://127.0.0.1:8473/v1`) and point the agent at it for client-sealed RFC 9458 EHBP inference. See [Confined ZDR & EHBP](/network/confined-zdr).
+
+## Trust boundary and caveats
+
+- **Third-party pre-1.0 software:** Verso (`v0.1.2`) is MIT-licensed third-party software and states that it has not undergone an independent third-party security audit. Review its [security documentation](https://github.com/TheFreeIntelligenceCompany/verso/blob/main/SECURITY.md) before using it in sensitive environments.
+- **Trailing slash matters:** Always include the trailing `/` in `@api.malibu.tech/v1/` and `@exchange.malibu.tech/v1/` so substitution stays scoped to the exact API path prefix.
+- **Key rotation remains cheap:** Even with host-side secret injection, rotate or revoke keys in [Console API keys](https://malibu.tech/console/keys/) if a host machine or CI runner is compromised.
+- **What this does not protect against:** Host-side injection prevents sandboxed processes from reading your raw API key. It does not hide prompt contents from the model endpoint itself; use `-tee` routes with [malibu-proxy](/cli/malibu-proxy) when prompt confidentiality is required.

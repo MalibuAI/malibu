@@ -140,6 +140,7 @@
           "network/threat-model",
           "cli/malibu-verify",
           "cli/malibu-proxy",
+          "guides/verso-zero-exposure-keys",
           "network/overview",
           "network/discovery-and-routing",
           "network/metering-and-billing",
