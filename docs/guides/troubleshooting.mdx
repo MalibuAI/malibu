@@ -64,7 +64,7 @@ curl -sS https://api.malibu.tech/v1/chat/completions \
 
 ## Slower than usual
 
-- **Very heavy days on the Unlimited Plan:** each seat has a full-speed allowance for every rolling 24 hours. Past it, requests run in a slower lane, up to 2 at a time per seat, and are never billed extra. Extra requests can wait a few minutes, then get `429 plan_slow_lane_paced`; wait for the time in `Retry-After`.
+- **Very heavy days on the Unlimited Plan:** each seat has a full-speed allowance for every rolling 24 hours. Past it, requests run in a slower lane, up to 5 at a time per seat, and are never billed extra. Extra requests can wait a few minutes, then get `429 plan_slow_lane_paced`; wait for the time in `Retry-After`.
 - **Many agents at once:** each seat runs 5 requests at a time. Up to 2 more per account wait up to 10 seconds for a free stream. Any others get `429 plan_slots_busy` at once, so run fewer agents or add a seat.
 - **Long sessions:** after a pause of about a minute, the next turn may have to read the whole conversation again. Compact long sessions, for example with `/compact` in Claude Code.
 
