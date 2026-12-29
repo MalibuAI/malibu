@@ -347,7 +347,6 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
 
   if (!signedIn) {
     if (urlPlanId) savePendingPlan(urlPlanId);
-    else if (isUnlimitedMode) savePendingPlan(UNLIMITED_PLAN.id);
     let disposed = false;
     // With card subscriptions on, signed-out copy describes the subscription
     // (renewal terms included) instead of the 30-day balance activation.
@@ -422,7 +421,10 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         tierValue = picked;
         return;
       }
-      if (e.target.closest('[data-account]')) openAccount?.();
+      if (e.target.closest('[data-account]')) {
+        if (isUnlimitedMode) savePendingPlan(UNLIMITED_PLAN.id);
+        openAccount?.();
+      }
       const pre = e.target.closest('[data-prepaid]');
       if (pre) handleCreatePrepaid();
     };

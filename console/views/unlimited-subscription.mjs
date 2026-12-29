@@ -134,6 +134,11 @@ export function parseUnlimitedFunnelParams(search = '', { maxSeats = PRICING.max
  */
 export function isUnlimitedDeepLink(search = '') {
   const p = parseUnlimitedFunnelParams(search);
+  let rawPlan = '';
+  try {
+    rawPlan = String(new URLSearchParams(search || '').get('plan') || '').trim().toLowerCase();
+  } catch {}
+  if (rawPlan && rawPlan !== 'unlimited') return false;
   if (p.plan === 'unlimited') return true;
   if (p.checkout === 'success' || p.checkout === 'cancel') return true;
   if (p.action === 'cancel-unlimited' || p.action === 'unlimited-overflow') return true;

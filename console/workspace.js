@@ -194,8 +194,7 @@ export function createWorkspace({
           const u = new URL(btn.href, location.origin);
           if (u.search) {
             const merged = new URLSearchParams(location.search);
-            merged.delete('mode');
-            merged.delete('billing');
+            for (const k of ['mode', 'billing', 'payment', 'go', 'checkout']) merged.delete(k);
             u.searchParams.forEach((v, k) => merged.set(k, v));
             history.replaceState({}, '', `${location.pathname}?${merged.toString()}`);
           }
@@ -206,8 +205,12 @@ export function createWorkspace({
           let changed = false;
           if (cleaned.get('plan')?.toLowerCase() === 'unlimited') { cleaned.delete('plan'); changed = true; }
           if (cleaned.get('mode')?.toLowerCase() === 'trial') { cleaned.delete('mode'); changed = true; }
-          for (const k of ['billing', 'payment', 'go', 'src']) {
+          for (const k of ['billing', 'payment', 'go', 'checkout']) {
             if (cleaned.has(k)) { cleaned.delete(k); changed = true; }
+          }
+          if (cleaned.has('src') && (activeView === 'unlimited' || cleaned.get('src') === 'console-sidebar')) {
+            cleaned.delete('src');
+            changed = true;
           }
           if (changed) {
             const qs = cleaned.toString();

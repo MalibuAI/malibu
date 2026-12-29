@@ -1248,7 +1248,7 @@ test('dedicated Unlimited route, Pricing & Billing hierarchy, and balance/?plan=
   ]) {
     assert.equal(isUnlimitedDeepLink(q), true, `expected Unlimited deep link: ${q}`);
   }
-  for (const q of ['', '?topup=25', '?plan=starter', '?plan=builder', '?stripe=success', '?view=balance']) {
+  for (const q of ['', '?topup=25', '?plan=starter', '?plan=builder', '?plan=starter&checkout=success', '?stripe=success', '?view=balance']) {
     assert.equal(isUnlimitedDeepLink(q), false, `expected Billing view: ${q}`);
   }
 
@@ -1367,8 +1367,8 @@ test('createWorkspace boots into the right view for Unlimited deep links, return
       assert.ok(res.url.includes(expectedSubstr), `expected ${res.url} to include ${expectedSubstr}`);
     }
 
-    // Clicking .rail-unlimited keeps existing referral params and merges mode/src without colliding billing/mode.
-    const fromRef = boot('?view=models&ref=PARTNER1&billing=monthly');
+    // Clicking .rail-unlimited keeps existing referral params and clears stale go/checkout/payment/billing.
+    const fromRef = boot('?view=models&ref=PARTNER1&billing=monthly&go=checkout&checkout=success&payment=crypto');
     fromRef.clickRailUnlimited();
     assert.equal(fromRef.ws.activeView(), 'unlimited');
     const merged = new URLSearchParams(globalThis.location.search);
@@ -1376,7 +1376,9 @@ test('createWorkspace boots into the right view for Unlimited deep links, return
     assert.equal(merged.get('plan'), 'unlimited');
     assert.equal(merged.get('mode'), 'trial');
     assert.equal(merged.get('src'), 'console-sidebar');
-    assert.equal(merged.has('billing'), false);
+    for (const cleared of ['billing', 'go', 'checkout', 'payment']) {
+      assert.equal(merged.has(cleared), false, `expected stale ${cleared} to be cleared on rail-unlimited click`);
+    }
     assert.equal(merged.get('view'), 'unlimited');
 
     // Switching from Unlimited to Pricing & Billing drops stale Unlimited funnel params while keeping ref.
@@ -1397,5 +1399,194 @@ test('createWorkspace boots into the right view for Unlimited deep links, return
     globalThis.location = prevLocation;
     globalThis.history = prevHistory;
     globalThis.document = prevDocument;
+  }
+});
+
+test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) without Billing-only DOM', async () => {
+  let signedIn = false;
+  let savedPending = [];
+  const noopAsync = async () => ({});
+  const stubApis = `
+    export const authMode = () => globalThis.__testSignedIn ? 'key' : 'none';
+    export const loadKey = () => globalThis.__testSignedIn ? 'mp_test_key' : '';
+    export const saveKey = () => {};
+    export const bindPayoutWallet = async () => ({});
+    export const cancelPlanAutoRenew = async () => ({});
+    export const createDepositIntent = async () => ({});
+    export const createPayoutWalletChallenge = async () => ({});
+    export const createPrepaidAccount = async () => ({});
+    export const createStripeCheckout = async () => ({});
+    export const formatTokenCount = (n) => String(n || 0);
+    export const getAutoRecharge = async () => ({});
+    export const getBalance = async () => ({ account_id: 'acct_123', credit_balance: 0, usdc_available: '0', held: '0', deposit_rails: ['base_usdc', 'stripe_card'], stripe_card: { enabled: true, min_topup_usd: 10, max_topup_usd: 500 } });
+    export const getMyPlan = async () => ({ active: false, unlimited: { active: true, subscription_status: 'active', subscription_mode: 'monthly', subscription_seats: 1, agents: 1, max_concurrent_slots: 5, fair_use_units_per_day: 8000000, fair_use_units_24h: 120000, renewal_date_utc: '2027-02-01T00:00:00Z' } });
+    export const getPayoutSummary = async () => { throw new Error('should not fetch payout summary in unlimited mode'); };
+    export const getPlansCatalog = async () => ({ unlimited: { sales_enabled: true, sold_out: false, trial_enabled: true } });
+    export const getRateCard = async () => ({ models: [] });
+    export const getStake = async () => ({ daily_tokens_limit: 1000000 });
+    export const getUsage = async () => ({ quota: { daily_tokens_limit: 1000000, used: 0 } });
+    export const quotaPct = () => 0;
+    export const requestUSDCWithdrawal = async () => ({});
+    export const submitDepositTx = async () => ({});
+    export const subscribePlan = async () => ({});
+    export const topUpBalance = async () => ({});
+    export const updateAutoRecharge = async () => ({});
+    export const getBalanceAlert = async () => { throw new Error('should not fetch alerts in unlimited mode'); };
+    export const saveBalanceAlert = async () => ({});
+    export const testBalanceAlert = async () => ({});
+    export const listApiKeys = async () => [];
+    export const createUnlimitedCheckout = async () => ({});
+    export const createUnlimitedWalletCheckout = async () => ({});
+    export const cancelUnlimitedSubscription = async () => ({});
+    export const resumeUnlimitedSubscription = async () => ({});
+    export const updateUnlimitedSeats = async () => ({});
+    export const createUnlimitedPortalSession = async () => ({});
+    export const validatePromoCode = async () => ({});
+    export const claimCryptoPromo = async () => ({});
+    export const getActivePromos = async () => ({ claims: [], pending_grants: [] });
+    export const cancelCryptoPromoClaim = async () => ({});
+    export const getUnlimitedBusyBehavior = async () => ({ busy_behavior: 'wait', slow_lane_overflow: false });
+    export const updateUnlimitedBusyBehavior = async () => ({ busy_behavior: 'wait', slow_lane_overflow: false });
+  `;
+  const stubAuth = `
+    export const clearPendingPlan = () => {};
+    export const peekPendingPlan = () => '';
+    export const sanitizeConsoleReturnPath = (p) => p;
+    export const savePendingPlan = (p) => { globalThis.__savedPending.push(p); };
+    export const takePendingPlan = () => '';
+  `;
+  const abs = (rel) => JSON.stringify(new URL(`../${rel}`, import.meta.url).href);
+  const rewritten = read('console/views/balance.js')
+    .replace("'../api.js'", JSON.stringify(`data:text/javascript,${encodeURIComponent(stubApis)}`))
+    .replace("'../auth.js'", JSON.stringify(`data:text/javascript,${encodeURIComponent(stubAuth)}`))
+    .replace("'../no-login-key.mjs'", abs('console/no-login-key.mjs'))
+    .replace("'./promo-helpers.mjs'", abs('console/views/promo-helpers.mjs'))
+    .replace("'../budget-alerts.mjs'", abs('console/budget-alerts.mjs'))
+    .replace("'../../src/plans-data.mjs'", abs('src/plans-data.mjs'))
+    .replace("'../../src/qr-svg.mjs'", abs('src/qr-svg.mjs'))
+    .replace("'../../src/wallet-auth.mjs'", abs('src/wallet-auth.mjs'))
+    .replace("'../../src/unlimited-config.mjs'", abs('src/unlimited-config.mjs'))
+    .replace("'../../src/datalayer.mjs'", abs('src/datalayer.mjs'))
+    .replace("'./unlimited-subscription.mjs'", abs('console/views/unlimited-subscription.mjs'))
+    .replace("'./balance-helpers.mjs'", abs('console/views/balance-helpers.mjs'))
+    .replace("'./upgrade-prompt.mjs'", abs('console/views/upgrade-prompt.mjs'))
+    .replace("'./unlimited-busy-behavior.mjs'", abs('console/views/unlimited-busy-behavior.mjs'))
+    .replace("'../topup-suggestion.mjs'", abs('console/topup-suggestion.mjs'))
+    .replace("'../../src/tier-value.mjs'", abs('src/tier-value.mjs'));
+  const { mount } = await import(`data:text/javascript,${encodeURIComponent(rewritten)}`);
+
+  const makeEl = (tag) => {
+    const cls = new Set();
+    return {
+      tag,
+      hidden: false,
+      disabled: false,
+      textContent: '',
+      innerHTML: '',
+      value: '',
+      dataset: {},
+      style: {},
+      classList: {
+        add: (c) => cls.add(c),
+        remove: (c) => cls.delete(c),
+        toggle: (c, force) => { if (force === undefined ? !cls.has(c) : force) cls.add(c); else cls.delete(c); },
+        contains: (c) => cls.has(c),
+      },
+      addEventListener() {},
+      removeEventListener() {},
+      setAttribute() {},
+      removeAttribute() {},
+      replaceChildren() { this.innerHTML = ''; },
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+      focus() {},
+      scrollIntoView() {},
+      contains() { return false; },
+    };
+  };
+  const makeRoot = () => {
+    const els = new Map();
+    const listeners = {};
+    let html = '';
+    const getOrNull = (sel) => {
+      const m = sel.match(/^\[data-([a-z0-9-]+)\]$/);
+      if (!m) return null;
+      const attr = `data-${m[1]}`;
+      if (!html.includes(attr)) return null;
+      if (!els.has(sel)) els.set(sel, makeEl(attr));
+      return els.get(sel);
+    };
+    return {
+      get innerHTML() { return html; },
+      set innerHTML(v) { html = String(v); els.clear(); },
+      querySelector: getOrNull,
+      querySelectorAll: () => [],
+      addEventListener: (t, fn) => { listeners[t] = fn; },
+      removeEventListener: (t) => { delete listeners[t]; },
+      contains: () => false,
+      fire: (t, e) => listeners[t]?.(e),
+    };
+  };
+
+  const prev = {
+    window: globalThis.window,
+    document: globalThis.document,
+    location: globalThis.location,
+    signedIn: globalThis.__testSignedIn,
+    savedPending: globalThis.__savedPending,
+  };
+  try {
+    globalThis.location = { origin: 'https://malibu.tech', search: '', href: 'https://malibu.tech/console/?view=unlimited' };
+    globalThis.window = {
+      location: globalThis.location,
+      history: { replaceState() {} },
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    globalThis.document = {
+      hidden: false,
+      activeElement: null,
+      addEventListener() {},
+      removeEventListener() {},
+      createElement: () => makeEl('div'),
+      body: { appendChild() {} },
+    };
+    globalThis.__savedPending = savedPending;
+
+    // 1. Signed-out Unlimited mode: no pending plan saved merely by viewing; saved on explicit Sign in click.
+    globalThis.__testSignedIn = false;
+    const outRoot = makeRoot();
+    const outCleanup = mount(outRoot, { pageMode: 'unlimited', openAccount() {} });
+    assert.deepEqual(savedPending, []);
+    assert.ok(outRoot.innerHTML.includes('data-billing-pointer'));
+    assert.equal(outRoot.innerHTML.includes('data-pass-panel'), false);
+    assert.equal(outRoot.innerHTML.includes('id="billing-panel-add"'), false);
+    outRoot.fire('click', { target: { closest: (sel) => (sel === '[data-account]' ? {} : null) } });
+    assert.deepEqual(savedPending, ['unlimited']);
+    outCleanup?.();
+
+    // 2. Signed-in Unlimited mode: mounts cleanly without Add balance, Member Tiers, payout summary, or alerts.
+    globalThis.__testSignedIn = true;
+    const inRoot = makeRoot();
+    const inCleanup = mount(inRoot, { pageMode: 'unlimited', navigate() {} });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.ok(inRoot.innerHTML.includes('data-unlimited-wrap'));
+    assert.ok(inRoot.innerHTML.includes('data-unlimited-busy'));
+    assert.ok(inRoot.innerHTML.includes('data-billing-pointer'));
+    assert.equal(inRoot.innerHTML.includes('id="billing-panel-add"'), false);
+    assert.equal(inRoot.innerHTML.includes('data-pass-panel'), false);
+    assert.ok(inRoot.querySelector('[data-unlimited-wrap]').innerHTML.includes('data-unl-sub'));
+    assert.ok(inRoot.querySelector('[data-unlimited-wrap]').innerHTML.includes('Output tokens count 1:1'));
+    inCleanup?.();
+
+    const bal = read('console/views/balance.js');
+    assert.match(bal, /function handoffUnlimitedToBalance\(rail = ''\) \{\s*savePendingPlan\(UNLIMITED_PLAN\.id\);\s*rememberUnlimitedDeposit\(rail \|\| unlState\.depositRail \|\| activeDepositRail\);/);
+    assert.ok((bal.match(/handoffUnlimitedToBalance\(/g) || []).length >= 4);
+  } finally {
+    globalThis.window = prev.window;
+    globalThis.document = prev.document;
+    globalThis.location = prev.location;
+    globalThis.__testSignedIn = prev.signedIn;
+    globalThis.__savedPending = prev.savedPending;
   }
 });
