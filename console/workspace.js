@@ -200,6 +200,20 @@ export function createWorkspace({
             history.replaceState({}, '', `${location.pathname}?${merged.toString()}`);
           }
         } catch {}
+      } else if (id !== 'unlimited') {
+        try {
+          const cleaned = new URLSearchParams(location.search);
+          let changed = false;
+          if (cleaned.get('plan')?.toLowerCase() === 'unlimited') { cleaned.delete('plan'); changed = true; }
+          if (cleaned.get('mode')?.toLowerCase() === 'trial') { cleaned.delete('mode'); changed = true; }
+          for (const k of ['billing', 'payment', 'go', 'src']) {
+            if (cleaned.has(k)) { cleaned.delete(k); changed = true; }
+          }
+          if (changed) {
+            const qs = cleaned.toString();
+            history.replaceState({}, '', qs ? `${location.pathname}?${qs}` : location.pathname);
+          }
+        } catch {}
       }
       open(id);
     });

@@ -1507,11 +1507,22 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     }
   }
 
+  function handoffUnlimitedToBalance(rail = '') {
+    savePendingPlan(UNLIMITED_PLAN.id);
+    rememberUnlimitedDeposit(rail || unlState.depositRail || activeDepositRail);
+    try {
+      const url = new URL(window.location.href);
+      ['plan', 'mode', 'billing', 'payment', 'go'].forEach((k) => url.searchParams.delete(k));
+      window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+    } catch {}
+    navigate?.('balance');
+  }
+
   function showAddBalance() {
     if (isUnlimitedMode) {
       if (pendingConfirmTierId === UNLIMITED_PLAN.id) {
-        savePendingPlan(UNLIMITED_PLAN.id);
-        rememberUnlimitedDeposit(unlState.depositRail || activeDepositRail);
+        handoffUnlimitedToBalance();
+        return;
       }
       navigate?.('balance');
       return;
@@ -3333,11 +3344,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       }
       if (isUnlimitedMode) {
         if (tierObj.id === UNLIMITED_PLAN.id) {
-          try {
-            const url = new URL(window.location.href);
-            ['plan', 'mode', 'billing', 'payment', 'go'].forEach((k) => url.searchParams.delete(k));
-            window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
-          } catch {}
+          handoffUnlimitedToBalance(targetRail);
+          return;
         }
         navigate?.('balance');
         return;
@@ -3557,7 +3565,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
           sayPass('');
           paintConfirmBar();
           if (isUnlimitedMode) {
-            navigate?.('balance');
+            handoffUnlimitedToBalance(passRail);
             return;
           }
           selectDepositRail(passRail);

@@ -1314,8 +1314,17 @@ test('createWorkspace boots into the right view for Unlimited deep links, return
         setAttribute() {},
         removeAttribute() {},
       };
+      const billingListeners = [];
+      const railBillingBtn = {
+        dataset: { workspace: 'balance' },
+        hasAttribute: () => false,
+        addEventListener: (type, fn) => { if (type === 'click') billingListeners.push(fn); },
+        classList: { toggle() {} },
+        setAttribute() {},
+        removeAttribute() {},
+      };
       const railEl = {
-        querySelectorAll: (sel) => (sel === '[data-workspace]' ? [railUnlimitedBtn] : []),
+        querySelectorAll: (sel) => (sel === '[data-workspace]' ? [railUnlimitedBtn, railBillingBtn] : []),
       };
       globalThis.location = locationMock;
       globalThis.history = historyMock;
@@ -1326,7 +1335,13 @@ test('createWorkspace boots into the right view for Unlimited deep links, return
         workspaceTitleEl: titleEl,
         railEl,
       });
-      return { active: ws.activeView(), url: currentUrl, clickRailUnlimited: () => listeners[0]?.({ preventDefault() {} }), ws };
+      return {
+        active: ws.activeView(),
+        url: currentUrl,
+        clickRailUnlimited: () => listeners[0]?.({ preventDefault() {} }),
+        clickRailBilling: () => billingListeners[0]?.({ preventDefault() {} }),
+        ws,
+      };
     };
 
     const cases = [
@@ -1363,6 +1378,21 @@ test('createWorkspace boots into the right view for Unlimited deep links, return
     assert.equal(merged.get('src'), 'console-sidebar');
     assert.equal(merged.has('billing'), false);
     assert.equal(merged.get('view'), 'unlimited');
+
+    // Switching from Unlimited to Pricing & Billing drops stale Unlimited funnel params while keeping ref.
+    fromRef.clickRailBilling();
+    assert.equal(fromRef.ws.activeView(), 'balance');
+    const afterBilling = new URLSearchParams(globalThis.location.search);
+    assert.equal(afterBilling.get('ref'), 'PARTNER1');
+    assert.equal(afterBilling.get('view'), 'balance');
+    for (const stale of ['plan', 'mode', 'billing', 'payment', 'go', 'src']) {
+      assert.equal(afterBilling.has(stale), false, `expected stale ${stale} to be cleared`);
+    }
+
+    // All Unlimited-to-Billing handoffs go through handoffUnlimitedToBalance (persisting pending plan + deposit rail).
+    const bal = read('console/views/balance.js');
+    assert.match(bal, /function handoffUnlimitedToBalance\(rail = ''\) \{\s*savePendingPlan\(UNLIMITED_PLAN\.id\);\s*rememberUnlimitedDeposit\(rail \|\| unlState\.depositRail \|\| activeDepositRail\);/);
+    assert.ok((bal.match(/handoffUnlimitedToBalance\(/g) || []).length >= 4);
   } finally {
     globalThis.location = prevLocation;
     globalThis.history = prevHistory;

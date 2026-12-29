@@ -130,6 +130,7 @@ export function parseUnlimitedFunnelParams(search = '', { maxSeats = PRICING.max
  * True when a /console/balance/ query string targets the Unlimited funnel or
  * return flow, so existing links and Stripe redirects route directly to the
  * dedicated Unlimited view while preserving every query param.
+ * Plain Add balance top-ups use `?stripe=success|cancel`, never `?checkout=`.
  */
 export function isUnlimitedDeepLink(search = '') {
   const p = parseUnlimitedFunnelParams(search);
