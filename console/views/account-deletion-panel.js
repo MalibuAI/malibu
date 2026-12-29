@@ -65,6 +65,12 @@ const DELETED_TEXT = {
   needs_support: `Your account is closed and your keys no longer work, but we could not close its billing. Our support team has been told. Write to ${SUPPORT} if you had a subscription or have questions.`,
 };
 
+// Shown when this browser has signed in to another account meanwhile.
+const OTHER_ACCOUNT_DELETED = {
+  deleted: 'The account you deleted is closed. This browser is now signed in to another account, which was not changed.',
+  needs_support: 'The account you deleted is closed, but we could not close its billing. Our support team has been told. This browser is now signed in to another account, which was not changed.',
+};
+
 function showDeleted(root, outcome) {
   for (const el of root.children) el.hidden = true;
   root.insertAdjacentHTML('beforeend', `
@@ -121,6 +127,14 @@ export function mountAccountDeletion(root) {
   // The chat and other views still hold the account in memory, so reload the
   // console before saying it is done.
   function finished(outcome) {
+    const current = loadKey();
+    if (current && accountKey && current !== accountKey) {
+      // Another tab signed in as someone else meanwhile: that account's key
+      // and chats are not ours to remove.
+      close();
+      status(OTHER_ACCOUNT_DELETED[outcome] || OTHER_ACCOUNT_DELETED.deleted);
+      return;
+    }
     clearLocalAccountData();
     saveDeletedNotice(outcome);
     location.replace(DELETE_RETURN_URL);
@@ -137,7 +151,7 @@ export function mountAccountDeletion(root) {
       $('status').innerHTML = `Account deletion is not available here yet. Write to ${SUPPORT}.`;
       $('status').hidden = false;
     } else {
-      status(code ? deleteErrorMessage(code) : 'We got no answer from Malibu. Try again, or write to team@malibu.tech.');
+      status(code ? deleteErrorMessage(code, err?.status) : 'We got no answer from Malibu. Try again, or write to team@malibu.tech.');
     }
   }
 

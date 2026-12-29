@@ -57,7 +57,8 @@ test('a ticket expires locally before the server drops it', () => {
 test('the losses name the balance and the subscription', () => {
   const lines = deletionLosses({ unspent_balance: '4.5', promo_credit: '0', subscription_active: true }).join('\n');
   assert.match(lines, /\$4\.50/);
-  assert.match(lines, /subscription/);
+  assert.match(lines, /subscription\. It ends now/);
+  assert.match(deletionLosses({ subscription_active: true, subscription_ends_utc: '2027-01-20T23:30:00Z' }).join('\n'), /paid until January 20, 2027\. It ends now/);
   assert.doesNotMatch(lines, /promotional/);
   assert.equal(hasWithdrawableCrypto({ unspent_crypto: '0' }), false);
   assert.equal(blockerMessages(['something_new']).length, 1);
@@ -79,12 +80,15 @@ test('only the gateway can say that an account is deleted', () => {
     assert.equal(deletionOutcome({ code }), '', code);
   }
   for (const code of ['api_key_revoked', 'account_blocked', 'account_deletion_changed']) assert.match(deleteErrorMessage(code), /Nothing was deleted/);
+  for (const [code, status] of [['account_deletion_unknown', 503], ['api_key_lookup_failed', 500]]) {
+    assert.doesNotMatch(deleteErrorMessage(code, status), /Nothing was deleted/, code);
+  }
 });
 
 test('the request repeats what the owner was shown', () => {
-  assert.deepEqual(shownLosses({ unspent_balance: '4.50', promo_credit: '0', subscription_active: true, affiliate_unpaid: '1' }),
-    { unspent_balance: '4.50', promo_credit: '0', subscription_active: true });
-  assert.deepEqual(shownLosses(), { unspent_balance: '', promo_credit: '', subscription_active: false });
+  assert.deepEqual(shownLosses({ unspent_balance: '4.50', promo_credit: '0', subscription_active: true, subscription_ends_utc: '2027-01-20T00:00:00Z', affiliate_unpaid: '1' }),
+    { unspent_balance: '4.50', promo_credit: '0', subscription_active: true, subscription_ends_utc: '2027-01-20T00:00:00Z' });
+  assert.deepEqual(shownLosses(), { unspent_balance: '', promo_credit: '', subscription_active: false, subscription_ends_utc: '' });
 });
 
 test('deletion clears the account from this browser and nothing else', () => {

@@ -113,6 +113,7 @@ const ERRORS = {
   email_send_failed: 'We could not send the email. Nothing was deleted. Try again.',
   deletion_wallet_mismatch: 'That wallet does not sign in to this account. Connect the one that does.',
   account_deletion_unavailable: 'Account deletion is unavailable right now. Nothing was deleted. Try again in a minute.',
+  account_deletion_unknown: 'We could not check the state of your account. Try again in a minute, or write to team@malibu.tech.',
   account_deletion_blocked: 'This account cannot be deleted here yet. Nothing was deleted.',
   account_deletion_changed: 'Your account has more to lose than this page showed. Nothing was deleted. Check the list again.',
   account_blocked: 'This account is suspended. Nothing was deleted. Write to team@malibu.tech.',
@@ -121,7 +122,9 @@ const ERRORS = {
   rate_limited: 'Too many attempts. Wait a minute, then try again.',
 };
 
-export function deleteErrorMessage(code) {
+// A server error we do not know says nothing about what was deleted.
+export function deleteErrorMessage(code, status = 0) {
+  if (!Object.hasOwn(ERRORS, code) && status >= 500) return ERRORS.account_deletion_unknown;
   return Object.hasOwn(ERRORS, code) ? ERRORS[code] : 'The sign-in did not finish. Nothing was deleted. Try again.';
 }
 
@@ -140,6 +143,7 @@ export function shownLosses(p = {}) {
     unspent_balance: String(p.unspent_balance ?? ''),
     promo_credit: String(p.promo_credit ?? ''),
     subscription_active: p.subscription_active === true,
+    subscription_ends_utc: String(p.subscription_ends_utc ?? ''),
   };
 }
 
@@ -176,7 +180,11 @@ export function deletionLosses(p = {}) {
   const promo = usd(p.promo_credit);
   if (balance) out.push(`Your unspent balance: ${balance}.`);
   if (promo) out.push(`Your promotional credit: ${promo}.`);
-  if (p.subscription_active) out.push('Your subscription. It ends now, not at the end of the paid period.');
+  if (p.subscription_active) {
+    const ends = new Date(p.subscription_ends_utc || NaN);
+    const until = Number.isNaN(ends.getTime()) ? '' : `, paid until ${ends.toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' })}`;
+    out.push(`Your subscription${until}. It ends now, not at the end of the paid period.`);
+  }
   out.push('All API keys. Apps that use them stop working at once.');
   out.push('Your sign-in, key names, support messages and saved card.');
   return out;
