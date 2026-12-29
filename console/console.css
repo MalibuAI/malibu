@@ -2693,11 +2693,34 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   letter-spacing: 0.02em;
 }
 
-/* Reasoning effort selector in chat header */
+/* Reasoning effort & max tokens selectors in chat header */
 .model-pick.effort-pick select {
   font-family: var(--font-mono);
   font-size: 11.5px;
   max-width: 148px;
+}
+
+.model-pick.max-tokens-pick select {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  max-width: 164px;
+}
+
+.model-pick.max-tokens-pick.is-disabled {
+  opacity: 0.68;
+  cursor: not-allowed;
+}
+
+.model-pick.max-tokens-pick.is-disabled select {
+  cursor: not-allowed;
+}
+
+/* Never leave a recent-chat thread highlighted while another workspace view is open. */
+.app:has(.panel.workspace-open) .rail [data-recent] .item.active:not(:hover) {
+  background: transparent;
+  border: 0;
+  color: var(--color-ink-2);
+  font-weight: 400;
 }
 
 /* Console Keys quickstart snippets and inline smoke test */
@@ -5204,6 +5227,8 @@ dialog.key-once .key-once-foot { margin: 16px 0 0; }
   border-radius: var(--radius-control);
   background: var(--color-surface-subtle);
   overflow: hidden;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .msg-reasoning summary {
@@ -5230,6 +5255,7 @@ dialog.key-once .key-once-foot { margin: 16px 0 0; }
   line-height: 1.55;
   color: var(--color-ink-3);
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   max-height: 280px;
   overflow-y: auto;
 }
@@ -5243,4 +5269,32 @@ dialog.key-once .key-once-foot { margin: 16px 0 0; }
   color: var(--color-warning);
   font-size: 13px;
   line-height: 1.45;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.msg-truncation-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.msg-truncation-link:hover {
+  opacity: 0.85;
+}
+
+.msg-truncation-link:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: 3px;
 }

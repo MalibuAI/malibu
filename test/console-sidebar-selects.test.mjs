@@ -111,3 +111,22 @@ test('every grouped tab is a registered view and every legacy deep link still fo
     assert.match(stub, new RegExp(`params\\.set\\('view', '${route}'\\)`), `/console/${route}/ forward`);
   }
 });
+
+test('recent chat threads clear active highlight and aria-current when another workspace view is open', async () => {
+  const workspace = await read('console/workspace.js');
+  const html = await read('console/index.html');
+  const css = await read('console/console.css');
+
+  assert.match(workspace, /if \(effective !== 'chat'\) \{\s*railEl\?\.querySelectorAll\('\[data-recent\] \.item'\)\.forEach/);
+  assert.match(workspace, /item\.classList\.remove\('active'\)/);
+  assert.match(workspace, /item\.removeAttribute\('aria-current'\)/);
+  assert.match(workspace, /onViewChange\?\.\('chat'\)/);
+  assert.match(workspace, /onViewChange\?\.\(viewId\)/);
+
+  assert.match(html, /onViewChange: \(viewId\) => renderRecent\(viewId\)/);
+  assert.match(html, /const chatActive = viewId \? viewId === 'chat' : !panelEl\?\.classList\.contains\('workspace-open'\);/);
+  assert.match(html, /const isCurrentThread = chatActive && t\.id === threadId;/);
+  assert.match(html, /if \(isCurrentThread\) item\.setAttribute\('aria-current', 'page'\);/);
+
+  assert.match(css, /\.app:has\(\.panel\.workspace-open\) \.rail \[data-recent\] \.item\.active:not\(:hover\)/);
+});

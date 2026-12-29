@@ -64,6 +64,7 @@ export function createWorkspace({
   onAuthChanged,
   onPlanLoaded,
   onSelectModel,
+  onViewChange,
 }) {
   let activeView = null;
   let cleanup = null;
@@ -78,6 +79,12 @@ export function createWorkspace({
       if (on) item.setAttribute('aria-current', 'page');
       else item.removeAttribute('aria-current');
     });
+    if (effective !== 'chat') {
+      railEl?.querySelectorAll('[data-recent] .item').forEach((item) => {
+        item.classList.remove('active');
+        item.removeAttribute('aria-current');
+      });
+    }
   }
 
   function renderTabs(viewId) {
@@ -123,6 +130,7 @@ export function createWorkspace({
     renderTabs(null);
     setRailActive('chat');
     updateUrl('chat');
+    onViewChange?.('chat');
   }
 
   function open(viewId) {
@@ -153,6 +161,7 @@ export function createWorkspace({
     renderTabs(viewId);
     setRailActive(viewId);
     updateUrl(viewId);
+    onViewChange?.(viewId);
 
     cleanup = mod.mount(workspaceContentEl, {
       navigate: (id, opts) => {
@@ -170,6 +179,7 @@ export function createWorkspace({
       openSignIn,
       onAuthChanged,
       onPlanLoaded,
+      onSettingsSaved,
       selectModel: onSelectModel,
     });
   }

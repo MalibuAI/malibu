@@ -7,7 +7,7 @@ import {
 
 export const title = 'Settings';
 
-export function mount(root, { navigate, toast }) {
+export function mount(root, { navigate, toast, onSettingsSaved }) {
   root.innerHTML = `
     <p class="sub">Chat defaults, model policy, thread backup, and usage alerts — stored locally.</p>
     <form data-form>
@@ -190,6 +190,7 @@ export function mount(root, { navigate, toast }) {
       allowedModels: lists.allowedModels,
       blockedModels: lists.blockedModels,
     });
+    onSettingsSaved?.();
     toast('Settings saved.');
   };
 
