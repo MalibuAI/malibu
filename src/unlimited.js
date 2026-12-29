@@ -268,7 +268,7 @@ function initBillingToggle(visitSrc) {
   const summaryEl = document.getElementById('unl-std-summary');
   const ctaEl = document.getElementById('unl-std-cta');
   const skipEl = document.getElementById('unl-std-skip');
-  const cryptoEl = document.getElementById('unl-std-crypto');
+  const waysEl = document.getElementById('unl-std-ways');
   const proCtaEl = document.getElementById('unl-pro-cta');
   const promoWrap = document.querySelector('[data-unl-promo-wrap]');
   const promoInput = document.querySelector('[data-unl-promo-input]');
@@ -324,8 +324,14 @@ function initBillingToggle(visitSrc) {
   });
 
   const syncAllLinks = () => {
-    if (cryptoEl) cryptoEl.href = resolveCheckoutHref('crypto', hrefOpts());
     if (proCtaEl) proCtaEl.href = resolveCheckoutHref('pro', hrefOpts());
+
+    // A promo code turns the $1 button into the $29 one: one button is enough.
+    const oneButton = Boolean(activePromo) || !FEATURES.trialEnabled;
+    document.querySelectorAll('[data-checkout-mode="choose"]').forEach((link) => {
+      if (link !== skipEl) link.hidden = oneButton;
+    });
+    document.querySelectorAll('.unl-hero-micro').forEach((lines) => { lines.hidden = Boolean(activePromo); });
 
     document.querySelectorAll('[data-checkout-mode]').forEach((link) => {
       if (link === ctaEl) return;
@@ -333,10 +339,6 @@ function initBillingToggle(visitSrc) {
       const preferred = activePromo && asked === 'trial' ? 'monthly' : asked;
       const mode = effectiveCheckoutMode(preferred, FEATURES);
       link.href = resolveCheckoutHref(mode, hrefOpts());
-      if (link.closest('.unl-hero-micro')) {
-        link.hidden = mode !== asked && Boolean(CTA_LABELS[mode]);
-        return;
-      }
       if (CTA_LABELS[mode]) {
         const label = link.querySelector('[data-cta-label]') || link;
         label.textContent = CTA_LABELS[mode][link.classList.contains('unl-btn--small') ? 'short' : 'full'];
@@ -376,8 +378,9 @@ function initBillingToggle(visitSrc) {
     }
     if (skipEl) {
       skipEl.hidden = annual || !FEATURES.trialEnabled || Boolean(activePromo);
-      skipEl.href = resolveCheckoutHref('monthly', hrefOpts());
     }
+    // The two lines describe the two buttons above them.
+    if (waysEl) waysEl.hidden = !skipEl || skipEl.hidden;
     syncAllLinks();
   };
 

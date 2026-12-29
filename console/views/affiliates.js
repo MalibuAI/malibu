@@ -5,7 +5,7 @@ import {
   getAffiliateDashboard,
   getAffiliateProgramMe,
 } from '../api.js';
-import { formatUsd, hasAffiliatePayoutBalance } from './balance-helpers.mjs';
+import { formatUsd, hasAffiliatePayoutBalance, requestOpenWithdraw } from './balance-helpers.mjs';
 import { readWalletAuthSession, formatShortAddress } from '../../src/wallet-auth.mjs';
 
 export const title = 'Referrals & Affiliates';
@@ -155,7 +155,7 @@ export function mount(root, { openAccount, toast, navigate }) {
     el('available').textContent = formatUsd(d.available_usdc || 0);
     el('lifetime-earned').textContent = `Lifetime earned: ${formatUsd(d.lifetime_earned_usdc || 0)}`;
 
-    // The button opens the Billing withdraw card, which only shows with a balance.
+    // The button opens the Billing withdraw row, which only shows with a balance.
     const payoutBanner = el('evm-payout-banner');
     if (payoutBanner) payoutBanner.hidden = !hasAffiliatePayoutBalance(d);
 
@@ -249,6 +249,7 @@ export function mount(root, { openAccount, toast, navigate }) {
 
   root.querySelectorAll('[data-withdraw-usdc]').forEach((withdrawBtn) => {
     withdrawBtn.addEventListener('click', () => {
+      requestOpenWithdraw();
       navigate?.('balance');
     });
   });

@@ -176,11 +176,13 @@
 
       <div class="unl-cta-row">
         <a id="unl-hero-cta" class="unl-btn unl-btn--primary" href="/console/balance/?plan=unlimited&amp;mode=trial&amp;go=checkout" data-checkout-mode="trial">Try a day for $1</a>
+        <a class="unl-btn unl-btn--ghost" data-feature="trialEnabled" href="/console/balance/?plan=unlimited&amp;billing=monthly" data-checkout-mode="choose">Get Unlimited for $29</a>
       </div>
 
-      <p class="unl-hero-micro">
-        <span data-copy="hero-micro">$1 for 24h, then $29/mo · cancel in 1 click anytime</span><span data-feature="trialEnabled"> · <a href="/console/balance/?plan=unlimited&amp;billing=monthly&amp;go=checkout" data-checkout-mode="monthly">Start at $29/mo</a></span>
-      </p>
+      <div class="unl-hero-micro">
+        <p data-copy="hero-micro">$1 day: card only, then $29/mo, cancel anytime.</p>
+        <p data-copy="pay-ways">$29: card, Alipay, WeChat Pay or crypto.</p>
+      </div>
 
       <p class="unl-hero-free-link">
         Let your coding agent set it up &rarr; <a href="/SETUP.md">/SETUP.md</a>
@@ -506,7 +508,7 @@
             </li>
             <li>
               <strong>Start Unlimited</strong>
-              <span data-copy="hero-micro">$1 for 24h, then $29/mo · cancel in 1 click anytime</span>
+              <span data-copy="hero-micro">$1 day: card only, then $29/mo, cancel anytime.</span>
               <span>Then tell your agent to run its check again.</span>
             </li>
           </ol>
@@ -610,9 +612,10 @@
             <p class="unl-promo-status" data-unl-promo-status role="status" aria-live="polite"></p>
           </details>
           <a id="unl-std-cta" class="unl-btn unl-btn--primary" href="/console/balance/?plan=unlimited&amp;mode=trial&amp;go=checkout" data-checkout-mode="trial">Try a day for $1</a>
-          <div class="unl-price-links">
-            <a id="unl-std-skip" data-feature="trialEnabled" href="/console/balance/?plan=unlimited&amp;billing=monthly&amp;go=checkout">Skip trial, start at $29/mo</a>
-            <a id="unl-std-crypto" data-feature="cryptoPayEnabled" href="/console/balance/?plan=unlimited&amp;payment=crypto">Pay with Base USDC / Tron USDT ($29 / 30d)</a>
+          <a id="unl-std-skip" class="unl-btn unl-btn--ghost" data-feature="trialEnabled" href="/console/balance/?plan=unlimited&amp;billing=monthly" data-checkout-mode="choose">Get Unlimited for $29</a>
+          <div class="unl-price-links" id="unl-std-ways">
+            <span data-copy="hero-micro">$1 day: card only, then $29/mo, cancel anytime.</span>
+            <span data-copy="pay-ways">$29: card, Alipay, WeChat Pay or crypto.</span>
           </div>
         </article>
 
@@ -697,8 +700,8 @@
           <p>No. Unlimited runs <span data-model-name>DeepSeek V4.1 Flash 1214</span> on standard API routes. When a workload needs hardware-isolated inference and zero-data-retention routing, use a <code>-tee</code> route, such as <code>deepseek-v4.1-flash-1214-uncensored-tee</code>, with the same API key, billed pay-as-you-go. Verify live attestation quotes at <a href="/verify/">malibu.tech/verify/</a>.</p>
         </details>
         <details name="unl-faq">
-          <summary>Can I pay with crypto instead of a card?</summary>
-          <p>Yes. You can activate the $29 / 30d Unlimited Plan with Base USDC (0 gas) or Tron USDT directly in Console, with manual renewal and no auto-charge.</p>
+          <summary>Can I pay without a card?</summary>
+          <p>Yes. You can buy 30 days of the Unlimited Plan for $29 with Alipay, WeChat Pay, Base USDC or Tron USDT in Console, with manual renewal and no auto-charge.</p>
         </details>
       </div>
     </section>
@@ -752,7 +755,7 @@
       <p data-copy="closing">5 concurrent streams for $29/mo ($290/yr). Start with a $1 1-day trial and cancel in 1 click anytime.</p>
       <div class="unl-cta-row">
         <a class="unl-btn unl-btn--primary" href="/console/balance/?plan=unlimited&amp;mode=trial&amp;go=checkout" data-checkout-mode="trial">Try a day for $1</a>
-        <a class="unl-btn unl-btn--ghost" href="/models/">See all models</a>
+        <a class="unl-btn unl-btn--ghost" data-feature="trialEnabled" href="/console/balance/?plan=unlimited&amp;billing=monthly" data-checkout-mode="choose">Get Unlimited for $29</a>
       </div>
     </section>
 

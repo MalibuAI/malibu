@@ -22,7 +22,7 @@ An agent can add Base USDC to its own balance without a browser. `POST https://a
 2. Sign an EIP-3009 `TransferWithAuthorization` for exactly those terms with the paying wallet: EIP-712 domain `{name: extra.name, version: extra.version, chainId: 8453, verifyingContract: asset}`, message `{from, to: payTo, value: amount, validAfter: 0, validBefore, nonce}` with a random 32-byte `nonce` and `validBefore` at most `maxTimeoutSeconds` from now. Signing costs no gas.
 3. Send the same request again with a `PAYMENT-SIGNATURE` header: the base64 of `{"x402Version": 2, "resource": <resource from step 1>, "accepted": <the accepts entry>, "payload": {"signature": "0x…", "authorization": {…}}}`. The answer is the balance. If its `payment` field is not yet `credited`, the transfer is still settling on Base; check `GET https://api.malibu.tech/v1/balance` a few seconds later.
 
-Each authorization moves USDC once; sign a new one, with a new nonce, for each top-up. To send a person to fund the account instead, link to `https://malibu.tech/console/balance/?topup=<usdc>`: the console opens Add Funds with that amount filled in, and nothing moves until they confirm in their wallet.
+Each authorization moves USDC once; sign a new one, with a new nonce, for each top-up. To send a person to fund the account instead, link to `https://malibu.tech/console/balance/?topup=<usdc>`: the console opens Add balance with that USDC amount filled in, and nothing moves until they confirm in their wallet.
 
 ## Affiliate program
 

@@ -41,6 +41,8 @@ test('/console/?model=<id> opens chat with that model', async () => {
 test('/console/balance/?topup=<amount> and ?plan=<tier> are read and preserved across auth', async () => {
   const balance = await read('console/views/balance.js');
   assert.match(balance, /parseTopupParam\(window\.location\.search\)/);
+  // The link's amount is in USDC: never move it to cards, which have limits.
+  assert.match(balance, /stripeMeta\.enabled && !urlTopup && !currentKeyLocked\) \{\s*selectDepositRail\(DEPOSIT_RAIL_STRIPE\);/);
   assert.match(balance, /parsePlanParam\(window\.location\.search\)/);
   assert.match(balance, /resolvePlanDepositPrefill/);
   assert.match(balance, /const fromStorage = takePendingPlan\(\);/);

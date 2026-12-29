@@ -47,7 +47,7 @@ export const RUNTIME_TEXT = [
   ...['M', 'B', 'T'].flatMap((unit) => [`~4.5${unit}/mo pace · 900,000 req`, `~4.5${unit}/mo pace · 1.5M req`]),
   ...Object.values(CTA_LABELS).flatMap((label) => [label.full, label.short]),
   ...flags.flatMap((f) => [
-    ...['hero-micro', 'pricing-intro', 'closing', 'sticky', 'std-summary'].map((key) => flagCopy(key, f)),
+    ...['hero-micro', 'pay-ways', 'pricing-intro', 'closing', 'sticky', 'std-summary'].map((key) => flagCopy(key, f)),
     standardSummary('annual', f),
     standardSummary('monthly', f),
   ]).flatMap(blocks),

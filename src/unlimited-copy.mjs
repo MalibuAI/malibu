@@ -14,6 +14,8 @@ const { pricing: PRICE } = UNLIMITED_FUNNEL_CONFIG;
 export const CTA_LABELS = Object.freeze({
   trial: { full: `Try a day for $${PRICE.trialUsd}`, short: `Try for $${PRICE.trialUsd}` },
   monthly: { full: `Start at $${PRICE.monthlyUsd}/mo`, short: `$${PRICE.monthlyUsd}/mo` },
+  // The $29 plan with the payment choice still open: Console shows the list.
+  choose: { full: `Get Unlimited for $${PRICE.monthlyUsd}`, short: `Get it · $${PRICE.monthlyUsd}` },
   annual: { full: `Start annual ($${PRICE.annualUsd}/yr)`, short: `$${PRICE.annualUsd}/yr` },
   balance: { full: `Get 30 days for $${PRICE.monthlyUsd}`, short: `Get it · $${PRICE.monthlyUsd}` },
   crypto: { full: `Pay with Base USDC / Tron USDT ($${PRICE.monthlyUsd} / 30d)`, short: `$${PRICE.monthlyUsd} / 30d` },
@@ -32,8 +34,10 @@ export function flagCopy(key, features) {
   const balanceTerms = `$${m} for 30 days, paid from your Base USDC or Tron USDT balance. No auto-renew.`;
   const yearly = annual ? ` ($${PRICE.annualUsd}/yr)` : '';
   const copy = {
-    'hero-micro': trial ? `$${t} for ${h}h, then $${m}/mo · cancel in 1 click anytime`
+    'hero-micro': trial ? `$${t} day: card only, then $${m}/mo, cancel anytime.`
       : card ? `$${m}/mo per seat · cancel in 1 click anytime` : balanceTerms,
+    // Alipay and WeChat Pay reach Unlimited through a balance top-up as well.
+    'pay-ways': trial ? `$${m}: card${features.cryptoPayEnabled ? ', Alipay, WeChat Pay or crypto' : ''}.` : '',
     'pricing-intro': trial && annual ? `Start with a $${t} 1-day trial or save ${PRICE.annualMonthsFree} months with annual billing.`
       : trial ? `Start with a $${t} 1-day trial.`
         : annual ? `Save ${PRICE.annualMonthsFree} months with annual billing.`

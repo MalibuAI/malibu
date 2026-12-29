@@ -1208,7 +1208,7 @@ export function formatPlanSubscribeError(err, planObj, balance = null, uncommitt
         shortfallUsd: 0,
         clearPending: true,
         refreshCatalog: true,
-        message: 'Member Tiers unlock automatically from your 30-day deposits. Deposit in Add Funds below to unlock member discounts on covered models.',
+        message: 'Member Tiers unlock automatically from your 30-day deposits. Use Add balance below to unlock member discounts on covered models.',
       };
     case 'plan_sales_closed':
       return { shortfallUsd: 0, clearPending: true, message: 'Unlimited Plan sales are paused right now.' };
@@ -1305,4 +1305,17 @@ export function applyStripeReturnPlanState({ stripeReturn, requestedPlanId, save
     return '';
   }
   return requestedPlanId || '';
+}
+
+// Set by the affiliate payout button: open the closed Withdraw row on arrival.
+const OPEN_WITHDRAW_KEY = 'malibu.open_withdraw';
+export function requestOpenWithdraw() {
+  try { sessionStorage.setItem(OPEN_WITHDRAW_KEY, '1'); } catch {}
+}
+export function takeOpenWithdraw() {
+  try {
+    const asked = sessionStorage.getItem(OPEN_WITHDRAW_KEY) === '1';
+    sessionStorage.removeItem(OPEN_WITHDRAW_KEY);
+    return asked;
+  } catch { return false; }
 }

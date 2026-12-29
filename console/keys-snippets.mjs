@@ -288,7 +288,7 @@ export function sanitizeKeyErrorText(message, rawKey = '') {
 
 /**
  * Renders an inline HTTP 402 upgrade CTA linking directly to
- * Add Funds with the suggested top-up filled in.
+ * Add balance with the suggested top-up filled in.
  */
 export function renderInsufficientBalanceCtaHtml({ model = '', modelId = '', unlimited = '' } = {}) {
   const planFirst = unlimited === 'offer' && modelId === UNLIMITED_PLAN.model;

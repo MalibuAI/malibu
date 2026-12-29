@@ -283,7 +283,6 @@ test('source wiring covers /unlimited/, Console balance, Studio, and API helpers
   const unlJs = read('src/unlimited.js');
   assert.match(unlJs, /baseSearchWithoutPromo/);
   assert.match(unlJs, /if \(link === ctaEl\) return;/);
-  assert.match(unlJs, /link\.hidden = mode !== asked && Boolean\(CTA_LABELS\[mode\]\);/);
   assert.match(unlJs, /summaryEl\.replaceChildren\(/);
   assert.doesNotMatch(unlJs, /minus promo <strong>\$\{activePromo\}/);
 

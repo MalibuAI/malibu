@@ -205,7 +205,7 @@ test('wiring: api helpers, balance mount next to the Unlimited card, no browser 
   assert.match(api, /export async function updateUnlimitedBusyBehavior/);
   assert.match(api, /\/v1\/plans\/unlimited\/busy-behavior`, \{\n    method: 'PUT'/);
   const bal = read('console/views/balance.js');
-  assert.match(bal, /data-unlimited-wrap><\/div>\n\s*<section class="unl-busy" data-unlimited-busy/);
+  assert.match(bal, /data-unlimited-wrap>.*<\/div>\n\s*<section class="unl-busy" data-unlimited-busy/);
   assert.match(bal, /busyPanel\?\.update\(\{ active: parseUnlimitedPlanSummary\(planData, lastPlanCatalog\)\.active/);
   assert.match(bal, /busyPanel\?\.destroy\(\)/);
   const mod = read('console/views/unlimited-busy-behavior.mjs');

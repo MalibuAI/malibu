@@ -96,11 +96,12 @@ test('the offer card swaps every way to pay for Sign in to subscribe', () => {
   const base = { kind: 'trial', features: ALL_ON, trialEligible: true };
   const open = renderUnlimitedOfferHtml(base);
   assert.match(open, /data-unl-checkout="trial"/);
-  assert.match(open, /data-pass-subscribe=/, 'crypto link shown to signed-in accounts');
+  assert.match(renderUnlimitedOfferHtml({ ...base, kind: 'monthly', method: 'base_usdc' }), /data-pass-subscribe=/, 'crypto shown to signed-in accounts');
   assert.doesNotMatch(open, /data-unl-signin/);
 
   for (const kind of ['trial', 'monthly', 'annual']) {
-    const html = renderUnlimitedOfferHtml({ ...base, kind, signInRequired: true });
+    const html = renderUnlimitedOfferHtml({ ...base, kind, method: 'base_usdc', walletEnabled: true, signInRequired: true });
+    assert.doesNotMatch(html, /data-unl-method|data-unl-wallet/);
     assert.doesNotMatch(html, /data-unl-checkout|data-pass-subscribe|data-unl-kind="(trial|monthly)"[^>]*class="unl-link-btn"|Secure checkout by Stripe/);
     assert.match(html, /<button[^>]*data-unl-signin[^>]*>Sign in to subscribe<\/button>/);
     // One handler only: the shell's data-account handling must not also fire.

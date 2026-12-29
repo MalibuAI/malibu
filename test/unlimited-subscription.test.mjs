@@ -25,7 +25,10 @@ import {
   closeRefusedTrial,
   refusedTrialClosedMessage,
   renderUnlimitedOfferHtml,
-  unlimitedWalletPayHtml,
+  unlimitedPayMethods,
+  pickPayMethod,
+  initialBillingTab,
+  billingPlanLine,
   unlimitedCheckoutUnavailableReason,
   unlimitedAutoCheckoutDecision,
   renderUnlimitedSubscriptionHtml,
@@ -300,7 +303,7 @@ test('after a cancel, Billing paints the answer before the message, and keeps it
   const src = read('console/views/balance.js');
   const from = src.indexOf("closest('[data-unl-cancel]')");
   const handler = src.slice(from, src.indexOf("closest('[data-unl-resume]')", from));
-  const order = ['loadPlan(getMyPlan)', 'offerPinned = true', 'paintPlan(res)', 'unlimitedCancelledMessage(after)', 'await refreshAll()'];
+  const order = ['loadPlan(getMyPlan)', 'paintPlan(res)', 'unlimitedCancelledMessage(after)', 'await refreshAll()'];
   const at = order.map((step) => handler.indexOf(step));
   assert.ok(at.every((n) => n > 0), String(at));
   assert.deepEqual(at, [...at].sort((a, b) => a - b));
@@ -338,15 +341,18 @@ test('leaving a refused trial cancels only that payment', async () => {
   assert.match(refusedTrialClosedMessage(parseUnlimitedSubscription(off)), /renewal is now off/);
 });
 
-test('offer card shows terms, the right CTA, and the balance option', () => {
+test('offer card shows terms, the right CTA, and the $1 or $29 choice', () => {
   const html = renderUnlimitedOfferHtml({ kind: 'trial', seats: 2, features: ALL_ON, nowMs: Date.parse('2026-12-17T10:00:00Z') });
   assert.match(html, /data-unl-checkout="trial"/);
   assert.match(html, /Start \$1 trial/);
   assert.match(html, /Dec 18, 2026, 10:00 UTC/);
-  assert.match(html, /Skip the trial/);
-  // The pay-from-balance button carries the plan id the existing Plans & Billing handler reads.
+  assert.match(html, /data-unl-kind="monthly" aria-pressed="false"><b>\$29<\/b><span>Card or crypto\.</);
+  assert.equal(html.match(/data-unl-method/g).length, 1, 'the $1 day is card only');
   assert.equal(UNLIMITED_PLAN.id, 'unlimited');
-  assert.ok(html.includes(`data-pass-subscribe="${UNLIMITED_PLAN.id}"`));
+  const crypto = renderUnlimitedOfferHtml({ kind: 'monthly', seats: 3, method: 'tron_trc20', tronEnabled: true, features: ALL_ON });
+  assert.match(crypto, /data-pass-subscribe="unlimited" data-pass-rail="tron_trc20" >Pay \$29 with USDT</);
+  assert.doesNotMatch(crypto, /data-unl-seat-step|data-unl-kind="annual"|data-unl-checkout/, 'one seat for 30 days');
+  assert.match(crypto, /does not renew automatically/);
   assert.doesNotMatch(html, /data-unl-seat-step/, 'trial is 1 seat, no stepper');
 
   const monthly = renderUnlimitedOfferHtml({ kind: 'monthly', seats: 2, features: { ...ALL_ON, annualEnabled: false } });
@@ -369,8 +375,10 @@ test('an account with cards off can pay from the balance, and ?go=checkout never
   assert.match(blockedReason, /Card payments are not available/);
   assert.equal(unlimitedCheckoutUnavailableReason(open, { cardsDisabled: false }), '');
   assert.match(unlimitedCheckoutUnavailableReason({ ...open, salesEnabled: false }, { cardsDisabled: true }), /paused/);
-  const html = renderUnlimitedOfferHtml({ kind: 'monthly', features: ALL_ON, unavailableReason: blockedReason });
-  assert.match(html, /data-unl-checkout="monthly" disabled/);
+  const html = renderUnlimitedOfferHtml({ kind: 'trial', features: ALL_ON, unavailableReason: blockedReason, cardsDisabled: true, saleClosed: false, walletEnabled: true });
+  assert.doesNotMatch(html, /data-unl-checkout|data-unl-wallet|data-unl-kind="trial"/);
+  assert.match(html, /value="card" data-unl-method\s+disabled/);
+  assert.match(renderUnlimitedOfferHtml({ kind: 'monthly', method: 'base_usdc', features: ALL_ON, unavailableReason: 'Sold out' }), /data-pass-rail="base_usdc" disabled/);
   const pay = html.match(/<button[^>]*data-pass-subscribe="unlimited"[^>]*>/)?.[0];
   assert.ok(pay, 'pay-from-balance button is shown');
   assert.doesNotMatch(pay, /disabled/);
@@ -651,10 +659,10 @@ test('an existing Unlimited plan leads Plans & Billing and explains the balance'
   assert.match(fromBalance({ fair_use_daily_exceeded: true, slow_lane: true }).balanceHint, /does not use this balance/);
   assert.equal(fromBalance({ fair_use_daily_exceeded: true }).balanceHint, '');
   assert.equal(fromBalance({ fair_use_exceeded: true }).balanceHint, '');
-  // A failed refresh keeps the pinned card on screen.
+  // A failed refresh keeps the painted card on screen.
   const page = read('console/views/balance.js');
-  const start = page.indexOf('function paintPlan(planData)');
-  assert.doesNotMatch(page.slice(start, page.indexOf('lastPlan = planData', start)), /unlimited-top/);
+  const start = page.indexOf('function paintPlan(planData');
+  assert.match(page.slice(start, page.indexOf('lastPlan = planData', start)), /if \(!lastPlan\) \{\n\s*el\('unlimited-wrap'\)/);
   // No plan, or an ended one: the page stays as it was.
   for (const raw of [{}, { active: false, subscription_status: 'canceled', subscription_mode: 'monthly' }]) {
     assert.deepEqual(ctx(raw), { pinTop: false, running: false, balanceHint: '', noTierBadge: '', noTierNote: '' });
@@ -714,17 +722,11 @@ test('the sidebar offers Unlimited only to accounts known not to have it', async
   assert.match(html, /<a class="rail-unlimited"[^>]* data-rail-unlimited hidden><\/a>/);
   assert.match(html, /unlimitedRailOffer\(rail\.plan, \{ signedIn/);
 
-  // A link to the offer lands on it: the card is pinned to the top of Billing,
-  // and its checkout messages show next to it.
+  // A link to the offer lands on its tab, and checkout messages show there.
   const balance = read('console/views/balance.js');
-  assert.match(balance, /placeUnlimitedCard\(unlContext\.pinTop \|\| unlState\.offerPinned\)/);
   assert.match(balance, /sayUnlimited\('Opening secure checkout…'\)/);
-  const { parseUnlimitedFunnelParams, unlimitedOfferPinned } = await import('../console/views/unlimited-subscription.mjs');
-  const pinned = (search, features = { cardSubscriptionEnabled: true }) => unlimitedOfferPinned(parseUnlimitedFunnelParams(search), features);
-  assert.equal(pinned('?plan=unlimited&billing=monthly'), true);
-  assert.equal(pinned('?plan=unlimited&checkout=cancel'), true);
-  for (const search of ['', '?plan=starter', '?plan=unlimited&payment=crypto', '?plan=unlimited&checkout=success']) assert.equal(pinned(search), false, search);
-  assert.equal(pinned('?plan=unlimited', { cardSubscriptionEnabled: false }), false);
+  for (const o of [{}, { planId: 'unlimited' }, { planId: 'unlimited', stripeReturn: 'success' }]) assert.equal(initialBillingTab(o), 'unlimited');
+  for (const o of [{ topup: '25' }, { topup: '25', planId: 'unlimited' }, { planId: 'starter' }, { stripeReturn: 'success' }]) assert.equal(initialBillingTab(o), 'add');
 
   // Billing hands each new plan answer to the sidebar, so a purchase removes
   // the offer without a reload.
@@ -807,7 +809,6 @@ test('with cardSubscriptionEnabled off, Plans & Billing renders exactly as befor
   const on = { ...shipped, cardSubscriptionEnabled: true };
   assert.equal(mod.unlimitedCardMode({ features: on, sub: activeSub }), 'subscription');
   assert.equal(mod.unlimitedCardMode({ features: on, sub: {}, legacyActive: true }), 'legacy');
-  assert.equal(mod.unlimitedCardMode({ features: on, sub: {}, params: { payment: 'crypto' } }), 'legacy');
   assert.equal(mod.unlimitedCardMode({ features: on, sub: {} }), 'offer');
   assert.ok(mod.unlimitedSignedOutOptions(on, '?plan=unlimited').unlimitedPanelHtml);
 
@@ -903,7 +904,35 @@ test('pay-from-balance keeps the deposit-then-confirm flow when card checkout is
   const click = balance.slice(start, balance.indexOf('computeShortfallUsd(tierObj.priceUsd', start));
   assert.match(click, /if \(tierId === UNLIMITED_PLAN\.id\) unlState\.balanceIntent = true;/);
   // The intent lasts only until the pending plan is consumed or dropped.
-  assert.match(balance, /if \(!keepPending\) \{\s*prefilledPlanShortfallKey = '';\s*unlState\.balanceIntent = false;\s*clearRequestedPlan\(\);/);
+  assert.match(balance, /if \(!keepPending\) \{[^}]*prefilledPlanShortfallKey = '';\s*unlState\.balanceIntent = false;\s*clearRequestedPlan\(\);/);
+  // A reload while the money is on its way, or before confirming, resumes it.
+  assert.match(balance, /const deposit = takeUnlimitedDeposit\(\);[\s\S]{0,400}?fromStorage === UNLIMITED_PLAN\.id[\s\S]{0,200}?unlState\.balanceIntent = true;/);
+  assert.match(balance, /rememberUnlimitedDeposit\(passRail\);/);
+  assert.match(balance, /if \(toConfirm\) \{[\s\S]{0,200}?savePendingPlan\(UNLIMITED_PLAN\.id\);\s*rememberUnlimitedDeposit\('balance'\);/);
+  assert.match(balance, /setInterval\(checkForDeposit, 20_000\)/);
+  assert.match(balance, /clearInterval\(depositTimer\)/);
+});
+
+test('the confirm bar asks for the network minimum and never for a second payment', () => {
+  const balance = read('console/views/balance.js');
+  const bar = balance.slice(balance.indexOf('const settling = '), balance.indexOf('submitBtn.hidden = !mode.showConfirm;'));
+  assert.match(bar, /Add \$\{formatUsd\(picked\.amountUsd\)\} below\./);
+  assert.match(bar, /picked\.note/);
+  // Only a Stripe payment for this purchase counts as on its way, and only
+  // until the paid balance rises.
+  assert.match(bar, /const settling = forUnlimited && unlState\.paidBase !== null;/);
+  assert.match(balance, /if \(uncommittedUsd <= unlState\.paidBase \+ 0\.005\) return;\s*unlState\.paidBase = null;/);
+  assert.match(bar, /\(settling \|\| picked \? \[\] : railActions\)/);
+  assert.match(bar, /settling \|\| picked \|\| stripeSuccessPending/, 'a refresh button is always there');
+});
+
+test('money already on the balance is offered beside the $1 day', () => {
+  const offer = (o) => renderUnlimitedOfferHtml({ kind: 'trial', features: ALL_ON, balanceUsd: 40, ...o });
+  assert.match(offer({}), /You have \$40(?:\.00)? on your balance\.[^<]*<button[^>]*data-unl-kind="monthly" data-unl-from-balance/);
+  for (const o of [{ balanceUsd: 28.99 }, { signInRequired: true }, { saleClosed: true }, { kind: 'monthly' }]) {
+    assert.doesNotMatch(offer(o), /data-unl-from-balance/, JSON.stringify(o));
+  }
+  assert.ok(!unlimitedPayMethods({ cryptoEnabled: true, baseEnabled: false }).some((m) => m.id === 'base_usdc'), 'Base off hides USDC');
 });
 
 test('an account with more seats than the funnel sells shows no unprompted change', async () => {
@@ -1014,13 +1043,16 @@ test('/unlimited/ static checkout hrefs carry go=checkout like the runtime hrefs
   const html = readFileSync(new URL('../unlimited/index.html', import.meta.url), 'utf8');
   const hrefs = [...html.matchAll(/href="(\/console\/balance\/\?plan=unlimited&amp;(?:mode=trial|billing=(?:monthly|annual))[^"]*)"/g)].map((m) => m[1]);
   assert.ok(hrefs.length >= 6, String(hrefs.length));
-  for (const h of hrefs) assert.match(h, /&amp;go=checkout$/, h);
+  // "Get Unlimited for $29" leaves the way to pay open, so it only opens Console.
+  const choose = hrefs.filter((h) => h === '/console/balance/?plan=unlimited&amp;billing=monthly');
+  assert.equal(choose.length, 3);
+  for (const h of hrefs) if (!choose.includes(h)) assert.match(h, /&amp;go=checkout$/, h);
 });
 
 test('go=checkout covers the Console with an opening-checkout screen until Stripe or a decision', () => {
   const balance = readFileSync(new URL('../console/views/balance.js', import.meta.url), 'utf8');
   assert.match(balance, /const autoCheckoutOverlay = \(\(\) => \{\n\s*const asked = unlimitedAutoCheckoutKind\(parseUnlimitedFunnelParams\(window\.location\.search\)\);/);
-  assert.ok(balance.indexOf('const autoCheckoutOverlay') < balance.indexOf('<div class="balance-strip" data-balance-strip>'));
+  assert.ok(balance.indexOf('const autoCheckoutOverlay') < balance.indexOf('<div class="billing-stats">'));
   assert.match(balance, /if \(decision === 'skip'\) \{ removeAutoCheckoutOverlay\(\); return; \}/);
   assert.match(balance, /removeAutoCheckoutOverlay\(\);\n\s*sayUnlimited\(formatUnlimitedSubscriptionError\(err, 'Could not start checkout\.'\), true\);/);
   assert.match(balance, /if \(unlState\.scrolled \|\| \(autoCheckoutOverlay && autoCheckoutOverlay\.isConnected\)\) return;/);
@@ -1061,17 +1093,43 @@ test('Console Unlimited cards render exact 24h allowance, slow-lane pace, seat c
   assert.equal(clampSeats(6), 5);
 });
 
-test('Alipay and WeChat Pay buttons: only when the catalog offers them, priced by seats, never on annual or without sign-in', () => {
-  const offer = (state) => renderUnlimitedOfferHtml({ kind: 'monthly', seats: 2, features: ALL_ON, walletEnabled: true, ...state });
-  assert.doesNotMatch(offer({ walletEnabled: false }), /data-unl-wallet/);
-  assert.match(offer({}), /data-unl-wallet="alipay" data-unl-wallet-seats="2" >Pay \$58 with Alipay 支付宝</);
-  assert.match(offer({}), /data-unl-wallet="wechat_pay" data-unl-wallet-seats="2" >Pay \$58 with WeChat Pay 微信支付</);
+test('Alipay and WeChat Pay: only when the catalog offers them, priced by seats, never on annual or without sign-in', () => {
+  const offer = (state) => renderUnlimitedOfferHtml({ kind: 'monthly', seats: 2, features: ALL_ON, walletEnabled: true, method: 'alipay', ...state });
+  assert.doesNotMatch(offer({ walletEnabled: false }), /data-unl-wallet|value="alipay"/);
+  assert.match(offer({}), /data-unl-wallet="alipay" data-unl-wallet-seats="2" >Pay \$58 with Alipay</);
+  assert.match(offer({ method: 'wechat_pay' }), /data-unl-wallet="wechat_pay" data-unl-wallet-seats="2" >Pay \$58 with WeChat Pay</);
   assert.match(offer({}), /does not renew automatically/);
-  assert.match(offer({ kind: 'trial' }), /data-unl-wallet-seats="1"/);
   assert.match(offer({ busy: true }), /data-unl-wallet-seats="2" disabled/);
-  assert.doesNotMatch(offer({ kind: 'annual' }), /data-unl-wallet/);
-  assert.doesNotMatch(offer({ signInRequired: true }), /data-unl-wallet/);
-  assert.match(unlimitedWalletPayHtml({ enabled: true, seats: 3 }), /data-unl-wallet-seats="3" >Pay \$87 with Alipay 支付宝</);
+  for (const state of [{ kind: 'trial' }, { kind: 'annual' }, { signInRequired: true }]) assert.doesNotMatch(offer(state), /data-unl-wallet/);
+  // The code is on the same phone, so WeChat Pay cannot be picked there.
+  assert.match(offer({ method: 'wechat_pay', phone: true }), /data-unl-checkout="monthly"/);
+});
+
+test('payment list: each way to pay follows what the account can use', () => {
+  const ids = (o) => unlimitedPayMethods({ cryptoEnabled: true, ...o }).map((m) => m.id);
+  assert.deepEqual(ids({ kind: 'trial', walletEnabled: true }), ['card']);
+  assert.deepEqual(ids({ walletEnabled: true, tronEnabled: true, stripeTopup: true }), ['card', 'alipay', 'wechat_pay', 'base_usdc', 'tron_trc20']);
+  // Until the catalog offers the wallets, they pay through a top-up.
+  assert.deepEqual(ids({ stripeTopup: true }), ['card', 'stripe_card', 'base_usdc']);
+  assert.deepEqual(ids({ stripeTopup: true, balanceUsd: 29 }), ['card', 'balance']);
+  assert.deepEqual(ids({ balanceUsd: 29, balanceSeats: 2 }), ['card', 'base_usdc']);
+  assert.deepEqual(ids({ withCard: false, walletEnabled: true, cardsDisabled: true }), ['base_usdc']);
+  const funded = unlimitedPayMethods({ cryptoEnabled: true, balanceUsd: 40 });
+  assert.equal(pickPayMethod(funded, 'base_usdc'), 'balance');
+  assert.equal(pickPayMethod(funded, ''), 'card');
+  assert.equal(pickPayMethod(unlimitedPayMethods({ cryptoEnabled: true, cardsDisabled: true }), 'card'), 'base_usdc');
+  assert.equal(pickPayMethod([], 'card'), '');
+});
+
+test('the plan line at the top of Billing says when the plan renews or ends', () => {
+  const line = (raw) => billingPlanLine({ sub: parseUnlimitedSubscription({ unlimited: raw }) });
+  const active = { active: true, subscription_status: 'active', renewal_date_utc: '2027-01-20T00:00:00Z' };
+  assert.deepEqual(line(active), { name: 'Unlimited', note: 'Renews Jan 20, 2027 UTC' });
+  assert.equal(line({ ...active, cancel_at_period_end: true }).note, 'Ends Jan 20, 2027 UTC');
+  assert.equal(line({ active: false, subscription_status: 'past_due' }).note, 'Payment not completed');
+  assert.match(billingPlanLine({ legacy: { active: true, paidThroughDate: 'Jan 5, 2027' } }).note, /Ends Jan 5, 2027, does not renew/);
+  assert.equal(billingPlanLine({ tierLabel: 'Pro', discountLabel: '10%' }).name, 'Pro');
+  assert.equal(billingPlanLine().name, 'Pay as you go');
 });
 
 test('the wallet payment sends only the plan, the wallet and the seats', () => {

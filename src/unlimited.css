@@ -280,14 +280,12 @@ nav[data-nav-pill].unl-nav .nav-links a[aria-current="page"] {
   color: var(--unl-faint);
 }
 
-.unl-hero-micro a {
-  color: var(--unl-muted);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.unl-hero-micro p {
+  margin: 0;
 }
 
-.unl-hero-micro a:hover {
-  color: var(--unl-ink);
+.unl-hero-micro[hidden] {
+  display: none;
 }
 
 .unl-hero-free-link {
@@ -1437,15 +1435,6 @@ nav[data-nav-pill].unl-nav .nav-links a[aria-current="page"] {
   color: var(--unl-muted);
 }
 
-.unl-price-links a {
-  color: var(--unl-breeze);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.unl-price-links a:hover {
-  color: var(--unl-ink);
-}
 
 /* ============ FAQ ============ */
 .unl-faq {

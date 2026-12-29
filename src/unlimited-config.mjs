@@ -109,6 +109,8 @@ export const UNLIMITED_FUNNEL_CONFIG = Object.freeze({
     // is known (after sign-in when needed), with no extra click.
     checkoutTrial: '/console/balance/?plan=unlimited&mode=trial&go=checkout',
     checkoutMonthly: '/console/balance/?plan=unlimited&billing=monthly&go=checkout',
+    // No go=checkout: the buyer picks how to pay in Console first.
+    checkoutChoose: '/console/balance/?plan=unlimited&billing=monthly',
     checkoutAnnual: '/console/balance/?plan=unlimited&billing=annual&go=checkout',
     checkoutPro: '/console/balance/?plan=unlimited-pro',
     checkoutCrypto: '/console/balance/?plan=unlimited&payment=crypto',
@@ -236,7 +238,7 @@ export function effectiveCheckoutMode(mode = 'trial', features = UNLIMITED_FUNNE
   if (!f.cardSubscriptionEnabled) return 'balance';
   if (mode === 'trial' && !f.trialEnabled) return 'monthly';
   if (mode === 'annual' && !f.annualEnabled) return 'monthly';
-  return ['trial', 'monthly', 'annual'].includes(mode) ? mode : 'monthly';
+  return ['trial', 'monthly', 'annual', 'choose'].includes(mode) ? mode : 'monthly';
 }
 
 /**
@@ -247,6 +249,7 @@ export function resolveCheckoutHref(mode = 'trial', opts = {}) {
   const map = {
     trial: UNLIMITED_FUNNEL_CONFIG.endpoints.checkoutTrial,
     monthly: UNLIMITED_FUNNEL_CONFIG.endpoints.checkoutMonthly,
+    choose: UNLIMITED_FUNNEL_CONFIG.endpoints.checkoutChoose,
     annual: UNLIMITED_FUNNEL_CONFIG.endpoints.checkoutAnnual,
     pro: UNLIMITED_FUNNEL_CONFIG.endpoints.checkoutPro,
     crypto: UNLIMITED_FUNNEL_CONFIG.endpoints.checkoutCrypto,

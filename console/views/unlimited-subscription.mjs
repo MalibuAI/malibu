@@ -433,30 +433,122 @@ function seatStepperHtml({ seats, min = 1, max = PRICING.maxSeats, disabled = fa
     </div>`;
 }
 
+const payIcon = (body) => `<svg viewBox="0 0 24 18" fill="none" aria-hidden="true">${body}</svg>`;
+
+/** Icons of the payment list. They sit on a white tile in both themes. */
+export const PAY_ICONS = Object.freeze({
+  card: payIcon('<rect x="2" y="2" width="20" height="14" rx="2.5" stroke="#22303e" stroke-width="1.6"/><path d="M2 6.6h20" stroke="#22303e" stroke-width="2.4"/>'),
+  alipay: '<span style="color:#1677ff" aria-hidden="true">支</span>',
+  wechat_pay: payIcon('<ellipse cx="9.5" cy="7" rx="7.5" ry="6" fill="#1aad19"/><ellipse cx="16.5" cy="11" rx="6" ry="5" fill="#1aad19" stroke="#fff" stroke-width="1.2"/>'),
+  base_usdc: '<span style="color:#2775ca" aria-hidden="true">$</span>',
+  tron_trc20: '<span style="color:#26a17b" aria-hidden="true">₮</span>',
+  stripe_card: '<span style="color:#1677ff" aria-hidden="true">支</span>',
+  balance: '<span style="color:#ba3c28" aria-hidden="true">M</span>',
+});
+
+const WALLET_METHODS = Object.freeze(['alipay', 'wechat_pay']);
+
 /**
- * One payment by Alipay or WeChat Pay for 30 days, or '' while the plan
- * catalog does not offer it (wallet_enabled).
+ * The ways to pay for Unlimited, in the order shown. Everything but the card
+ * buys 30 days once. Alipay and WeChat Pay follow the plan catalog
+ * (walletEnabled); until then they pay through a Stripe balance top-up
+ * (stripeTopup). Crypto and the balance buy balanceSeats seats, which the API
+ * sets, not the buyer.
  */
-export function unlimitedWalletPayHtml({ enabled = false, seats = 1, disabled = false } = {}) {
-  if (!enabled) return '';
-  const button = (wallet, name) => `<button type="button" class="btn ghost" data-unl-wallet="${wallet}" data-unl-wallet-seats="${seats}" ${disabled ? 'disabled' : ''}>${esc(`Pay ${money(PRICING.monthlyUsd * seats)} with ${name}`)}</button>`;
-  return `<div class="unl-wallet">
-      <div class="unl-offer-actions">${button('alipay', 'Alipay 支付宝')}${button('wechat_pay', 'WeChat Pay 微信支付')}</div>
-      <p class="hint">One payment for 30 days. It does not renew automatically. WeChat Pay works from mainland China (turn off any VPN) and shows a code to scan, so open it on a computer. Anywhere else, or on a phone, use Alipay.</p>
-    </div>`;
+export function unlimitedPayMethods({
+  kind = 'monthly', withCard = true, walletEnabled = false, cryptoEnabled = false, baseEnabled = true, tronEnabled = false,
+  stripeTopup = false, balanceUsd = 0, balanceSeats = 1, cardsDisabled = false, phone = false,
+} = {}) {
+  const once = '30 days, no renewal';
+  const rows = [];
+  if (withCard) {
+    rows.push({ id: 'card', name: 'Card', note: 'Also Apple Pay, Google Pay and Link', tag: kind === 'annual' ? 'Renews yearly' : kind === 'trial' ? `Then ${money(PRICING.monthlyUsd)} a month` : 'Renews monthly', disabled: cardsDisabled });
+  }
+  if (kind === 'trial') return rows;
+  if (walletEnabled && !cardsDisabled) {
+    rows.push({ id: 'alipay', name: 'Alipay 支付宝', note: 'Pay in the Alipay app', tag: once });
+    rows.push({ id: 'wechat_pay', name: 'WeChat Pay 微信支付', note: phone ? 'Open this page on a computer to scan the code' : 'Scan a code with your phone. Mainland China only, with any VPN off', tag: once, disabled: phone });
+  }
+  if (cryptoEnabled) {
+    const price = PRICING.monthlyUsd * balanceSeats;
+    if (Number(balanceUsd) >= price) {
+      rows.push({ id: 'balance', name: 'Your balance', note: `${formatCentsUsd(Math.floor(Number(balanceUsd) * 100))} ready to use`, tag: once });
+    } else {
+      if (stripeTopup && !walletEnabled && !cardsDisabled) rows.push({ id: 'stripe_card', name: 'Alipay or WeChat Pay', note: 'On the Stripe page, added to your balance first', tag: once });
+      if (baseEnabled) rows.push({ id: 'base_usdc', name: 'USDC', note: 'On the Base network, added to your balance first', tag: once });
+      if (tronEnabled) rows.push({ id: 'tron_trc20', name: 'USDT', note: 'On the Tron network, added to your balance first', tag: once });
+    }
+  }
+  return rows;
 }
+
+/** The picked method if it can be used, else the first one that can. */
+export function pickPayMethod(methods, wanted) {
+  const open = methods.filter((m) => !m.disabled);
+  // A balance that now covers the price replaces the crypto rows.
+  const alias = !open.some((m) => m.id === wanted) && ['stripe_card', 'base_usdc', 'tron_trc20', 'balance'].includes(wanted)
+    ? open.find((m) => ['balance', 'base_usdc'].includes(m.id)) : null;
+  return (open.find((m) => m.id === wanted) || alias || open[0] || methods[0])?.id || '';
+}
+
+export function unlimitedPayListHtml(methods, picked, { disabled = false } = {}) {
+  return `<fieldset class="pay-list">
+      <legend>Pay with</legend>
+      ${methods.map((m) => `<label class="pay-row ${m.disabled ? 'is-off' : ''}">
+        <input type="radio" name="unl-pay-method" value="${esc(m.id)}" data-unl-method ${m.id === picked && !m.disabled ? 'checked' : ''} ${m.disabled || disabled ? 'disabled' : ''} />
+        <span class="pay-ico">${PAY_ICONS[m.id] || ''}</span>
+        <span class="pay-text"><strong>${esc(m.name)}</strong><small>${esc(m.note)}</small></span>
+        <span class="pay-tag">${esc(m.tag)}</span>
+      </label>`).join('')}
+    </fieldset>`;
+}
+
+/**
+ * The button for a one-time method. Alipay and WeChat Pay open Stripe; crypto
+ * and the balance use the 30-day activation, with the deposit network picked.
+ */
+export function unlimitedOncePayButtonHtml({ method, seats = 1, balanceSeats = 1, disabled = false } = {}) {
+  const off = disabled ? 'disabled' : '';
+  if (WALLET_METHODS.includes(method)) {
+    const name = method === 'alipay' ? 'Alipay' : 'WeChat Pay';
+    return `<button type="button" class="btn" data-unl-wallet="${method}" data-unl-wallet-seats="${seats}" ${off}>${esc(`Pay ${money(PRICING.monthlyUsd * seats)} with ${name}`)}</button>`;
+  }
+  const names = { stripe_card: 'Alipay or WeChat Pay', base_usdc: 'USDC', tron_trc20: 'USDT', balance: 'your balance' };
+  if (!names[method]) return '';
+  const rail = method === 'balance' ? '' : `data-pass-rail="${method}"`;
+  return `<button type="button" class="btn" data-pass-subscribe="${esc(UNLIMITED_PLAN.id)}" ${rail} ${off}>${esc(`Pay ${money(PRICING.monthlyUsd * balanceSeats)} with ${names[method]}`)}</button>`;
+}
+
+export const UNLIMITED_ONCE_TERMS = 'One payment for 30 days. It does not renew automatically. You can renew in the last 7 days.';
 
 /**
  * The buy card while the account has no card subscription.
  * state: { kind, seats, note, features, busy, highlighted, unavailableReason,
- *          signInRequired, inAppBrowser, trialCardRefused }
+ *          signInRequired, inAppBrowser, trialCardRefused, method,
+ *          walletEnabled, baseEnabled, tronEnabled, stripeTopup, balanceUsd, cardsDisabled,
+ *          saleClosed, phone }
  * signInRequired (a key with no recoverable login) swaps every way to pay for
  * a "Sign in to subscribe" button.
  */
 export function renderUnlimitedOfferHtml(state = {}) {
   const f = state.features || {};
-  const kind = state.kind === 'annual' || state.kind === 'trial' ? state.kind : 'monthly';
-  const seats = kind === 'trial' ? 1 : clampSeats(state.seats);
+  const kind = state.cardsDisabled ? 'monthly' : state.kind === 'annual' || state.kind === 'trial' ? state.kind : 'monthly';
+  const methods = unlimitedPayMethods({
+    kind,
+    walletEnabled: state.walletEnabled,
+    cryptoEnabled: f.cryptoPayEnabled,
+    baseEnabled: state.baseEnabled,
+    tronEnabled: state.tronEnabled,
+    stripeTopup: state.stripeTopup,
+    balanceUsd: state.balanceUsd,
+    cardsDisabled: state.cardsDisabled,
+    phone: state.phone,
+  });
+  // A yearly plan renews, so only the card can pay for it.
+  const method = kind === 'monthly' ? pickPayMethod(methods, state.method || 'card') : 'card';
+  const byCard = method === 'card';
+  const byWallet = WALLET_METHODS.includes(method);
+  const seats = kind === 'trial' || !(byCard || byWallet) ? 1 : clampSeats(state.seats);
   const promo = state.promo && typeof state.promo === 'object' ? state.promo : null;
   const promoResult = promo?.result && promo.result.valid === true
     && kind !== 'trial'
@@ -464,8 +556,12 @@ export function renderUnlimitedOfferHtml(state = {}) {
     && (!promo.result.seats || Number(promo.result.seats) === seats)
     ? promo.result
     : null;
-  const d = buildRenewalDisclosure(kind, seats, state.nowMs ?? Date.now(), promoResult);
-  const priceMain = kind === 'annual'
+  const d = byCard
+    ? buildRenewalDisclosure(kind, seats, state.nowMs ?? Date.now(), promoResult)
+    : { today: `${money(PRICING.monthlyUsd * seats)} for 30 days (${seats} seat${seats === 1 ? '' : 's'}).`, renewal: UNLIMITED_ONCE_TERMS, cancel: '' };
+  const priceMain = !byCard
+    ? `${money(PRICING.monthlyUsd * seats)}<span> / 30 days</span>`
+    : kind === 'annual'
     ? (promoResult
       ? `<s class="unl-price-was">${esc(formatCentsUsd(promoResult.subtotal_cents))}</s> ${esc(formatCentsUsd(promoResult.net_cents))}<span> / first yr</span>`
       : `${money(PRICING.annualUsd * seats)}<span> / year</span>`)
@@ -480,17 +576,26 @@ export function renderUnlimitedOfferHtml(state = {}) {
     : kind === 'annual'
       ? (promoResult ? `Subscribe (${formatCentsUsd(promoResult.net_cents)} first yr)` : `Subscribe (${money(PRICING.annualUsd * seats)}/yr)`)
       : (promoResult ? `Subscribe (${formatCentsUsd(promoResult.net_cents)} first mo)` : `Subscribe (${money(PRICING.monthlyUsd * seats)}/mo)`);
-  const billingToggle = f.annualEnabled ? `<div class="unl-cycle" role="group" aria-label="Billing period">
-        <button type="button" class="unl-cycle-btn" data-unl-kind="${f.trialEnabled && state.trialEligible !== false && !promo?.code ? 'trial' : 'monthly'}" aria-pressed="${kind !== 'annual'}">Monthly</button>
+  const billingToggle = f.annualEnabled && kind !== 'trial' && byCard ? `<div class="unl-cycle" role="group" aria-label="Billing period">
+        <button type="button" class="unl-cycle-btn" data-unl-kind="monthly" aria-pressed="${kind !== 'annual'}">Monthly</button>
         <button type="button" class="unl-cycle-btn" data-unl-kind="annual" aria-pressed="${kind === 'annual'}">Annual · ${PRICING.annualMonthsFree} months free</button>
       </div>` : '';
-  const altLinks = [];
-  if (kind === 'trial') altLinks.push(`<button type="button" class="unl-link-btn" data-unl-kind="monthly">Skip the trial and start at ${money(PRICING.monthlyUsd)}/mo</button>`);
-  if (kind !== 'trial' && f.trialEnabled && state.trialEligible !== false && !promo?.code) altLinks.push(`<button type="button" class="unl-link-btn" data-unl-kind="trial">Try a day for ${money(PRICING.trialUsd)} first</button>`);
-  if (f.cryptoPayEnabled && !state.signInRequired) altLinks.push(`<button type="button" class="unl-link-btn" data-pass-subscribe="${esc(UNLIMITED_PLAN.id)}">Pay ${money(PRICING.monthlyUsd)} for 30 days from Base USDC / Tron USDT balance (no auto-renew)</button>`);
+  // The $1 day or the plan itself. Without a trial there is nothing to pick.
+  const trialOpen = f.trialEnabled && !state.cardsDisabled && state.trialEligible !== false && !promo?.code;
+  const others = [(state.walletEnabled || (state.stripeTopup && f.cryptoPayEnabled)) && !state.cardsDisabled ? 'Alipay, WeChat Pay' : '', f.cryptoPayEnabled ? 'crypto' : ''].filter(Boolean);
+  const paidWith = others.length ? `Card, ${others.join(' or ')}.`.replace('Card, crypto', 'Card or crypto') : 'By card.';
+  const startHtml = trialOpen ? `<div class="unl-start" role="group" aria-label="How to start">
+        <button type="button" class="unl-start-btn" data-unl-kind="trial" aria-pressed="${kind === 'trial'}"><b>${money(PRICING.trialUsd)} for a day</b><span>Card only. Then ${money(PRICING.monthlyUsd)} a month, cancel anytime.</span></button>
+        <button type="button" class="unl-start-btn" data-unl-kind="monthly" aria-pressed="${kind !== 'trial'}"><b>${money(PRICING.monthlyUsd)}</b><span>${esc(paidWith)}</span></button>
+      </div>` : '';
+
+  // Money already on the balance must not be missed behind the $1 day.
+  const fromBalanceHtml = kind === 'trial' && f.cryptoPayEnabled && !state.signInRequired && !state.saleClosed && Number(state.balanceUsd) >= PRICING.monthlyUsd
+    ? `<p class="hint">You have ${formatCentsUsd(Math.floor(Number(state.balanceUsd) * 100))} on your balance. <button type="button" class="unl-link-btn" data-unl-kind="monthly" data-unl-from-balance ${state.busy ? 'disabled' : ''}>Use ${money(PRICING.monthlyUsd)} of it for 30 days</button></p>`
+    : '';
 
   let promoHtml = '';
-  if (!state.signInRequired && promo) {
+  if (!state.signInRequired && promo && byCard) {
     if (kind === 'trial') {
       promoHtml = promo.code
         ? `<p class="hint unl-promo-trial-note">Promo code <strong>${esc(promo.code)}</strong> applies to monthly or annual billing. <button type="button" class="unl-link-btn" data-unl-kind="monthly">Switch to Monthly</button></p>`
@@ -516,40 +621,47 @@ export function renderUnlimitedOfferHtml(state = {}) {
     }
   }
 
+  const payButton = byCard
+    ? `<button type="button" class="btn" data-unl-checkout="${esc(kind)}" ${state.busy || blocked ? 'disabled' : ''}>${esc(ctaLabel)}</button>`
+    : unlimitedOncePayButtonHtml({ method, seats, disabled: state.busy || (state.saleClosed ?? blocked) });
+  const payNote = byCard || byWallet
+    ? 'Secure checkout by Stripe'
+    : method === 'balance'
+      ? 'You confirm before anything is charged'
+      : method === 'stripe_card' ? 'Next, you add the money to your balance' : 'Next, you send the payment to your deposit address';
   return `<div class="pass-unlimited-card unl-offer ${state.highlighted ? 'is-requested' : ''}" data-unl-offer>
-      <div class="pass-unlimited-top">
-        <div>
-          <div class="pass-unlimited-kicker">Flat-rate subscription · ${esc(unlimitedStandardModel().name)}</div>
-          <div class="pass-unlimited-title-row"><strong>${esc(UNLIMITED_FUNNEL_CONFIG.brand.planName)}</strong></div>
-          <p class="pass-unlimited-sub">${PRICING.concurrentStreamsPerSeat} concurrent streams per seat, stackable up to ${PRICING.maxSeats} seats (${money(PRICING.monthlyUsd * PRICING.maxSeats)}/mo) on one account, with no 5-hour or weekly resets. Each seat includes ${formatUnits(PRICING.fairUseUnitsPerDay)} weighted full-speed units per rolling 24 hours (1x output and reasoning, 0.25x uncached input, 0.005x cached input), then runs in a server-side queued slow lane (${formatUnits(PRICING.slowLaneStartUnitsPerHour)} to ${formatUnits(PRICING.slowLaneFloorUnitsPerHour)} units/hr per seat) with retryable HTTP 429 (Retry-After + X-Should-Retry: true) if heavy sustained MAX-reasoning load exceeds the buffer.${unlimitedImageInputNote({ ...UNLIMITED_FUNNEL_CONFIG.features, ...f })} <a href="/unlimited/" class="pass-unlimited-link">Plan details ↗</a></p>
+      <div class="unl-offer-main">
+        <h2>Get ${esc(UNLIMITED_FUNNEL_CONFIG.brand.planName)}</h2>
+        <p class="pass-unlimited-sub">${esc(unlimitedStandardModel().name)}, ${PRICING.concurrentStreamsPerSeat} concurrent streams per seat, no monthly token cap. Very heavy days move to a slower lane.</p>
+        <details class="unl-specs"><summary>What is included</summary><p class="pass-unlimited-sub">${PRICING.concurrentStreamsPerSeat} concurrent streams per seat, stackable up to ${PRICING.maxSeats} seats (${money(PRICING.monthlyUsd * PRICING.maxSeats)}/mo) on one account, with no 5-hour or weekly resets. Each seat includes ${formatUnits(PRICING.fairUseUnitsPerDay)} weighted full-speed units per rolling 24 hours (1x output and reasoning, 0.25x uncached input, 0.005x cached input), then runs in a server-side queued slow lane (${formatUnits(PRICING.slowLaneStartUnitsPerHour)} to ${formatUnits(PRICING.slowLaneFloorUnitsPerHour)} units/hr per seat) with retryable HTTP 429 (Retry-After + X-Should-Retry: true) if heavy sustained MAX-reasoning load exceeds the buffer.${unlimitedImageInputNote({ ...UNLIMITED_FUNNEL_CONFIG.features, ...f })} <a href="/unlimited/" class="pass-unlimited-link">Plan details ↗</a></p></details>
+        ${startHtml}
+        ${state.signInRequired ? '' : unlimitedPayListHtml(methods, method, { disabled: state.busy })}
+        ${fromBalanceHtml}
+        ${kind === 'trial' ? '' : `<div class="unl-offer-controls">
+          ${billingToggle}
+          ${byCard || byWallet ? seatStepperHtml({ seats, disabled: state.busy }) : `<span class="unl-seats-meta">1 seat, ${PRICING.concurrentStreamsPerSeat} concurrent streams</span>`}
+        </div>`}
+        ${promoHtml}
+      </div>
+      <div class="unl-offer-side">
+        <div class="pass-unlimited-price">${priceMain}</div>
+        <div class="unl-terms" data-unl-terms>
+          <p><strong>${esc(d.today)}</strong> ${esc(d.renewal)}</p>
+          ${d.cancel ? `<p>${esc(d.cancel)}</p>` : ''}
+          ${state.note ? `<p class="unl-terms-note">${esc(state.note)}</p>` : ''}
         </div>
-        <div class="pass-unlimited-action">
-          <div class="pass-unlimited-price">${priceMain}</div>
+        ${state.signInRequired ? `<div class="unl-offer-actions">
+          <button type="button" class="btn" data-unl-signin>Sign in to subscribe</button>
         </div>
+        <p class="hint" data-unl-signin-note>This key has no sign-in to recover it, so it cannot buy the Unlimited Plan. Sign in with GitHub, Google, or a crypto wallet; your plan choice carries through. The key keeps working for pay-as-you-go.</p>` : `<div class="unl-offer-actions">
+          ${payButton}
+          <span class="unl-offer-secure">${payNote}</span>
+        </div>`}
+        ${state.trialCardRefused ? `<p class="hint unl-warn" role="status" data-unl-card-refused>${esc(UNLIMITED_TRIAL_CARD_REFUSED_MESSAGE)}</p>` : ''}
+        ${blocked ? `<p class="hint unl-warn">${esc(state.unavailableReason)}</p>` : ''}
+        ${inAppHintHtml(state.inAppBrowser)}
+        <div class="unl-rules">${unlimitedRulesHtml()}</div>
       </div>
-      <div class="unl-offer-controls">
-        ${billingToggle}
-        ${kind === 'trial' ? '' : seatStepperHtml({ seats, disabled: state.busy })}
-      </div>
-      ${promoHtml}
-      <div class="unl-terms" data-unl-terms>
-        <p><strong>${esc(d.today)}</strong> ${esc(d.renewal)}</p>
-        <p>${esc(d.cancel)}</p>
-        ${unlimitedRulesHtml()}
-        ${state.note ? `<p class="unl-terms-note">${esc(state.note)}</p>` : ''}
-      </div>
-      ${state.signInRequired ? `<div class="unl-offer-actions">
-        <button type="button" class="btn" data-unl-signin>Sign in to subscribe</button>
-      </div>
-      <p class="hint" data-unl-signin-note>This key has no sign-in to recover it, so it cannot buy the Unlimited Plan. Sign in with GitHub, Google, or a crypto wallet; your plan choice carries through. The key keeps working for pay-as-you-go.</p>` : `<div class="unl-offer-actions">
-        <button type="button" class="btn" data-unl-checkout="${esc(kind)}" ${state.busy || blocked ? 'disabled' : ''}>${esc(ctaLabel)}</button>
-        <span class="unl-offer-secure">Secure checkout by Stripe</span>
-      </div>
-      ${kind === 'annual' ? '' : unlimitedWalletPayHtml({ enabled: state.walletEnabled, seats, disabled: state.busy || blocked })}`}
-      ${state.trialCardRefused ? `<p class="hint unl-warn" role="status" data-unl-card-refused>${esc(UNLIMITED_TRIAL_CARD_REFUSED_MESSAGE)}</p>` : ''}
-      ${blocked ? `<p class="hint unl-warn">${esc(state.unavailableReason)}</p>` : ''}
-      ${inAppHintHtml(state.inAppBrowser)}
-      ${altLinks.length && !state.signInRequired ? `<div class="unl-alt">${altLinks.join('')}</div>` : ''}
     </div>`;
 }
 
@@ -820,18 +932,17 @@ export function renderUnlimitedSignedOutCardHtml(features = UNLIMITED_FUNNEL_CON
  * 'legacy' (today's 30-day card, unchanged), 'subscription' or 'offer'.
  * With cardSubscriptionEnabled off it is always 'legacy'.
  */
-export function unlimitedCardMode({ features = {}, sub = {}, legacyActive = false, params = {}, chosenKind = '' } = {}) {
+export function unlimitedCardMode({ features = {}, sub = {}, legacyActive = false } = {}) {
   if (!features.cardSubscriptionEnabled) return 'legacy';
   if (sub.hasSubscription) return 'subscription';
   if (legacyActive) return 'legacy';
-  if (params.payment === 'crypto' && !chosenKind) return 'legacy';
   return 'offer';
 }
 
 /**
  * How an existing Unlimited plan changes the rest of Plans & Billing.
  * sub: parseUnlimitedSubscription(); legacy: parseUnlimitedPlanSummary().
- * pinTop shows the plan card first (also while a payment is due); the other
+ * pinTop is true while there is a plan (also while a payment is due); the other
  * fields are empty unless the plan is running, so everyone else sees the
  * usual copy.
  */
@@ -864,13 +975,31 @@ export function canResumeUnlimited(sub = {}) {
 }
 
 /**
- * Whether Billing opens with the Unlimited offer at the top: only for links
- * that ask for it. Paying from the balance continues in Pricing, and a buyer
- * back from Stripe is waiting for the plan, not for another offer.
+ * The tab Billing opens on: a top-up link, a Member Tier link or a finished
+ * top-up lands on Add balance, everything else on Unlimited.
  */
-export function unlimitedOfferPinned(params = {}, features = {}) {
-  return Boolean(features.cardSubscriptionEnabled) && params.plan === 'unlimited'
-    && params.payment !== 'crypto' && params.checkout !== 'success';
+export function initialBillingTab({ topup = '', planId = '', stripeReturn = '' } = {}) {
+  if (topup) return 'add';
+  if (planId === UNLIMITED_PLAN.id) return 'unlimited';
+  return planId || stripeReturn ? 'add' : 'unlimited';
+}
+
+/** The plan line at the top of Billing. */
+export function billingPlanLine({ sub = {}, legacy = {}, tierLabel = '', discountLabel = '' } = {}) {
+  if (sub.hasSubscription) {
+    const date = formatUtc(sub.trialActive ? sub.trialEndsIso || sub.renewalIso : sub.renewalIso, { withTime: false });
+    if (sub.refusedTrialOpen) return { name: 'Pay as you go', note: 'The trial did not start' };
+    if (sub.pastDue || sub.unpaid) return { name: 'Unlimited', note: 'Payment not completed' };
+    if (sub.cancelAtPeriodEnd) return { name: 'Unlimited', note: date ? `Ends ${date}` : 'Renewal is off' };
+    if (sub.trialActive) return { name: 'Unlimited', note: date ? `Trial until ${date}` : 'Trial active' };
+    return { name: 'Unlimited', note: date ? `Renews ${date}` : 'Active' };
+  }
+  if (legacy.active) {
+    const date = legacy.paidThroughDate || legacy.periodEndDate;
+    return { name: 'Unlimited', note: date ? `Ends ${date}, does not renew` : 'Active, does not renew' };
+  }
+  if (tierLabel) return { name: tierLabel, note: discountLabel ? `${discountLabel} off, from your deposits` : 'Member Tier' };
+  return { name: 'Pay as you go', note: 'No subscription' };
 }
 
 /**
