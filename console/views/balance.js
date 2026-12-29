@@ -3178,6 +3178,13 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         });
       return true;
     }
+    if (e.target.closest('[data-unl-backlog-overflow]')) {
+      // The slow-lane backlog warning points at the PAYG overflow setting.
+      const busy = el('unlimited-busy');
+      busy?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+      busy?.querySelector?.('[data-busy-use-credits], [data-busy-slow-lane]')?.focus?.({ preventScroll: true });
+      return true;
+    }
     const cancelBtn = e.target.closest('[data-unl-cancel]');
     if (cancelBtn && !cancelBtn.disabled && !unlState.busy) {
       setUnlimitedBusy(true);

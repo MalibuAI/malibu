@@ -331,6 +331,13 @@ export function parseUnlimitedSubscription(planData, nowMs = Date.now()) {
   const rawRolloff = Number(raw.daily_reset_rolloff_units);
   const resetRolloffUnits = resetIso && Number.isFinite(rawRolloff) && rawRolloff > 0 ? rawRolloff : 0;
   const nextAdmitIso = String(raw.next_admit_utc || '').trim();
+  // Slow-lane backlog (deferred debt). The API sends it only in the slow lane
+  // with backlog pacing on; slow_lane_deferred_max_units marks it as reported,
+  // so an older API (no field) shows nothing.
+  const backlogMax = Number(raw.slow_lane_deferred_max_units);
+  const backlogReported = Number.isFinite(backlogMax) && backlogMax > 0;
+  const rawBacklogPct = Number(raw.slow_lane_debt_pct);
+  const rawInflight = Number(raw.slow_lane_inflight_limit);
   return {
     hasSubscription,
     status,
@@ -363,7 +370,32 @@ export function parseUnlimitedSubscription(planData, nowMs = Date.now()) {
     nextAdmitIso: Number.isFinite(Date.parse(nextAdmitIso)) && Date.parse(nextAdmitIso) > nowMs ? nextAdmitIso : '',
     resetIso,
     resetRolloffUnits,
+    backlogReported,
+    backlogPct: backlogReported && Number.isFinite(rawBacklogPct) ? Math.min(1000, Math.max(0, Math.floor(rawBacklogPct))) : 0,
+    backlogWarning: backlogReported && raw.slow_lane_debt_warning === true,
+    backlogInflight: backlogReported && Number.isFinite(rawInflight) && rawInflight > 0 ? Math.floor(rawInflight) : 0,
   };
+}
+
+/**
+ * Early warning when the slow-lane backlog nears its limit (empty unless the
+ * API reports the warning). Says what happens to requests, that it clears by
+ * itself, and offers PAYG overflow when it is off.
+ */
+export function slowLaneBacklogHtml(sub, { overflowActive = false } = {}) {
+  if (!sub || !sub.slowLane || !sub.backlogWarning) return '';
+  const atLimit = sub.backlogPct >= 100;
+  const parallel = sub.backlogInflight > 0
+    ? ` Requests now run ${sub.backlogInflight === 1 ? 'one at a time' : `up to ${sub.backlogInflight} at a time`}.`
+    : '';
+  const lead = atLimit
+    ? 'Your paced-speed backlog is full, so new requests wait until part of it clears.'
+    : `Your paced-speed backlog is at ${sub.backlogPct}% of its limit, so waits between requests are getting longer.`;
+  const clears = ' It drains on its own over time, and sending fewer requests clears it sooner.';
+  const action = overflowActive
+    ? ''
+    : ' <button type="button" class="unl-link-btn" data-unl-backlog-overflow>Run paced requests on PAYG credits</button>';
+  return `<div class="unl-lane-cue unl-warn" role="status" data-unl-backlog>${esc(lead + parallel + clears)}${action}</div>`;
 }
 
 export function isSafeStripePortalUrl(rawUrl) {
@@ -798,6 +830,7 @@ export function laneMeterHtml(sub, { nowMs = Date.now(), busyBehavior = null } =
       ? 'PAYG overflow is on: paced requests run at full speed on your credit balance.'
       : `${nextAdmitPrefix}Keep running at $0 extra, or turn on PAYG overflow below for full speed now.`)}</div>`
     : '';
+  const backlogHtml = slowLaneBacklogHtml(sub, { overflowActive });
   const paceNote = sub.slowLane && sub.slowLaneUnitsPerHour > 0
     ? ` Paced at ${formatUnits(sub.slowLaneUnitsPerHour)} units/hr.`
     : '';
@@ -820,6 +853,7 @@ export function laneMeterHtml(sub, { nowMs = Date.now(), busyBehavior = null } =
         <div class="unl-lane-fill" style="${fillStyle}"></div>
       </div>
       ${cueHtml}
+      ${backlogHtml}
       ${detailsHtml}
     </div>`;
 }
