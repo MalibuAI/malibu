@@ -179,8 +179,8 @@ export function createWorkspace({
       openSignIn,
       onAuthChanged,
       onPlanLoaded,
-      onSettingsSaved,
       selectModel: onSelectModel,
+      onSettingsSaved,
     });
   }
 
