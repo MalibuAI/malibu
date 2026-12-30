@@ -734,7 +734,7 @@ test('a malformed or missing sign-in ticket is stripped but never kept', () => {
 
 test('the callback keeps a sign-in ticket only after the handoff key is saved', async () => {
   const page = await read('console/auth/callback.html');
-  const capture = page.indexOf("const signInTicket = sellerBind ? '' : captureSignInTicket(location, history);");
+  const capture = page.indexOf("const signInTicket = sellerBind || deleteAccount ? '' : captureSignInTicket(location, history);");
   assert.ok(capture > 0);
   // Stripped before any branch runs, and before the handoff exchange.
   assert.ok(capture < page.indexOf('if (sellerBind) {'));
