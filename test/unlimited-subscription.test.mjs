@@ -1835,8 +1835,14 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     assert.equal(popup.className, 'pass-pop');
     assert.equal(popup.isConnected, true);
     assert.match(popup.innerHTML, /This account can't buy a Pass yet[\s\S]*180 days old[\s\S]*Nothing was charged/);
-    popup.on.click.forEach((fn) => fn({ target: { closest: (sel) => (sel === '[data-pass-github]' ? {} : null) } }));
-    assert.deepEqual(globalThis.__githubSignIn, { search: '?plan=pass&go=checkout&view=balance' });
+    const press = (node, hit) => node.on.click.forEach((fn) => fn({ target: { closest: (sel) => (sel === hit ? {} : null) } }));
+    press(popup, '[data-pass-github]');
+    assert.equal(globalThis.__githubSignIn, undefined, 'first the buyer can save the current key');
+    const saveKeyStep = appended.at(-1);
+    assert.match(saveKeyStep.innerHTML, /Save your current key first[\s\S]*Copy current key[\s\S]*Continue with GitHub/);
+    globalThis.location.search = '?view=balance&ref=friend';
+    press(saveKeyStep, '[data-pass-github-switch]');
+    assert.deepEqual(globalThis.__githubSignIn, { search: '?view=balance&ref=friend&plan=pass&go=checkout' });
     delete globalThis.__githubSignIn;
     refused.stop?.();
 

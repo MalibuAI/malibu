@@ -63,7 +63,7 @@ import {
   alertBody, alertView, describeAlertResult, featureUnavailable, keysView, parseTopupParam,
 } from '../budget-alerts.mjs';
 import { DEFAULT_MEMBER_TIERS_CATALOG, UNLIMITED_MODEL_CHOICES, UNLIMITED_PLAN, WHOLESALE_TIERS, getPassTierById, normalizeMemberTiersCatalog, resolveMemberCatalog } from '../../src/plans-data.mjs';
-import { openPassPopup, passNotEligibleHtml, passReturnSearch } from '../../src/pass-signin.mjs';
+import { openPassPopup, passNotEligibleHtml, passReturnSearch, passSwitchAccountHtml } from '../../src/pass-signin.mjs';
 import { renderQRSvg } from '../../src/qr-svg.mjs';
 import {
   readWalletAuthSession,
@@ -989,6 +989,27 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     }
   }
 
+  /** GitHub sign-in replaces the key in this browser, so the buyer can save it first. */
+  function confirmPassAccountSwitch(tier) {
+    openPassPopup(passSwitchAccountHtml()).addEventListener('click', async (e) => {
+      const copy = e.target.closest?.('[data-pass-copy-key]');
+      if (copy) {
+        try {
+          await navigator.clipboard.writeText(loadKey());
+          copy.textContent = 'Copied. Keep it somewhere safe';
+        } catch {
+          copy.textContent = 'Could not copy. Find it in Account settings';
+        }
+      } else if (e.target.closest?.('[data-pass-github-switch]')) {
+        // Keeps a referral code that is still in the address.
+        const back = new URLSearchParams(window.location.search);
+        back.set('plan', tier);
+        back.set('go', 'checkout');
+        startGitHubSignIn({ search: passReturnSearch(back) });
+      }
+    });
+  }
+
   /** Opens the card page for a Pass. Returns true when the browser is on its way there. */
   async function startPassCheckout(tier, { auto = false } = {}) {
     // A checkout that was ready too late to open by itself: this click opens it. Stripe keeps it for 35 minutes.
@@ -1030,7 +1051,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       passState.error = passErrorMessage(err, 'Could not start Malibu Pass checkout.');
       if (!closed && passState.errorCode === 'pass_reputation_required') {
         openPassPopup(passNotEligibleHtml()).addEventListener('click', (e) => {
-          if (e.target.closest?.('[data-pass-github]')) startGitHubSignIn({ search: passReturnSearch(`?plan=${tier}&go=checkout`) });
+          if (e.target.closest?.('[data-pass-github]')) confirmPassAccountSwitch(tier);
         });
       }
     } finally {

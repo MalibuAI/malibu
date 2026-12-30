@@ -36,12 +36,21 @@ export function passNotEligibleHtml() {
   <button type="button" class="pass-pop-more" data-pass-github>Signed in another way? Continue with GitHub</button>`;
 }
 
+/** Before GitHub replaces the key in this browser: a key made without signing in cannot be recovered. */
+export function passSwitchAccountHtml() {
+  return `<h2 id="pass-pop-title">Save your current key first</h2>
+  <p>Continuing signs this browser out of your current account. If you created its key without signing in, the key is the only way back to that account and its balance.</p>
+  <button type="button" class="pass-pop-main" data-pass-copy-key>Copy current key</button>
+  <button type="button" class="pass-pop-more" data-pass-github-switch>Continue with GitHub</button>`;
+}
+
 export function passSignInCardHtml(passId, other) {
   return `${STYLE}<div class="pass-pop" style="margin:24px auto;">${passSignInHtml(passId, other)}</div>`;
 }
 
 /** Shows one pop-up; Escape, the close button and a click outside close it. */
 export function openPassPopup(html) {
+  document.querySelector?.('dialog.pass-pop')?.close();
   const dialog = document.createElement('dialog');
   dialog.className = 'pass-pop';
   dialog.setAttribute('aria-labelledby', 'pass-pop-title');

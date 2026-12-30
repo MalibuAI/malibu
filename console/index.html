@@ -3131,8 +3131,9 @@
     refreshUsage();
     stripAuthQueryParams();
   } else if (authParam === 'retry') {
-    // A Pass link has its own sign-in card.
-    if (!document.querySelector('[data-pass-signed-out]')) openSignIn();
+    // A Pass link has its own sign-in card, and an account that is still signed in goes on with it.
+    const passLink = /^pass(_plus)?$/.test(params.get('plan') || '');
+    if (!passLink || (authMode() !== 'key' && !document.querySelector('[data-pass-signed-out]'))) openSignIn();
     stripAuthQueryParams();
   } else if (signinParam === '1') {
     if (authMode() !== 'key') {
