@@ -24,15 +24,16 @@ function world({ status = 200, balance = { account_id: 'acct_1' }, kvDown = fals
     if (kvDown) throw new Error('down');
     return {
       ok: true,
-      json: async () => JSON.parse(init.body).map(([cmd, key, field, value]) => {
+      json: async () => JSON.parse(init.body).map(([cmd, key, field, , ...rest]) => {
         if (cmd === 'SET') return { result: counts.has(key) ? null : 'OK' }; // NX: null when the key exists
         if (cmd === 'INCR') counts.set(key, (counts.get(key) || 0) + 1);
         if (cmd === 'INCR') return { result: counts.get(key) };
         if (cmd === 'HDEL') return { result: store.delete(field) ? 1 : 0 };
         if (cmd === 'HEXISTS') return { result: store.has(field) ? 1 : 0 };
-        if (cmd === 'HSETNX') {
-          if (store.has(field)) return { result: 0 };
-          store.set(field, JSON.parse(value));
+        if (cmd === 'EVAL') {
+          const [account, record] = rest;
+          if (store.has(account)) return { result: 0 };
+          store.set(account, JSON.parse(record));
         }
         return { result: 1 };
       }),
@@ -91,7 +92,7 @@ test('picks respect the maximum and options that stand alone', () => {
   assert.deepEqual(togglePick(options, 2, ['price', 'speed'], 'nothing'), ['nothing']);
   assert.deepEqual(togglePick(options, 2, ['nothing'], 'price'), ['price']);
   assert.deepEqual(togglePick(options, 2, ['price'], 'price'), []);
-  assert.equal(cleanText(' a\u202Eb\u0000 ', 10), 'ab');
+  assert.equal(cleanText(' a\u202Eb\u0000\u009B ', 10), 'ab');
 });
 
 test('answers are stored once per account, without the API key', async () => {
@@ -117,7 +118,7 @@ test('an account can delete its own answers, and only its own', async () => {
   assert.equal((await w.call('DELETE', undefined, { origin: 'https://evil.test' })).statusCode, 403);
   assert.equal((await world({ status: 401 }).call('DELETE')).body.error.code, 'sign_in_required');
   assert.equal((await world({ kvDown: true }).call('DELETE')).statusCode, 503);
-  assert.ok(SURVEY_IDS.includes(SURVEY.id));
+  assert.ok(SURVEY_IDS.includes('next-2027-01') && SURVEY_IDS.includes(SURVEY.id));
 });
 
 test('bad requests are refused and store nothing', async () => {
@@ -127,6 +128,7 @@ test('bad requests are refused and store nothing', async () => {
   assert.equal((await w.post(base, {}, { origin: 'https://evil.test' })).statusCode, 403);
   assert.equal((await w.post({})).statusCode, 400);
   assert.equal((await w.post(base, { email: 'nope' })).statusCode, 400);
+  assert.equal((await w.post(base, { email: 'a\u009B@example.com' })).statusCode, 400);
   assert.equal((await w.call('POST', '{')).statusCode, 400);
   assert.equal((await w.call('POST', 'null')).statusCode, 409);
   assert.equal((await w.post(base, { survey: 'old' })).body.error.code, 'survey_changed');

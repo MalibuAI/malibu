@@ -63,8 +63,8 @@ export const SURVEY = Object.freeze({
 });
 
 // Every survey that may still hold answers. Deleting an account clears all of
-// them, so keep an old id here until its answers have expired.
-export const SURVEY_IDS = [SURVEY.id];
+// them, so add a new id here and keep the old ones until their answers have expired.
+export const SURVEY_IDS = ['next-2027-01'];
 
 const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const own = (o, k) => (isObject(o) && Object.hasOwn(o, k) ? o[k] : undefined);
@@ -86,7 +86,7 @@ function validPicks(options, max, v) {
 
 /** Drops control, zero-width and text-direction characters, then trims to `max`. */
 export function cleanText(raw, max) {
-  const s = String(raw ?? '').replace(/[\u0000-\u0008\u000B-\u001F\u007F\u200B-\u200F\u2028-\u202E\u2060-\u2069\uFEFF]/g, '').trim();
+  const s = String(raw ?? '').replace(/[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u061C\u200B-\u200F\u2028-\u202E\u2060-\u2069\uFEFF]/g, '').trim();
   return Array.from(s).slice(0, max).join('');
 }
 

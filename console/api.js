@@ -80,6 +80,7 @@ export function saveKey(key) {
       sessionStorage.removeItem('malibu.account.delete_state');
       sessionStorage.removeItem('malibu.account.delete_error');
       sessionStorage.removeItem('malibu.account.deleted');
+      for (const k of Object.keys(sessionStorage)) if (k.startsWith('malibu.survey.')) sessionStorage.removeItem(k);
     } catch { /* noop */ }
     clearSellerSession();
     localStorage.removeItem('malibu.auth.wallet');

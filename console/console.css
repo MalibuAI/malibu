@@ -529,7 +529,7 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
     justify-content: flex-start;
   }
   /* The close button keeps the corner instead of wrapping to its own row. */
-  [data-plans-banner] { position: relative; padding-right: 40px; }
+  .plans-banner:has(.plans-banner-dismiss) { position: relative; padding-right: 40px; }
   .plans-banner-dismiss { position: absolute; top: 6px; right: 6px; }
 }
 

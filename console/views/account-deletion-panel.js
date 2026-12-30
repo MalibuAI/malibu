@@ -102,10 +102,13 @@ export function mountAccountDeletion(root) {
   let shown = shownLosses();
   // Another tab can sign in as someone else while this panel is open.
   let accountKey = '';
+  let surveyRemoved = false;
 
   function status(text) {
     if (disposed) return;
-    $('status').textContent = text;
+    $('status').textContent = surveyRemoved
+      ? text.replace('Nothing was deleted.', 'Your account was not deleted, but your survey answers were.')
+      : text;
     $('status').hidden = !text;
   }
 
@@ -118,6 +121,7 @@ export function mountAccountDeletion(root) {
 
   function close() {
     accountKey = '';
+    surveyRemoved = false;
     clearDeleteTicket();
     challengeId = '';
     if (disposed) return;
@@ -387,7 +391,8 @@ export function mountAccountDeletion(root) {
       try {
         // Survey answers are kept by this site, not the gateway, and need a
         // working key, so they go first.
-        await deleteSurveyAnswers(accountKey);
+        const survey = await deleteSurveyAnswers(accountKey);
+        surveyRemoved = surveyRemoved || survey.deleted;
       } catch (err) {
         // A refused key can mean that the account is already deleted: let the
         // gateway answer that below.

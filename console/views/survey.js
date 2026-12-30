@@ -54,6 +54,7 @@ export function mount(root, { navigate, esc, openSignIn }) {
   const { questions } = SURVEY;
   let answers = loadDraft();
   let step = 0;
+  let email = '';
   let busy = false;
   let disposed = false;
 
@@ -83,7 +84,7 @@ export function mount(root, { navigate, esc, openSignIn }) {
       ${q.hint ? `<p class="hint">${esc(q.hint)}</p>` : ''}
       <div class="survey-body" role="group" aria-labelledby="survey-title">${renderQuestion(q, answers, esc)}</div>
       ${last ? `<label class="survey-email">Email me if something I asked for launches (optional)
-        <input type="email" name="email" autocomplete="email" maxlength="254" placeholder="you@example.com" /></label>
+        <input type="email" name="email" autocomplete="email" maxlength="254" placeholder="you@example.com" value="${esc(email)}" /></label>
         <p class="hint">Your answers are saved with your account and read by the Malibu team.</p>` : ''}
       <p class="err" role="alert" data-error>${esc(error)}</p>
       <div class="survey-nav">
@@ -108,7 +109,7 @@ export function mount(root, { navigate, esc, openSignIn }) {
     button.textContent = 'Sending…';
     errorEl.textContent = '';
     try {
-      await submitSurvey({ survey: SURVEY.id, answers: checked.answers, email: form.elements.email.value.trim() });
+      await submitSurvey({ survey: SURVEY.id, answers: checked.answers, email: email.trim() });
       attempt(() => sessionStorage.removeItem(DRAFT_KEY));
       if (!disposed) message('Thank you', 'Your answers are saved. They help us choose what to build next.', homeButton);
     } catch (err) {
@@ -127,6 +128,7 @@ export function mount(root, { navigate, esc, openSignIn }) {
   const onInput = (e) => {
     const el = e.target;
     const q = questions[step];
+    if (el.name === 'email') email = el.value;
     if (!q || el.name === 'email' || !el.closest('.survey-body')) return;
     if (el.name === `${q.id}_other`) return change({ ...answers, [el.name]: el.value });
     if (q.type === 'text') return el.name === q.id && change({ ...answers, [q.id]: el.value });

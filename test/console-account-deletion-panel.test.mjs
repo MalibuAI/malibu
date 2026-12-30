@@ -38,7 +38,7 @@ const settle = () => new Promise((r) => { setTimeout(r, 5); });
 
 // Mounts the panel with a proven sign-in. It only looks up its own
 // [data-del-…] elements, so a small stand-in for the page is enough.
-async function mount(t, { preview = {}, remove, survey = () => ({ deleted: true }) }) {
+async function mount(t, { preview = {}, remove, survey = () => ({ deleted: false }) }) {
   const saved = ['localStorage', 'sessionStorage', 'document', 'location'].map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]);
   t.after(() => {
     for (const [k, d] of saved) {
@@ -116,6 +116,12 @@ test('survey answers go first, and the account stays when they cannot be removed
   assert.equal(localStorage.getItem('malibu.mp.key'), 'key-a');
   assert.equal(down.$('submit').disabled, false, 'the owner can try again');
   assert.match(status(down), /your account was not deleted/);
+
+  // Refused after the answers are gone: do not claim that nothing was deleted.
+  const refused = await mount(t, { survey: () => ({ deleted: true }), remove: () => refuse('deletion_sign_in_required') });
+  await refused.confirm();
+  assert.match(status(refused), /Your account was not deleted, but your survey answers were\./);
+  assert.doesNotMatch(status(refused), /Nothing was deleted/);
 
   // The key of an account that is already deleted is refused.
   const gone = await mount(t, { survey: () => { throw Object.assign(new Error('refused'), { code: 'sign_in_required' }); }, remove: () => refuse('account_deleted') });

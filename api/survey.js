@@ -15,7 +15,11 @@ const BALANCE_URL = 'https://api.malibu.tech/v1/balance';
 const MAX_BODY_BYTES = 16384;
 const TTL_SECONDS = 400 * 86400;
 const RATE_LIMIT_PER_HOUR = 10;
-const EMAIL_RE = /^[^\s@<>"`,;]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z0-9-]{2,60}$/;
+const EMAIL_RE = /^[^\s@<>"`,;\u0000-\u001F\u007F-\u009F]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z0-9-]{2,60}$/;
+
+// Saves an account's first answers and restarts the expiry only then, so a
+// refused repeat cannot extend how long everyone's answers are kept.
+const SAVE_ONCE = "if redis.call('HSETNX', KEYS[1], ARGV[1], ARGV[2]) == 0 then return 0 end; redis.call('EXPIRE', KEYS[1], ARGV[3]); return 1";
 
 const fail = (res, status, code, message) => sendJSON(res, status, { error: { code, message } });
 
@@ -129,7 +133,7 @@ function createSurveyHandler(deps = {}) {
       return sendJSON(res, 200, { answered: out[0] === 1 });
     }
     const record = JSON.stringify({ answers: submission.answers, ...(email ? { email } : {}), ts: new Date(now()).toISOString() });
-    const out = await kvPipeline(fetchImpl, kv, [['HSETNX', key, account.id, record], ['EXPIRE', key, String(TTL_SECONDS)]]);
+    const out = await kvPipeline(fetchImpl, kv, [['EVAL', SAVE_ONCE, '1', key, account.id, record, String(TTL_SECONDS)]]);
     if (!out) return fail(res, 503, 'survey_unavailable', 'We could not save your answers. Please try again.');
     if (out[0] !== 1) return fail(res, 409, 'already_answered', 'You have already answered. Thank you.');
     return sendJSON(res, 201, { answered: true });
