@@ -34,7 +34,7 @@ export function flagCopy(key, features) {
   const balanceTerms = `$${m} for 30 days, paid from your Base USDC or Tron USDT balance. No auto-renew.`;
   const yearly = annual ? ` ($${PRICE.annualUsd}/yr)` : '';
   const copy = {
-    'hero-micro': trial ? `$${t} day: card only, then $${m}/mo, cancel anytime. No change-of-mind refund on the $${m}.`
+    'hero-micro': trial ? `$${t} day: card only, then $${m}/mo, cancel anytime. No change-of-mind refund after the $${t} day.`
       : card ? `$${m}/mo per seat · cancel in 1 click anytime` : balanceTerms,
     // Alipay and WeChat Pay reach Unlimited through a balance top-up as well.
     'pay-ways': trial ? `$${m}: card${features.cryptoPayEnabled ? ', Alipay, WeChat Pay or crypto' : ''}.` : '',

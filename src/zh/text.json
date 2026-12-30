@@ -278,7 +278,7 @@
   "Sign in": "登录",
   "Try a day for ${0}": "${0} 试用一天",
   "Get Unlimited for ${0}": "${0} 开通 Unlimited",
-  "${0} day: card only, then ${1}/mo, cancel anytime. No change-of-mind refund on the ${2}.": "${0} 试用一天：仅限银行卡，之后 ${1}/月，可随时取消。仅因改变主意，${2} 不予退款。",
+  "${0} day: card only, then ${1}/mo, cancel anytime. No change-of-mind refund after the ${2} day.": "${0} 试用一天：仅限银行卡，之后 ${1}/月，可随时取消。使用 ${2} 试用后，仅因改变主意不予退款。",
   "${0}: card, Alipay, WeChat Pay or crypto.": "${0} 套餐：银行卡、支付宝、微信支付或加密货币。",
   "${0}: card.": "${0} 套餐：银行卡。",
   "Try for ${0}": "${0} 试用",

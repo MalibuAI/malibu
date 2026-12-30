@@ -430,6 +430,17 @@ test('an account with cards off can pay from the balance, and ?go=checkout never
   assert.equal(decide(true), 'skip');
 });
 
+test('go=checkout stops at the card for a buyer who used the $1 day, so the refund note is seen', () => {
+  const decide = (billing, trialEligible) => unlimitedAutoCheckoutDecision({
+    params: { plan: 'unlimited', billing, go: 'checkout' }, planData: {}, sub: { trialEligible }, intentKind: billing, catalogKnown: true,
+  });
+  for (const billing of ['monthly', 'annual']) {
+    assert.equal(decide(billing, false), 'skip', billing);
+    assert.equal(decide(billing, true), billing);
+    assert.equal(decide(billing, null), billing);
+  }
+});
+
 test('subscription card has seat stepper, lane meter, UTC reset, cancel and portal', () => {
   const now = Date.parse('2026-12-17T10:00:00Z');
   const sub = parseUnlimitedSubscription({
@@ -1128,9 +1139,9 @@ test('go=checkout waits for account state, then starts only the exact plan click
   assert.equal(decide(trialQ, { unlimited: {} }), 'wait'); // trial eligibility unknown
   // Signed in, fresh account: start exactly what was clicked.
   assert.equal(decide(trialQ, fresh), 'trial');
-  assert.equal(decide('?plan=unlimited&billing=monthly&go=checkout', usedTrial), 'monthly');
+  assert.equal(decide('?plan=unlimited&billing=monthly&go=checkout', fresh), 'monthly');
   assert.equal(decide('?plan=unlimited&billing=annual&go=checkout', fresh), 'annual');
-  // Used trial: the offer is not what was clicked, so nothing starts.
+  // Used trial: a $1 link shows another offer, and a $29 or $290 link stops at the refund note on the card.
   assert.equal(decide(trialQ, usedTrial), 'skip');
   // Existing subscription, sold out or paused: nothing starts.
   assert.equal(decide(trialQ, { unlimited: { trial_eligible: false, subscription_status: 'active' } }), 'skip');

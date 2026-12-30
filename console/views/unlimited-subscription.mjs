@@ -163,7 +163,8 @@ export function unlimitedAutoCheckoutKind(params = {}) {
 //   fetch failed, trial eligibility unknown). Keep go=checkout and decide on a
 //   later render.
 // - 'skip': decided not to start checkout (existing subscription, sold out,
-//   paused, or the offer shown is not what was clicked, such as a used trial).
+//   paused, the offer shown is not what was clicked, or the after-trial refund
+//   note on the card has to be read first).
 // - 'trial' | 'monthly' | 'annual': start that checkout.
 export function unlimitedAutoCheckoutDecision({
   params = {}, planData = null, sub = null, intentKind = '', catalogKnown = false, blocked = false, chosenKind = '',
@@ -174,6 +175,8 @@ export function unlimitedAutoCheckoutDecision({
   if (!asked || sub.hasSubscription || blocked) return 'skip';
   if (asked === 'trial' && sub.trialEligible == null) return 'wait';
   if (intentKind !== asked) return 'skip';
+  // The after-trial refund note is on the card, so show it before payment.
+  if (asked !== 'trial' && sub.trialEligible === false) return 'skip';
   return asked;
 }
 

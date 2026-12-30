@@ -278,7 +278,7 @@
   "Sign in": "Masuk",
   "Try a day for ${0}": "Coba sehari ${0}",
   "Get Unlimited for ${0}": "Dapatkan Unlimited ${0}",
-  "${0} day: card only, then ${1}/mo, cancel anytime. No change-of-mind refund on the ${2}.": "Sehari ${0}: hanya kartu, lalu ${1}/bln, batalkan kapan saja. ${2} tidak dikembalikan hanya karena berubah pikiran.",
+  "${0} day: card only, then ${1}/mo, cancel anytime. No change-of-mind refund after the ${2} day.": "Sehari ${0}: hanya kartu, lalu ${1}/bln, batalkan kapan saja. Setelah sehari ${2}, tidak ada refund hanya karena berubah pikiran.",
   "${0}: card, Alipay, WeChat Pay or crypto.": "${0}: kartu, Alipay, WeChat Pay, atau kripto.",
   "${0}: card.": "${0}: kartu.",
   "Try for ${0}": "Coba ${0}",
