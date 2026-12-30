@@ -13,6 +13,7 @@ export const FREE_ACCESS_TIERS = Object.freeze([
     dailyLimit: 25,
     requires: 'verified_account',
     requirement: 'Verified GitHub or Google signup (no card)',
+    openTo: 'Any verified account',
   }),
   Object.freeze({
     id: 'entry_paid',
@@ -20,6 +21,7 @@ export const FREE_ACCESS_TIERS = Object.freeze([
     dailyLimit: 100,
     requires: 'active_paid_subscription_or_deposit',
     requirement: '$5+ deposit, Starter Plan, or Builder Plan',
+    openTo: '$5+ deposit or any paid plan',
   }),
   Object.freeze({
     id: 'pro_plus',
@@ -27,6 +29,7 @@ export const FREE_ACCESS_TIERS = Object.freeze([
     dailyLimit: 250,
     requires: 'pro_max_or_unlimited_subscription',
     requirement: 'Pro Plan, Max Plan, or Unlimited Plan',
+    openTo: 'Pro, Max, or Unlimited Plan',
   }),
 ]);
 
@@ -70,8 +73,18 @@ export function getFreeAccessTier(minTier) {
 export function freeModelLimitLabel(freeAccess, unit = 'reqs/day') {
   const limit = freeAccess?.dailyLimit;
   if (!limit) return 'Free';
-  const isTopTier = limit === FREE_ACCESS_TIERS[FREE_ACCESS_TIERS.length - 1].dailyLimit;
+  const isTopTier = freeAccess.minTier === FREE_ACCESS_TIERS[FREE_ACCESS_TIERS.length - 1].id;
   return `${isTopTier ? '' : 'From '}${limit} ${unit}`;
+}
+
+/** Everyone who can use a free model: its lowest tier and all tiers above. */
+export function freeModelOpenTo(freeAccess) {
+  return getFreeAccessTier(freeAccess?.minTier)?.openTo || '';
+}
+
+/** Limit plus who can use the model, as one line of text. */
+export function freeModelBadgeLabel(freeAccess) {
+  return [freeModelLimitLabel(freeAccess), freeModelOpenTo(freeAccess)].filter(Boolean).join(' · ');
 }
 
 /**
@@ -237,7 +250,7 @@ export function renderDailyFreeModelsPanelHtml({
               </div>
               <div class="free-model-meta">
                 <code>${esc(item.id)}</code>
-                ${fa?.requirement ? `<span>Open to: ${esc(fa.requirement)}${fa.minTier === 'pro_plus' ? '' : ' and up'}</span>` : ''}
+                ${freeModelOpenTo(fa) ? `<span>Open to: ${esc(freeModelOpenTo(fa))}</span>` : ''}
                 ${altHtml}
               </div>
             </div>
@@ -262,7 +275,7 @@ export function renderDailyFreeModelsPanelHtml({
       ${ctaHtml}
     </div>
     <div class="free-tier-grid">${tiersHtml}</div>
-    <p class="hint" style="margin:0 0 10px;">Your account sets your daily limit, not the model. It is shared across all Daily FREE Models.</p>
+    <p class="hint" style="margin:0 0 10px;">Your daily limit depends on your account tier, not the model, and is shared across all Daily FREE Models.</p>
     ${listHtml}
   </section>`;
 }

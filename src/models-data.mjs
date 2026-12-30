@@ -26,7 +26,7 @@ import {
   normalizeReasoningEfforts,
   positiveIntOrNull,
 } from '../console/catalog-helpers.mjs';
-import { freeModelLimitLabel, parseFreeAccess } from '../console/free-access-helpers.mjs';
+import { freeModelBadgeLabel, parseFreeAccess } from '../console/free-access-helpers.mjs';
 
 export { compareModelsByDemand, compareModelsUncensoredFirst };
 
@@ -1701,7 +1701,7 @@ function renderPricingRow(item, opts = {}) {
     ? '<span class="pricing-ehbp-pill" title="Requires an RFC 9458 EHBP client (npx @malibu-ai/sdk proxy, @malibu-ai/sdk, or the Malibu iOS App). Plain HTTPS returns 400 ehbp_required.">EHBP required</span>'
     : '';
   const freeBadge = item.freeAccess
-    ? `<span class="pricing-free-pill" title="${escapeHtml(freeModelLimitLabel(item.freeAccess))}">FREE</span>`
+    ? `<span class="pricing-free-pill" title="${escapeHtml(freeModelBadgeLabel(item.freeAccess))}">FREE</span>`
     : '';
 
   const mod = item.modality || 'text';

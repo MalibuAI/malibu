@@ -10,6 +10,7 @@ import {
   getFreeAccessTier,
   listActiveFreeAccessModels,
   parseFreeAccess,
+  freeModelBadgeLabel,
   freeModelLimitLabel,
   renderDailyFreeModelsPanelHtml,
 } from '../console/free-access-helpers.mjs';
@@ -189,12 +190,20 @@ test('a free model label never reads as the viewer\'s own limit', () => {
   assert.equal(label('entry_paid'), 'From 100 reqs/day');
   assert.equal(label('pro_plus'), '250 reqs/day');
   assert.equal(freeModelLimitLabel(null), 'Free');
+  const badge = (min_tier) => freeModelBadgeLabel(parseFreeAccess({ free_access: { min_tier } }));
+  assert.equal(badge('test_drive'), 'From 25 reqs/day · Any verified account');
+  assert.equal(badge('entry_paid'), 'From 100 reqs/day · $5+ deposit or any paid plan');
+  assert.equal(badge('pro_plus'), '250 reqs/day · Pro, Max, or Unlimited Plan');
+  // Model lists must say who can use the model, not only its limit.
+  const source = (file) => readFileSync(join(process.cwd(), file), 'utf8');
+  assert.match(source('console/views/models.js'), /freeModelLimitLabel\(freeAccess\).*freeModelOpenTo\(freeAccess\)/);
+  assert.match(source('src/models-data.mjs'), /freeModelBadgeLabel\(item\.freeAccess\)/);
   const html = renderDailyFreeModelsPanelHtml({
     models: [{ id: 'glm-5.3-flash-free', name: 'GLM 5.3 Flash', freeAccess: parseFreeAccess({ free_access: { min_tier: 'test_drive' } }) }],
   });
   assert.ok(html.includes('From 25 reqs/day'));
   assert.equal(html.includes('Test Drive · 25'), false);
-  assert.ok(html.includes('Your account sets your daily limit, not the model.'));
+  assert.ok(html.includes('Your daily limit depends on your account tier, not the model'));
 });
 
 test('renderQuotaExhaustedCtaHtml renders 1-click paid switch when paidAlternative is set', () => {

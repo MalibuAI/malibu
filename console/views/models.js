@@ -6,7 +6,7 @@ import {
   formatContextWindow,
   formatReasoningEffortsLabel,
 } from '../catalog-helpers.mjs';
-import { freeModelLimitLabel } from '../free-access-helpers.mjs';
+import { freeModelLimitLabel, freeModelOpenTo } from '../free-access-helpers.mjs';
 import { modelDisplayName } from '../../j/network-routability.mjs';
 import {
   buildPricingCatalog,
@@ -404,7 +404,7 @@ export function mount(root, { navigate, esc, toast }) {
             const specsTitle = modelSpecsTitle(item);
             const freeAccess = item.freeAccess || null;
             const freeBadgesHtml = freeAccess
-              ? `<span class="badge-free">FREE</span><span class="free-tier-pill">${esc(freeModelLimitLabel(freeAccess))}</span>`
+              ? `<span class="badge-free">FREE</span><span class="free-tier-pill">${esc(freeModelLimitLabel(freeAccess))}</span><span class="free-tier-pill">${esc(freeModelOpenTo(freeAccess))}</span>`
               : '';
             const paidAltSlug = freeAccess?.paidAlternative || '';
             const paidAltTarget = paidAltSlug
