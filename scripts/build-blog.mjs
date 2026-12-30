@@ -335,6 +335,7 @@ const nav = (menuId = 'site-nav-menu') => `<nav data-nav-pill aria-label="Primar
       <a href="/models/">Models</a>
       <a href="/plans/">Pricing</a>
       <a href="/unlimited/">Unlimited</a>
+      <a href="/passes/">Passes</a>
       <a href="/affiliate/">Affiliate</a>
       <a href="/network/">Network</a>
       <a href="/verify/">Verify</a>

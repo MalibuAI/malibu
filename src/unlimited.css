@@ -49,7 +49,7 @@ body.unl-page {
 
 /* Nav extensions for /unlimited/ */
 nav[data-nav-pill].unl-nav {
-  max-width: min(1080px, calc(100vw - 24px));
+  max-width: min(1140px, calc(100vw - 24px));
   gap: 20px;
 }
 
@@ -74,7 +74,7 @@ nav[data-nav-pill].unl-nav .nav-links a[aria-current="page"] {
 }
 
 /* Long languages overflow a small laptop; the section is further down this page. */
-@media (min-width: 961px) and (max-width: 1060px) {
+@media (min-width: 961px) and (max-width: 1160px) {
   nav[data-nav-pill].unl-nav .nav-links a[href="#live-speed"] { display: none; }
 }
 

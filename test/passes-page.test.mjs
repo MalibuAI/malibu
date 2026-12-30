@@ -118,7 +118,8 @@ test('the page has every element its script needs', async () => {
   }
   for (const id of ['id="copy"', 'id="p"', 'id="limits"', 'id="plans"']) assert.ok(html.includes(id), id);
   for (const state of ['soon', 'open', 'sold', 'full']) assert.match(html, new RegExp(`data-when="[^"]*\\b${state}\\b`), state);
-  assert.doesNotMatch(html, /aria-current/);
+  // Only the header marks this page as the current one.
+  assert.deepEqual(html.match(/<a [^>]*aria-current[^>]*>[^<]*/g), ['<a href="/passes/" aria-current="page">Passes']);
 });
 
 test('seats, comparison and free requests match the plan data', async () => {

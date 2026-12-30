@@ -56,6 +56,7 @@ const EXPECTED_NAV_LINKS = [
   ['/models/', 'Models'],
   ['/plans/', 'Pricing'],
   ['/unlimited/', 'Unlimited'],
+  ['/passes/', 'Passes'],
   ['/affiliate/', 'Affiliate'],
   ['/network/', 'Network'],
   ['/verify/', 'Verify'],
@@ -108,7 +109,7 @@ function extractLinks(fragment) {
   );
 }
 
-test('all public HTML pages share canonical 7-link floating pill nav and Pacific Night footer', () => {
+test('all public HTML pages share canonical 8-link floating pill nav and Pacific Night footer', () => {
   for (const rel of [...PUBLIC_PAGES, ...OWN_HERO_PAGES]) {
     const html = readFileSync(resolve(ROOT, rel), 'utf8');
 
@@ -191,7 +192,7 @@ test('docs/docs.json aligns dark default, nav links w/ Plans+Network, Get API ke
   assert.equal(docsJson.appearance?.default, 'dark');
   assert.equal(docsJson.navbar?.primary?.label, 'Get API key');
   const labels = (docsJson.navbar?.links || []).map((l) => l.label);
-  assert.deepEqual(labels, ['Models', 'Pricing', 'Unlimited', 'Affiliate', 'Network', 'Verify', 'Setup guides']);
+  assert.deepEqual(labels, ['Models', 'Pricing', 'Unlimited', 'Passes', 'Affiliate', 'Network', 'Verify', 'Setup guides']);
   assert.equal(docsJson.footer?.socials?.x, 'https://x.com/malibuonbase');
   assert.equal(docsJson.footer?.socials?.instagram, 'https://www.instagram.com/askmalibu/');
   assert.equal(docsJson.footer?.socials?.threads, 'https://www.threads.com/@askmalibu');
