@@ -81,11 +81,36 @@ test('Earn is gone from the Console and its old address redirects', async () => 
     await assert.rejects(access(new URL(`../${path}`, import.meta.url)), undefined, path);
   }
   for (const path of ['console/workspace.js', 'console/api.js', 'console/auth/callback.html', 'console/views/balance.js', 'vite.config.js']) {
-    assert.doesNotMatch(await read(path), /views\/earn|console\/earn|seller-bind|seller-session|malibu\.earn/, path);
+    assert.doesNotMatch(await read(path), /views\/earn|console\/earn|seller-bind|seller-session|v1\/seller|VITE_SELLER/, path);
   }
   const { redirects } = JSON.parse(await read('vercel.json'));
-  for (const source of ['/console/earn', '/console/earn/']) {
-    assert.equal(redirects.find((r) => r.source === source)?.destination, '/console/', source);
+  for (const source of ['/console/earn', '/console/earn/', '/console/earn/index.html']) {
+    const rule = redirects.find((r) => r.source === source);
+    assert.equal(rule?.destination, '/console/', source);
+    assert.equal(rule.permanent, false, source);
   }
   assert.doesNotMatch(await read('terms/index.html'), /Malibu Earn|legacy Earn|console\/earn|selling-api-keys/);
+  for (const path of ['unlimited/index.html', 'console/views/unlimited-subscription.mjs', 'src/es/text.json', 'src/id/text.json', 'src/vi/text.json', 'src/zh/text.json']) {
+    assert.doesNotMatch(await read(path), /Malibu Earn/, path);
+  }
+});
+
+test('signing out clears leftover seller and survey data only', async () => {
+  const makeStore = (init) => Object.assign(Object.create({
+    getItem(k) { return Object.hasOwn(this, k) ? this[k] : null; },
+    setItem(k, v) { this[k] = String(v); },
+    removeItem(k) { delete this[k]; },
+  }), init);
+  const session = makeStore({
+    'malibu.earn.seller_session': 'x', 'malibu.earn.seller_bind': 'x', 'malibu.survey.a': 'x', 'malibu.demo.token': 'keep',
+  });
+  // api.js cannot be imported in Node, so run its real saveKey source.
+  const api = await read('console/api.js');
+  const start = api.indexOf('export function saveKey(key) {');
+  const source = api.slice(start, api.indexOf('\n}\n', start) + 2).replace('export ', '');
+  const saveKey = new Function('sessionStorage', 'localStorage', 'KEY_STORAGE', `${source}; return saveKey;`)(
+    session, makeStore({ 'malibu.mp.key': 'k' }), 'malibu.mp.key',
+  );
+  assert.equal(saveKey(''), true);
+  assert.deepEqual(Object.keys(session), ['malibu.demo.token']);
 });

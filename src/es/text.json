@@ -476,7 +476,7 @@
   "Is the Unlimited Plan really an unlimited LLM API?": "¿El Plan Unlimited es realmente una API de LLM ilimitada?",
   "Yes. There are no {0}-hour windows, no weekly lockouts, no monthly token cap, and you are never billed extra. Your {1} concurrent streams per seat are yours at any hour, all month. On very heavy days, requests stay live in a paced slower lane instead of cutting you off. What sets how much runs at once is your streams: {2} requests in parallel per seat.": "Sí. No hay ventanas de {0} horas, ni bloqueos semanales, ni tope mensual de tokens, y nunca se te cobra de más. Tus {1} streams simultáneos por asiento son tuyos a cualquier hora, todo el mes. En los días de uso muy intenso, las solicitudes siguen activas en un carril más lento en lugar de cortarte. Lo que define cuánto se ejecuta a la vez son tus streams: {2} solicitudes en paralelo por asiento.",
   "Can I share or resell my Unlimited seat?": "¿Puedo compartir o revender mi asiento de Unlimited?",
-  "No. Each seat is for one person’s own coding agents. No reselling, no shared team keys, no listing on Malibu Earn and no production app backends. On a team, each person can subscribe from their own account. For an app, use [0]. See the [1].": "No. Cada asiento es para los agentes de código de una sola persona. No se permite revender, compartir claves en equipo, publicarlo en Malibu Earn ni usarlo como backend de apps en producción. En un equipo, cada persona puede suscribirse desde su propia cuenta. Para una app, usa el [0]. Consulta las [1].",
+  "No. Each seat is for one person’s own coding agents. No reselling, no shared team keys and no production app backends. On a team, each person can subscribe from their own account. For an app, use [0]. See the [1].": "No. Cada asiento es para los agentes de código de una sola persona. No se permite revender, compartir claves en equipo ni usarlo como backend de apps en producción. En un equipo, cada persona puede suscribirse desde su propia cuenta. Para una app, usa el [0]. Consulta las [1].",
   "plan rules": "reglas del plan",
   "Is Malibu Unlimited an AI coding plan or an AI API?": "¿Malibu Unlimited es un plan de programación con IA o una API de IA?",
   "Both. It is a subscription at one flat price, and what you get is direct API access for your own coding agents: one API key that works with OpenAI and Anthropic-compatible tools.": "Ambos. Es una suscripción a un precio fijo y lo que obtienes es acceso directo por API para tus propios agentes de código: una clave de API que funciona con herramientas compatibles con OpenAI y Anthropic.",
@@ -840,5 +840,6 @@
   "Malibu Pass": "Malibu Pass",
   "Hard-capped monthly plans": "Planes mensuales con tope fijo",
   "A fixed amount of DeepSeek usage every month. Stops at {0}% unless you enable PAYG overflow. [0]": "Una cantidad fija de uso de DeepSeek cada mes. Se detiene al {0}% salvo que actives el desborde de pago por uso. [0]",
-  "See Malibu Pass": "Ver Malibu Pass"
+  "See Malibu Pass": "Ver Malibu Pass",
+  "{0} free reqs/day on GPT-{1} Luna for verified accounts, {2}/day on funded, Starter, and Builder tiers, {3}/day on Pro, Max, and Unlimited Plan": "{0} solicitudes gratis/día en GPT-{1} Luna para cuentas verificadas, {2}/día en cuentas con saldo y niveles Starter y Builder, {3}/día en Pro, Max y Plan Unlimited"
 }

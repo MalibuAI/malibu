@@ -17,6 +17,7 @@ import {
   readWalletAuthSession,
   signChallengeWithWallet,
   signInWithWallet,
+  ensureEvmBaseChain,
   utf8ToHex,
   WALLET_SESSION_STORAGE_KEY,
 } from '../src/wallet-auth.mjs';
@@ -412,4 +413,33 @@ test('signChallengeWithWallet switches EVM provider to Base 0x2105 when SIWE spe
     { chainId: 8453 },
   );
   assert.deepEqual(seen2.map((x) => x[0]), ['eth_chainId', 'wallet_switchEthereumChain', 'personal_sign']);
+});
+
+test('ensureEvmBaseChain adds Base when the wallet does not know it (4902)', async () => {
+  const calls = [];
+  await ensureEvmBaseChain({
+    async request({ method, params }) {
+      calls.push([method, params?.[0]?.chainId]);
+      if (method === 'eth_chainId') return '0x1';
+      if (method === 'wallet_switchEthereumChain') throw Object.assign(new Error('Unrecognized chain ID'), { code: 4902 });
+      return null;
+    },
+  });
+  assert.deepEqual(calls, [
+    ['eth_chainId', undefined],
+    ['wallet_switchEthereumChain', '0x2105'],
+    ['wallet_addEthereumChain', '0x2105'],
+  ]);
+});
+
+test('ensureEvmBaseChain lets sign-in go on without chain methods (-32601), but not after a rejection', async () => {
+  const wallet = (failing, code) => ({
+    async request({ method }) {
+      if (method === failing) throw Object.assign(new Error('failed'), { code });
+      return method === 'eth_chainId' ? '0x1' : null;
+    },
+  });
+  await ensureEvmBaseChain(wallet('eth_chainId', -32601));
+  await ensureEvmBaseChain(wallet('wallet_switchEthereumChain', -32601));
+  await assert.rejects(ensureEvmBaseChain(wallet('wallet_switchEthereumChain', 4001)), { code: 4001 });
 });

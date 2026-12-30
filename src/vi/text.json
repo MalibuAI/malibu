@@ -476,7 +476,7 @@
   "Is the Unlimited Plan really an unlimited LLM API?": "Gói Unlimited có thật sự là API LLM không giới hạn không?",
   "Yes. There are no {0}-hour windows, no weekly lockouts, no monthly token cap, and you are never billed extra. Your {1} concurrent streams per seat are yours at any hour, all month. On very heavy days, requests stay live in a paced slower lane instead of cutting you off. What sets how much runs at once is your streams: {2} requests in parallel per seat.": "Có. Không có khung {0} giờ, không bị khóa theo tuần, không giới hạn token hằng tháng, và bạn không bao giờ bị tính thêm phí. {1} luồng đồng thời của mỗi suất là của bạn vào bất kỳ giờ nào, suốt cả tháng. Vào những ngày dùng rất nhiều, yêu cầu vẫn được xử lý ở làn chậm hơn có điều tiết thay vì bị ngắt. Lượng công việc chạy cùng lúc phụ thuộc vào số luồng của bạn: {2} yêu cầu song song cho mỗi suất.",
   "Can I share or resell my Unlimited seat?": "Tôi có thể chia sẻ hoặc bán lại suất Unlimited của mình không?",
-  "No. Each seat is for one person’s own coding agents. No reselling, no shared team keys, no listing on Malibu Earn and no production app backends. On a team, each person can subscribe from their own account. For an app, use [0]. See the [1].": "Không. Mỗi suất dành cho các agent lập trình của riêng một người. Không bán lại, không dùng chung key trong nhóm, không đăng lên Malibu Earn và không làm backend cho ứng dụng production. Trong một nhóm, mỗi người có thể đăng ký từ tài khoản của mình. Với ứng dụng, hãy dùng hình thức [0]. Xem [1].",
+  "No. Each seat is for one person’s own coding agents. No reselling, no shared team keys and no production app backends. On a team, each person can subscribe from their own account. For an app, use [0]. See the [1].": "Không. Mỗi suất dành cho các agent lập trình của riêng một người. Không bán lại, không dùng chung key trong nhóm và không làm backend cho ứng dụng production. Trong một nhóm, mỗi người có thể đăng ký từ tài khoản của mình. Với ứng dụng, hãy dùng hình thức [0]. Xem [1].",
   "plan rules": "quy định của gói",
   "Is Malibu Unlimited an AI coding plan or an AI API?": "Malibu Unlimited là gói lập trình AI hay API AI?",
   "Both. It is a subscription at one flat price, and what you get is direct API access for your own coding agents: one API key that works with OpenAI and Anthropic-compatible tools.": "Cả hai. Đây là gói đăng ký với một mức giá cố định, và thứ bạn nhận được là quyền truy cập API trực tiếp cho các agent lập trình của mình: một API key hoạt động với các công cụ tương thích OpenAI và Anthropic.",
@@ -840,5 +840,6 @@
   "Malibu Pass": "Gói Malibu Pass",
   "Hard-capped monthly plans": "Gói tháng có trần cứng",
   "A fixed amount of DeepSeek usage every month. Stops at {0}% unless you enable PAYG overflow. [0]": "Một lượng sử dụng DeepSeek cố định mỗi tháng. Tự dừng ở {0}% trừ khi bạn bật trả theo mức dùng khi vượt trần. [0]",
-  "See Malibu Pass": "Xem Malibu Pass"
+  "See Malibu Pass": "Xem Malibu Pass",
+  "{0} free reqs/day on GPT-{1} Luna for verified accounts, {2}/day on funded, Starter, and Builder tiers, {3}/day on Pro, Max, and Unlimited Plan": "{0} yêu cầu miễn phí/ngày với GPT-{1} Luna cho tài khoản đã xác minh, {2}/ngày với tài khoản đã nạp tiền và hạng Starter, Builder, {3}/ngày với Pro, Max và gói Unlimited"
 }

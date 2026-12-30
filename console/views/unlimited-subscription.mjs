@@ -251,7 +251,7 @@ export function unlimitedTrialUsedNoticeHtml({ params = {}, features = {}, sub =
 }
 
 /** Use rules shown next to the checkout button; full text is in the Terms. */
-export const UNLIMITED_USE_RULES = 'Each seat is for one person\u2019s own use. No reselling, no shared team keys, no listing on Malibu Earn and no production app backends.';
+export const UNLIMITED_USE_RULES = 'Each seat is for one person\u2019s own use. No reselling, no shared team keys and no production app backends.';
 export const UNLIMITED_RULES_URL = '/terms/#unlimited';
 
 function unlimitedRulesHtml() {

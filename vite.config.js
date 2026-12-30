@@ -199,12 +199,6 @@ export default defineConfig({
         target: 'https://api.malibu.tech',
         changeOrigin: true,
       },
-      // Earn (seller) routes; point at a staging API with VITE_SELLER_API_TARGET.
-      '/api/mp/v1/seller': {
-        target: process.env.VITE_SELLER_API_TARGET || 'https://api.malibu.tech',
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/mp/, ''),
-      },
       '/api/mp': {
         target: 'https://api.malibu.tech',
         changeOrigin: true,

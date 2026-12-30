@@ -1,17 +1,35 @@
 {
-  "updated_at": "2026-12-27",
+  "updated_at": "2026-12-30",
   "items": [
     {
-      "id": "unlimited-5-streams-per-seat-2026-12-26",
+      "id": "daily-free-models-gpt6-luna-2026-12-30",
+      "badge": "NEW",
+      "text": "25 free reqs/day on GPT-6 Luna for verified accounts, 100/day on funded, Starter, and Builder tiers, 250/day on Pro, Max, and Unlimited Plan",
+      "href": "/console/?view=limits"
+    },
+    {
+      "id": "unlimited-smooth-slow-lane-2026-12-30",
       "badge": "UPGRADE",
-      "text": "Malibu Unlimited Plan: 5 concurrent streams per $29 seat, up to 25 with 5 seats",
+      "text": "Unlimited Plan slow lane now tapers smoothly from 5 streams to 2 and 1, with a 65% backlog warning in Console",
       "href": "/unlimited/"
+    },
+    {
+      "id": "self-serve-account-deletion-2026-12-30",
+      "badge": "NEW",
+      "text": "Account owners can permanently delete their account in Console Settings",
+      "href": "/console/?view=settings"
     },
     {
       "id": "best-value-model-picker-2026-12-27",
       "badge": "NEW",
       "text": "New: find the best-value AI model for your budget by score and price",
       "href": "/models/?view=frontier#pricing-table"
+    },
+    {
+      "id": "unlimited-5-streams-per-seat-2026-12-26",
+      "badge": "UPGRADE",
+      "text": "Malibu Unlimited Plan: 5 concurrent streams per $29 seat, up to 25 with 5 seats",
+      "href": "/unlimited/"
     },
     {
       "id": "plans-up-to-12-off-2026-12-21",

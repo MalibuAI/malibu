@@ -94,7 +94,11 @@
       });
     }
 
-    const params = new URLSearchParams(location.search);
+    // One-time values leave the address bar and history before anything else.
+    const { search, hash } = location;
+    try { history.replaceState(null, '', location.pathname); } catch { /* noop */ }
+
+    const params = new URLSearchParams(search);
     const handoff = params.get('handoff');
     const error = params.get('error');
 
@@ -110,9 +114,7 @@
 
     if (params.has('deleteaccount')) {
       // Fresh sign-in for account deletion (started in Settings, same tab).
-      // Take the one-time ticket out of the URL first. Never saves a key.
-      const { search, hash } = location;
-      try { history.replaceState(null, '', location.pathname); } catch { /* noop */ }
+      // Never saves a key.
       if (acceptDeleteCallback(search, hash)) location.replace(DELETE_RETURN_URL);
       else fail('This sign-in was not started in this tab, or your browser blocks site data. Nothing was deleted.');
     } else if (error || !handoff) {
