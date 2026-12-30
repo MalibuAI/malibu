@@ -1332,6 +1332,7 @@ test('calculateUnlimitedSavings and renderUnlimitedSavingsHtml cover empty, belo
   const profit = {
     active: true, unpaid: false, interval: 'month', seats: 1, priceUsd: 29,
     requests: 420, promptTokens: 120_000_000, cachedPromptTokens: 80_000_000, completionTokens: 40_000_000,
+    periodStartIso: '2026-12-21T08:22:00Z',
   };
   const profitCalc = calculateUnlimitedSavings(profit);
   assert.equal(profitCalc.inProfit, true);
@@ -1340,6 +1341,8 @@ test('calculateUnlimitedSavings and renderUnlimitedSavingsHtml cover empty, belo
   assert.match(profitHtml, /Money saved this period/);
   assert.match(profitHtml, /saved vs\. official API rates/);
   assert.match(profitHtml, /2\.1x value/);
+  assert.match(profitHtml, /Since Dec 21, 2026 UTC\./);
+  assert.match(profitHtml, /\$0\.30\/1M fresh input, \$0\.006\/1M cached, \$1\.20\/1M output/);
   assert.equal(/[—–]/.test(profitHtml), false);
 
   const trialCalc = calculateUnlimitedSavings({

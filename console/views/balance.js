@@ -2203,6 +2203,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
           promptTokens: u.promptTokens,
           cachedPromptTokens: u.cachedPromptTokens,
           completionTokens: u.completionTokens,
+          periodStartIso: u.periodStartUtc,
         })
         : '';
     }

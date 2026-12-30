@@ -8,7 +8,7 @@
 
 import { UNLIMITED_FUNNEL_CONFIG, unlimitedStandardModel } from '../../src/unlimited-config.mjs';
 import { UNLIMITED_PLAN } from '../../src/plans-data.mjs';
-import { OFFICIAL_MODEL_BENCHMARKS } from '../../src/pricing-benchmarks.mjs';
+import { OFFICIAL_MODEL_BENCHMARKS, formatBenchmarkUsd } from '../../src/pricing-benchmarks.mjs';
 import {
   formatCentsUsd,
   formatPromoError,
@@ -1336,7 +1336,12 @@ export function renderUnlimitedSavingsHtml(sub = {}) {
   if (!sub || !sub.active || sub.unpaid) return '';
   const s = calculateUnlimitedSavings(sub);
   const modelId = unlimitedStandardModel().id;
-  const footNote = `Estimated from your current period tokens against DeepSeek API peak rates ($${s.bench.in.toFixed(2)}/1M fresh input, $${s.bench.cached}/1M cached, $${s.bench.out.toFixed(2)}/1M output).`;
+  const periodStartLabel = sub.periodStartIso ? formatUtc(sub.periodStartIso, { withTime: false }) : '';
+  const periodPrefix = periodStartLabel ? `Since ${periodStartLabel}. ` : '';
+  const inRate = formatBenchmarkUsd(s.bench.in) || `$${s.bench.in.toFixed(2)}`;
+  const cachedRate = formatBenchmarkUsd(s.bench.cached) || `$${s.bench.cached.toFixed(3)}`;
+  const outRate = formatBenchmarkUsd(s.bench.out) || `$${s.bench.out.toFixed(2)}`;
+  const footNote = `${periodPrefix}Estimated from your current period tokens against DeepSeek API peak rates (${inRate}/1M fresh input, ${cachedRate}/1M cached, ${outRate}/1M output).`;
 
   if (!s.hasUsage) {
     return `<section class="panel unl-savings is-empty" data-unl-savings aria-labelledby="unl-savings-title">
