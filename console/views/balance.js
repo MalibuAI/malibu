@@ -4665,7 +4665,13 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       passState.notice = 'Checkout complete. Refreshing your Malibu Pass status…';
       toast?.('Malibu Pass checkout complete.');
       unlReturnTimers = [3000, 8000, 15000].map((ms) => setTimeout(() => {
-        if (!closed) refreshAll().catch(() => {});
+        if (closed) return;
+        if (ms === 15000 && passState.notice) {
+          passState.notice = passState.status?.active === true
+            ? 'Checkout complete.'
+            : 'Checkout complete. Your Pass can take a few minutes to show. Refresh this page, and do not pay again.';
+        }
+        refreshAll().catch(() => {});
       }, ms));
     } else {
       passState.notice = 'Checkout cancelled. Nothing was charged.';

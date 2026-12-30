@@ -302,7 +302,10 @@ test('a signed-in Pass link never tells a buyer or holder that the Pass is not o
   const paid = show({ status: { active: false }, notice: 'Checkout complete. Refreshing your Malibu Pass status…' });
   assert.match(paid, /Checkout complete/);
   assert.doesNotMatch(paid, /not on sale/);
-  for (const x of [{}, { status: { unavailable: true, active: false } }, { status: { active: false }, catalog: null }]) {
+  const noSeats = show({ status: { active: false }, catalog: null });
+  assert.match(noSeats, /could not check the seats[\s\S]*Adding credits does not buy a Pass/);
+  assert.doesNotMatch(noSeats, /not on sale/);
+  for (const x of [{}, { status: { unavailable: true, active: false } }]) {
     assert.match(show(x), /could not load your Malibu Pass/);
     assert.doesNotMatch(show(x), /not on sale/);
   }

@@ -305,11 +305,14 @@ export function renderPassFallbackHtml(passId, { catalog = null, status = null, 
   let title = `We could not load your ${name}`;
   let line = 'Refresh the page to try again.';
   if (notice) {
-    title = name;
+    title = 'Malibu Pass checkout';
     line = escapePassHtml(notice);
   } else if (known) {
     title = `${name} is not on sale right now`;
     line = 'Adding credits does not buy a Pass.';
+  } else if (status && !status.unavailable && status.active === false) {
+    title = `We could not check the seats for ${name}`;
+    line = 'Refresh the page to try again. Adding credits does not buy a Pass.';
   }
   return `<section class="panel pass-console-panel" id="pass-section" data-pass-panel="fallback">
     <h2 style="margin:0;">${title}</h2>

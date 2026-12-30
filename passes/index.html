@@ -65,13 +65,16 @@
 
 <main id="main-content" class="psp" data-state="soon">
 <div class="hero wrap"><div class="panel">
-<p class="live"><i></i><span data-when="soon">Round 1 opens soon</span><span data-when="open">Round 1 is open</span><span data-when="sold full">Round 1 is sold out</span></p>
-<h1>$125 of DeepSeek. <span>$4.99 a month.</span></h1>
-<p class="lead">Use <b>DeepSeek V4.1 Flash 1214</b> in the coding agent you already have. One fixed price, one key, and seats that open in small rounds.</p>
+<p class="live"><i></i><span data-when="soon">Round 1 opens soon</span><span data-when="open">Round 1 is open</span><span data-when="sold full">$125 of DeepSeek for $4.99 a month</span></p>
+<h1 data-when="soon open">$125 of DeepSeek. <span>$4.99 a month.</span></h1>
+<h1 data-when="sold full">Round 1 is sold out. <span>Round 2 opens soon.</span></h1>
+<p class="lead" data-when="soon open">Use <b>DeepSeek V4.1 Flash 1214</b> in the coding agent you already have. One fixed price, one key, and seats that open in small rounds.</p>
+<p class="lead" data-when="sold">Every Round 1 seat is taken. Join the waitlist and we will email you when Round 2 opens.</p>
+<p class="lead" data-when="full">Every Round 1 seat is taken. Unlimited is open now and has no monthly cap.</p>
 <div class="cta">
 <a class="btn go" data-when="open soon" data-hero="pass" href="#plans">Get your Pass for $4.99</a>
 <a class="btn alt" data-when="open soon" data-hero="pass_plus" href="#plans">$260 of usage for $9.99</a>
-<a class="btn go" data-when="sold" href="#plans">Get first access to Round 2</a>
+<a class="btn go" data-when="sold" href="#plans">Join the Round 2 waitlist</a>
 <a class="btn alt" data-when="sold full" href="/unlimited/">Start Unlimited now</a>
 </div>
 <p class="micro">Usage valued at DeepSeek's peak API price. Cancel anytime.</p>
@@ -170,12 +173,12 @@
 </div></div></section>
 
 <section class="end wrap"><div class="panel">
-<h2><span data-when="soon open">Small rounds. Then the seats are gone.</span><span data-when="sold">Be first in line for Round 2.</span><span data-when="full">Round 1 is sold out.</span></h2>
+<h2><span data-when="soon open">Small rounds. Then the seats are gone.</span><span data-when="sold">Be first in line for Round 2.</span><span data-when="full">Round 2 opens soon.</span></h2>
 <p class="sub" style="margin-inline:auto"><span data-when="soon open">$125 of DeepSeek usage for $4.99, or $260 for $9.99.</span><span data-when="sold">Join the waitlist and we will email you when seats open.</span><span data-when="full">Unlimited is open now and has no monthly cap.</span></p>
 <div class="cta" style="margin-bottom:0"><a class="btn go" data-when="soon open" href="#plans">Take a seat</a><a class="btn go" data-when="sold" href="#plans">Join the waitlist</a><a class="btn go" data-when="full" href="/unlimited/">See Unlimited</a></div>
 </div></section>
 
-<div class="stick"><span><b>From $4.99 a month</b><span data-when="soon">Round 1 opens soon</span><span data-when="open">Round 1 is open</span><span data-when="sold full">Round 1 is sold out</span></span><a class="btn go sm" data-when="soon open" href="#plans">Get a Pass</a><a class="btn go sm" data-when="sold" href="#plans">Waitlist</a><a class="btn go sm" data-when="full" href="/unlimited/">See Unlimited</a></div>
+<div class="stick"><span><b>From $4.99 a month</b><span data-when="soon">Round 1 opens soon</span><span data-when="open">Round 1 is open</span><span data-when="sold full">Round 2 opens soon</span></span><a class="btn go sm" data-when="soon open" href="#plans">Get a Pass</a><a class="btn go sm" data-when="sold" href="#plans">Waitlist</a><a class="btn go sm" data-when="full" href="/unlimited/">See Unlimited</a></div>
 </main>
 
 <footer data-screen-label="Footer" class="site-footer">
