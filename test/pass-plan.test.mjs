@@ -14,6 +14,7 @@ import {
   passErrorMessage,
   passProgressMetrics,
   renderPassPanelHtml,
+  renderPassFallbackHtml,
   renderPassSignedOutHtml,
   requestedPassId,
 } from '../console/views/pass-panel.mjs';
@@ -272,17 +273,40 @@ test('a Pass link shows signed-out visitors the Pass, not deposits', async () =>
   const cat = (x = {}, on = true) => ({ pass: { sales_enabled: on, waitlist_enabled: x.wait === true, tiers: [{ tier: 'pass_plus', price_cents: 999, sold_out: x.sold === true }] } });
   assert.equal(requestedPassId('pass_plus'), 'pass_plus');
   assert.equal(requestedPassId('builder'), '');
-  const buy = renderPassSignedOutHtml('pass_plus', cat());
+  const out = (catalog, failed) => renderPassSignedOutHtml('pass_plus', { catalog, failed });
+  const buy = out(cat());
   assert.match(buy, /Sign in to get Malibu Pass Plus/);
   assert.match(buy, /\$9\.99 a month by card\. Renews every month until you cancel/);
-  assert.match(buy, /data-pass-github/);
+  assert.match(buy, /data-account/);
   assert.match(buy, /Adding credits does not buy a Pass/);
-  assert.doesNotMatch(buy, /data-prepaid|Google/);
-  assert.match(renderPassSignedOutHtml('pass_plus', cat({ sold: true, wait: true })), /Join the Malibu Pass Plus waitlist/);
-  const closed = renderPassSignedOutHtml('pass_plus', cat({}, false));
-  assert.match(closed, /not on sale right now/);
-  assert.doesNotMatch(closed, /data-pass-github/);
+  assert.doesNotMatch(buy, /data-prepaid/);
+  assert.match(out(cat({ sold: true, wait: true })), /Join the Malibu Pass Plus waitlist/);
+  assert.match(out(cat({}, false)), /not on sale right now[\s\S]*Unlimited is open below/);
+
+  // Until the catalog is known, the page does not say the Pass can be bought.
+  assert.match(out(null), /Checking seats/);
+  assert.match(out(null, true), /could not check the seats/);
+  assert.match(out({ unavailable: true }), /could not check the seats/);
+  for (const html of [out(null), out(null, true), out(cat({}, false))]) assert.doesNotMatch(html, /Sign in to get|a month by card/);
+
+  // One Pass sold out: point to the other one.
+  const mixed = cat({ sold: true });
+  mixed.pass.tiers.push({ tier: 'pass', price_cents: 499 });
+  assert.match(out(mixed), /plan=pass">Malibu Pass<\/a> is on sale for \$4\.99 a month/);
+});
+
+test('a signed-in Pass link never tells a buyer or holder that the Pass is not on sale', async () => {
+  const catalog = { pass: { sales_enabled: false, waitlist_enabled: false, tiers: [] } };
+  const show = (x) => renderPassFallbackHtml('pass', { catalog, ...x });
+  assert.match(show({ status: { active: false } }), /not on sale right now/);
+  const paid = show({ status: { active: false }, notice: 'Checkout complete. Refreshing your Malibu Pass status…' });
+  assert.match(paid, /Checkout complete/);
+  assert.doesNotMatch(paid, /not on sale/);
+  for (const x of [{}, { status: { unavailable: true, active: false } }, { status: { active: false }, catalog: null }]) {
+    assert.match(show(x), /could not load your Malibu Pass/);
+    assert.doesNotMatch(show(x), /not on sale/);
+  }
   const src = await read('console/views/balance.js');
-  assert.match(src, /else if \(urlPassId\) \{\s+root\.innerHTML = `\$\{renderPassSignedOutHtml/);
+  assert.match(src, /renderPassFallbackHtml\(urlPassId, \{ catalog: lastPlanCatalog, \.\.\.passState \}\)/);
   assert.match(src, /root\.innerHTML = `\$\{urlPassId \? passSlotHtml : ''\}/);
 });

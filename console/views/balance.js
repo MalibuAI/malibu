@@ -74,7 +74,6 @@ import {
   peekPendingPlan,
   sanitizeConsoleReturnPath,
   savePendingPlan,
-  startGitHubSignIn,
   takePendingPlan,
 } from '../auth.js';
 import { UNLIMITED_FUNNEL_CONFIG, currentUnlimitedFeatures } from '../../src/unlimited-config.mjs';
@@ -200,7 +199,7 @@ import { evaluateUpgradePromptState, renderUpgradePromptHtml } from './upgrade-p
 import { createBusyBehaviorPanel } from './unlimited-busy-behavior.mjs';
 import {
   passErrorMessage,
-  renderPassClosedHtml,
+  renderPassFallbackHtml,
   renderPassPanelHtml,
   renderPassSignedOutHtml,
   requestedPassId,
@@ -374,15 +373,16 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     let rateCard = null;
     let tierValue = null;
     let passCatalog = null;
+    let passCatalogFailed = false;
     const paintSignedOut = () => {
       const active = root.contains(document.activeElement) ? document.activeElement : null;
-      const focusAttr = ['data-account', 'data-prepaid', 'data-value-model', 'data-value-workload', 'data-open-unlimited', 'data-open-billing', 'data-pass-github']
+      const focusAttr = ['data-account', 'data-prepaid', 'data-value-model', 'data-value-workload', 'data-open-unlimited', 'data-open-billing']
         .find((name) => active?.hasAttribute(name));
       const focusValue = focusAttr ? active.getAttribute(focusAttr) : '';
       if (isUnlimitedMode) {
         root.innerHTML = `${renderSignedOutHtml(UNLIMITED_PLAN.id, undefined, signedOutOpts)}${renderBillingPointerCardHtml()}`;
       } else if (urlPassId) {
-        root.innerHTML = `${renderPassSignedOutHtml(urlPassId, passCatalog)}${renderUnlimitedPointerCardHtml()}`;
+        root.innerHTML = `${renderPassSignedOutHtml(urlPassId, { catalog: passCatalog, failed: passCatalogFailed })}${renderUnlimitedPointerCardHtml()}`;
       } else {
         tierValue = liveTierValue(memberTiers, rateCard, tierValue);
         root.innerHTML = renderSignedOutHtml(targetPlan, undefined, {
@@ -402,12 +402,13 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       getPlansCatalog()
         .then((catalog) => {
           if (disposed) return;
-          if (!catalog || catalog.unavailable) return;
           if (urlPassId) {
             passCatalog = catalog;
+            passCatalogFailed = !catalog || catalog.unavailable;
             paintSignedOut();
             return;
           }
+          if (!catalog || catalog.unavailable) return;
           // Re-render with the live member tiers, or with the legacy plans only
           // when the catalog clearly reports them (member tiers off). A 404,
           // an empty or a malformed body keeps the built-in member tiers.
@@ -416,7 +417,12 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
           memberTiers = live;
           paintSignedOut();
         })
-        .catch(() => { /* keep the built-in member-tier preview if the catalog fetch fails */ });
+        .catch(() => {
+          // Without a Pass link, the built-in member-tier preview stays.
+          if (disposed || !urlPassId) return;
+          passCatalogFailed = true;
+          paintSignedOut();
+        });
       getRateCard()
         .then((card) => {
           if (disposed) return;
@@ -445,8 +451,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         tierValue = picked;
         return;
       }
-      if (e.target.closest('[data-pass-github]')) {
-        startGitHubSignIn();
+      if (e.target.closest('[data-pass-add-credits]')) {
+        clearPendingPlan();
         return;
       }
       if (e.target.closest('[data-account]')) {
@@ -960,8 +966,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       catalog: lastPlanCatalog,
       ...passState,
     });
-    if (urlPassId && !passPanelSlot.innerHTML && lastPlanCatalog && !lastPlanCatalog.unavailable) {
-      passPanelSlot.innerHTML = renderPassClosedHtml(urlPassId);
+    if (urlPassId && !passPanelSlot.innerHTML) {
+      passPanelSlot.innerHTML = renderPassFallbackHtml(urlPassId, { catalog: lastPlanCatalog, ...passState });
     }
   }
 

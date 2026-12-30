@@ -1541,11 +1541,10 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     export const joinPassWaitlist = async () => ({ joined: true, tier: 'pass' });
   `;
   const stubAuth = `
-    export const clearPendingPlan = () => {};
+    export const clearPendingPlan = () => { globalThis.__savedPending?.push('cleared'); };
     export const peekPendingPlan = () => '';
     export const sanitizeConsoleReturnPath = (p) => p;
     export const savePendingPlan = (p) => { globalThis.__savedPending.push(p); };
-    export const startGitHubSignIn = () => { globalThis.__savedPending.push('github-sign-in'); };
     export const takePendingPlan = () => '';
   `;
   const abs = (rel) => JSON.stringify(new URL(`../${rel}`, import.meta.url).href);
@@ -1682,11 +1681,16 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     globalThis.__savedPending = [];
     globalThis.location.search = '?plan=pass_plus';
     const passRoot = makeRoot();
-    const unmountPass = mount(passRoot, { pageMode: 'balance' });
-    assert.match(passRoot.innerHTML, /Sign in to get Malibu Pass Plus/);
+    let accountOpened = 0;
+    const unmountPass = mount(passRoot, { pageMode: 'balance', openAccount: () => { accountOpened += 1; } });
+    assert.match(passRoot.innerHTML, /Malibu Pass Plus[\s\S]*Checking seats/);
+    await new Promise((r) => setTimeout(r, 0));
+    assert.match(passRoot.innerHTML, /Malibu Pass Plus is not on sale right now/);
     assert.doesNotMatch(passRoot.innerHTML, /data-prepaid|Member Tiers|Sign in to add funds/);
-    passRoot.fire('click', { target: { closest: (sel) => (sel === '[data-pass-github]' ? {} : null) } });
-    assert.deepEqual(globalThis.__savedPending, ['pass_plus', 'github-sign-in']);
+    passRoot.fire('click', { target: { closest: (sel) => (sel === '[data-account]' ? {} : null) } });
+    assert.equal(accountOpened, 1);
+    passRoot.fire('click', { target: { closest: (sel) => (sel === '[data-pass-add-credits]' ? {} : null) } });
+    assert.deepEqual(globalThis.__savedPending, ['pass_plus', 'cleared']);
     unmountPass?.();
   } finally {
     globalThis.window = prev.window;

@@ -254,44 +254,65 @@ export function requestedPassId(planId) {
 }
 
 /**
- * Signed-out Billing view for a Pass link. It names the Pass, its price and renewal, and leads
- * with GitHub sign-in, because a GitHub account is the usual way to be allowed to buy.
+ * Signed-out Billing view for a Pass link: the Pass, its price, its renewal and who can buy.
+ * `catalog` is null while seats are still being checked; `failed` is set when that check failed.
  */
-export function renderPassSignedOutHtml(passId, catalog = null) {
+export function renderPassSignedOutHtml(passId, { catalog = null, failed = false } = {}) {
   const spec = getPassTierById(passId);
-  const loaded = Boolean(catalog && !catalog.unavailable);
-  const tier = normalizePassCatalog(catalog).tiers.find((t) => t.id === spec.id);
-  const mode = loaded ? (tier?.ctaMode || 'hidden') : 'buy';
+  const { tiers } = normalizePassCatalog(catalog);
+  const tier = tiers.find((t) => t.id === spec.id);
+  const other = tiers.find((t) => t.id !== spec.id && t.ctaMode === 'buy');
+  let mode = 'checking';
+  if (catalog && !catalog.unavailable) mode = tier?.ctaMode || 'hidden';
+  else if (failed || catalog) mode = 'failed';
   const name = escapePassHtml(spec.name);
-  const price = escapePassHtml(formatPassPriceUsd(tier?.priceUsd || spec.priceUsd));
-  const footer = '<p class="hint" style="margin:14px 0 0;"><a href="/passes/">About Malibu Pass</a> · <a href="/console/balance/">Add credits instead</a></p>';
-  if (mode === 'hidden') {
-    return `<section class="panel" data-pass-signed-out="${escapePassHtml(spec.id)}" style="margin-top:0;">
-      <h2>${name} is not on sale right now</h2>
-      <p class="hint">Unlimited is open below. If you already have a Pass, sign in to manage it.</p>
-      <div class="row"><button type="button" class="btn ghost" data-account>Sign in</button></div>
-      ${footer}
-    </section>`;
-  }
-  const copy = mode === 'waitlist'
-    ? 'Sign in to join the waitlist. Joining is free.'
-    : `${price} a month by card. Renews every month until you cancel. Up to $${spec.peakValueUsd} of DeepSeek V4.1 Flash 1214 usage a month at DeepSeek's peak price.`;
-  return `<section class="panel" data-pass-signed-out="${escapePassHtml(spec.id)}" style="margin-top:0;">
-    <h2>${mode === 'waitlist' ? `Join the ${name} waitlist` : `Sign in to get ${name}`}</h2>
-    <p class="hint">${copy}</p>
-    ${mode === 'buy' ? '<p class="hint">Use a GitHub account at least 180 days old with a verified email. If you already have $5 of past pay-as-you-go use with your first payment at least 14 days ago, sign in to that Malibu account instead. Adding credits does not buy a Pass.</p>' : ''}
-    <div class="row">
-      <button type="button" class="btn" data-pass-github>Sign in with GitHub</button>
-      <button type="button" class="btn ghost" data-account>Other ways to sign in</button>
-    </div>
-    ${footer}
+  const view = {
+    buy: {
+      title: `Sign in to get ${name}`,
+      lines: [
+        `${escapePassHtml(formatPassPriceUsd(tier?.priceUsd))} a month by card. Renews every month until you cancel. Up to $${spec.peakValueUsd} of DeepSeek V4.1 Flash 1214 usage a month at DeepSeek's peak price.`,
+        'Sign in with a GitHub account at least 180 days old with a verified email. If you already have $5 of past pay-as-you-go use with your first payment at least 14 days ago, sign in to that Malibu account instead. Adding credits does not buy a Pass.',
+      ],
+    },
+    waitlist: { title: `Join the ${name} waitlist`, lines: ['Sign in to join the waitlist. Joining is free.'] },
+    hidden: {
+      title: `${name} is not on sale right now`,
+      lines: [
+        other
+          ? `<a href="/console/balance/?plan=${escapePassHtml(other.id)}">${escapePassHtml(other.name)}</a> is on sale for ${escapePassHtml(formatPassPriceUsd(other.priceUsd))} a month.`
+          : 'Unlimited is open below.',
+        'If you already have a Pass, sign in to manage it.',
+      ],
+    },
+    checking: { title: name, lines: ['Checking seats…'] },
+    failed: { title: name, lines: ['We could not check the seats. Refresh the page to try again.'] },
+  }[mode];
+  return `<section class="panel" data-pass-signed-out="${mode}" style="margin-top:0;">
+    <h2>${view.title}</h2>
+    ${view.lines.map((line) => `<p class="hint">${line}</p>`).join('')}
+    <div class="row"><button type="button" class="btn${mode === 'buy' || mode === 'waitlist' ? '' : ' ghost'}" data-account>Sign in</button></div>
+    <p class="hint" style="margin:14px 0 0;"><a href="/passes/">About Malibu Pass</a> · <a href="/console/balance/" data-pass-add-credits>Add credits instead</a></p>
   </section>`;
 }
 
-/** Shown to signed-in visitors who followed a Pass link while nothing is on sale. */
-export function renderPassClosedHtml(passId) {
-  return `<section class="panel pass-console-panel" id="pass-section" data-pass-panel="closed">
-    <h2 style="margin:0;">${escapePassHtml(getPassTierById(passId).name)} is not on sale right now</h2>
-    <p class="hint">Adding credits does not buy a Pass. <a href="/passes/">About Malibu Pass</a></p>
+/**
+ * Signed-in view for a Pass link when there is no Pass panel to show. It says "not on sale" only
+ * when the account surely has no Pass; after a checkout it keeps that message instead.
+ */
+export function renderPassFallbackHtml(passId, { catalog = null, status = null, notice = '' } = {}) {
+  const known = Boolean(catalog && !catalog.unavailable && status && !status.unavailable && status.active === false);
+  const name = escapePassHtml(getPassTierById(passId).name);
+  let title = `We could not load your ${name}`;
+  let line = 'Refresh the page to try again.';
+  if (notice) {
+    title = name;
+    line = escapePassHtml(notice);
+  } else if (known) {
+    title = `${name} is not on sale right now`;
+    line = 'Adding credits does not buy a Pass.';
+  }
+  return `<section class="panel pass-console-panel" id="pass-section" data-pass-panel="fallback">
+    <h2 style="margin:0;">${title}</h2>
+    <p class="hint" role="status">${line} <a href="/passes/">About Malibu Pass</a></p>
   </section>`;
 }
