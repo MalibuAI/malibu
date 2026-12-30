@@ -276,4 +276,9 @@ test('a Pass that Malibu does not renew explains it and is not offered again', (
   assert.match(renderPassPanelHtml({ catalog, status: { active: false } }), /data-pass-checkout=/);
   assert.equal(renderPassPanelHtml({ catalog, status: { active: false, renewal_locked: true } }), '');
   assert.equal(renderPassPanelHtml({ catalog, status: { active: false, subscriptions_unavailable: true } }), '');
+  // Near the cap, Unlimited is suggested only to an account that can have it.
+  const nearCap = { ...status, period_units: 90, units_per_period: 100 };
+  assert.match(renderPassPanelHtml({ status: nearCap }), /data-pass-unlimited-nudge/);
+  assert.doesNotMatch(renderPassPanelHtml({ status: { ...nearCap, subscriptions_unavailable: true } }), /data-pass-unlimited-nudge/);
+  assert.doesNotMatch(renderPassPanelHtml({ status: nearCap, unlimitedUnavailable: true }), /data-pass-unlimited-nudge/);
 });

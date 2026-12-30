@@ -937,6 +937,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     passPanelSlot.innerHTML = renderPassPanelHtml({
       catalog: lastPlanCatalog,
       ...passState,
+      unlimitedUnavailable: lastPlan?.unlimited?.renewal_locked === true || lastPlan?.unlimited?.subscriptions_unavailable === true,
     });
   }
 
@@ -2783,12 +2784,15 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       if (pendingConfirmTierId === UNLIMITED_PLAN.id && !planRes.value?.unavailable) {
         // Bought elsewhere (another tab, a card): there is nothing left to confirm.
         const now = parseUnlimitedPlanSummary(planRes.value, lastPlanCatalog);
-        if (parseUnlimitedSubscription(planRes.value).hasSubscription || (now.active && !now.isInRenewalWindow)) {
+        if (parseUnlimitedSubscription(planRes.value).hasSubscription || (now.active && !now.isInRenewalWindow)
+          || now.renewalLocked || now.subscriptionsUnavailable) {
           dropUnlimitedConfirm();
           clearPendingPlan();
         }
       }
       paintPlan(planRes.value, reqKey);
+      // The Pass panel offers Unlimited, so it follows the plan answer too.
+      paintPassPanel();
       if (reqGen === planRequestGen && requestedPlanId && !planRes.value?.unavailable) {
         const reqTier = requestedPlanId === 'unlimited'
           ? UNLIMITED_PLAN
@@ -2820,7 +2824,12 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
           // Keep the message about the payment.
         } else if (reqTier?.id === 'unlimited') {
           const u = parseUnlimitedPlanSummary(planRes.value, lastPlanCatalog);
-          if (u.active && !u.isInRenewalWindow) {
+          if (u.renewalLocked || u.subscriptionsUnavailable) {
+            // Never ask to confirm or fund a plan the account cannot have. The
+            // card of a running plan already says that it does not renew.
+            dropUnlimitedConfirm();
+            sayPass(u.active ? '' : unlimitedCheckoutUnavailableReason(u), !u.active);
+          } else if (u.active && !u.isInRenewalWindow) {
             sayPass(
               u.renewableFromDate
                 ? `${UNLIMITED_PLAN.name} is already active (renewable from ${u.renewableFromDate}).`

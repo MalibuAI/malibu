@@ -371,7 +371,7 @@ export function parseUnlimitedSubscription(planData, nowMs = Date.now()) {
     cancelAtPeriodEnd: Boolean(raw.cancel_at_period_end),
     // Malibu does not renew this plan. Without a running plan it cannot be bought.
     renewalLocked: raw.renewal_locked === true,
-    // The account can have no plan. A plan that still renews keeps doing so.
+    // The account cannot start, resume or extend any plan.
     subscriptionsUnavailable: raw.subscriptions_unavailable === true,
     renewalIso,
     renewalPassed: Date.parse(renewalIso) <= nowMs,

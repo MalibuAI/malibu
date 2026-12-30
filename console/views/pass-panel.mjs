@@ -120,6 +120,7 @@ export function renderPassPanelHtml({
   waitlistJoinedTier = '',
   waitlistError = '',
   waitlistOpen = false,
+  unlimitedUnavailable = false,
 } = {}) {
   const passCatalog = normalizePassCatalog(catalog);
   const active = Boolean(status && status.active === true);
@@ -137,7 +138,7 @@ export function renderPassPanelHtml({
     const slots = Number(status.max_concurrent_slots) || spec.maxConcurrentSlots;
     const rpm = Number(status.rpm_limit) || spec.rpmLimit;
 
-    const nudgeHtml = metrics.showUnlimitedNudge
+    const nudgeHtml = metrics.showUnlimitedNudge && !unlimitedUnavailable && status.subscriptions_unavailable !== true
       ? `<div class="pass-nudge" data-pass-unlimited-nudge>
           <div>
             <strong>${metrics.nudgeReason === 'monthly' ? `You have used ${Math.round(metrics.periodPct)}% of your monthly Pass cap.` : 'You are close to the Day-1 (10%) ramp limit.'}</strong>

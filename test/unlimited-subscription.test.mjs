@@ -1508,7 +1508,7 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     export const formatTokenCount = (n) => String(n || 0);
     export const getAutoRecharge = async () => ({});
     export const getBalance = async () => ({ account_id: 'acct_123', credit_balance: 0, usdc_available: '0', held: '0', deposit_rails: ['base_usdc', 'stripe_card'], stripe_card: { enabled: true, min_topup_usd: 10, max_topup_usd: 500 } });
-    export const getMyPlan = async () => ({ active: false, unlimited: { active: true, subscription_status: 'active', subscription_mode: 'monthly', subscription_seats: 1, agents: 1, max_concurrent_slots: 5, fair_use_units_per_day: 8000000, fair_use_units_24h: 120000, renewal_date_utc: '2027-02-01T00:00:00Z' } });
+    export const getMyPlan = async () => globalThis.__testPlan || ({ active: false, unlimited: { active: true, subscription_status: 'active', subscription_mode: 'monthly', subscription_seats: 1, agents: 1, max_concurrent_slots: 5, fair_use_units_per_day: 8000000, fair_use_units_24h: 120000, renewal_date_utc: '2027-02-01T00:00:00Z' } });
     export const getPayoutSummary = async () => { throw new Error('should not fetch payout summary in unlimited mode'); };
     export const getPlansCatalog = async () => ({ unlimited: { sales_enabled: true, sold_out: false, trial_enabled: true } });
     export const getRateCard = async () => ({ models: [] });
@@ -1547,7 +1547,7 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     export const peekPendingPlan = () => '';
     export const sanitizeConsoleReturnPath = (p) => p;
     export const savePendingPlan = (p) => { globalThis.__savedPending.push(p); };
-    export const takePendingPlan = () => '';
+    export const takePendingPlan = () => globalThis.__testPendingPlan || '';
   `;
   const abs = (rel) => JSON.stringify(new URL(`../${rel}`, import.meta.url).href);
   const rewritten = read('console/views/balance.js')
@@ -1629,6 +1629,7 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     location: globalThis.location,
     signedIn: globalThis.__testSignedIn,
     savedPending: globalThis.__savedPending,
+    sessionStorage: Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage'),
   };
   try {
     globalThis.location = { origin: 'https://malibu.tech', search: '', href: 'https://malibu.tech/console/?view=unlimited' };
@@ -1674,6 +1675,49 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     assert.ok(inRoot.querySelector('[data-unlimited-wrap]').innerHTML.includes('Output tokens count 1:1'));
     inCleanup?.();
 
+    // 3. The confirm bar follows the plan answer: an account that cannot have
+    // the plan is never asked to confirm, renew or fund it.
+    const confirmBar = async (testPlan, { search = '?plan=unlimited', session = null, pending = '' } = {}) => {
+      globalThis.__testPlan = testPlan;
+      globalThis.__testPendingPlan = pending;
+      globalThis.location.search = search;
+      const store = new Map(session ? [['malibu.unlimited_deposit', JSON.stringify(session)]] : []);
+      globalThis.sessionStorage = {
+        getItem: (k) => store.get(k) ?? null,
+        setItem: (k, v) => store.set(k, String(v)),
+        removeItem: (k) => store.delete(k),
+      };
+      savedPending.length = 0;
+      const barRoot = makeRoot();
+      const cleanup = mount(barRoot, { pageMode: 'unlimited', navigate() {} });
+      await new Promise((r) => setTimeout(r, 40));
+      const out = {
+        hidden: barRoot.querySelector('[data-pass-confirm]').hidden,
+        status: barRoot.querySelector('[data-pass-status]').textContent,
+        saved: [...savedPending],
+        deposit: store.get('malibu.unlimited_deposit'),
+      };
+      cleanup?.();
+      return out;
+    };
+    const noPlan = { agents: 1, max_concurrent_slots: 5, trial_eligible: false };
+    const balancePlan = { ...noPlan, active: true, renewable_from_utc: '2026-01-01T00:00:00Z', period_end_utc: '2099-01-03T00:00:00Z', paid_through_utc: '2099-01-03T00:00:00Z' };
+    const summary = (unlimited, usd) => ({ active: false, uncommitted_deposit_credits: usd * 1e6, unlimited });
+    const NONE = { hidden: true, status: '', saved: [], deposit: undefined };
+    assert.equal((await confirmBar(summary(balancePlan, 50))).hidden, false, 'an ordinary renewal still asks to confirm');
+    assert.equal((await confirmBar(summary(balancePlan, 0))).hidden, false, 'an ordinary renewal still asks for the deposit');
+    for (const usd of [50, 0]) {
+      assert.deepEqual(await confirmBar(summary({ ...balancePlan, renewal_locked: true }, usd)), NONE);
+      assert.deepEqual(await confirmBar(summary({ ...balancePlan, renewal_locked: true, subscriptions_unavailable: true }, usd)), NONE);
+    }
+    // Back from a deposit made for the plan: it is not resumed.
+    const resumed = { search: '?stripe=success', session: { rail: 'stripe_card', base: 0, paid: true }, pending: 'unlimited' };
+    assert.equal((await confirmBar(summary({ ...noPlan, active: false }, 50), resumed)).hidden, false, 'an ordinary deposit goes on to the confirm step');
+    const banned = await confirmBar(summary({ ...noPlan, active: false, renewal_locked: true, subscriptions_unavailable: true }, 50), resumed);
+    assert.equal(banned.hidden, true);
+    assert.equal(banned.status, 'Subscriptions are not available for this account. Questions: team@malibu.tech');
+    assert.equal(banned.deposit, undefined);
+
     const bal = read('console/views/balance.js');
     assert.match(bal, /function handoffUnlimitedToBalance\(rail = ''\) \{\s*savePendingPlan\(UNLIMITED_PLAN\.id\);\s*rememberUnlimitedDeposit\(rail \|\| unlState\.depositRail \|\| activeDepositRail\);/);
     assert.ok((bal.match(/handoffUnlimitedToBalance\(/g) || []).length >= 4);
@@ -1683,6 +1727,10 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     globalThis.location = prev.location;
     globalThis.__testSignedIn = prev.signedIn;
     globalThis.__savedPending = prev.savedPending;
+    delete globalThis.__testPlan;
+    delete globalThis.__testPendingPlan;
+    if (prev.sessionStorage) Object.defineProperty(globalThis, 'sessionStorage', prev.sessionStorage);
+    else delete globalThis.sessionStorage;
   }
 });
 
