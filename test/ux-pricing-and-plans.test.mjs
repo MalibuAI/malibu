@@ -286,7 +286,7 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   assert.doesNotMatch(read('src/home-router.mjs'), /Console Earn|market:\s*'API Key Market|TOPO_COPY\.market|data-topo-mode="market"/);
   const balanceJs = read('console/views/balance.js');
   assert.doesNotMatch(balanceJs, /data-open-earn/);
-  assert.match(balanceJs, /Existing Earn seller\? <a href="\/console\/earn\/">Open Earn<\/a>/);
+  assert.doesNotMatch(balanceJs, /Existing Earn seller|Open Earn|\/console\/earn\//);
   assert.match(indexHtml, /How Malibu saves you money\./);
   assert.match(indexHtml, /Malibu routes your requests to competitively priced AI inference providers, automatically switching when a better price becomes available\./);
   assert.match(indexHtml, /href="\/docs\/network\/discovery-and-routing"[^>]*>How routing works →/);

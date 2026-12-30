@@ -30,12 +30,6 @@ test('marketing and SEO stylesheets keep select popups dark', async () => {
   assert.match(seo, /\.seo-try-select option,\s*\.seo-try-select optgroup\s*\{\s*background-color:\s*#0C3A45;\s*color:\s*#FAFBFF;\s*\}/);
 });
 
-test('Earn inline styles inherit color scheme and use technical tokens for .earn-select popup', async () => {
-  const earn = await read('console/views/earn.js');
-  assert.match(earn, /\.earn-select\{color-scheme:inherit\}/);
-  assert.match(earn, /\.earn-select option,\.earn-select optgroup\{background-color:var\(--color-inset\);color:var\(--color-ink\)\}/);
-});
-
 // #286: lean sidebar. Earn removed from primary navigation.
 const railNav = (html) => html.match(/<nav class="rail-section rail-nav"[^>]*>([\s\S]*?)<\/nav>/)[1];
 
@@ -90,7 +84,7 @@ test('consolidated views light up their group row and keep their own view id', (
     assert.equal(groupOf(view), group, view);
     assert.equal(railTarget(view), group, view);
   }
-  for (const view of ['dashboard', 'models', 'balance', 'earn']) {
+  for (const view of ['dashboard', 'models', 'balance']) {
     assert.equal(groupOf(view), null);
     assert.equal(railTarget(view), view);
   }
@@ -108,7 +102,7 @@ test('every grouped tab is a registered view and every legacy deep link still fo
     }
   }
   assert.match(workspace, /if \(viewParam && \(VIEWS\[viewParam\] \|\| GROUPS\[viewParam\]\)\) open\(viewParam\);/);
-  for (const route of ['unlimited', 'balance', 'images', 'videos', 'limits', 'agent-docs', 'team', 'settings', 'affiliates', 'partner', 'flop', 'earn', 'activity', 'keys', 'models']) {
+  for (const route of ['unlimited', 'balance', 'images', 'videos', 'limits', 'agent-docs', 'team', 'settings', 'affiliates', 'partner', 'flop', 'activity', 'keys', 'models']) {
     const stub = await read(`console/${route}/index.html`);
     assert.match(stub, new RegExp(`params\\.set\\('view', '${route}'\\)`), `/console/${route}/ forward`);
   }

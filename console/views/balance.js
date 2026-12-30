@@ -864,7 +864,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         </div>
       </details>
     </div>
-    <p class="hint billing-host-links"><span data-show-withdraw-row hidden>Host a node or earn commissions? <button type="button" class="linkish" data-show-withdraw>Show withdrawals</button> · </span>Existing Earn seller? <a href="/console/earn/">Open Earn</a></p>
+    <p class="hint billing-host-links" data-show-withdraw-row hidden>Host a node or earn commissions? <button type="button" class="linkish" data-show-withdraw>Show withdrawals</button></p>
 
 
     <!-- REVIEW WITHDRAWAL MODAL -->

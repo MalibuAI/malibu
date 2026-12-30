@@ -112,14 +112,13 @@ test('Settings, the callback page and the legal pages agree', async () => {
     'console/views/settings.js', 'console/auth/callback.html', 'console/api.js', 'terms/index.html', 'privacy/index.html',
   ].map(read));
   assert.match(settings, /mountAccountDeletion\(root/);
-  const branch = callback.slice(callback.indexOf("if (params.has('deleteaccount'))"), callback.indexOf('} else if (sellerBind)'));
+  const branch = callback.slice(callback.indexOf("if (params.has('deleteaccount'))"), callback.indexOf('} else if (error || !handoff)'));
   assert.ok(branch.indexOf('replaceState') < branch.indexOf('acceptDeleteCallback('), 'the ticket leaves the URL first');
   assert.doesNotMatch(branch, /exchangeHandoff|saveKey/);
   assert.match(api, /removeItem\('malibu\.account\.delete_ticket'\)/);
   assert.match(api, /removeItem\('malibu\.account\.delete_state'\)/);
   assert.match(api, /removeItem\('malibu\.account\.delete_error'\)/);
   assert.match(api, /removeItem\('malibu\.account\.deleted'\)/);
-  assert.match(callback, /sellerBind \|\| deleteAccount \? '' : captureSignInTicket/);
   assert.match(terms, /Deletion is permanent\./);
   assert.match(terms, /delete your account in Console Settings/);
   assert.equal(privacy.match(/delete your account yourself in Console Settings/g)?.length, 2, 'Global and EU notices');
