@@ -431,14 +431,21 @@ test('an account with cards off can pay from the balance, and ?go=checkout never
 });
 
 test('go=checkout stops at the card for a buyer who used the $1 day, so the refund note is seen', () => {
-  const decide = (billing, trialEligible) => unlimitedAutoCheckoutDecision({
+  const decide = (billing, trialEligible, promoCode = '') => unlimitedAutoCheckoutDecision({
+    promoCode,
     params: { plan: 'unlimited', billing, go: 'checkout' }, planData: {}, sub: { trialEligible }, intentKind: billing, catalogKnown: true,
   });
   for (const billing of ['monthly', 'annual']) {
     assert.equal(decide(billing, false), 'skip', billing);
     assert.equal(decide(billing, true), billing);
     assert.equal(decide(billing, null), billing);
+    assert.equal(decide(billing, false, 'SAVE10'), billing, 'a promo code still gets checked');
   }
+  // balance.js checks the code and returns to the card before it can press the pay button.
+  const js = read('console/views/balance.js');
+  const fn = js.slice(js.indexOf('function maybeAutoStartUnlimitedCheckout'), js.indexOf('function scrollUnlimitedIntoView'));
+  assert.match(fn, /promoCode: promoToCheck/);
+  assert.match(fn, /if \(promoToCheck\) \{[\s\S]*?validateUnlPromo\([\s\S]*?return;\n    \}[\s\S]*?btn\.click\(\)/);
 });
 
 test('subscription card has seat stepper, lane meter, UTC reset, cancel and portal', () => {

@@ -167,7 +167,7 @@ export function unlimitedAutoCheckoutKind(params = {}) {
 //   note on the card has to be read first).
 // - 'trial' | 'monthly' | 'annual': start that checkout.
 export function unlimitedAutoCheckoutDecision({
-  params = {}, planData = null, sub = null, intentKind = '', catalogKnown = false, blocked = false, chosenKind = '',
+  params = {}, planData = null, sub = null, intentKind = '', catalogKnown = false, blocked = false, chosenKind = '', promoCode = '',
 } = {}) {
   if (params.go !== 'checkout' || chosenKind) return 'none';
   if (!planData || planData.unavailable || !catalogKnown || !sub) return 'wait';
@@ -176,7 +176,8 @@ export function unlimitedAutoCheckoutDecision({
   if (asked === 'trial' && sub.trialEligible == null) return 'wait';
   if (intentKind !== asked) return 'skip';
   // The after-trial refund note is on the card, so show it before payment.
-  if (asked !== 'trial' && sub.trialEligible === false) return 'skip';
+  // A promo code stops at the card anyway, once balance.js has checked it.
+  if (asked !== 'trial' && sub.trialEligible === false && !promoCode) return 'skip';
   return asked;
 }
 
