@@ -261,6 +261,9 @@ test('terms/index.html Section 07 includes Malibu Pass & Pass Plus clauses with 
   assert.doesNotMatch(section07, /Unilateral non-renewal/);
   assert.match(section07, /We may decide not to renew any subscription, for any reason\. We will email you before the renewal date\./);
   assert.match(section07, /we may end your subscription immediately and without a refund, except where the law requires one\./);
+  assert.match(section07, /unless it ends earlier under these Terms, and you will not be charged for that plan again\./);
+  assert.match(terms, /end any subscription the payment was for/);
+  assert.equal(terms.split('started from December 31, 2026 (UTC), and to earlier ones from January 30, 2027').length - 1, 2);
   const passBlock = section07.split('id="pass"')[1] || '';
   assert.doesNotMatch(passBlock, /Wholesale Pass|&mdash;|—/);
 });
