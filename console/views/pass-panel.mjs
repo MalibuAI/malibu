@@ -104,6 +104,23 @@ function renderMeterHtml(label, used, cap, pct, note = '') {
   </div>`;
 }
 
+/** The same setup prompt as on /passes/. */
+export const PASS_SETUP_PROMPT = 'Set me up with Malibu by following https://malibu.tech/SETUP.md. Use the model deepseek-v4.1-flash-1214.';
+
+/** What to do after buying. Shown until the Pass has been used in the current period. */
+function renderPassSetupHtml() {
+  return `<div class="pass-setup" data-pass-setup>
+    <h3>Your Pass is active. Set up your coding agent.</h3>
+    <p class="hint">Paste this into Claude Code, Codex, Cursor or another coding agent. It shows you a link and a code. Approve it while signed in to this account, and the agent sets itself up.</p>
+    <code>${escapePassHtml(PASS_SETUP_PROMPT)}</code>
+    <div class="row">
+      <button type="button" class="btn sm" data-pass-copy-setup>Copy prompt</button>
+      <a href="/console/keys/" class="btn ghost sm">Create an API key instead</a>
+    </div>
+    <p class="hint">Already set up? Keep your key and choose the model <span class="mono">deepseek-v4.1-flash-1214</span>.</p>
+  </div>`;
+}
+
 /**
  * Renders the Malibu Pass Console panel.
  * Returns '' when the account has no active Pass and catalog sales/waitlist are both off.
@@ -163,6 +180,7 @@ export function renderPassPanelHtml({
         ${slots} concurrent streams · ${rpm} RPM · ${escapePassHtml(periodEnd ? `Current period ends ${periodEnd} UTC` : '30-day billing cycle')}.
         Included free model: ${escapePassHtml(bonusText)}.
       </p>
+      ${Number(status.period_units) > 0 ? '' : renderPassSetupHtml()}
       ${renderMeterHtml('Monthly weighted units', status.period_units, status.units_per_period || spec.unitsPerPeriod, metrics.periodPct, 'hard stop, no rollover')}
       ${metrics.dailyCap > 0 ? renderMeterHtml('Last 24 hours', metrics.dailyUnits, metrics.dailyCap, metrics.dailyPct, metrics.dailyShare ? `up to ${metrics.dailyShare}% of your month` : '') : ''}
       ${Number(status.rolling_1h_units_cap) > 0 ? renderMeterHtml('Last hour', status.rolling_1h_units, status.rolling_1h_units_cap, metrics.r1hPct) : ''}

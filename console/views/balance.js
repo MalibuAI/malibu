@@ -199,6 +199,7 @@ import { evaluateUpgradePromptState, renderUpgradePromptHtml } from './upgrade-p
 import { createBusyBehaviorPanel } from './unlimited-busy-behavior.mjs';
 import {
   passErrorMessage,
+  PASS_SETUP_PROMPT,
   renderPassFallbackHtml,
   renderPassPanelHtml,
   renderPassSignedOutHtml,
@@ -1029,6 +1030,16 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         } finally {
           passState.busy = false;
           paintPassPanel();
+        }
+        return;
+      }
+      const copyBtn = e.target.closest('[data-pass-copy-setup]');
+      if (copyBtn) {
+        try {
+          await navigator.clipboard.writeText(PASS_SETUP_PROMPT);
+          toast?.('Setup prompt copied. Paste it into your coding agent.');
+        } catch {
+          toast?.('Could not copy. Select the prompt and copy it by hand.', 'error');
         }
         return;
       }
@@ -2756,6 +2767,10 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         passState.status = passRes.value;
       } else if (planRes.status === 'fulfilled' && planRes.value?.pass) {
         passState.status = planRes.value.pass;
+      }
+      if (passState.checkoutPending && passState.status?.active === true) {
+        passState.checkoutPending = false;
+        passState.notice = 'Checkout complete.';
       }
       paintPassPanel();
     }
@@ -4662,14 +4677,13 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
     } catch {}
     if (unlParams.checkout === 'success') {
+      passState.checkoutPending = true;
       passState.notice = 'Checkout complete. Refreshing your Malibu Pass status…';
       toast?.('Malibu Pass checkout complete.');
       unlReturnTimers = [3000, 8000, 15000].map((ms) => setTimeout(() => {
         if (closed) return;
-        if (ms === 15000 && passState.notice) {
-          passState.notice = passState.status?.active === true
-            ? 'Checkout complete.'
-            : 'Checkout complete. Your Pass can take a few minutes to show. Refresh this page, and do not pay again.';
+        if (ms === 15000 && passState.checkoutPending) {
+          passState.notice = 'Checkout complete. Your Pass can take a few minutes to show. Refresh this page, and do not pay again.';
         }
         refreshAll().catch(() => {});
       }, ms));

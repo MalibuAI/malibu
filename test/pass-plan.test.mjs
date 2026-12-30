@@ -11,6 +11,7 @@ import {
   normalizePassCatalog,
 } from '../src/plans-data.mjs';
 import {
+  PASS_SETUP_PROMPT,
   passErrorMessage,
   passProgressMetrics,
   renderPassPanelHtml,
@@ -312,4 +313,14 @@ test('a signed-in Pass link never tells a buyer or holder that the Pass is not o
   const src = await read('console/views/balance.js');
   assert.match(src, /renderPassFallbackHtml\(urlPassId, \{ catalog: lastPlanCatalog, \.\.\.passState \}\)/);
   assert.match(src, /root\.innerHTML = `\$\{urlPassId \? passSlotHtml : ''\}/);
+});
+
+test('a new Pass shows how to set up an agent until it is first used', async () => {
+  const show = (units) => renderPassPanelHtml({ status: { active: true, tier: 'pass', period_units: units, units_per_period: 104_200_000 } });
+  assert.match(show(0), /data-pass-setup>/);
+  assert.match(show(0), /data-pass-copy-setup/);
+  assert.match(show(0), /href="\/console\/keys\/"/);
+  assert.ok(show(0).includes(PASS_SETUP_PROMPT));
+  assert.doesNotMatch(show(1_000), /data-pass-setup/);
+  assert.ok((await read('passes/index.html')).includes(`<code id="p">${PASS_SETUP_PROMPT}</code>`), 'same prompt as /passes/');
 });
