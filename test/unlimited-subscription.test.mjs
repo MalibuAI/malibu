@@ -1710,6 +1710,10 @@ test('a plan Malibu does not renew: no resume button, no offer, plain explanatio
   const catalog = { unlimited: { sales_enabled: true, sold_out: false } };
   const over = parseUnlimitedPlanSummary({ unlimited: { active: false, renewal_locked: true } }, catalog);
   assert.match(unlimitedCheckoutUnavailableReason(over), /not available for this account/);
+  const banned = parseUnlimitedPlanSummary({ unlimited: { active: false, renewal_locked: true, subscriptions_unavailable: true } }, catalog);
+  assert.equal(unlimitedCheckoutUnavailableReason(banned), 'Subscriptions are not available for this account. Questions: team@malibu.tech');
+  assert.equal(resolveUnlimitedCardView(banned).ctaDisabled, true);
+  assert.match(formatUnlimitedSubscriptionError({ body: { error: { code: 'subscriptions_unavailable' } } }, 'x'), /^Subscriptions are not available/);
   assert.deepEqual(resolveUnlimitedCardView(over), { badgeText: 'Not available', badgeClass: '', ctaLabel: 'Not available', ctaDisabled: true });
   const paid = parseUnlimitedPlanSummary({ unlimited: { active: true, renewal_locked: true, renewable_from_utc: '2026-01-01T00:00:00Z' } }, catalog);
   assert.equal(resolveUnlimitedCardView(paid).ctaLabel, 'Does not renew');

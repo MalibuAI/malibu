@@ -187,11 +187,15 @@ export function unlimitedAutoCheckoutDecision({
 /** Shown where the plan would be sold to an account Malibu does not renew it for. */
 export const UNLIMITED_NOT_AVAILABLE_MESSAGE = 'The Unlimited Plan is not available for this account. Pay as you go still works.';
 
+/** Shown where a plan would be sold to an account that can have no plan. */
+export const SUBSCRIPTIONS_NOT_AVAILABLE_MESSAGE = 'Subscriptions are not available for this account. Questions: team@malibu.tech';
+
 /**
  * Why Unlimited card checkout is off, or ''. It disables the card button and
  * ?go=checkout; paying from the balance is separate.
  */
-export function unlimitedCheckoutUnavailableReason({ hasCatalog, salesEnabled, soldOut, renewalLocked } = {}, { cardsDisabled = false } = {}) {
+export function unlimitedCheckoutUnavailableReason({ hasCatalog, salesEnabled, soldOut, renewalLocked, subscriptionsUnavailable } = {}, { cardsDisabled = false } = {}) {
+  if (subscriptionsUnavailable) return SUBSCRIPTIONS_NOT_AVAILABLE_MESSAGE;
   if (renewalLocked) return UNLIMITED_NOT_AVAILABLE_MESSAGE;
   if (!hasCatalog) return 'Unlimited Plan availability could not be checked. Refresh in a moment.';
   if (!salesEnabled) return 'Unlimited Plan sales are paused right now.';
@@ -507,6 +511,8 @@ export function formatUnlimitedSubscriptionError(err, fallback) {
       return 'Renewal cannot be turned back on for this plan. Refresh the page to see its latest status.';
     case 'plan_not_renewed':
       return 'Malibu does not renew this plan for your account, so it cannot be turned back on or bought again. Pay as you go still works.';
+    case 'subscriptions_unavailable':
+      return SUBSCRIPTIONS_NOT_AVAILABLE_MESSAGE;
     case 'billing_portal_unavailable':
       return 'The billing portal is available after your first card payment.';
     case 'stripe_upstream_error':
