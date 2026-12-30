@@ -63,6 +63,7 @@ import {
   alertBody, alertView, describeAlertResult, featureUnavailable, keysView, parseTopupParam,
 } from '../budget-alerts.mjs';
 import { DEFAULT_MEMBER_TIERS_CATALOG, UNLIMITED_MODEL_CHOICES, UNLIMITED_PLAN, WHOLESALE_TIERS, getPassTierById, normalizeMemberTiersCatalog, resolveMemberCatalog } from '../../src/plans-data.mjs';
+import { openPassPopup, passNotEligibleHtml, passReturnSearch } from '../../src/pass-signin.mjs';
 import { renderQRSvg } from '../../src/qr-svg.mjs';
 import {
   readWalletAuthSession,
@@ -386,7 +387,9 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       if (isUnlimitedMode) {
         root.innerHTML = `${renderSignedOutHtml(UNLIMITED_PLAN.id, undefined, signedOutOpts)}${renderBillingPointerCardHtml()}`;
       } else if (urlPassId) {
-        root.innerHTML = `${renderPassSignedOutHtml(urlPassId, { catalog: passCatalog, failed: passCatalogFailed })}${renderUnlimitedPointerCardHtml()}`;
+        root.innerHTML = `${renderPassSignedOutHtml(urlPassId, { catalog: passCatalog, failed: passCatalogFailed })}`;
+        // The sign-in card stands alone; the other states also point to Unlimited.
+        if (!root.innerHTML.includes('data-pass-github')) root.innerHTML += renderUnlimitedPointerCardHtml();
       } else {
         tierValue = liveTierValue(memberTiers, rateCard, tierValue);
         root.innerHTML = renderSignedOutHtml(targetPlan, undefined, {
@@ -455,9 +458,9 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         tierValue = picked;
         return;
       }
-      // The Pass panel shows the same Privacy, Terms and privacy note as the sign-in dialog.
+      // The Pass card shows the same Privacy, Terms and privacy note as the sign-in dialog.
       if (e.target.closest('[data-pass-github]')) {
-        startGitHubSignIn();
+        startGitHubSignIn({ search: passReturnSearch(window.location.search) });
         return;
       }
       if (e.target.closest('[data-pass-add-credits]')) {
@@ -1025,6 +1028,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     } catch (err) {
       passState.errorCode = String(err?.code || '').trim().toLowerCase();
       passState.error = passErrorMessage(err, 'Could not start Malibu Pass checkout.');
+      if (!closed && passState.errorCode === 'pass_reputation_required') openPassPopup(passNotEligibleHtml());
     } finally {
       passState.busy = false;
       if (!closed) paintPassPanel();

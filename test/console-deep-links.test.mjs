@@ -107,6 +107,9 @@ test('/console/balance/?topup=<amount> and ?plan=<tier> are read and preserved a
       plan: 'starter',
     });
     assert.equal(takePendingPlan(), 'starter');
+    startGitHubSignIn({ search: '?plan=pass&go=checkout&view=balance&next=evil' });
+    assert.deepEqual(takeReturnParams(), { view: 'balance', query: 'view=balance&plan=pass&go=checkout', plan: 'pass' });
+    assert.equal(takePendingPlan(), 'pass');
     assert.equal(takePendingPlan(), '');
 
     // Blocked storage (throws on property read) must never crash save/take/peek/clear

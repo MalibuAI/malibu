@@ -3,6 +3,7 @@
 import { PASS_PLANS, UNLIMITED_SEAT_PRICE_USD, normalizePassCatalog } from './plans-data.mjs';
 import { appendAttributionParams } from './referral-attribution.mjs';
 import { fitMonth, passPageState, passTierView, seatRows, tokenLabel } from './passes-state.mjs';
+import { wirePassSignIn } from './pass-signin.mjs';
 import { loadRateCard } from './rate-card-source.mjs';
 
 const root = document.querySelector('.psp');
@@ -131,6 +132,7 @@ for (const link of root.querySelectorAll('a[href="#limits"]')) {
 }
 openLimits();
 
+wirePassSignIn();
 render(null);
 fetch('/api/mp/v1/plans/catalog', { headers: { Accept: 'application/json' } })
   .then((res) => (res.ok ? res.json() : null))

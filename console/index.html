@@ -3136,7 +3136,7 @@
     stripAuthQueryParams();
   } else if (signinParam === '1') {
     if (authMode() !== 'key') {
-      openSignIn({ reason: SIGNIN_CHAT_REASON });
+      openSignIn(/^pass(_plus)?$/.test(params.get('plan') || '') ? undefined : { reason: SIGNIN_CHAT_REASON });
     } else {
       restorePendingChat();
     }

@@ -1559,6 +1559,7 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     .replace("'../budget-alerts.mjs'", abs('console/budget-alerts.mjs'))
     .replace("'../../src/plans-data.mjs'", abs('src/plans-data.mjs'))
     .replace("'../../src/qr-svg.mjs'", abs('src/qr-svg.mjs'))
+    .replace("'../../src/pass-signin.mjs'", abs('src/pass-signin.mjs'))
     .replace("'../../src/wallet-auth.mjs'", abs('src/wallet-auth.mjs'))
     .replace("'../../src/unlimited-config.mjs'", abs('src/unlimited-config.mjs'))
     .replace("'../../src/datalayer.mjs'", abs('src/datalayer.mjs'))
@@ -1829,8 +1830,11 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
 
     const refused = await visit('?plan=pass&go=checkout', { checkout: () => { throw Object.assign(new Error('no'), { code: 'pass_reputation_required' }); } });
     assert.deepEqual(refused.log.went, []);
-    assert.equal(appended.at(-1).isConnected, false, 'the opening screen is gone');
-    assert.match(refused.html, /Eligibility required for Round 1/);
+    assert.equal(appended.filter((n) => n.className === 'unl-autocheckout').at(-1).isConnected, false, 'the opening screen is gone');
+    const popup = appended.at(-1);
+    assert.equal(popup.className, 'pass-pop');
+    assert.equal(popup.isConnected, true);
+    assert.match(popup.innerHTML, /This account can't buy a Pass yet[\s\S]*180 days old[\s\S]*Nothing was charged/);
     refused.stop?.();
 
     const odd = await visit('?plan=pass&go=checkout', { checkout: () => ({ checkout_url: 'https://example.com/pay' }) });

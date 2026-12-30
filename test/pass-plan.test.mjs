@@ -1,3 +1,4 @@
+import { passReturnSearch, wirePassSignIn } from '../src/pass-signin.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
@@ -279,14 +280,11 @@ test('a Pass link shows signed-out visitors the Pass, not deposits', async () =>
   assert.equal(requestedPassId('builder'), '');
   const out = (catalog, failed) => renderPassSignedOutHtml('pass_plus', { catalog, failed });
   const buy = out(cat());
-  assert.match(buy, /Sign in to get Malibu Pass Plus/);
-  assert.match(buy, /\$9\.99 a month by card\. Renews every month until you cancel/);
-  assert.match(buy, /data-pass-github>Continue with GitHub/);
-  assert.match(buy, /data-account>Sign in another way/);
-  assert.match(buy, /up to 20% of your month in any 24 hours/);
-  assert.match(buy, /Prepaid cards, Apple Pay, Google Pay and Link are not accepted/);
+  assert.match(buy, /Get Malibu Pass Plus/);
+  assert.match(buy, /\$9\.99 a month\. Renews until you cancel/);
+  assert.match(buy, /data-pass-github>[\s\S]*Continue with GitHub/);
+  assert.match(buy, /data-account>Already a customer\? Sign in another way/);
   assert.match(buy, /href="\/privacy\/"[\s\S]*href="\/terms\/"[\s\S]*operator-readable/);
-  assert.match(buy, /Adding credits does not buy a Pass/);
   assert.doesNotMatch(buy, /data-prepaid/);
   assert.match(out(cat({ sold: true, wait: true })), /Join the Malibu Pass Plus waitlist/);
   assert.match(out(cat({}, false)), /not on sale right now[\s\S]*Unlimited is open below/);
@@ -295,7 +293,7 @@ test('a Pass link shows signed-out visitors the Pass, not deposits', async () =>
   assert.match(out(null), /Checking seats/);
   assert.match(out(null, true), /could not check the seats/);
   assert.match(out({ unavailable: true }), /could not check the seats/);
-  for (const html of [out(null), out(null, true), out(cat({}, false))]) assert.doesNotMatch(html, /Sign in to get|a month by card/);
+  for (const html of [out(null), out(null, true), out(cat({}, false))]) assert.doesNotMatch(html, /Continue with GitHub|a month/);
 
   // One Pass sold out: point to the other one.
   const mixed = cat({ sold: true });
@@ -373,4 +371,50 @@ test('a Pass that Malibu does not renew explains it and is not offered again', (
   assert.match(renderPassPanelHtml({ status: nearCap }), /data-pass-unlimited-nudge/);
   assert.doesNotMatch(renderPassPanelHtml({ status: { ...nearCap, subscriptions_unavailable: true } }), /data-pass-unlimited-nudge/);
   assert.doesNotMatch(renderPassPanelHtml({ status: nearCap, unlimitedUnavailable: true }), /data-pass-unlimited-nudge/);
+});
+
+test('a signed-out click on a Pass buy link opens the GitHub pop-up and comes back to the same Pass', async () => {
+  const prev = { document: globalThis.document, window: globalThis.window, localStorage: Object.getOwnPropertyDescriptor(globalThis, 'localStorage') };
+  let key = '';
+  let onClick;
+  const opened = [];
+  const other = {};
+  globalThis.window = { location: { href: 'https://malibu.tech/passes/' } };
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => key } });
+  globalThis.document = {
+    addEventListener: (_type, fn) => { onClick = fn; },
+    body: { appendChild: (node) => opened.push(node) },
+    createElement: () => ({
+      setAttribute() {}, addEventListener() {}, showModal() { this.open = true; },
+      querySelector: (sel) => (sel === '[data-pass-other]' ? other : { addEventListener() {} }),
+    }),
+  };
+  try {
+    wirePassSignIn();
+    const click = (href, extra = {}) => {
+      const e = { target: { closest: () => ({ href: `https://malibu.tech${href}` }) }, prevented: false, preventDefault() { this.prevented = true; }, ...extra };
+      onClick(e);
+      return e.prevented;
+    };
+    const buy = '/console/balance/?plan=pass_plus&go=checkout&ref=friend';
+    assert.equal(click(buy), true);
+    assert.equal(opened.length, 1);
+    assert.equal(opened[0].open, true);
+    assert.match(opened[0].innerHTML, /Get Malibu Pass Plus[\s\S]*Continue with GitHub/);
+    assert.equal(other.href, `${buy}&signin=1`);
+    assert.equal(passReturnSearch('?plan=pass_plus&go=checkout&ref=friend'), '?plan=pass_plus&go=checkout&ref=friend&view=balance');
+
+    // Everything else goes where the link says.
+    assert.equal(click('/console/balance/?plan=pass&waitlist=1'), false);
+    assert.equal(click('/console/balance/?plan=unlimited&go=checkout'), false);
+    assert.equal(click(buy, { metaKey: true }), false);
+    key = 'mp_test';
+    assert.equal(click(buy), false, 'signed in: straight to checkout');
+    assert.equal(opened.length, 1);
+  } finally {
+    globalThis.document = prev.document;
+    globalThis.window = prev.window;
+    if (prev.localStorage) Object.defineProperty(globalThis, 'localStorage', prev.localStorage);
+    else delete globalThis.localStorage;
+  }
 });

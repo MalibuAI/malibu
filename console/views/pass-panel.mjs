@@ -1,4 +1,5 @@
 // Malibu Pass ($4.99) & Malibu Pass Plus ($9.99) Console panel helpers.
+import { passSignInCardHtml } from '../../src/pass-signin.mjs';
 import {
   PASS_BONUS_MODELS,
   PASS_DISCLOSURES,
@@ -279,7 +280,7 @@ export function requestedPassId(planId) {
 }
 
 /**
- * Signed-out Billing view for a Pass link: the Pass, its price, its renewal and who can buy.
+ * Signed-out Billing view for a Pass link: GitHub sign-in, or why the Pass cannot be bought now.
  * `catalog` is null while seats are still being checked; `failed` is set when that check failed.
  */
 export function renderPassSignedOutHtml(passId, { catalog = null, failed = false } = {}) {
@@ -290,16 +291,11 @@ export function renderPassSignedOutHtml(passId, { catalog = null, failed = false
   let mode = 'checking';
   if (catalog && !catalog.unavailable) mode = tier?.ctaMode || 'hidden';
   else if (failed || catalog) mode = 'failed';
+  if (mode === 'buy') {
+    return `<section data-pass-signed-out="buy">${passSignInCardHtml(spec.id, '<button type="button" class="pass-pop-more" data-account>Already a customer? Sign in another way</button>')}</section>`;
+  }
   const name = escapePassHtml(spec.name);
   const view = {
-    buy: {
-      title: `Sign in to get ${name}`,
-      lines: [
-        `${escapePassHtml(formatPassPriceUsd(tier?.priceUsd))} a month by card. Renews every month until you cancel. Up to $${spec.peakValueUsd} of DeepSeek V4.1 Flash 1214 usage a month at DeepSeek's peak price.`,
-        'New to Malibu? Continue with a GitHub account at least 180 days old with a verified email, then pay by card. Adding credits does not buy a Pass.',
-        `You can use up to 20% of your month in any 24 hours, and usage stops at your monthly limit unless you turn on pay-as-you-go. Prepaid cards, Apple Pay, Google Pay and Link are not accepted yet. <a href="/passes/#limits">See the limits</a>`,
-      ],
-    },
     waitlist: { title: `Join the ${name} waitlist`, lines: ['Sign in to join the waitlist. Joining is free.'] },
     hidden: {
       title: `${name} is not on sale right now`,
@@ -316,11 +312,7 @@ export function renderPassSignedOutHtml(passId, { catalog = null, failed = false
   return `<section class="panel" data-pass-signed-out="${mode}" style="margin-top:0;">
     <h2>${view.title}</h2>
     ${view.lines.map((line) => `<p class="hint">${line}</p>`).join('')}
-    ${mode === 'buy' ? `<div class="row"><button type="button" class="btn" data-pass-github>Continue with GitHub</button></div>
-    <p class="hint" style="margin:10px 0 0;"><a href="/privacy/" target="_blank" rel="noopener">Privacy</a> · <a href="/terms/" target="_blank" rel="noopener">Terms</a> · Community routes are operator-readable (non-TEE).</p>
-    <p class="hint" style="margin:18px 0 8px;">Already a Malibu customer? You can also buy with $5 of past pay-as-you-go use and a first payment at least 14 days ago.</p>
-    <div class="row"><button type="button" class="btn ghost sm" data-account>Sign in another way</button></div>`
-    : `<div class="row"><button type="button" class="btn${mode === 'waitlist' ? '' : ' ghost'}" data-account>Sign in</button></div>`}
+    <div class="row"><button type="button" class="btn${mode === 'waitlist' ? '' : ' ghost'}" data-account>Sign in</button></div>
     <p class="hint" style="margin:14px 0 0;"><a href="/passes/">About Malibu Pass</a> · <a href="/console/balance/" data-pass-add-credits>Add credits instead</a></p>
   </section>`;
 }

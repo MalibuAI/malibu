@@ -21,6 +21,7 @@ import {
   resolveMemberModelDisplay,
 } from './plans-data.mjs';
 import { buildDemandRankMap, normalizeDemandKey } from './demand-rank.mjs';
+import { wirePassSignIn } from './pass-signin.mjs';
 import { loadRateCard } from './rate-card-source.mjs';
 import { appendAttributionParams } from './referral-attribution.mjs';
 import {
@@ -424,6 +425,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     });
   }
   bindTierCardModelToggles();
+  wirePassSignIn();
   const built = readBuiltModels();
   const builtTiers = readBuiltTiers();
   hydrateLiveMemberTiers(initTierValue(built, builtTiers), built, builtTiers);

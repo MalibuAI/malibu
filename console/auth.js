@@ -204,15 +204,15 @@ export function takeSignInProvider() {
   } catch { return 'github'; }
 }
 
-function startOAuthSignIn(provider) {
+function startOAuthSignIn(provider, search = location.search) {
   const normalized = normalizeProvider(provider);
   const state = crypto.randomUUID();
   try {
     sessionStorage.setItem(SIGNIN_STATE, state);
     sessionStorage.setItem(SIGNIN_PROVIDER, normalized);
-    const searchParams = new URLSearchParams(location.search);
+    const searchParams = new URLSearchParams(search);
     sessionStorage.setItem(RETURN_VIEW, searchParams.get('view') || '');
-    const preserved = extractPreservedReturnQuery(location.search);
+    const preserved = extractPreservedReturnQuery(search);
     if (preserved) sessionStorage.setItem(RETURN_QUERY, preserved);
     else sessionStorage.removeItem(RETURN_QUERY);
     const plan = normalizePlanId(searchParams.get('plan') || '');
@@ -225,8 +225,9 @@ function startOAuthSignIn(provider) {
   location.assign(`${OAUTH_ORIGIN}/auth/${normalized}/start?${params}`);
 }
 
-export function startGitHubSignIn() {
-  startOAuthSignIn('github');
+/** `search` replaces the page's own query when the buyer returns, e.g. from a pop-up on /passes/. */
+export function startGitHubSignIn({ search } = {}) {
+  startOAuthSignIn('github', search);
 }
 
 export function startGoogleSignIn() {
