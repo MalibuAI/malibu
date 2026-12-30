@@ -503,11 +503,11 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   const unlimitedSectionHtml = `
     <div id="billing-panel-unlimited" data-billing-panel="unlimited">
       <p class="hint" data-unlimited-status role="status"></p>
+      <div data-unlimited-savings></div>
       <div class="unl-card-shell" data-unlimited-shell>
         <div data-unlimited-wrap><p class="hint">Loading your plan…</p></div>
         <section class="unl-busy" data-unlimited-busy aria-labelledby="unl-busy-title" hidden></section>
       </div>
-      <div data-unlimited-savings></div>
     </div>`;
 
   const addBalanceSectionHtml = `
