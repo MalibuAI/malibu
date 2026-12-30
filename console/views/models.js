@@ -1,4 +1,4 @@
-import { authMode, ensureDemoToken, getStatus, getDisplayRateCard, listModels, listPublicModels } from '../api.js';
+import { authMode, ensureDemoToken, getMyPlan, getStatus, getDisplayRateCard, listModels, listPublicModels } from '../api.js';
 import { memberDisplayNoteText } from '../../src/member-display-prices.mjs';
 import {
   buildLiveModelsList,
@@ -6,7 +6,7 @@ import {
   formatContextWindow,
   formatReasoningEffortsLabel,
 } from '../catalog-helpers.mjs';
-import { freeModelLimitLabel, freeModelOpenTo } from '../free-access-helpers.mjs';
+import { freeModelLimitLabel, freeModelOpenTo, isFreeModelUnlocked, parseFreeAccessAccountStatus } from '../free-access-helpers.mjs';
 import { modelDisplayName } from '../../j/network-routability.mjs';
 import {
   buildPricingCatalog,
@@ -62,6 +62,7 @@ export function mount(root, { navigate, esc, toast }) {
   let liveItems = [];
   // Full public catalog for the Frontier chart when no API key is in use.
   let publicItems = null;
+  let freeAccessStatus = null;
   let loaded = false;
   let modelStats = null;
   let frontierPanel = null;
@@ -403,8 +404,13 @@ export function mount(root, { navigate, esc, toast }) {
             const shield = item.tee ? teeShieldSvg() : '';
             const specsTitle = modelSpecsTitle(item);
             const freeAccess = item.freeAccess || null;
+            const freeStateHtml = freeAccess && freeAccessStatus?.enabled
+              ? ((freeAccessStatus.entitled && isFreeModelUnlocked(freeAccess.minTier, freeAccessStatus.tier))
+                ? '<span class="free-state-pill is-unlocked">Unlocked</span>'
+                : '<span class="free-state-pill is-locked">Locked</span>')
+              : '';
             const freeBadgesHtml = freeAccess
-              ? `<span class="badge-free">FREE</span><span class="free-tier-pill">${esc(freeModelLimitLabel(freeAccess))}</span><span class="free-tier-pill">${esc(freeModelOpenTo(freeAccess))}</span>`
+              ? `<span class="badge-free">FREE</span>${freeStateHtml}<span class="free-tier-pill">${esc(freeModelLimitLabel(freeAccess))}</span><span class="free-tier-pill">${esc(freeModelOpenTo(freeAccess))}</span>`
               : '';
             const paidAltSlug = freeAccess?.paidAlternative || '';
             const paidAltTarget = paidAltSlug
@@ -464,7 +470,7 @@ export function mount(root, { navigate, esc, toast }) {
       });
       const publicModels = authMode() === 'key' ? null : listPublicModels().catch(() => null);
       let modelsFetchErr = null;
-      const [routability, routerStats, rateCard, status, modelsResp] = await Promise.all([
+      const [routability, routerStats, rateCard, status, modelsResp, planData] = await Promise.all([
         fetch('/v1/stats/routability', { headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
         fetch('/v1/stats/router.json', { headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
         getDisplayRateCard().catch(() => null),
@@ -473,9 +479,11 @@ export function mount(root, { navigate, esc, toast }) {
           modelsFetchErr = err || new Error('Could not load live models.');
           return null;
         }),
+        authMode() === 'key' ? getMyPlan().catch(() => null) : Promise.resolve(null),
       ]);
       if (disposed) return;
       if (modelsFetchErr) throw modelsFetchErr;
+      freeAccessStatus = parseFreeAccessAccountStatus(planData);
       const rawLiveModels = Array.isArray(modelsResp)
         ? modelsResp
         : (Array.isArray(modelsResp?.data) ? modelsResp.data : null);

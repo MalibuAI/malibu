@@ -12,6 +12,8 @@ import {
   parseFreeAccess,
   freeModelBadgeLabel,
   freeModelLimitLabel,
+  isFreeModelUnlocked,
+  parseFreeAccessAccountStatus,
   renderDailyFreeModelsPanelHtml,
 } from '../console/free-access-helpers.mjs';
 import { renderQuotaExhaustedCtaHtml } from '../console/keys-snippets.mjs';
@@ -288,4 +290,123 @@ test('new docs and helper contain no forbidden terms or em dashes', () => {
     assert.equal(forbidden.test(content), false, `${rel} contains forbidden term`);
     assert.equal(/[—–]/.test(content), false, `${rel} contains em/en dash`);
   }
+});
+
+test('parseFreeAccessAccountStatus and isFreeModelUnlocked handle all tiers and fallbacks', () => {
+  assert.equal(parseFreeAccessAccountStatus(null), null);
+  assert.equal(parseFreeAccessAccountStatus({}), null);
+  assert.equal(parseFreeAccessAccountStatus({ free_access: 'bad' }), null);
+
+  const disabled = parseFreeAccessAccountStatus({ free_access: { enabled: false, tier: 'none', entitled: false } });
+  assert.equal(disabled.enabled, false);
+  assert.equal(disabled.entitled, false);
+
+  const invalidTier = parseFreeAccessAccountStatus({
+    free_access: { enabled: true, tier: 'bogus', entitled: true, daily_limit: 99, used_today: 2 },
+  });
+  assert.equal(invalidTier.enabled, true);
+  assert.equal(invalidTier.entitled, false);
+  assert.equal(invalidTier.tier, 'none');
+  assert.equal(invalidTier.dailyLimit, 0);
+
+  const warn = parseFreeAccessAccountStatus({
+    free_access: {
+      enabled: true,
+      tier: 'entry_paid',
+      entitled: true,
+      daily_limit: 100,
+      used_today: 85,
+      remaining_today: 15,
+      resets_at_utc: '2026-12-31T00:00:00Z',
+    },
+  });
+  assert.equal(warn.tierLabel, 'Entry Paid');
+  assert.equal(warn.pct, 85);
+  assert.equal(warn.isWarn, true);
+  assert.equal(warn.isExhausted, false);
+
+  assert.equal(isFreeModelUnlocked('test_drive', 'none'), false);
+  assert.equal(isFreeModelUnlocked('test_drive', 'test_drive'), true);
+  assert.equal(isFreeModelUnlocked('entry_paid', 'test_drive'), false);
+  assert.equal(isFreeModelUnlocked('entry_paid', 'entry_paid'), true);
+  assert.equal(isFreeModelUnlocked('pro_plus', 'entry_paid'), false);
+  assert.equal(isFreeModelUnlocked('pro_plus', 'pro_plus'), true);
+  assert.equal(isFreeModelUnlocked('bogus', 'pro_plus'), false);
+});
+
+test('renderDailyFreeModelsPanelHtml renders live usage bar, Your tier highlight, lock states, and CTA rules', () => {
+  const sampleModels = [
+    {
+      id: 'gpt-6-luna-free',
+      name: 'GPT-6 Luna',
+      freeAccess: parseFreeAccess({ id: 'gpt-6-luna-free', free_access: { min_tier: 'test_drive', paid_alternative: 'gpt-6-luna' } }),
+    },
+    {
+      id: 'deepseek-v4.1-flash-1214-free',
+      name: 'DeepSeek V4.1 Flash 1214',
+      freeAccess: parseFreeAccess({ id: 'deepseek-v4.1-flash-1214-free', free_access: { min_tier: 'entry_paid', paid_alternative: 'deepseek-v4.1-flash-1214' } }),
+    },
+    {
+      id: 'deepseek-v4.1-flash-1214-uncensored-free',
+      name: 'DeepSeek V4.1 Flash 1214 Uncensored',
+      freeAccess: parseFreeAccess({ id: 'deepseek-v4.1-flash-1214-uncensored-free', free_access: { min_tier: 'pro_plus', paid_alternative: 'deepseek-v4.1-flash-1214-uncensored' } }),
+    },
+  ];
+
+  // Pre-deploy / signed-out fallback
+  const fallbackHtml = renderDailyFreeModelsPanelHtml({ models: sampleModels, freeAccessStatus: null });
+  assert.equal(fallbackHtml.includes('data-free-usage-bar'), false);
+  assert.equal(fallbackHtml.includes('Your tier'), false);
+  assert.equal((fallbackHtml.match(/data-copy-free-id=/g) || []).length, 3);
+
+  // Unverified (`none`)
+  const unverifiedStatus = parseFreeAccessAccountStatus({
+    free_access: { enabled: true, tier: 'none', entitled: false, daily_limit: 0, used_today: 0, remaining_today: 0 },
+  });
+  const unverifiedHtml = renderDailyFreeModelsPanelHtml({ models: sampleModels, freeAccessStatus: unverifiedStatus });
+  assert.ok(unverifiedHtml.includes('data-free-usage-unentitled'));
+  assert.equal(unverifiedHtml.includes('data-copy-free-id='), false);
+  assert.ok(unverifiedHtml.includes('Upgrade / Add $5+'));
+
+  // Test Drive (25/day bar, 1 unlocked, 2 locked)
+  const tdStatus = parseFreeAccessAccountStatus({
+    free_access: { enabled: true, tier: 'test_drive', entitled: true, daily_limit: 25, used_today: 7, remaining_today: 18 },
+  });
+  const tdHtml = renderDailyFreeModelsPanelHtml({ models: sampleModels, freeAccessStatus: tdStatus });
+  assert.ok(tdHtml.includes('data-free-usage-bar'));
+  assert.ok(tdHtml.includes('7 / 25 reqs used today · 18 left · resets 00:00 UTC'));
+  assert.ok(tdHtml.includes('Your tier'));
+  assert.ok(tdHtml.includes('data-copy-free-id="gpt-6-luna-free"'));
+  assert.equal(tdHtml.includes('data-copy-free-id="deepseek-v4.1-flash-1214-free"'), false);
+  assert.equal(tdHtml.includes('data-copy-free-id="deepseek-v4.1-flash-1214-uncensored-free"'), false);
+  assert.ok(tdHtml.includes('18 left today · 25 reqs/day'));
+  assert.ok(tdHtml.includes('Requires $5+ deposit, Starter Plan, or Builder Plan'));
+  assert.ok(tdHtml.includes('Requires Pro Plan, Max Plan, or Unlimited Plan'));
+
+  // Entry Paid (100/day bar, warning >=80%, Pro locked, CTA adapts)
+  const epStatus = parseFreeAccessAccountStatus({
+    free_access: { enabled: true, tier: 'entry_paid', entitled: true, daily_limit: 100, used_today: 82, remaining_today: 18 },
+  });
+  const epHtml = renderDailyFreeModelsPanelHtml({ models: sampleModels, freeAccessStatus: epStatus });
+  assert.ok(epHtml.includes('82 / 100 reqs used today · 18 left · resets 00:00 UTC'));
+  assert.ok(epHtml.includes('free-usage-fill is-warn'));
+  assert.equal((epHtml.match(/data-copy-free-id=/g) || []).length, 2);
+  assert.ok(epHtml.includes('Upgrade to Pro &amp; Up'));
+
+  // Pro & Up (250/day bar, all unlocked, CTA hidden)
+  const ppStatus = parseFreeAccessAccountStatus({
+    free_access: { enabled: true, tier: 'pro_plus', entitled: true, daily_limit: 250, used_today: 10, remaining_today: 240 },
+  });
+  const ppHtml = renderDailyFreeModelsPanelHtml({ models: sampleModels, freeAccessStatus: ppStatus });
+  assert.ok(ppHtml.includes('10 / 250 reqs used today · 240 left · resets 00:00 UTC'));
+  assert.equal((ppHtml.match(/data-copy-free-id=/g) || []).length, 3);
+  assert.equal(ppHtml.includes('free-models-cta'), false);
+
+  // Exhausted cap state
+  const exhaustedStatus = parseFreeAccessAccountStatus({
+    free_access: { enabled: true, tier: 'test_drive', entitled: true, daily_limit: 25, used_today: 25, remaining_today: 0 },
+  });
+  const exhaustedHtml = renderDailyFreeModelsPanelHtml({ models: sampleModels, freeAccessStatus: exhaustedStatus });
+  assert.ok(exhaustedHtml.includes('25 / 25 reqs used today · Daily cap reached · resets 00:00 UTC'));
+  assert.ok(exhaustedHtml.includes('free-usage-fill is-exhausted'));
 });
