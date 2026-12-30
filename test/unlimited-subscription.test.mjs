@@ -1586,7 +1586,8 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
         toggle: (c, force) => { if (force === undefined ? !cls.has(c) : force) cls.add(c); else cls.delete(c); },
         contains: (c) => cls.has(c),
       },
-      addEventListener() {},
+      on: {},
+      addEventListener(type, fn) { (this.on[type] ||= []).push(fn); },
       removeEventListener() {},
       setAttribute() {},
       removeAttribute() {},
@@ -1629,6 +1630,7 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     signedIn: globalThis.__testSignedIn,
     savedPending: globalThis.__savedPending,
   };
+  const visits = [];
   try {
     globalThis.location = { origin: 'https://malibu.tech', search: '', href: 'https://malibu.tech/console/?view=unlimited' };
     globalThis.window = {
@@ -1703,10 +1705,11 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
       return node;
     };
     globalThis.document.body = { appendChild: (node) => { node.isConnected = true; appended.push(node); }, contains: () => false };
-    const visit = async (search, { status = { active: false }, unlimited = false, checkout } = {}) => {
+    const settle = () => new Promise((r) => setTimeout(r, 30));
+    const visit = async (search, { status = { active: false }, unlimited = { active: false }, checkout } = {}) => {
       const log = { checkouts: [], went: [], urls: [], statusCalls: 0 };
       globalThis.__pass = {
-        plan: { active: false, unlimited: { active: unlimited } },
+        plan: { active: false, unlimited },
         catalog: { plans: [], pass: { sales_enabled: true, waitlist_enabled: true, tiers: [{ tier: 'pass', price_cents: 499 }, { tier: 'pass_plus', price_cents: 999 }] } },
         status: () => { log.statusCalls += 1; return status; },
         checkout: (args) => { log.checkouts.push(args); return checkout(args); },
@@ -1715,9 +1718,17 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
       globalThis.window.history.replaceState = (_s, _t, to) => log.urls.push(to);
       const pageRoot = makeRoot();
       const slotHtml = () => pageRoot.querySelector('[data-pass-panel-slot]')?.innerHTML || '';
+      const windowOn = {};
+      globalThis.window.addEventListener = (type, fn) => { windowOn[type] = fn; };
       const stop = mount(pageRoot, { pageMode: 'balance', navigate() {} });
-      await new Promise((r) => setTimeout(r, 30));
-      return { log, html: slotHtml(), stop };
+      visits.push(stop);
+      await settle();
+      const buy = async (tier) => {
+        const btn = { disabled: false, dataset: { passCheckout: tier } };
+        const target = { closest: (sel) => (sel === '[data-pass-checkout]' ? btn : null) };
+        for (const fn of pageRoot.querySelector('[data-pass-panel-slot]').on.click) await fn({ target, preventDefault() {} });
+      };
+      return { log, html: slotHtml(), slotHtml, buy, windowOn, stop };
     };
     const STRIPE = 'https://checkout.stripe.com/c/pay/cs_test_1';
 
@@ -1728,7 +1739,28 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     assert.ok(bought.log.checkouts[0].idempotencyKey);
     assert.match(bought.log.checkouts[0].successUrl, /plan=pass_plus&checkout=success$/);
     assert.ok(bought.log.urls.some((to) => !/go=checkout/.test(to)), 'go=checkout leaves the address');
+    // Back from Stripe with the page restored: the screen is gone, and a second try is a new checkout.
+    bought.windowOn.pageshow({ persisted: true });
+    assert.equal(appended.at(-1).isConnected, false, 'the opening screen is gone after Back');
+    await settle();
+    await bought.buy('pass_plus');
+    assert.equal(bought.log.checkouts.length, 2);
+    assert.notEqual(bought.log.checkouts[0].idempotencyKey, bought.log.checkouts[1].idempotencyKey);
     bought.stop?.();
+
+    // Ready only after the opening screen timed out: no surprise redirect, and the next click opens it.
+    let answer;
+    const slow = await visit('?plan=pass&go=checkout', { checkout: () => new Promise((r) => { answer = r; }) });
+    assert.equal(slow.log.checkouts.length, 1);
+    appended.at(-1).remove();
+    answer({ checkout_url: STRIPE });
+    await settle();
+    assert.deepEqual(slow.log.went, []);
+    assert.match(slow.slotHtml(), /Your checkout is ready/);
+    await slow.buy('pass');
+    assert.deepEqual(slow.log.went, [STRIPE]);
+    assert.equal(slow.log.checkouts.length, 1);
+    slow.stop?.();
 
     const refused = await visit('?plan=pass&go=checkout', { checkout: () => { throw Object.assign(new Error('no'), { code: 'pass_reputation_required' }); } });
     assert.deepEqual(refused.log.went, []);
@@ -1745,10 +1777,15 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     assert.equal(holder.log.checkouts.length, 0);
     holder.stop?.();
 
-    const covered = await visit('?plan=pass&go=checkout', { unlimited: true, checkout: () => ({ checkout_url: STRIPE }) });
+    const covered = await visit('?plan=pass&go=checkout', { unlimited: { active: true }, checkout: () => ({ checkout_url: STRIPE }) });
     assert.equal(covered.log.checkouts.length, 0);
     assert.match(covered.html, /You already have Unlimited/);
     covered.stop?.();
+
+    const overdue = await visit('?plan=pass&go=checkout', { unlimited: { active: false, subscription_status: 'past_due' }, checkout: () => ({ checkout_url: STRIPE }) });
+    assert.equal(overdue.log.checkouts.length, 0);
+    assert.match(overdue.html, /You already have Unlimited/);
+    overdue.stop?.();
 
     const paid = await visit('?plan=pass&checkout=success', { checkout: () => ({}) });
     assert.match(paid.html, /Checkout complete\. Refreshing your Malibu Pass status/);
@@ -1760,6 +1797,8 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     assert.match(cancelled.html, /Checkout cancelled\. Nothing was charged/);
     cancelled.stop?.();
   } finally {
+    // A failed check must not leave a page polling, or the test run would hang.
+    visits.forEach((stop) => stop?.());
     delete globalThis.__pass;
     globalThis.window = prev.window;
     globalThis.document = prev.document;

@@ -987,28 +987,35 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
 
   /** Opens the card page for a Pass. Returns true when the browser is on its way there. */
   async function startPassCheckout(tier, { auto = false } = {}) {
+    // A checkout that was ready too late to open by itself: this click opens it. Stripe keeps it for 35 minutes.
+    const intent = `${tier}:${passState.inviteCode}`;
+    const ready = passState.readyCheckout;
+    passState.readyCheckout = null;
+    if (ready?.intent === intent && Date.now() - ready.at < 25 * 60_000) {
+      window.location.assign(ready.url);
+      return true;
+    }
     passState.busy = true;
     passState.error = '';
     passState.errorCode = '';
     passState.notice = '';
     paintPassPanel();
     try {
-      // The same key for the same choice, so a repeated click reuses one checkout.
-      const intent = `${tier}:${passState.inviteCode}`;
-      if (passState.checkoutKey?.intent !== intent) passState.checkoutKey = { intent, id: nextIdempotencyKey() };
       const back = (result) => unlimitedReturnUrl(sanitizeConsoleReturnPath(`/console/balance/?plan=${tier}&checkout=${result}`));
       const res = await createPassCheckout({
         tier,
         inviteCode: passState.inviteCode,
         successUrl: back('success'),
         cancelUrl: back('cancel'),
-        idempotencyKey: passState.checkoutKey.id,
+        // New for every attempt: each session gets its own expiry, so Stripe refuses a reused key.
+        idempotencyKey: nextIdempotencyKey(),
       });
       if (closed) return false;
       if (!isSafeStripeCheckoutUrl(res?.checkout_url)) {
         passState.error = 'Checkout returned an unexpected link. Nothing was charged.';
       } else if (auto && !autoCheckoutOverlay?.isConnected) {
         // Too slow: the buyer is already using the page, so do not take them away from it.
+        passState.readyCheckout = { intent, url: res.checkout_url, at: Date.now() };
         passState.notice = 'Your checkout is ready. Choose your Pass to continue.';
       } else {
         window.location.assign(res.checkout_url);
@@ -2819,7 +2826,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         passState.status = planRes.value.pass;
       }
       passState.unlimitedActive = planRes.status === 'fulfilled' && planRes.value && !planRes.value.unavailable
-        ? parseUnlimitedPlanSummary(planRes.value, lastPlanCatalog).active
+        ? parseUnlimitedPlanSummary(planRes.value, lastPlanCatalog).active || parseUnlimitedSubscription(planRes.value).hasSubscription
         : null;
       if (passState.checkoutPending && passState.status?.active === true) {
         passState.checkoutPending = false;
