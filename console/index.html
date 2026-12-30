@@ -3131,7 +3131,7 @@
     refreshUsage();
     stripAuthQueryParams();
   } else if (authParam === 'retry') {
-    // A Pass link has its own sign-in panel, which says which account can buy.
+    // A Pass link has its own sign-in card.
     if (!document.querySelector('[data-pass-signed-out]')) openSignIn();
     stripAuthQueryParams();
   } else if (signinParam === '1') {

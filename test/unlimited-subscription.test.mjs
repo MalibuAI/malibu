@@ -1547,7 +1547,7 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     export const peekPendingPlan = () => '';
     export const sanitizeConsoleReturnPath = (p) => p;
     export const savePendingPlan = (p) => { globalThis.__savedPending.push(p); };
-    export const startGitHubSignIn = () => {};
+    export const startGitHubSignIn = (opts) => { globalThis.__githubSignIn = opts; };
     export const takePendingPlan = () => globalThis.__testPendingPlan || '';
   `;
   const abs = (rel) => JSON.stringify(new URL(`../${rel}`, import.meta.url).href);
@@ -1835,6 +1835,9 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     assert.equal(popup.className, 'pass-pop');
     assert.equal(popup.isConnected, true);
     assert.match(popup.innerHTML, /This account can't buy a Pass yet[\s\S]*180 days old[\s\S]*Nothing was charged/);
+    popup.on.click.forEach((fn) => fn({ target: { closest: (sel) => (sel === '[data-pass-github]' ? {} : null) } }));
+    assert.deepEqual(globalThis.__githubSignIn, { search: '?plan=pass&go=checkout&view=balance' });
+    delete globalThis.__githubSignIn;
     refused.stop?.();
 
     const odd = await visit('?plan=pass&go=checkout', { checkout: () => ({ checkout_url: 'https://example.com/pay' }) });

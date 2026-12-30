@@ -33,7 +33,7 @@ export function passNotEligibleHtml() {
   return `<h2 id="pass-pop-title">This account can't buy a Pass yet</h2>
   <p>Round 1 is for GitHub accounts at least 180 days old with a verified email, or customers with $5 of past pay-as-you-go use and a first payment at least 14 days ago. Nothing was charged.</p>
   <a class="pass-pop-main" href="/unlimited/">See Malibu Unlimited</a>
-  <button type="button" class="pass-pop-more" data-pass-pop-close>Close</button>`;
+  <button type="button" class="pass-pop-more" data-pass-github>Signed in another way? Continue with GitHub</button>`;
 }
 
 export function passSignInCardHtml(passId, other) {

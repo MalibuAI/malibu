@@ -1028,7 +1028,11 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     } catch (err) {
       passState.errorCode = String(err?.code || '').trim().toLowerCase();
       passState.error = passErrorMessage(err, 'Could not start Malibu Pass checkout.');
-      if (!closed && passState.errorCode === 'pass_reputation_required') openPassPopup(passNotEligibleHtml());
+      if (!closed && passState.errorCode === 'pass_reputation_required') {
+        openPassPopup(passNotEligibleHtml()).addEventListener('click', (e) => {
+          if (e.target.closest?.('[data-pass-github]')) startGitHubSignIn({ search: passReturnSearch(`?plan=${tier}&go=checkout`) });
+        });
+      }
     } finally {
       passState.busy = false;
       if (!closed) paintPassPanel();

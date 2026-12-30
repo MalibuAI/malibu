@@ -239,6 +239,7 @@
         <li><strong>Hard monthly cap and no rollover.</strong> Each Pass has a fixed monthly weighted-unit limit shown at checkout and in the console. Unused allowance expires at the end of the billing period and does not roll over. When you hit 100% of the monthly cap, requests stop until the next period unless you turn on PAYG overflow.</li>
         <li><strong>Opt-in PAYG overflow.</strong> PAYG overflow is off by default. If you turn it on in the console, requests after you reach your monthly cap or the 24-hour limit below, or during pacing or capacity pauses, bill from your prepaid credit balance at standard pay-as-you-go rates.</li>
         <li><strong>Slow-lane pacing.</strong> You can use up to 20% of your monthly limit in any 24 hours, including the first 24 hours. Limits on concurrent requests and requests per minute, shown on the plan page, and peak-capacity controls also apply to keep Pass seats responsive. During heavy use or peak load, or if usage looks automated, requests may be paced or return retryable HTTP 429 or 503 responses with a Retry-After header.</li>
+        <li><strong>Payments we cannot accept.</strong> If a seat is no longer available when your payment completes, or we cannot accept your card, we cancel the Pass and refund that payment in full.</li>
         <li><strong>Cancelling.</strong> You can cancel in one click in the console at any time; cancellation stops future renewals and access continues through the paid period.</li>
       </ul>
       <h3 id="ending-subscriptions">Not renewing or ending a subscription</h3>

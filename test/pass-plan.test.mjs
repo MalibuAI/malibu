@@ -263,6 +263,7 @@ test('terms/index.html Section 07 includes Malibu Pass & Pass Plus clauses with 
   assert.match(section07, /monthly cap or the 24-hour limit below/);
   assert.match(section07, /Slow-lane pacing/);
   assert.match(section07, /up to 20% of your monthly limit in any 24 hours, including the first 24 hours\./);
+  assert.match(section07, /we cannot accept your card, we cancel the Pass and refund that payment in full\./);
   assert.doesNotMatch(section07, /1-hour, 24-hour, and 7-day/);
   assert.doesNotMatch(section07, /Unilateral non-renewal/);
   assert.match(section07, /We may decide not to renew any subscription, for any reason\. We will email you before the renewal date\./);
