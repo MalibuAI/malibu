@@ -80,6 +80,7 @@ export function saveKey(key) {
       sessionStorage.removeItem('malibu.account.delete_state');
       sessionStorage.removeItem('malibu.account.delete_error');
       sessionStorage.removeItem('malibu.account.deleted');
+      for (const k of Object.keys(sessionStorage)) if (k.startsWith('malibu.survey.')) sessionStorage.removeItem(k);
     } catch { /* noop */ }
     clearSellerSession();
     localStorage.removeItem('malibu.auth.wallet');
@@ -386,6 +387,24 @@ export async function claimVisitorTicket(ticketId, visitorToken) {
   if (!r.ok) throwGatewayError(r, j, 'Could not link chat to your account.');
   return j;
 }
+
+// The product survey is served by this site (/api/survey), not the gateway.
+async function surveyRequest(init = {}, apiKey = loadKey()) {
+  const r = await fetch('/api/survey', { ...init, headers: { Accept: 'application/json', ...init.headers, Authorization: `Bearer ${apiKey}` } });
+  const j = await r.json().catch(() => null);
+  if (r.ok && j) return j;
+  throw Object.assign(new Error(j?.error?.message || 'Something went wrong. Please try again.'), { code: j?.error?.code || '' });
+}
+
+export const getSurveyStatus = () => surveyRequest();
+
+export const deleteSurveyAnswers = (apiKey) => surveyRequest({ method: 'DELETE' }, apiKey);
+
+export const submitSurvey = (body) => surveyRequest({
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+});
 
 export async function getBalance() {
   const r = await fetch(`${BASE}/v1/balance`, {

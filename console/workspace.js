@@ -17,6 +17,7 @@ import * as images from './views/images.js';
 import * as videos from './views/videos.js';
 import * as connect from './views/connect.js';
 import * as tickets from './views/tickets.js';
+import * as survey from './views/survey.js';
 import { GROUPS, groupOf, railTarget, visibleTabs } from './workspace-groups.mjs';
 
 const VIEWS = {
@@ -40,6 +41,7 @@ const VIEWS = {
   connect,
   tickets,
   support: tickets,
+  survey,
 };
 
 export function esc(s) {

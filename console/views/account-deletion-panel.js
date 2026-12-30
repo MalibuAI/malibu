@@ -1,6 +1,6 @@
 import { OAUTH_ORIGIN, authCallbackUrl } from '../auth.js';
 import {
-  createDeletionWalletChallenge, deleteAccount, getAccountDeletion, loadKey, sendDeletionCode,
+  createDeletionWalletChallenge, deleteAccount, deleteSurveyAnswers, getAccountDeletion, loadKey, sendDeletionCode,
   verifyDeletionCode, verifyDeletionWallet,
 } from '../api.js';
 import {
@@ -102,10 +102,13 @@ export function mountAccountDeletion(root) {
   let shown = shownLosses();
   // Another tab can sign in as someone else while this panel is open.
   let accountKey = '';
+  let surveyRemoved = false;
 
   function status(text) {
     if (disposed) return;
-    $('status').textContent = text;
+    $('status').textContent = surveyRemoved
+      ? text.replace('Nothing was deleted.', 'Your account was not deleted, but your survey answers were.')
+      : text;
     $('status').hidden = !text;
   }
 
@@ -118,6 +121,7 @@ export function mountAccountDeletion(root) {
 
   function close() {
     accountKey = '';
+    surveyRemoved = false;
     clearDeleteTicket();
     challengeId = '';
     if (disposed) return;
@@ -384,6 +388,20 @@ export function mountAccountDeletion(root) {
       }
       $('submit').disabled = true;
       status('Deleting your account…');
+      try {
+        // Survey answers are kept by this site, not the gateway, and need a
+        // working key, so they go first.
+        const survey = await deleteSurveyAnswers(accountKey);
+        surveyRemoved = surveyRemoved || survey.deleted;
+      } catch (err) {
+        // A refused key can mean that the account is already deleted: let the
+        // gateway answer that below.
+        if (err?.code !== 'sign_in_required') {
+          ready();
+          status('We could not remove your survey answers, so your account was not deleted. Try again in a minute, or write to team@malibu.tech.');
+          return;
+        }
+      }
       try {
         const res = await deleteAccount(ticket, shown, waivable, accountKey);
         const outcome = deletionOutcome({ status: typeof res?.status === 'string' ? res.status : '' });

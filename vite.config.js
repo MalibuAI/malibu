@@ -149,7 +149,7 @@ export default defineConfig({
             await handler(req, res);
             return;
           }
-          if (path === '/api/tee-attestation' || path === '/api/tee-reference' || path === '/api/model-verify') {
+          if (path === '/api/survey' || path === '/api/tee-attestation' || path === '/api/tee-reference' || path === '/api/model-verify') {
             const { default: handler } = await import(
               `${pathToFileURL(resolve(__dirname, `api/${path.slice(5)}.js`)).href}?dev=${Date.now()}`
             );
@@ -252,6 +252,7 @@ export default defineConfig({
         consoleEarn: resolve(__dirname, 'console/earn/index.html'),
         consoleTickets: resolve(__dirname, 'console/tickets/index.html'),
         consoleSupport: resolve(__dirname, 'console/support/index.html'),
+        consoleSurvey: resolve(__dirname, 'console/survey/index.html'),
         consoleConnect: resolve(__dirname, 'console/connect/index.html'),
         consoleAuthCallback: resolve(__dirname, 'console/auth/callback.html'),
         host: resolve(__dirname, 'host/index.html'),
