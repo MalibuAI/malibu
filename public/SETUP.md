@@ -7,10 +7,11 @@ It needs a macOS or Linux shell (on Windows, run the agent inside WSL).
 
 Your agent sets up `deepseek-v4.1-flash-1214` unless you name another model. The
 Unlimited Plan covers `deepseek-v4.1-flash-1214` for a flat monthly price: start
-it yourself at https://malibu.tech/unlimited/, before or during setup. You can also add a
-balance in the Console and pay as you go, which covers the other paid models
-too. If your account has neither, your agent stops and tells you where to add
-one.
+it yourself at https://malibu.tech/unlimited/, before or during setup. A Malibu
+Pass covers the same model up to a monthly limit; you can buy one at
+https://malibu.tech/passes/ while seats are open. You can also add a balance in
+the Console and pay as you go, which covers the other paid models too. If your
+account has none of these, your agent stops and tells you where to add one.
 
 `deepseek-v4.1-flash-1214` and other routed models without `-tee` in the name
 send your prompts over TLS to outside inference hosts, which apply their own
@@ -134,7 +135,7 @@ never switch models on your own.
 4. Pick a model from the list this command prints. If I named a model, use
    exactly that one; if it is not in the list, ask me which one to use. If I did
    not name one, use deepseek-v4.1-flash-1214 if it is in the list, because the
-   Unlimited Plan covers it. Otherwise ask me which one to use. It must be
+   Unlimited Plan and Malibu Pass cover it. Otherwise ask me which one to use. It must be
    a chat model, not an image, video, audio or embedding model, and its id may
    contain only letters, digits and . _ : / - characters. If I did not name a
    model and you are already set up for Malibu with a different one, ask me
@@ -241,6 +242,10 @@ never switch models on your own.
        cancel). It covers only deepseek-v4.1-flash-1214. If the model is a
        different one, say that I would also switch to that model.
      - Add a balance at https://malibu.tech/console/balance/ and pay as I go.
+     - Get a Malibu Pass at https://malibu.tech/passes/ if seats are open. It
+       also covers only deepseek-v4.1-flash-1214.
+     If I say I already have a plan or a Malibu Pass, ask me to check that it is
+     on the account that owns this key.
      Remind me to pay from the account that owns this key. That account lists
      the key at https://malibu.tech/console/keys/.
      When I say I have paid, run this step again. If it fails the same way, wait
@@ -259,8 +264,10 @@ never switch models on your own.
    - Anything else: tell me the HTTP status and the error code, then stop.
 
 7. Tell me the files you changed and the model you configured. Tell me that use
-   is billed to my balance unless the Unlimited Plan is active on this account
-   and covers this model. Remind me that the key is in
+   is billed to my balance unless the Unlimited Plan or a Malibu Pass is active
+   on this account and covers this model. If I have a Malibu Pass, tell me that
+   requests stop at its daily or monthly limit unless I turned on pay-as-you-go
+   for it in the Console. Remind me that the key is in
    ~/.config/malibu/api_key, that I can revoke it at
    https://malibu.tech/console/keys/, and that I can add a balance at
    https://malibu.tech/console/balance/.

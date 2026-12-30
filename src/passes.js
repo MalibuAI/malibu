@@ -56,6 +56,8 @@ function render(data) {
     lot.querySelector('[data-count-num]').textContent = view.countNumber;
     lot.querySelector('[data-count-label]').textContent = view.countLabel;
     lot.querySelector('[data-lot-go]').textContent = view.lotLabel;
+    // While the other Pass is still on sale, the hero does not advertise a sold-out one.
+    root.querySelector(`[data-hero="${plan.id}"]`).toggleAttribute('data-off', view.soldOut);
 
     const buy = root.querySelector(`[data-buy="${plan.id}"]`);
     buy.querySelector('[data-left]').textContent = view.seatsText;
@@ -124,6 +126,9 @@ function openLimits() {
   if (window.location.hash === '#limits') document.getElementById('limits').open = true;
 }
 window.addEventListener('hashchange', openLimits);
+for (const link of root.querySelectorAll('a[href="#limits"]')) {
+  link.addEventListener('click', () => { document.getElementById('limits').open = true; });
+}
 openLimits();
 
 render(null);

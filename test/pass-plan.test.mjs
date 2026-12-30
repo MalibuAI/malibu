@@ -19,7 +19,7 @@ import { renderPassSectionCardsHtml } from '../src/plans-page.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
-test('PASS_PLANS match Batch 1 specs and never use Wholesale Pass or Unlimited wording', () => {
+test('PASS_PLANS match Round 1 specs and never use Wholesale Pass or Unlimited wording', () => {
   assert.equal(PASS_PLANS.length, 2);
   const std = getPassTierById('pass');
   const plus = getPassTierById('pass_plus');
@@ -66,7 +66,7 @@ test('normalizePassCatalog gates buy vs waitlist vs hidden strictly from catalog
 
   const cardsHtml = renderPassSectionCardsHtml(open);
   assert.match(cardsHtml, /Get Malibu Pass/);
-  assert.match(cardsHtml, /Join Batch 2 waitlist/);
+  assert.match(cardsHtml, /Join Round 2 waitlist/);
   assert.doesNotMatch(cardsHtml, /Get Malibu Pass Plus/);
 
   const soldNoWait = normalizePassCatalog({
@@ -155,24 +155,18 @@ test('passErrorMessage maps all required Pass backend error codes', () => {
 });
 
 test('passProgressMetrics and renderPassPanelHtml cover active, ramp, nudge, sold-out waitlist, and eligibility states', () => {
-  const below = passProgressMetrics({
-    period_units: 50_000_000,
-    units_per_period: 104_200_000,
-    day1_active: true,
-    day1_units: 2_000_000,
-    day1_units_cap: 10_420_000,
-  });
+  const month = { units_per_period: 104_200_000, day1_active: true, day1_units_cap: 20_840_000, rolling_24h_units_cap: 20_840_000 };
+  const below = passProgressMetrics({ ...month, period_units: 5_000_000, day1_units: 5_000_000, rolling_24h_units: 5_000_000 });
   assert.equal(below.showUnlimitedNudge, false);
+  assert.equal(below.dailyShare, 20);
 
-  const day1High = passProgressMetrics({
-    period_units: 9_000_000,
-    units_per_period: 104_200_000,
-    day1_active: true,
-    day1_units: 9_000_000,
-    day1_units_cap: 10_420_000,
-  });
-  assert.equal(day1High.showUnlimitedNudge, true);
-  assert.equal(day1High.nudgeReason, 'day1');
+  const dailyHigh = passProgressMetrics({ ...month, period_units: 17_000_000, day1_units: 17_000_000, rolling_24h_units: 17_000_000 });
+  assert.equal(dailyHigh.showUnlimitedNudge, true);
+  assert.equal(dailyHigh.nudgeReason, 'daily');
+
+  const tighterFirstDay = passProgressMetrics({ ...month, day1_units: 9_000_000, day1_units_cap: 10_420_000, rolling_24h_units: 9_000_000 });
+  assert.equal(tighterFirstDay.dailyCap, 10_420_000);
+  assert.equal(tighterFirstDay.dailyShare, 10);
 
   const monthlyHigh = passProgressMetrics({
     period_units: 75_000_000,
@@ -190,28 +184,28 @@ test('passProgressMetrics and renderPassPanelHtml cover active, ramp, nudge, sol
       period_end_utc: '2027-01-30T00:00:00Z',
       cancel_at_period_end: false,
       payg_fallback: false,
-      max_concurrent_slots: 2,
+      max_concurrent_slots: 3,
       rpm_limit: 30,
       period_units: 75_000_000,
       units_per_period: 104_200_000,
       day1_active: true,
       day1_units: 9_000_000,
-      day1_units_cap: 10_420_000,
+      day1_units_cap: 20_840_000,
       rolling_1h_units: 1_000_000,
-      rolling_1h_units_cap: 5_000_000,
+      rolling_1h_units_cap: 0,
       rolling_24h_units: 9_000_000,
-      rolling_24h_units_cap: 20_000_000,
+      rolling_24h_units_cap: 20_840_000,
       rolling_7d_units: 40_000_000,
-      rolling_7d_units_cap: 60_000_000,
+      rolling_7d_units_cap: 0,
     },
   });
   assert.match(activeHtml, /data-pass-unlimited-nudge/);
   assert.match(activeHtml, /data-pass-payg-toggle/);
   assert.match(activeHtml, /data-pass-cancel/);
-  assert.match(activeHtml, /Day-1 ramp/);
-  assert.match(activeHtml, /Rolling 1h/);
-  assert.match(activeHtml, /Rolling 24h/);
-  assert.match(activeHtml, /Rolling 7d/);
+  assert.match(activeHtml, /Last 24 hours/);
+  assert.match(activeHtml, /up to 20% of your month/);
+  assert.match(activeHtml, /past your daily limit/);
+  assert.doesNotMatch(activeHtml, /Day-1|10%|Last hour|Last 7 days/, 'limits that are off are not shown');
 
   const repHtml = renderPassPanelHtml({
     catalog: {
@@ -227,7 +221,7 @@ test('passProgressMetrics and renderPassPanelHtml cover active, ramp, nudge, sol
   });
   assert.match(repHtml, /data-pass-invite-input/);
   assert.match(repHtml, /X-Malibu-Invite-Code/);
-  assert.match(repHtml, /Eligibility required for Batch 1/);
+  assert.match(repHtml, /Eligibility required for Round 1/);
   assert.doesNotMatch(repHtml, /data-pass-waitlist-form/);
 
   const soldOutHtml = renderPassPanelHtml({
@@ -257,6 +251,7 @@ test('terms/index.html Section 07 includes Malibu Pass & Pass Plus clauses with 
   assert.match(section07, /Fair use \(interactive coding only\)/);
   assert.match(section07, /Hard monthly cap and no rollover/);
   assert.match(section07, /Opt-in PAYG overflow/);
+  assert.match(section07, /monthly cap or the 24-hour limit below/);
   assert.match(section07, /Slow-lane pacing/);
   assert.match(section07, /up to 20% of your monthly limit in any 24 hours, including the first 24 hours\./);
   assert.doesNotMatch(section07, /1-hour, 24-hour, and 7-day/);

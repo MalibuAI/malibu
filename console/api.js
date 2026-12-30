@@ -586,7 +586,7 @@ export function cancelPassSubscription() {
   });
 }
 
-/** Joins the Batch 2 waitlist for tier: 'pass' | 'pass_plus'. */
+/** Joins the Round 2 waitlist for tier: 'pass' | 'pass_plus'. */
 export function joinPassWaitlist({ tier, email = '' } = {}) {
   const cleanEmail = String(email || '').trim();
   return callPassApi('waitlist', {

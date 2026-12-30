@@ -1032,7 +1032,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         const res = await joinPassWaitlist({ tier: passState.waitlistTier, email: passState.waitlistEmail });
         passState.waitlistJoinedTier = res?.tier || passState.waitlistTier;
       } catch (err) {
-        passState.waitlistError = passErrorMessage(err, 'Could not join the Batch 2 waitlist.');
+        passState.waitlistError = passErrorMessage(err, 'Could not join the Round 2 waitlist.');
       } finally {
         passState.busy = false;
         paintPassPanel();

@@ -54,30 +54,31 @@ export function passErrorMessage(errOrCode, fallback = 'Could not complete Malib
 }
 
 /**
- * Computes monthly, Day-1 (10%), and rolling 1h/24h/7d progress metrics plus
- * the contextual Malibu Unlimited ($29/mo) nudge trigger.
+ * Computes the monthly and daily (any 24 hours) progress metrics plus the
+ * contextual Malibu Unlimited ($29/mo) nudge trigger. A tighter first-day cap,
+ * if the backend sets one, replaces the daily one while it is active.
  */
 export function passProgressMetrics(status) {
   const s = status && typeof status === 'object' ? status : {};
   const periodPct = clampPct(s.period_units, s.units_per_period);
-  const day1Active = s.day1_active === true;
-  const day1Pct = clampPct(s.day1_units, s.day1_units_cap);
-  const r1hPct = clampPct(s.rolling_1h_units, s.rolling_1h_units_cap);
-  const r24hPct = clampPct(s.rolling_24h_units, s.rolling_24h_units_cap);
-  const r7dPct = clampPct(s.rolling_7d_units, s.rolling_7d_units_cap);
-  const nudgeForDay1 = day1Active && day1Pct >= 80;
+  const day1Cap = Number(s.day1_units_cap) || 0;
+  const r24hCap = Number(s.rolling_24h_units_cap) || 0;
+  const useDay1 = s.day1_active === true && day1Cap > 0 && (r24hCap <= 0 || day1Cap < r24hCap);
+  const dailyUnits = useDay1 ? s.day1_units : s.rolling_24h_units;
+  const dailyCap = useDay1 ? day1Cap : r24hCap;
+  const dailyPct = clampPct(dailyUnits, dailyCap);
   const nudgeForMonthly = periodPct >= 70;
+  const nudgeForDaily = dailyPct >= 80;
   return {
     periodPct,
-    day1Active,
-    day1Pct,
-    r1hPct,
-    r24hPct,
-    r7dPct,
-    showUnlimitedNudge: Boolean(nudgeForDay1 || nudgeForMonthly),
-    nudgeReason: nudgeForMonthly
-      ? 'monthly'
-      : (nudgeForDay1 ? 'day1' : ''),
+    dailyUnits,
+    dailyCap,
+    dailyPct,
+    dailyShare: Math.round(clampPct(dailyCap, s.units_per_period)),
+    r1hPct: clampPct(s.rolling_1h_units, s.rolling_1h_units_cap),
+    r7dPct: clampPct(s.rolling_7d_units, s.rolling_7d_units_cap),
+    showUnlimitedNudge: nudgeForMonthly || nudgeForDaily,
+    nudgeReason: nudgeForMonthly ? 'monthly' : (nudgeForDaily ? 'daily' : ''),
   };
 }
 
@@ -139,7 +140,7 @@ export function renderPassPanelHtml({
     const nudgeHtml = metrics.showUnlimitedNudge
       ? `<div class="pass-nudge" data-pass-unlimited-nudge>
           <div>
-            <strong>${metrics.nudgeReason === 'monthly' ? `You have used ${Math.round(metrics.periodPct)}% of your monthly Pass cap.` : 'You are close to the Day-1 (10%) ramp limit.'}</strong>
+            <strong>${metrics.nudgeReason === 'monthly' ? `You have used ${Math.round(metrics.periodPct)}% of your monthly Pass cap.` : `You have used ${Math.round(metrics.dailyPct)}% of your daily Pass limit.`}</strong>
             <span>Malibu Unlimited ($29/mo) has no monthly token cap and includes DeepSeek V4.1 Flash 1214 Uncensored Free.</span>
           </div>
           <a href="/console/balance/?plan=unlimited" class="btn sm">Upgrade to Unlimited</a>
@@ -163,17 +164,14 @@ export function renderPassPanelHtml({
         Included free model: ${escapePassHtml(bonusText)}.
       </p>
       ${renderMeterHtml('Monthly weighted units', status.period_units, status.units_per_period || spec.unitsPerPeriod, metrics.periodPct, 'hard stop, no rollover')}
-      ${metrics.day1Active ? renderMeterHtml('Day-1 ramp (first 24h)', status.day1_units, status.day1_units_cap, metrics.day1Pct, '10% of monthly cap') : ''}
-      <div class="pass-rolling-grid">
-        ${renderMeterHtml('Rolling 1h', status.rolling_1h_units, status.rolling_1h_units_cap, metrics.r1hPct)}
-        ${renderMeterHtml('Rolling 24h', status.rolling_24h_units, status.rolling_24h_units_cap, metrics.r24hPct)}
-        ${renderMeterHtml('Rolling 7d', status.rolling_7d_units, status.rolling_7d_units_cap, metrics.r7dPct)}
-      </div>
+      ${metrics.dailyCap > 0 ? renderMeterHtml('Last 24 hours', metrics.dailyUnits, metrics.dailyCap, metrics.dailyPct, metrics.dailyShare ? `up to ${metrics.dailyShare}% of your month` : '') : ''}
+      ${Number(status.rolling_1h_units_cap) > 0 ? renderMeterHtml('Last hour', status.rolling_1h_units, status.rolling_1h_units_cap, metrics.r1hPct) : ''}
+      ${Number(status.rolling_7d_units_cap) > 0 ? renderMeterHtml('Last 7 days', status.rolling_7d_units, status.rolling_7d_units_cap, metrics.r7dPct) : ''}
       ${nudgeHtml}
       <div class="pass-toggle-row">
         <label class="pass-toggle-label">
           <input type="checkbox" data-pass-payg-toggle ${paygOn ? 'checked' : ''} ${busy ? 'disabled' : ''} />
-          <span><strong>Opt-in PAYG overflow</strong> (off by default). When enabled, requests past your monthly cap or during pacing bill your credit balance at standard PAYG rates.</span>
+          <span><strong>Opt-in PAYG overflow</strong> (off by default). When enabled, requests past your daily limit (20% of your month in any 24 hours), past your monthly cap or during pacing bill your credit balance at standard PAYG rates.</span>
         </label>
         ${cancelControl}
       </div>
@@ -190,10 +188,10 @@ export function renderPassPanelHtml({
   const cardsHtml = visibleTiers.map((t) => {
     const actionHtml = t.ctaMode === 'buy'
       ? `<button type="button" class="btn sm" data-pass-checkout="${escapePassHtml(t.id)}" ${busy ? 'disabled' : ''}>Get ${escapePassHtml(t.name)} · ${escapePassHtml(formatPassPriceUsd(t.priceUsd))}/mo</button>`
-      : `<button type="button" class="btn ghost sm" data-pass-waitlist-pick="${escapePassHtml(t.id)}" ${busy ? 'disabled' : ''}>Join Batch 2 waitlist</button>`;
+      : `<button type="button" class="btn ghost sm" data-pass-waitlist-pick="${escapePassHtml(t.id)}" ${busy ? 'disabled' : ''}>Join Round 2 waitlist</button>`;
     const badgeHtml = t.soldOut
-      ? '<span class="badge">Batch 1 sold out</span>'
-      : `<span class="badge pro">Batch 1 · ${t.batchSeats} seats</span>`;
+      ? '<span class="badge">Round 1 sold out</span>'
+      : `<span class="badge pro">Round 1 · ${t.batchSeats} seats</span>`;
     return `<article class="pass-offer-card" data-pass-tier="${escapePassHtml(t.id)}">
       <div class="pass-offer-head">
         <strong>${escapePassHtml(t.name)}</strong>
@@ -206,12 +204,12 @@ export function renderPassPanelHtml({
   }).join('');
 
   const repNote = errorCode === 'pass_reputation_required'
-    ? `<div class="pass-eligibility-box" role="alert"><strong>Eligibility required for Batch 1:</strong> ${escapePassHtml(PASS_ERROR_MESSAGES.pass_reputation_required)}</div>`
+    ? `<div class="pass-eligibility-box" role="alert"><strong>Eligibility required for Round 1:</strong> ${escapePassHtml(PASS_ERROR_MESSAGES.pass_reputation_required)}</div>`
     : '';
 
   const waitlistHtml = showWaitlistForm
     ? `<form class="pass-waitlist-form" data-pass-waitlist-form>
-        <div class="lbl">Batch 2 waitlist</div>
+        <div class="lbl">Round 2 waitlist</div>
         <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;">
           <select name="tier" aria-label="Pass tier for waitlist" data-pass-waitlist-tier>
             ${PASS_PLANS.map((p) => `<option value="${escapePassHtml(p.id)}" ${waitlistTier === p.id ? 'selected' : ''}>${escapePassHtml(p.name)} (${escapePassHtml(formatPassPriceUsd(p.priceUsd))}/mo)</option>`).join('')}
@@ -219,7 +217,7 @@ export function renderPassPanelHtml({
           <input type="email" name="email" placeholder="you@example.com (optional)" value="${escapePassHtml(waitlistEmail)}" data-pass-waitlist-email />
           <button type="submit" class="btn ghost sm" ${busy ? 'disabled' : ''}>Join waitlist</button>
         </div>
-        ${waitlistJoinedTier ? `<p class="hint" role="status">Joined Batch 2 waitlist for ${escapePassHtml(getPassTierById(waitlistJoinedTier).name)}.</p>` : ''}
+        ${waitlistJoinedTier ? `<p class="hint" role="status">Joined Round 2 waitlist for ${escapePassHtml(getPassTierById(waitlistJoinedTier).name)}.</p>` : ''}
         ${waitlistError ? `<p class="hint pass-error-msg" role="alert">${escapePassHtml(waitlistError)}</p>` : ''}
       </form>`
     : '';
@@ -227,7 +225,7 @@ export function renderPassPanelHtml({
   return `<section class="panel pass-console-panel" id="pass-section" data-pass-panel="offer" aria-labelledby="pass-panel-title">
     <div class="billing-col-head">
       <div>
-        <div class="pass-unlimited-kicker">Hard-capped monthly plans · Batch 1</div>
+        <div class="pass-unlimited-kicker">Hard-capped monthly plans · Round 1</div>
         <h2 id="pass-panel-title" style="margin:2px 0 0;">Malibu Pass &amp; Pass Plus</h2>
       </div>
       <a href="/plans/#pass" class="btn ghost sm">Compare plans ↗</a>
@@ -239,7 +237,7 @@ export function renderPassPanelHtml({
     <div class="pass-offer-grid">${cardsHtml}</div>
     ${visibleTiers.some((t) => t.ctaMode === 'buy') ? `<div class="pass-invite-row">
       <label class="lbl" for="pass-invite-code">Invite code (optional)</label>
-      <input id="pass-invite-code" type="text" autocomplete="off" placeholder="Enter Batch 1 invite code" value="${escapePassHtml(inviteCode)}" data-pass-invite-input />
+      <input id="pass-invite-code" type="text" autocomplete="off" placeholder="Enter Round 1 invite code" value="${escapePassHtml(inviteCode)}" data-pass-invite-input />
       <span class="hint">Sent in the <code>X-Malibu-Invite-Code</code> header if you do not yet meet the GitHub or PAYG eligibility rule.</span>
     </div>` : ''}
     ${repNote}

@@ -5660,12 +5660,6 @@ dialog.key-once .key-once-foot { margin: 16px 0 0; }
 .pass-meter-fill.is-danger {
   background: var(--color-danger);
 }
-.pass-rolling-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 6px;
-}
 .pass-nudge {
   display: flex;
   flex-wrap: wrap;
@@ -5737,8 +5731,7 @@ dialog.key-once .key-once-foot { margin: 16px 0 0; }
   border-top: 1px solid var(--color-line-soft);
 }
 @media (max-width: 720px) {
-  .pass-offer-grid,
-  .pass-rolling-grid {
+  .pass-offer-grid {
     grid-template-columns: 1fr;
   }
 }

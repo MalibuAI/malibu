@@ -65,22 +65,22 @@
 
 <main id="main-content" class="psp" data-state="soon">
 <div class="hero wrap"><div class="panel">
-<p class="live"><i></i><span data-when="soon">Round 1 opens soon</span><span data-when="open">Round 1 is open</span><span data-when="sold">Round 1 is sold out</span></p>
+<p class="live"><i></i><span data-when="soon">Round 1 opens soon</span><span data-when="open">Round 1 is open</span><span data-when="sold full">Round 1 is sold out</span></p>
 <h1>$125 of DeepSeek. <span>$4.99 a month.</span></h1>
 <p class="lead">Use <b>DeepSeek V4.1 Flash 1214</b> in the coding agent you already have. One fixed price, one key, and seats that open in small rounds.</p>
 <div class="cta">
-<a class="btn go" data-when="open soon" href="#plans">Get your Pass for $4.99</a>
-<a class="btn alt" data-when="open soon" href="#plans">$260 of usage for $9.99</a>
+<a class="btn go" data-when="open soon" data-hero="pass" href="#plans">Get your Pass for $4.99</a>
+<a class="btn alt" data-when="open soon" data-hero="pass_plus" href="#plans">$260 of usage for $9.99</a>
 <a class="btn go" data-when="sold" href="#plans">Get first access to Round 2</a>
-<a class="btn alt" data-when="sold" href="/unlimited/">Start Unlimited now</a>
+<a class="btn alt" data-when="sold full" href="/unlimited/">Start Unlimited now</a>
 </div>
 <p class="micro">Usage valued at DeepSeek's peak API price. Cancel anytime.</p>
-<div class="board" aria-label="Seats in Round 1">
+<div class="board" role="group" aria-label="Seats in Round 1">
 <a class="lot" href="#plans" data-lot="pass"><div class="lothead"><div><b>Pass</b><span>$4.99 a month</span></div><div class="count"><strong data-count-num>10</strong><em data-count-label>seats</em></div></div>
-<div class="seats many" data-seats aria-hidden="true"></div>
+<div class="seats" data-seats aria-hidden="true"></div>
 <div class="lotgo"><span data-lot-go>See the Pass</span><i aria-hidden="true">&rarr;</i></div></a>
 <a class="lot" href="#plans" data-lot="pass_plus"><div class="lothead"><div><b>Pass Plus</b><span>$9.99 a month</span></div><div class="count"><strong data-count-num>10</strong><em data-count-label>seats</em></div></div>
-<div class="seats many" data-seats aria-hidden="true"></div>
+<div class="seats" data-seats aria-hidden="true"></div>
 <div class="lotgo"><span data-lot-go>See the Pass Plus</span><i aria-hidden="true">&rarr;</i></div></a>
 </div>
 <div class="works"><span>Works with</span>
@@ -96,7 +96,7 @@
 <dl class="rows"><div class="big"><dt>Usage a month</dt><dd><b>$125</b> of DeepSeek usage at its peak price</dd></div>
 <div><dt>Requests at once</dt><dd>3</dd></div><div><dt>Requests a minute</dt><dd>30</dd></div></dl>
 <div class="buy" data-buy="pass"><p class="left"><span>Round 1</span><b data-left>10 seats</b></p>
-<span class="btn alt" aria-disabled="true" data-cta data-name="Pass">Opens soon</span></div>
+<span class="btn alt" aria-disabled="true" data-cta>Opens soon</span></div>
 </article>
 <article class="plan hot">
 <div class="top"><h3>Malibu Pass Plus</h3><span class="tag">2x the usage</span></div>
@@ -104,10 +104,10 @@
 <dl class="rows"><div class="big"><dt>Usage a month</dt><dd><b>$260</b> of DeepSeek usage at its peak price</dd></div>
 <div><dt>Requests at once</dt><dd>4</dd></div><div><dt>Requests a minute</dt><dd>60</dd></div></dl>
 <div class="buy" data-buy="pass_plus"><p class="left"><span>Round 1</span><b data-left>10 seats</b></p>
-<span class="btn go" aria-disabled="true" data-cta data-name="Pass Plus">Opens soon</span></div>
+<span class="btn go" aria-disabled="true" data-cta>Opens soon</span></div>
 </article>
 </div>
-<p class="fine">Pay by card. Renews every month until you cancel. To buy, you need a GitHub account at least 180 days old with a verified email, or $5 of past pay-as-you-go use on a Malibu account at least 14 days old. For interactive coding, not nonstop loops, batch jobs or shared keys. Unused usage does not roll over. You can use <a href="#limits">up to 20% of your month in any 24 hours</a>.</p>
+<p class="fine">Pay by card. Renews every month until you cancel. To buy, sign in with a GitHub account at least 180 days old with a verified email, or have $5 of past pay-as-you-go use with your first payment at least 14 days ago. For interactive coding, not nonstop loops, batch jobs or shared keys. Unused usage does not roll over. You can use <a href="#limits">up to 20% of your month in any 24 hours</a>.</p>
 </div></section>
 
 <section id="calculator" class="wrap"><div class="panel">
@@ -117,7 +117,7 @@
 <label class="slide"><span><b>Cached input</b><output data-out="cached">1.5B</output></span><input type="range" data-in="cached" min="0" max="4000" step="50" value="1500"><small>$0.006 per 1M at DeepSeek</small></label>
 <label class="slide"><span><b>Output</b><output data-out="output">60M</output></span><input type="range" data-in="output" min="0" max="200" step="5" value="60"><small>$1.20 per 1M at DeepSeek</small></label>
 </div><div class="fit" aria-live="polite">
-<p>Your best fit</p><h3 data-fit-name>Malibu Pass</h3><p class="price"><span data-fit-price>$4.99</span><small>a month</small></p>
+<p>The plan that covers it</p><h3 data-fit-name>Malibu Pass</h3><p class="price"><span data-fit-price>$4.99</span><small>a month</small></p>
 <dl class="rows"><div><dt>DeepSeek API, peak price</dt><dd data-fit-peak>$117</dd></div><div><dt>DeepSeek API, off-peak price</dt><dd data-fit-off>$58.50</dd></div><div><dt data-fit-use-label>Share of your Pass</dt><dd data-fit-use>94%</dd></div></dl>
 <a class="btn go" data-fit-link href="#plans">See Malibu Pass</a></div></div>
 <p class="fine mid">DeepSeek list prices checked 29 December 2026. A Pass counts usage at the peak price at every hour. You can use <a href="#limits">up to 20% of your month in any 24 hours</a>.</p>
@@ -141,14 +141,14 @@
 <section id="compare" class="wrap"><div class="panel">
 <h2>Need more than a Pass?</h2><p class="sub">Unlimited has no monthly cap and no waiting for a round.</p>
 <div class="scroll"><table>
-<thead><tr><td></td><th>Pass</th><th>Pass Plus</th><th>Unlimited</th></tr></thead>
+<thead><tr><td></td><th scope="col">Pass</th><th scope="col">Pass Plus</th><th scope="col">Unlimited</th></tr></thead>
 <tbody>
-<tr><th>Price a month</th><td>$4.99</td><td>$9.99</td><td>$29</td></tr>
-<tr><th>Best for</th><td>Side projects</td><td>Regular coding</td><td>Agents running all day</td></tr>
-<tr><th>Usage a month</th><td>$125</td><td>$260</td><td class="pick">No monthly cap</td></tr>
-<tr><th>Requests at once</th><td>3</td><td>4</td><td>5</td></tr>
-<tr><th>When you use it all</th><td>Turn on pay-as-you-go to continue</td><td>Turn on pay-as-you-go to continue</td><td>Slows down, never stops</td></tr>
-<tr><th>Availability</th><td>In rounds</td><td>In rounds</td><td class="pick">Open now</td></tr>
+<tr><th scope="row">Price a month</th><td>$4.99</td><td>$9.99</td><td>$29</td></tr>
+<tr><th scope="row">Best for</th><td>Side projects</td><td>Regular coding</td><td>Agents running all day</td></tr>
+<tr><th scope="row">Usage a month</th><td>$125</td><td>$260</td><td class="pick">No monthly cap</td></tr>
+<tr><th scope="row">Requests at once</th><td>3</td><td>4</td><td>5</td></tr>
+<tr><th scope="row">When you use it all</th><td>Turn on pay-as-you-go to continue</td><td>Turn on pay-as-you-go to continue</td><td>Slows down, never stops</td></tr>
+<tr><th scope="row">Availability</th><td>In rounds</td><td>In rounds</td><td class="pick">Open now</td></tr>
 </tbody></table></div>
 <div class="cta" style="justify-content:flex-start;margin-bottom:0"><a class="btn alt" href="/unlimited/">Try Unlimited for $1</a></div>
 </div></section>
@@ -157,10 +157,10 @@
 <h2>Before you take a seat</h2>
 <div>
 <details open><summary>Why are seats limited?</summary><p>We open seats in small rounds so the service stays fast as we grow.</p></details>
-<details><summary>When does the next round open?</summary><p>When we are happy with how the last one runs. Join the waitlist when a round is full and we will email you when seats open.</p></details>
+<details><summary>When does the next round open?</summary><p>When we are happy with how the last one runs. If a waitlist is open, join it and we will email you when seats open.</p></details>
 <details><summary>What does "$125 of DeepSeek usage" mean?</summary><p>We count your tokens at DeepSeek's own peak API price: $0.30 for 1M input, $0.006 for 1M cached input and $1.20 for 1M output tokens. When the total reaches $125, your Pass is used up. You can turn on pay-as-you-go to continue, or wait until it renews.</p></details>
 <details id="limits"><summary>Are there hourly, daily or weekly limits?</summary><p>There are no hourly or weekly limits. There is one daily limit: you can use up to 20% of your month in any 24 hours. That is $25 of usage on Pass and $52 on Pass Plus. When you reach it, requests pause until some of that usage is more than 24 hours old. If you turned on pay-as-you-go in the Console, you can keep going on your credits.</p></details>
-<details><summary>Who can buy a Pass?</summary><p>For Round 1 you need one of these: a GitHub account at least 180 days old with a verified email, or $5 of past pay-as-you-go use on a Malibu account at least 14 days old. Payment is by card. Prepaid cards, Apple Pay and Google Pay are not accepted yet.</p></details>
+<details><summary>Who can buy a Pass?</summary><p>For Round 1 you need one of these: sign in to Malibu with a GitHub account at least 180 days old with a verified email, or have $5 of past pay-as-you-go use with your first payment at least 14 days ago. Enter your card directly at checkout. Prepaid cards, Apple Pay, Google Pay and Link are not accepted yet.</p></details>
 <details><summary>What happens when I use it all?</summary><p>You can keep going on the same key: turn on pay-as-you-go in the Console and it uses your credits. It is off until you turn it on. Pay-as-you-go costs <span data-rate="prompt_rate_per_mtok">$0.099</span> input, <span data-rate="prompt_cache_hit_rate_per_mtok">$0.002</span> cached input and <span data-rate="completion_rate_per_mtok">$0.395</span> output per 1M tokens, and <a href="/plans/">Member Tiers</a> lower that. Your Pass fills up again when it renews.</p></details>
 <details><summary>Does my Pass renew?</summary><p>Yes, every month, with a fresh $125 or $260 of usage, until you cancel. If you cancel, you keep your Pass until the end of the month you already paid for. You can cancel in the Console at any time.</p></details>
 <details><summary>Which model version is it?</summary><p>DeepSeek V4.1 Flash 1214 at FP8 precision, with image input and a context window of 1M tokens.</p></details>
@@ -170,12 +170,12 @@
 </div></div></section>
 
 <section class="end wrap"><div class="panel">
-<h2><span data-when="soon open">Small rounds. Then the seats are gone.</span><span data-when="sold">Be first in line for Round 2.</span></h2>
-<p class="sub" style="margin-inline:auto"><span data-when="soon open">$125 of DeepSeek usage for $4.99, or $260 for $9.99.</span><span data-when="sold">Join the waitlist and we will email you when seats open.</span></p>
-<div class="cta" style="margin-bottom:0"><a class="btn go" href="#plans"><span data-when="soon open">Take a seat</span><span data-when="sold">Join the waitlist</span></a></div>
+<h2><span data-when="soon open">Small rounds. Then the seats are gone.</span><span data-when="sold">Be first in line for Round 2.</span><span data-when="full">Round 1 is sold out.</span></h2>
+<p class="sub" style="margin-inline:auto"><span data-when="soon open">$125 of DeepSeek usage for $4.99, or $260 for $9.99.</span><span data-when="sold">Join the waitlist and we will email you when seats open.</span><span data-when="full">Unlimited is open now and has no monthly cap.</span></p>
+<div class="cta" style="margin-bottom:0"><a class="btn go" data-when="soon open" href="#plans">Take a seat</a><a class="btn go" data-when="sold" href="#plans">Join the waitlist</a><a class="btn go" data-when="full" href="/unlimited/">See Unlimited</a></div>
 </div></section>
 
-<div class="stick"><span><b>From $4.99 a month</b><span data-when="soon">Round 1 opens soon</span><span data-when="open">Round 1 is open</span><span data-when="sold">Round 1 is sold out</span></span><a class="btn go sm" href="#plans"><span data-when="soon open">Get a Pass</span><span data-when="sold">Waitlist</span></a></div>
+<div class="stick"><span><b>From $4.99 a month</b><span data-when="soon">Round 1 opens soon</span><span data-when="open">Round 1 is open</span><span data-when="sold full">Round 1 is sold out</span></span><a class="btn go sm" data-when="soon open" href="#plans">Get a Pass</a><a class="btn go sm" data-when="sold" href="#plans">Waitlist</a><a class="btn go sm" data-when="full" href="/unlimited/">See Unlimited</a></div>
 </main>
 
 <footer data-screen-label="Footer" class="site-footer">
@@ -204,7 +204,7 @@
           <a href="/network/">Network</a>
           <a href="/affiliate/">Affiliate Program</a>
           <a href="/partners/">Partners</a>
-          <a href="/ambassadors/" aria-current="page">Ambassadors</a>
+          <a href="/ambassadors/">Ambassadors</a>
         </div>
       </div>
       <div class="site-footer-col-group">

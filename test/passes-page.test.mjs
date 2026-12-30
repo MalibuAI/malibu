@@ -4,6 +4,7 @@ import test from 'node:test';
 
 import { PASS_PLANS, normalizePassCatalog } from '../src/plans-data.mjs';
 import { DEEPSEEK_PEAK_USD, fitMonth, passPageState, passTierView, seatRows, tokenLabel } from '../src/passes-state.mjs';
+import { PASS_BONUS_MODELS, UNLIMITED_PLAN, UNLIMITED_SEAT_PRICE_USD } from '../src/plans-data.mjs';
 import { CORE_ROUTES } from '../scripts/build-sitemaps.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -84,4 +85,55 @@ test('the calculator prices a month at DeepSeek peak price and picks the plan th
   const html = await read('passes/index.html');
   const { input, cached, output } = DEEPSEEK_PEAK_USD;
   assert.ok(html.includes(`$${input.toFixed(2)} for 1M input, $${cached} for 1M cached input and $${output.toFixed(2)} for 1M output`));
+});
+
+test('the page tells apart sold out with a waitlist, sold out without one, and one Pass sold out', () => {
+  const both = { pass: { sold_out: true }, plus: { sold_out: true } };
+  assert.equal(passPageState(normalizePassCatalog(data(both))), 'sold');
+  assert.equal(passPageState(normalizePassCatalog(data({ ...both, waitlist: false }))), 'full');
+  assert.equal(passPageState(normalizePassCatalog(data({ pass: { sold_out: true } }))), 'open');
+  assert.equal(passPageState(normalizePassCatalog(data({ pass: { sold_out: true }, plus: { sales_enabled: false } }))), 'soon');
+});
+
+test('zero seats left counts as sold out even without the flag', () => {
+  const raw = data({ pass: { seats_total: 10, seats_left: 0 } });
+  assert.equal(view(PASS, raw).seatsText, 'Sold out');
+  assert.equal(view(PASS, raw).href, '/console/balance/?plan=pass&waitlist=1');
+});
+
+test('the page has every element its script needs', async () => {
+  const html = await read('passes/index.html');
+  const script = await read('src/passes.js');
+  for (const plan of PASS_PLANS) {
+    const cut = (open) => html.slice(html.indexOf(open), html.indexOf(open) + 1200);
+    for (const attr of ['data-seats', 'class="count"', 'data-count-num', 'data-count-label', 'data-lot-go']) {
+      assert.ok(cut(`data-lot="${plan.id}"`).includes(attr), `${plan.id} ${attr}`);
+    }
+    for (const attr of ['data-left', 'data-cta']) assert.ok(cut(`data-buy="${plan.id}"`).includes(attr), `${plan.id} ${attr}`);
+    assert.ok(html.includes(`data-hero="${plan.id}"`));
+  }
+  for (const [, key] of script.matchAll(/set\('([a-z-]+)'/g)) assert.ok(html.includes(`data-fit-${key}`), key);
+  for (const kind of Object.keys(DEEPSEEK_PEAK_USD)) {
+    assert.ok(html.includes(`data-in="${kind}"`) && html.includes(`data-out="${kind}"`), kind);
+  }
+  for (const id of ['id="copy"', 'id="p"', 'id="limits"', 'id="plans"']) assert.ok(html.includes(id), id);
+  for (const state of ['soon', 'open', 'sold', 'full']) assert.match(html, new RegExp(`data-when="[^"]*\\b${state}\\b`), state);
+  assert.doesNotMatch(html, /aria-current/);
+});
+
+test('seats, comparison and free requests match the plan data', async () => {
+  const html = await read('passes/index.html');
+  for (const plan of PASS_PLANS) {
+    assert.ok(html.includes(`<strong data-count-num>${plan.batchSeats}</strong>`));
+    assert.ok(html.includes(`<b data-left>${plan.batchSeats} seats</b>`));
+  }
+  const row = (name, cells) => assert.ok(html.includes(`<th scope="row">${name}</th>${cells.map((c) => `<td>${c}</td>`).join('')}`), name);
+  row('Price a month', [...PASS_PLANS.map((p) => `$${p.priceUsd}`), `$${UNLIMITED_SEAT_PRICE_USD}`]);
+  row('Requests at once', [...PASS_PLANS.map((p) => p.maxConcurrentSlots), UNLIMITED_PLAN.maxConcurrentSlots]);
+  assert.match(PASS_BONUS_MODELS[0].note, /up to 100 free requests a day/);
+  assert.match(html, /up to 100 free requests a day/);
+  assert.match(html, /first payment at least 14 days ago/);
+  for (const file of ['passes/index.html', 'src/plans-data.mjs', 'src/plans-page.mjs', 'console/views/pass-panel.mjs']) {
+    assert.doesNotMatch(await read(file), /Batch [12]/, file);
+  }
 });

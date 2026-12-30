@@ -287,7 +287,7 @@ test('SETUP.md keeps the model the user named and stops for payment', async () =
   // The spending rule covers the whole prompt, and the default route is disclosed.
   assert.match(setup, /Never start a trial, buy a plan or pay for me, and never switch models on your own\. 1\. Start a sign-in/);
   assert.match(setup, /send your prompts over TLS to outside inference hosts/);
-  assert.match(setup, /billed to my balance unless the Unlimited Plan is active/);
+  assert.match(setup, /billed to my balance unless the Unlimited Plan or a Malibu Pass is active/);
   // The models page sells the same trial and price, without a feature gate.
   const models = await read('models/index.html');
   const trialCopy = `$${trialUsd} for the first ${trialHours} hours, one trial per account and card.`;

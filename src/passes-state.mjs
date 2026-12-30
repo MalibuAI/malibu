@@ -1,3 +1,5 @@
+import { OFFICIAL_MODEL_BENCHMARKS } from './pricing-benchmarks.mjs';
+
 // What /passes/ shows for each state of the live plan catalog. No DOM here, so tests can run it.
 
 /** Splits seats into rows like a small cinema: the middle rows are the widest. */
@@ -8,11 +10,16 @@ export function seatRows(total) {
   return rows;
 }
 
-/** 'open' when at least one Pass can be bought, 'sold' when a waitlist or sold-out flag says so, else 'soon'. */
+/**
+ * 'open' when at least one Pass can be bought, 'sold' when every Pass is sold out and a waitlist is open,
+ * 'full' when every Pass is sold out without a waitlist, else 'soon'.
+ */
 export function passPageState(catalog) {
   const tiers = catalog?.tiers || [];
   if (tiers.some((t) => t.ctaMode === 'buy')) return 'open';
-  if (tiers.some((t) => t.soldOut && (t.salesEnabled || t.waitlistEnabled))) return 'sold';
+  if (tiers.length && tiers.every((t) => t.soldOut && (t.salesEnabled || t.waitlistEnabled))) {
+    return tiers.some((t) => t.waitlistEnabled) ? 'sold' : 'full';
+  }
   return 'soon';
 }
 
@@ -52,13 +59,19 @@ export function passTierView(plan, catalog, rawCatalog) {
 }
 
 /** DeepSeek's own peak list price in USD per 1M tokens. A Pass counts usage at these prices. */
-export const DEEPSEEK_PEAK_USD = Object.freeze({ input: 0.3, cached: 0.006, output: 1.2 });
+const DEEPSEEK = OFFICIAL_MODEL_BENCHMARKS['deepseek-v4.1-flash'];
+export const DEEPSEEK_PEAK_USD = Object.freeze({ input: DEEPSEEK.in, cached: DEEPSEEK.cached, output: DEEPSEEK.out });
+const DEEPSEEK_OFF_PEAK_USD = Object.freeze({ input: DEEPSEEK.offPeak.in, cached: DEEPSEEK.offPeak.cached, output: DEEPSEEK.offPeak.out });
+
+function monthCost(tokens, rates) {
+  return Object.entries(rates).reduce((sum, [kind, usd]) => sum + tokens[kind] * usd, 0);
+}
 
 /** Prices a month of tokens (in millions) and picks the smallest Pass that covers it; no plan means Unlimited. */
 export function fitMonth(tokens, plans) {
-  const peakUsd = Object.entries(DEEPSEEK_PEAK_USD).reduce((sum, [kind, usd]) => sum + tokens[kind] * usd, 0);
+  const peakUsd = monthCost(tokens, DEEPSEEK_PEAK_USD);
   const plan = plans.find((p) => peakUsd <= p.peakValueUsd + 1e-9) || null;
-  return { peakUsd, offPeakUsd: peakUsd / 2, plan, share: plan ? Math.round((peakUsd / plan.peakValueUsd) * 100) : null };
+  return { peakUsd, offPeakUsd: monthCost(tokens, DEEPSEEK_OFF_PEAK_USD), plan, share: plan ? Math.round((peakUsd / plan.peakValueUsd) * 100) : null };
 }
 
 export function tokenLabel(millions) {

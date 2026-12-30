@@ -804,15 +804,15 @@ export const PASS_BONUS_MODELS = Object.freeze([
 export const PASS_DISCLOSURES = Object.freeze([
   'Interactive coding only: no unattended 24/7 loops, batch jobs, or shared keys.',
   'Hard monthly cap with no rollover; stops at 100% unless you enable PAYG overflow.',
-  'Card only in Batch 1 (no Apple/Google Pay wallets or crypto).',
+  'Card only in Round 1 (no Apple Pay, Google Pay, Link, prepaid cards or crypto).',
   'Peak-capacity requests may return retryable HTTP 429 or 503 with Retry-After.',
 ]);
 
 export const PASS_ERROR_MESSAGES = Object.freeze({
-  pass_reputation_required: 'Malibu Pass requires a verified GitHub account at least 180 days old, at least $5 in settled PAYG spend aged 14 days or more, or a valid invite code.',
-  pass_sold_out: 'This Pass tier is sold out for Batch 1. Join the Batch 2 waitlist to be notified when seats open.',
+  pass_reputation_required: 'To buy a Malibu Pass, sign in with a GitHub account at least 180 days old with a verified email, have $5 of past pay-as-you-go use with your first payment at least 14 days ago, or enter a valid invite code.',
+  pass_sold_out: 'This Pass tier is sold out for Round 1. Join the Round 2 waitlist to be notified when seats open.',
   pass_sales_closed: 'Malibu Pass sales are currently closed.',
-  pass_waitlist_closed: 'The Batch 2 waitlist is currently closed.',
+  pass_waitlist_closed: 'The Round 2 waitlist is currently closed.',
   pass_already_active: 'Your account already has an active Malibu Pass subscription.',
   pass_invite_invalid: 'That invite code is invalid, expired, or already used.',
   pass_not_found: 'No active Malibu Pass subscription was found on this account.',
@@ -850,7 +850,7 @@ export function normalizePassCatalog(rawCatalog) {
     if (!match) continue;
     const salesEnabled = salesGlobal && match.sales_enabled !== false;
     const waitlistEnabled = waitlistGlobal && match.waitlist_enabled !== false;
-    const soldOut = match.sold_out === true;
+    const soldOut = match.sold_out === true || match.seats_left === 0;
     const priceCents = Number(match.price_cents);
     const priceUsd = Number.isFinite(priceCents) && priceCents > 0 ? Math.round(priceCents) / 100 : spec.priceUsd;
     let ctaMode = 'hidden';
