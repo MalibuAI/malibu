@@ -27,7 +27,7 @@ const PRESERVED_RETURN_PARAMS = [
 // sign-in only on the connect view and only in the device-code alphabet, so
 // an OAuth authorization code (also ?code=, with digits) is never carried.
 const DEVICE_CODE_RE = /^[BCDFGHJKLMNPQRSTVWXZ]{4}-?[BCDFGHJKLMNPQRSTVWXZ]{4}$/;
-const VALID_PLAN_IDS = new Set(['starter', 'builder', 'pro', 'max', 'unlimited']);
+const VALID_PLAN_IDS = new Set(['starter', 'builder', 'pro', 'max', 'unlimited', 'pass', 'pass_plus']);
 // Mirrors RESERVED_SLUGS in src/referral-attribution.mjs (console/auth.js stays
 // dependency-free so standalone data-URL ESM tests can import it directly).
 const RESERVED_REF_SLUGS = new Set([

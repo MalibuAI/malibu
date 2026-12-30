@@ -234,6 +234,15 @@
       </ul>
       <p>The number of seats on one account is limited, as shown at checkout. For a larger team, each person can subscribe from their own account. For an app, use pay-as-you-go. If we reasonably believe a seat breaks these rules, we may move it to the slower lane, revoke its API keys, or limit or end the subscription under Section 10.</p>
       <p>Customers who already have the earlier $25 30-day Unlimited Plan, paid from their balance, keep it until the end of the period they paid for. After that, they can buy another 30-day period or a card subscription at the current Malibu Unlimited price.</p>
+      <h3 id="pass">Malibu Pass and Pass Plus</h3>
+      <p>Malibu Pass and Malibu Pass Plus are hard-capped monthly card subscriptions, separate from Malibu Unlimited. They run on standard routes, not hardware TEE routes. Fees are consumed for the billing period and are not added to your credit balance.</p>
+      <ul>
+        <li><strong>Fair use (interactive coding only).</strong> Each Pass is for one person doing interactive coding. Unattended 24/7 loops, batch jobs, automated scraping, key sharing, resale, or listing a Pass API key on a marketplace are prohibited.</li>
+        <li><strong>Hard monthly cap and no rollover.</strong> Each Pass has a fixed monthly weighted-unit limit shown at checkout and in the console. Unused allowance expires at the end of the billing period and does not roll over. When you hit 100% of the monthly cap, requests stop until the next period unless you turn on PAYG overflow.</li>
+        <li><strong>Opt-in PAYG overflow.</strong> PAYG overflow is off by default. If you turn it on in the console, requests after you reach your monthly cap, or during pacing or capacity pauses, bill from your prepaid credit balance at standard pay-as-you-go rates.</li>
+        <li><strong>Slow-lane pacing.</strong> Rolling 1-hour, 24-hour, and 7-day limits, a Day-1 ramp limit, and peak-capacity controls apply to keep Pass seats responsive. During heavy use or peak load, requests may be paced or return retryable HTTP 429 or 503 responses with a Retry-After header.</li>
+        <li><strong>Unilateral non-renewal.</strong> Malibu may decline to renew a Pass subscription at the end of the current paid period, or suspend access during the period under Section 10, for fair-use violations, payment risk, or capacity changes. You can also cancel in one click in the console at any time; cancellation stops future renewals and access continues through the paid period.</li>
+      </ul>
 
       <h2><span class="n">08</span>Wallets, keys, and security</h2>
       <p>The Services are non-custodial with respect to your crypto assets: Malibu does not hold your private keys and cannot recover them. If you lose access to a wallet you use with the Services, we cannot restore access, undo transactions, or reissue funds routed through that wallet.</p>

@@ -39,6 +39,11 @@ import {
   cancelCryptoPromoClaim,
   getUnlimitedBusyBehavior,
   updateUnlimitedBusyBehavior,
+  getPassStatus,
+  createPassCheckout,
+  setPassPaygFallback,
+  cancelPassSubscription,
+  joinPassWaitlist,
 } from '../api.js';
 import { CREATE_KEY_LABEL, createNoLoginKey } from '../no-login-key.mjs';
 import {
@@ -191,6 +196,7 @@ import {
 } from './balance-helpers.mjs';
 import { evaluateUpgradePromptState, renderUpgradePromptHtml } from './upgrade-prompt.mjs';
 import { createBusyBehaviorPanel } from './unlimited-busy-behavior.mjs';
+import { passErrorMessage, renderPassPanelHtml } from './pass-panel.mjs';
 import { SUGGESTED_TOPUP_USD } from '../topup-suggestion.mjs';
 import { paintTierValue, pickTierValue } from '../../src/tier-value.mjs';
 
@@ -870,7 +876,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   if (isUnlimitedMode) {
     root.innerHTML = `${trialUsedSlotHtml}${billingStatsHtml}${sharedConfirmHtml}${unlimitedSectionHtml}${renderBillingPointerCardHtml()}`;
   } else {
-    root.innerHTML = `${trialUsedSlotHtml}${billingStatsHtml}<p class="hint billing-payout-error" data-payout-load-error role="status"></p><div data-billing-upgrade-slot></div>${sharedConfirmHtml}${addBalanceSectionHtml}${memberTiersHtml}<div data-unlimited-pointer-slot>${renderUnlimitedPointerCardHtml()}</div>${billingExtrasHtml}`;
+    root.innerHTML = `${trialUsedSlotHtml}${billingStatsHtml}<p class="hint billing-payout-error" data-payout-load-error role="status"></p><div data-billing-upgrade-slot></div>${sharedConfirmHtml}${addBalanceSectionHtml}${memberTiersHtml}<div data-unlimited-pointer-slot>${renderUnlimitedPointerCardHtml()}</div>${billingExtrasHtml}<div data-pass-panel-slot></div>`;
   }
 
   const el = (name) => root.querySelector(`[data-${name}]`);
@@ -898,6 +904,135 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   let pendingStripeGrants = [];
   let activePromosGen = 0;
   let promoClaimBusy = false;
+  const passPanelSlot = el('pass-panel-slot');
+  const passState = {
+    status: null,
+    busy: false,
+    error: '',
+    errorCode: '',
+    notice: '',
+    inviteCode: '',
+    waitlistTier: rawUrlPlanId === 'pass_plus' ? 'pass_plus' : 'pass',
+    waitlistEmail: '',
+    waitlistJoinedTier: '',
+    waitlistError: '',
+    waitlistOpen: (() => {
+      try {
+        return new URLSearchParams(window.location.search).get('waitlist') === '1';
+      } catch {
+        return false;
+      }
+    })(),
+  };
+
+  function paintPassPanel() {
+    if (!passPanelSlot || isUnlimitedMode) return;
+    passPanelSlot.innerHTML = renderPassPanelHtml({
+      catalog: lastPlanCatalog,
+      ...passState,
+    });
+  }
+
+  if (passPanelSlot && !isUnlimitedMode) {
+    passPanelSlot.addEventListener('input', (e) => {
+      if (e.target.matches('[data-pass-invite-input]')) passState.inviteCode = e.target.value;
+      else if (e.target.matches('[data-pass-waitlist-email]')) passState.waitlistEmail = e.target.value;
+    });
+    passPanelSlot.addEventListener('change', async (e) => {
+      if (e.target.matches('[data-pass-waitlist-tier]')) {
+        passState.waitlistTier = e.target.value;
+        return;
+      }
+      if (!e.target.matches('[data-pass-payg-toggle]') || passState.busy) return;
+      const nextEnabled = Boolean(e.target.checked);
+      passState.busy = true;
+      passState.error = '';
+      passState.errorCode = '';
+      passState.notice = '';
+      paintPassPanel();
+      try {
+        passState.status = await setPassPaygFallback(nextEnabled);
+        passState.notice = nextEnabled ? 'PAYG overflow enabled.' : 'PAYG overflow disabled.';
+      } catch (err) {
+        passState.errorCode = String(err?.code || '').trim().toLowerCase();
+        passState.error = passErrorMessage(err, 'Could not update PAYG overflow setting.');
+      } finally {
+        passState.busy = false;
+        paintPassPanel();
+      }
+    });
+    passPanelSlot.addEventListener('click', async (e) => {
+      const waitPick = e.target.closest('[data-pass-waitlist-pick]');
+      if (waitPick) {
+        passState.waitlistTier = waitPick.dataset.passWaitlistPick || 'pass';
+        passState.waitlistOpen = true;
+        paintPassPanel();
+        passPanelSlot.querySelector('[data-pass-waitlist-email]')?.focus?.();
+        return;
+      }
+      const checkoutBtn = e.target.closest('[data-pass-checkout]');
+      if (checkoutBtn && !passState.busy) {
+        const tier = checkoutBtn.dataset.passCheckout;
+        passState.busy = true;
+        passState.error = '';
+        passState.errorCode = '';
+        passState.notice = '';
+        paintPassPanel();
+        try {
+          const res = await createPassCheckout({ tier, inviteCode: passState.inviteCode });
+          if (res?.checkout_url) {
+            window.location.assign(res.checkout_url);
+            return;
+          }
+          passState.error = 'Checkout link was missing. Please try again.';
+        } catch (err) {
+          passState.errorCode = String(err?.code || '').trim().toLowerCase();
+          passState.error = passErrorMessage(err, 'Could not start Malibu Pass checkout.');
+        } finally {
+          passState.busy = false;
+          paintPassPanel();
+        }
+        return;
+      }
+      const cancelBtn = e.target.closest('[data-pass-cancel]');
+      if (cancelBtn && !passState.busy) {
+        passState.busy = true;
+        passState.error = '';
+        passState.errorCode = '';
+        passState.notice = '';
+        paintPassPanel();
+        try {
+          passState.status = await cancelPassSubscription();
+          passState.notice = 'Malibu Pass will end at the close of your current billing period.';
+        } catch (err) {
+          passState.errorCode = String(err?.code || '').trim().toLowerCase();
+          passState.error = passErrorMessage(err, 'Could not cancel Malibu Pass.');
+        } finally {
+          passState.busy = false;
+          paintPassPanel();
+        }
+      }
+    });
+    passPanelSlot.addEventListener('submit', async (e) => {
+      const form = e.target.closest('[data-pass-waitlist-form]');
+      if (!form || passState.busy) return;
+      e.preventDefault();
+      passState.busy = true;
+      passState.waitlistError = '';
+      passState.waitlistJoinedTier = '';
+      paintPassPanel();
+      try {
+        const res = await joinPassWaitlist({ tier: passState.waitlistTier, email: passState.waitlistEmail });
+        passState.waitlistJoinedTier = res?.tier || passState.waitlistTier;
+      } catch (err) {
+        passState.waitlistError = passErrorMessage(err, 'Could not join the Batch 2 waitlist.');
+      } finally {
+        passState.busy = false;
+        paintPassPanel();
+      }
+    });
+  }
+
   let promoCountdownTimer = null;
   let stripeCheckoutKey = '';
 
@@ -2515,17 +2650,26 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   async function refreshAll() {
     const reqGen = planRequestGen;
     const reqKey = loadKey();
-    const [balRes, sumRes, stakeRes, planRes, usageRes, catRes] = await Promise.allSettled([
+    const [balRes, sumRes, stakeRes, planRes, usageRes, catRes, passRes] = await Promise.allSettled([
       getBalance(),
       isUnlimitedMode ? Promise.resolve(null) : getPayoutSummary(),
       getStake(),
       getMyPlan(),
       getUsage('today'),
       getPlansCatalog(),
+      isUnlimitedMode ? Promise.resolve(null) : getPassStatus(),
     ]);
     if (closed) return;
     if (catRes.status === 'fulfilled') {
       lastPlanCatalog = catRes.value;
+    }
+    if (!isUnlimitedMode) {
+      if (passRes.status === 'fulfilled' && passRes.value) {
+        passState.status = passRes.value;
+      } else if (planRes.status === 'fulfilled' && planRes.value?.pass) {
+        passState.status = planRes.value.pass;
+      }
+      paintPassPanel();
     }
     if (balRes.status === 'fulfilled') {
       const account = balRes.value?.account_id;
@@ -4421,8 +4565,24 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     }, ms));
   }
 
-  // ---- ?checkout=success / ?checkout=cancel from Unlimited Stripe Checkout ----
-  if (unlFeatures.cardSubscriptionEnabled && unlParams.checkout) {
+  // ---- ?checkout=success / ?checkout=cancel from Pass or Unlimited Stripe Checkout ----
+  const isPassReturn = rawUrlPlanId === 'pass' || rawUrlPlanId === 'pass_plus';
+  if (isPassReturn && unlParams.checkout) {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('checkout');
+      window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+    } catch {}
+    if (unlParams.checkout === 'success') {
+      passState.notice = 'Checkout complete. Refreshing your Malibu Pass status…';
+      toast?.('Malibu Pass checkout complete.');
+      unlReturnTimers = [3000, 8000, 15000].map((ms) => setTimeout(() => {
+        if (!closed) refreshAll().catch(() => {});
+      }, ms));
+    } else {
+      passState.notice = 'Checkout cancelled. Nothing was charged.';
+    }
+  } else if (unlFeatures.cardSubscriptionEnabled && unlParams.checkout) {
     try {
       const url = new URL(window.location.href);
       url.searchParams.delete('checkout');

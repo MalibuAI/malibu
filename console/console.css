@@ -5298,3 +5298,154 @@ dialog.key-once .key-once-foot { margin: 16px 0 0; }
   outline-offset: 2px;
   border-radius: 3px;
 }
+
+/* Malibu Pass & Pass Plus panel */
+.pass-console-panel {
+  margin-top: 14px;
+}
+.pass-offer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.pass-offer-card {
+  display: flex;
+  flex-direction: column;
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--color-line);
+  background: var(--color-canvas);
+}
+.pass-offer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pass-offer-price {
+  margin-top: 6px;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}
+.pass-offer-price span {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-ink-2);
+}
+.pass-offer-action {
+  margin-top: auto;
+  padding-top: 8px;
+}
+.pass-meter {
+  margin-top: 10px;
+}
+.pass-meter-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--color-ink);
+  margin-bottom: 4px;
+}
+.pass-meter-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--color-chip);
+  overflow: hidden;
+}
+.pass-meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--color-accent);
+  transition: width 180ms ease;
+}
+.pass-meter-fill.is-warn {
+  background: var(--color-warning);
+}
+.pass-meter-fill.is-danger {
+  background: var(--color-danger);
+}
+.pass-rolling-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 6px;
+}
+.pass-nudge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--color-warning-line);
+  background: var(--color-warning-tint);
+  font-size: 12.5px;
+}
+.pass-nudge strong {
+  display: block;
+  color: var(--color-ink);
+}
+.pass-nudge span {
+  color: var(--color-ink-2);
+}
+.pass-toggle-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-line-soft);
+}
+.pass-toggle-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--color-ink-2);
+  max-width: 62ch;
+  cursor: pointer;
+}
+.pass-invite-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 12px;
+  max-width: 420px;
+}
+.pass-eligibility-box {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--color-warning-line);
+  background: var(--color-warning-tint);
+  font-size: 12.5px;
+  color: var(--color-ink);
+}
+.pass-error-msg {
+  color: var(--color-danger);
+}
+.pass-disclosures {
+  margin: 12px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--color-ink-2);
+}
+.pass-waitlist-form {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-line-soft);
+}
+@media (max-width: 720px) {
+  .pass-offer-grid,
+  .pass-rolling-grid {
+    grid-template-columns: 1fr;
+  }
+}

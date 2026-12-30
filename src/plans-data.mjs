@@ -758,3 +758,124 @@ export function computeMemberSavings({
     savedValueUsd,
   };
 }
+
+// Malibu Pass ($4.99/mo) & Malibu Pass Plus ($9.99/mo): hard-capped monthly
+// card subscriptions. Never called "Unlimited". Internal caps, fraud rules,
+// and processor filters stay strictly on the server.
+export const PASS_PLANS = Object.freeze([
+  Object.freeze({
+    id: 'pass',
+    tier: 'pass',
+    name: 'Malibu Pass',
+    shortName: 'Pass',
+    priceUsd: 4.99,
+    priceCents: 499,
+    peakValueUsd: 125,
+    unitsPerPeriod: 104_200_000,
+    unitsLabel: '104.2M',
+    maxConcurrentSlots: 2,
+    rpmLimit: 30,
+    batchSeats: 20,
+    durationDays: 30,
+    summary: 'Hard monthly cap for interactive coding. No 5-hour or weekly lockouts. Stops at 100% unless you opt in to PAYG overflow.',
+  }),
+  Object.freeze({
+    id: 'pass_plus',
+    tier: 'pass_plus',
+    name: 'Malibu Pass Plus',
+    shortName: 'Pass Plus',
+    priceUsd: 9.99,
+    priceCents: 999,
+    peakValueUsd: 260,
+    unitsPerPeriod: 216_700_000,
+    unitsLabel: '216.7M',
+    maxConcurrentSlots: 3,
+    rpmLimit: 60,
+    batchSeats: 20,
+    durationDays: 30,
+    summary: 'Higher hard monthly cap for daily interactive coding. No 5-hour or weekly lockouts. Stops at 100% unless you opt in to PAYG overflow.',
+  }),
+]);
+
+export const PASS_BONUS_MODELS = Object.freeze([
+  Object.freeze({ name: 'GLM 5.3 Flash Uncensored', note: '1M tokens/day Community pool' }),
+  Object.freeze({ name: 'GLM 5.3 Flash Free', note: 'Daily free quota' }),
+  Object.freeze({ name: 'GPT-6 Luna Free', note: 'Daily free quota' }),
+]);
+
+export const PASS_DISCLOSURES = Object.freeze([
+  'Interactive coding only: no unattended 24/7 loops, batch jobs, or shared keys.',
+  'Hard monthly cap with no rollover; stops at 100% unless you enable PAYG overflow.',
+  'Card only in Batch 1 (no Apple/Google Pay wallets or crypto).',
+  'Peak-capacity requests may return retryable HTTP 429 or 503 with Retry-After.',
+]);
+
+export const PASS_ERROR_MESSAGES = Object.freeze({
+  pass_reputation_required: 'Malibu Pass requires a verified GitHub account at least 180 days old, at least $5 in settled PAYG spend aged 14 days or more, or a valid invite code.',
+  pass_sold_out: 'This Pass tier is sold out for Batch 1. Join the Batch 2 waitlist to be notified when seats open.',
+  pass_sales_closed: 'Malibu Pass sales are currently closed.',
+  pass_waitlist_closed: 'The Batch 2 waitlist is currently closed.',
+  pass_already_active: 'Your account already has an active Malibu Pass subscription.',
+  pass_invite_invalid: 'That invite code is invalid, expired, or already used.',
+  pass_not_found: 'No active Malibu Pass subscription was found on this account.',
+  pass_checkout_rate_limited: 'Too many checkout attempts. Wait a moment and try again.',
+  pass_checkout_unavailable: 'Malibu Pass card checkout is temporarily unavailable.',
+  pass_revocation_disabled: 'Malibu Pass checkout is temporarily unavailable.',
+  pass_slow_lane_paced: 'Request pacing is active on your Pass. Retry after the Retry-After window or enable PAYG overflow.',
+  pass_capacity_unavailable: 'Peak Pass capacity is temporarily full. Retry shortly (HTTP 503) or enable PAYG overflow.',
+  pass_rpm_exceeded: 'Your Pass requests-per-minute limit was reached. Retry shortly.',
+  card_payments_disabled: 'Card payments are not available for this account.',
+  card_payments_paused: 'Card payments are temporarily paused.',
+  stripe_account_frozen: 'Card payments are suspended while this account is under payment review.',
+});
+
+export function getPassTierById(tierId) {
+  const id = String(tierId || '').trim().toLowerCase();
+  return PASS_PLANS.find((p) => p.id === id) || PASS_PLANS[0];
+}
+
+/**
+ * Normalizes catalog.pass from GET /v1/plans/catalog into UI visibility state.
+ * Never exposes buy buttons for sold-out or disabled tiers.
+ */
+export function normalizePassCatalog(rawCatalog) {
+  const empty = { visible: false, model: '', durationDays: 30, salesEnabled: false, waitlistEnabled: false, tiers: [] };
+  if (!rawCatalog || rawCatalog.unavailable) return empty;
+  const p = rawCatalog.pass;
+  if (!p || typeof p !== 'object') return empty;
+  const rawTiers = Array.isArray(p.tiers) ? p.tiers : [];
+  const salesGlobal = p.sales_enabled === true;
+  const waitlistGlobal = p.waitlist_enabled === true;
+  const tiers = [];
+  for (const spec of PASS_PLANS) {
+    const match = rawTiers.find((t) => String(t?.tier || '').trim().toLowerCase() === spec.id);
+    if (!match) continue;
+    const salesEnabled = salesGlobal && match.sales_enabled !== false;
+    const waitlistEnabled = waitlistGlobal && match.waitlist_enabled !== false;
+    const soldOut = match.sold_out === true;
+    const priceCents = Number(match.price_cents);
+    const priceUsd = Number.isFinite(priceCents) && priceCents > 0 ? Math.round(priceCents) / 100 : spec.priceUsd;
+    let ctaMode = 'hidden';
+    if (salesEnabled && !soldOut) ctaMode = 'buy';
+    else if (soldOut && waitlistEnabled) ctaMode = 'waitlist';
+    else if (!salesEnabled && waitlistEnabled) ctaMode = 'waitlist';
+    tiers.push({
+      ...spec,
+      priceUsd,
+      priceCents: Number.isFinite(priceCents) && priceCents > 0 ? Math.round(priceCents) : spec.priceCents,
+      salesEnabled,
+      waitlistEnabled,
+      soldOut,
+      ctaMode,
+    });
+  }
+  const visible = tiers.some((t) => t.ctaMode !== 'hidden');
+  return {
+    visible,
+    model: String(p.model || '').trim(),
+    durationDays: Number.isFinite(Number(p.duration_days)) && Number(p.duration_days) > 0 ? Math.floor(Number(p.duration_days)) : 30,
+    salesEnabled: salesGlobal,
+    waitlistEnabled: waitlistGlobal,
+    tiers,
+  };
+}

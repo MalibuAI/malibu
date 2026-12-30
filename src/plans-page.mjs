@@ -2,6 +2,8 @@ import {
   MEMBER_COVERED_MODELS,
   MEMBER_TIERS,
   MEMBER_TIER_WINDOW_DAYS,
+  PASS_BONUS_MODELS,
+  PASS_DISCLOSURES,
   WHOLESALE_MODELS,
   WHOLESALE_TIERS,
   WORKLOAD_PRESETS,
@@ -15,6 +17,7 @@ import {
   formatMemberUsdRate,
   normalizeMemberTierList,
   normalizeMemberTiersCatalog,
+  normalizePassCatalog,
   resolveMemberModelDisplay,
 } from './plans-data.mjs';
 import { buildDemandRankMap, normalizeDemandKey } from './demand-rank.mjs';
@@ -301,6 +304,66 @@ function orderModelsLikeSsr(models) {
   return { ordered, sameSet };
 }
 
+export function renderPassSectionCardsHtml(passCatalog) {
+  if (!passCatalog?.visible) return '';
+  return passCatalog.tiers.filter((t) => t.ctaMode !== 'hidden').map((t) => {
+    const isPlus = t.id === 'pass_plus';
+    const badge = t.soldOut
+      ? '<span class="plans-pass-badge plans-pass-badge--sold">Batch 1 sold out</span>'
+      : `<span class="plans-pass-badge">Batch 1 · ${escapeText(t.batchSeats)} seats</span>`;
+    const cta = t.ctaMode === 'buy'
+      ? `<a href="${escapeText(`/console/balance/?plan=${encodeURIComponent(t.id)}`)}" class="plans-card-cta ${isPlus ? 'plans-card-cta--primary' : 'plans-card-cta--outline'}">Get ${escapeText(t.name)}</a>`
+      : `<a href="${escapeText(`/console/balance/?plan=${encodeURIComponent(t.id)}&waitlist=1`)}" class="plans-card-cta plans-card-cta--outline">Join Batch 2 waitlist</a>`;
+    return `<article class="plans-pass-card${isPlus ? ' plans-pass-card--plus' : ''}" data-pass-card="${escapeText(t.id)}">
+      <div class="plans-pass-head">
+        <h3 class="plans-pass-name">${escapeText(t.name)}</h3>
+        ${badge}
+      </div>
+      <div class="plans-pass-price-row">
+        <span class="plans-pass-price">$${escapeText(t.priceUsd.toFixed(2))}</span>
+        <span class="plans-pass-unit">/ month</span>
+      </div>
+      <ul class="plans-pass-specs">
+        <li>Up to $${escapeText(t.peakValueUsd)} DeepSeek Peak value (${escapeText(t.unitsLabel)} weighted units, hard monthly cap)</li>
+        <li>${escapeText(t.maxConcurrentSlots)} concurrent streams · ${escapeText(t.rpmLimit)} RPM</li>
+        <li>No 5-hour or weekly lockouts</li>
+        <li>Hard stop at 100% with opt-in PAYG overflow</li>
+      </ul>
+      ${cta}
+    </article>`;
+  }).join('');
+}
+
+function hydratePassSection(data) {
+  const section = document.querySelector('[data-pass-section]');
+  if (!section) return;
+  const passCatalog = normalizePassCatalog(data);
+  if (!passCatalog.visible) {
+    section.hidden = true;
+    return;
+  }
+  const grid = section.querySelector('[data-pass-grid]');
+  const bonus = section.querySelector('[data-pass-bonus]');
+  const disclosures = section.querySelector('[data-pass-disclosures]');
+  if (grid) grid.innerHTML = renderPassSectionCardsHtml(passCatalog);
+  if (bonus) {
+    const models = PASS_BONUS_MODELS.map((m) => `${m.name} (${m.note})`).join(', ');
+    bonus.textContent = `Included daily free bonus models: ${models}. DeepSeek V4.1 Flash 1214 Uncensored Free is included with Malibu Unlimited ($29), Pro, and Max Member Tiers.`;
+  }
+  if (disclosures) {
+    disclosures.textContent = PASS_DISCLOSURES.join(' ');
+  }
+  section.hidden = false;
+  const pageSearch = window.location.search || '';
+  if (pageSearch) {
+    section.querySelectorAll('a[href^="/console/balance/"]').forEach((link) => {
+      const current = link.getAttribute('href');
+      const next = appendAttributionToBalanceHref(current, pageSearch);
+      if (next !== current) link.setAttribute('href', next);
+    });
+  }
+}
+
 async function hydrateLiveMemberTiers(value, built, builtTiers) {
   try {
     const getJson = async (url) => {
@@ -312,6 +375,7 @@ async function hydrateLiveMemberTiers(value, built, builtTiers) {
       getJson('/api/mp/v1/plans/catalog').catch(() => null),
       loadRateCard(getJson, '/api/mp').catch(() => null),
     ]);
+    hydratePassSection(data);
     const catalog = normalizeMemberTiersCatalog(data);
     const builtById = new Map(built.map((m) => [m.apiId, m]));
     const models = withLivePayg(

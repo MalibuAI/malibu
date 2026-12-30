@@ -836,5 +836,8 @@
   "~{0}M/mo pace · {1}M req": "Nhịp ~{0} triệu/tháng · {1} triệu yêu cầu",
   "~{0}B/mo pace · {1}M req": "Nhịp ~{0} tỷ/tháng · {1} triệu yêu cầu",
   "~{0}T/mo pace · {1}M req": "Nhịp ~{0} nghìn tỷ/tháng · {1} triệu yêu cầu",
-  "[0] with promo [1] (checked at checkout). Cancel in {0} click anytime.": "[0] với mã [1] (được kiểm tra khi thanh toán). Hủy với {0} cú nhấp bất cứ lúc nào."
+  "[0] with promo [1] (checked at checkout). Cancel in {0} click anytime.": "[0] với mã [1] (được kiểm tra khi thanh toán). Hủy với {0} cú nhấp bất cứ lúc nào.",
+  "Malibu Pass": "Gói Malibu Pass",
+  "Hard-capped monthly plans": "Gói tháng có trần cứng",
+  "No {0}-hour or weekly lockouts. Stops at {1}% unless you enable PAYG overflow.": "Không khóa {0} giờ hoặc theo tuần. Tự dừng ở {1}% trừ khi bạn bật trả theo mức dùng khi vượt trần."
 }

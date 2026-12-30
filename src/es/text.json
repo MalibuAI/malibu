@@ -836,5 +836,8 @@
   "~{0}M/mo pace · {1}M req": "Ritmo de ~{0} M/mes · {1} M sol.",
   "~{0}B/mo pace · {1}M req": "Ritmo de ~{0} mil M/mes · {1} M sol.",
   "~{0}T/mo pace · {1}M req": "Ritmo de ~{0} billones/mes · {1} M sol.",
-  "[0] with promo [1] (checked at checkout). Cancel in {0} click anytime.": "[0] con el código [1] (se comprueba al pagar). Cancela en {0} clic cuando quieras."
+  "[0] with promo [1] (checked at checkout). Cancel in {0} click anytime.": "[0] con el código [1] (se comprueba al pagar). Cancela en {0} clic cuando quieras.",
+  "Malibu Pass": "Malibu Pase",
+  "Hard-capped monthly plans": "Planes mensuales con tope fijo",
+  "No {0}-hour or weekly lockouts. Stops at {1}% unless you enable PAYG overflow.": "Sin bloqueos de {0} horas ni semanales. Se detiene al {1}% salvo que actives el desborde de pago por uso."
 }

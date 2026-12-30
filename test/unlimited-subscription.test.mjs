@@ -1478,6 +1478,11 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     export const cancelCryptoPromoClaim = async () => ({});
     export const getUnlimitedBusyBehavior = async () => ({ busy_behavior: 'wait', slow_lane_overflow: false });
     export const updateUnlimitedBusyBehavior = async () => ({ busy_behavior: 'wait', slow_lane_overflow: false });
+    export const getPassStatus = async () => ({ active: false });
+    export const createPassCheckout = async () => ({});
+    export const setPassPaygFallback = async () => ({ active: false });
+    export const cancelPassSubscription = async () => ({ active: false });
+    export const joinPassWaitlist = async () => ({ joined: true, tier: 'pass' });
   `;
   const stubAuth = `
     export const clearPendingPlan = () => {};
@@ -1502,6 +1507,7 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     .replace("'./balance-helpers.mjs'", abs('console/views/balance-helpers.mjs'))
     .replace("'./upgrade-prompt.mjs'", abs('console/views/upgrade-prompt.mjs'))
     .replace("'./unlimited-busy-behavior.mjs'", abs('console/views/unlimited-busy-behavior.mjs'))
+    .replace("'./pass-panel.mjs'", abs('console/views/pass-panel.mjs'))
     .replace("'../topup-suggestion.mjs'", abs('console/topup-suggestion.mjs'))
     .replace("'../../src/tier-value.mjs'", abs('src/tier-value.mjs'));
   const { mount } = await import(`data:text/javascript,${encodeURIComponent(rewritten)}`);

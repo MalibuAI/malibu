@@ -515,6 +515,86 @@ export function createUnlimitedPortalSession({ returnUrl = '' } = {}) {
   return postUnlimited('portal', returnUrl ? { return_url: returnUrl } : {}, 'Could not open the billing portal.');
 }
 
+// Malibu Pass ($4.99) & Malibu Pass Plus ($9.99) monthly card subscriptions.
+async function callPassApi(path, { method = 'POST', body = undefined, headers = {}, fallbackMessage = 'Pass request failed.' } = {}) {
+  const init = {
+    method,
+    headers: {
+      Accept: 'application/json',
+      ...(method === 'POST' || method === 'PUT' ? { 'Content-Type': 'application/json' } : {}),
+      ...authHeaders(),
+      ...headers,
+    },
+  };
+  if (method === 'POST' || method === 'PUT') {
+    init.body = JSON.stringify(body ?? {});
+  }
+  const r = await fetch(`${BASE}/v1/plans/pass/${path}`, init);
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, fallbackMessage);
+  return j;
+}
+
+/** Returns PassStatus for the signed-in account. */
+export function getPassStatus() {
+  return callPassApi('status', { method: 'GET', fallbackMessage: 'Could not load Malibu Pass status.' });
+}
+
+/**
+ * Starts Stripe checkout for tier: 'pass' | 'pass_plus'.
+ * Sends invite code via X-Malibu-Invite-Code header and JSON body for gateway
+ * and coordinator compatibility.
+ */
+export function createPassCheckout({ tier, inviteCode = '', successUrl = '', cancelUrl = '', idempotencyKey = '' } = {}) {
+  const cleanInvite = String(inviteCode || '').trim();
+  const cleanIdem = String(idempotencyKey || '').trim();
+  return callPassApi('checkout', {
+    method: 'POST',
+    headers: {
+      ...(cleanInvite ? { 'X-Malibu-Invite-Code': cleanInvite } : {}),
+      ...(cleanIdem ? { 'Idempotency-Key': cleanIdem } : {}),
+    },
+    body: {
+      tier: String(tier || '').trim().toLowerCase(),
+      ...(cleanInvite ? { invite_code: cleanInvite } : {}),
+      ...(successUrl ? { success_url: successUrl } : {}),
+      ...(cancelUrl ? { cancel_url: cancelUrl } : {}),
+    },
+    fallbackMessage: 'Could not start Malibu Pass checkout.',
+  });
+}
+
+/** Opt-in PAYG overflow toggle (default OFF). Sends { enabled: true/false }. */
+export function setPassPaygFallback(enabled) {
+  return callPassApi('payg-fallback', {
+    method: 'POST',
+    body: { enabled: Boolean(enabled) },
+    fallbackMessage: 'Could not update PAYG overflow setting.',
+  });
+}
+
+/** Sets cancel_at_period_end on the active Pass subscription. */
+export function cancelPassSubscription() {
+  return callPassApi('cancel', {
+    method: 'POST',
+    body: {},
+    fallbackMessage: 'Could not cancel Malibu Pass.',
+  });
+}
+
+/** Joins the Batch 2 waitlist for tier: 'pass' | 'pass_plus'. */
+export function joinPassWaitlist({ tier, email = '' } = {}) {
+  const cleanEmail = String(email || '').trim();
+  return callPassApi('waitlist', {
+    method: 'POST',
+    body: {
+      tier: String(tier || '').trim().toLowerCase(),
+      ...(cleanEmail ? { email: cleanEmail } : {}),
+    },
+    fallbackMessage: 'Could not join the Malibu Pass waitlist.',
+  });
+}
+
 /**
  * Unlimited busy behavior (what a covered request does when every slot is
  * busy). Returns { busy_behavior: 'wait' | 'fail_fast' | 'payg_overflow',

@@ -355,3 +355,27 @@ html:lang(es) .plans-value-unit { font-size: 14px; }
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* Section 2C: Malibu Pass & Pass Plus */
+.plans-pass-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.plans-pass-card {
+  display: flex; flex-direction: column; gap: 12px; padding: 24px;
+  border-radius: 18px; background: var(--ice-white); color: var(--ink-blue);
+  border: 1px solid rgba(250, 251, 255, 0.25);
+  box-shadow: 0 24px 56px -28px rgba(6, 18, 26, 0.55);
+}
+.plans-pass-card--plus { border: 2px solid var(--sunset-coral); }
+.plans-pass-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.plans-pass-name { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; color: var(--ink-blue); }
+.plans-pass-badge { font-size: 12px; font-weight: 600; color: #C63F2D; white-space: nowrap; }
+.plans-pass-badge--sold { color: #465F69; }
+.plans-pass-price-row { display: flex; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums; }
+.plans-pass-price { font-size: 38px; font-weight: 700; line-height: 1; letter-spacing: -0.03em; color: var(--ink-blue); }
+.plans-pass-unit { font-size: 14px; color: #465F69; }
+.plans-pass-specs { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.45; color: #334E58; }
+.plans-pass-card .plans-card-cta { margin-top: auto; }
+.plans-pass-note { margin: 16px 0 0; font-size: 13.5px; line-height: 1.55; color: var(--ice-white-82); }
+.plans-pass-disclosures { margin: 10px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--ice-white-72); max-width: 96ch; }
+@media (max-width: 720px) {
+  .plans-pass-grid { grid-template-columns: 1fr; }
+}

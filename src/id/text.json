@@ -836,5 +836,8 @@
   "~{0}M/mo pace · {1}M req": "Laju ~{0} juta/bln · {1} jt req",
   "~{0}B/mo pace · {1}M req": "Laju ~{0} miliar/bln · {1} jt req",
   "~{0}T/mo pace · {1}M req": "Laju ~{0} triliun/bln · {1} jt req",
-  "[0] with promo [1] (checked at checkout). Cancel in {0} click anytime.": "[0] dengan kode promo [1] (diperiksa saat checkout). Batalkan dengan {0} klik kapan saja."
+  "[0] with promo [1] (checked at checkout). Cancel in {0} click anytime.": "[0] dengan kode promo [1] (diperiksa saat checkout). Batalkan dengan {0} klik kapan saja.",
+  "Malibu Pass": "Paket Malibu Pass",
+  "Hard-capped monthly plans": "Paket bulanan berbatas keras",
+  "No {0}-hour or weekly lockouts. Stops at {1}% unless you enable PAYG overflow.": "Tanpa penguncian {0} jam atau mingguan. Berhenti di {1}% kecuali Anda mengaktifkan luapan bayar sesuai pemakaian."
 }
