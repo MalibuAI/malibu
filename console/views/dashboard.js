@@ -7,6 +7,7 @@ import {
 import { CREATE_KEY_LABEL, createNoLoginKey } from '../no-login-key.mjs';
 import { invalidLocalKeyRecovery, clearFailedRecovery } from '../credential-state.mjs';
 import { mountPlansBanner } from '../plans-banner.mjs';
+import { mountSurveyBanner } from './survey.js';
 import { evaluateUpgradePromptState, renderUpgradePromptHtml } from './upgrade-prompt.mjs';
 import { modelDisplayName } from '../../j/network-routability.mjs';
 import { listActiveFreeAccessModels, parseFreeAccessAccountStatus, renderDailyFreeModelsPanelHtml } from '../free-access-helpers.mjs';
@@ -99,6 +100,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
 
   root.innerHTML = `
     <div data-plans-banner-slot></div>
+    <div data-survey-slot></div>
     <div class="home-top-bar">
       <p class="sub">Unlimited Plan, router balance, Member Tiers, and recent gateway requests.</p>
       <div class="home-top-actions">
@@ -115,6 +117,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
     fetchPlan: getMyPlan,
     getKey: loadKey,
   });
+  const disposeSurvey = mountSurveyBanner(root.querySelector('[data-survey-slot]'), { navigate });
 
   async function handlePrepaidCreate(btn) {
     btn.disabled = true;
@@ -487,6 +490,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
   return () => {
     clearInterval(timer);
     disposeBanner();
+    disposeSurvey();
     root.removeEventListener('click', onClick);
   };
 }

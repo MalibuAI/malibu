@@ -387,6 +387,22 @@ export async function claimVisitorTicket(ticketId, visitorToken) {
   return j;
 }
 
+// The product survey is served by this site (/api/survey), not the gateway.
+async function surveyRequest(init = {}) {
+  const r = await fetch('/api/survey', { ...init, headers: { Accept: 'application/json', ...init.headers, Authorization: `Bearer ${loadKey()}` } });
+  const j = await r.json().catch(() => null);
+  if (r.ok && j) return j;
+  throw Object.assign(new Error(j?.error?.message || 'Something went wrong. Please try again.'), { code: j?.error?.code || '' });
+}
+
+export const getSurveyStatus = () => surveyRequest();
+
+export const submitSurvey = (body) => surveyRequest({
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+});
+
 export async function getBalance() {
   const r = await fetch(`${BASE}/v1/balance`, {
     headers: { Accept: 'application/json', ...authHeaders() },
