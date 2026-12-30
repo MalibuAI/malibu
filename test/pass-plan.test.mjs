@@ -36,7 +36,7 @@ test('PASS_PLANS match Round 1 specs and never use Wholesale Pass or Unlimited w
   assert.equal(std.unitsPerPeriod, 104_200_000);
   assert.equal(std.maxConcurrentSlots, 3);
   assert.equal(std.rpmLimit, 30);
-  assert.equal(std.batchSeats, 10);
+  assert.equal(std.batchSeats, 20);
 
   assert.equal(plus.name, 'Malibu Pass Plus');
   assert.equal(plus.priceCents, 999);
@@ -44,7 +44,7 @@ test('PASS_PLANS match Round 1 specs and never use Wholesale Pass or Unlimited w
   assert.equal(plus.unitsPerPeriod, 216_700_000);
   assert.equal(plus.maxConcurrentSlots, 4);
   assert.equal(plus.rpmLimit, 60);
-  assert.equal(plus.batchSeats, 10);
+  assert.equal(plus.batchSeats, 20);
 
   const combined = JSON.stringify({ PASS_PLANS, PASS_BONUS_MODELS, PASS_DISCLOSURES });
   assert.doesNotMatch(combined, /Wholesale Pass/i);
@@ -74,7 +74,7 @@ test('normalizePassCatalog gates buy vs waitlist vs hidden strictly from catalog
   const cardsHtml = renderPassSectionCardsHtml(open);
   assert.match(cardsHtml, /Get Malibu Pass/);
   assert.match(cardsHtml, /plan=pass&(amp;)?go=checkout/);
-  assert.match(cardsHtml, /Round 1 · 10 seats/);
+  assert.match(cardsHtml, /Round 1 · 20 seats/);
   assert.match(cardsHtml, /Join Round 2 waitlist/);
   assert.doesNotMatch(cardsHtml, /Get Malibu Pass Plus/);
 

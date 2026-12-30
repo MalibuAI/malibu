@@ -37,7 +37,7 @@ test('each Pass links to its own checkout, or to the waitlist when it is full', 
 
 test('a number of seats left shows only when the API sends one', () => {
   const plain = view(PASS, data());
-  assert.equal(plain.seatsText, '10 seats');
+  assert.equal(plain.seatsText, '20 seats');
   assert.equal(plain.taken, 0);
   const live = view(PASS, data({ pass: { seats_total: 20, seats_left: 6 } }));
   assert.equal(live.seatsText, '6 of 20 seats left');
