@@ -154,7 +154,7 @@ export function shownLosses(p = {}) {
 const BLOCKERS = {
   affiliate_earnings_unpaid: 'You have unpaid referral earnings. Turn them into credit first, or write to us.',
   amount_owed: 'This account has an amount to settle with us first.',
-  seller_earnings_unpaid: 'You have unpaid seller earnings. Withdraw them first, or write to us.',
+  seller_earnings_unpaid: 'You have unpaid seller earnings. Write to us and we will settle them.',
   account_under_review: 'This account is under review.',
   partner_account: 'This is a partner account.',
   no_sign_in: 'This account has no sign-in we can check here, so we have to check that it is yours.',

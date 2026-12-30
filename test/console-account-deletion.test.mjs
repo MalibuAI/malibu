@@ -113,7 +113,8 @@ test('Settings, the callback page and the legal pages agree', async () => {
   ].map(read));
   assert.match(settings, /mountAccountDeletion\(root/);
   const branch = callback.slice(callback.indexOf("if (params.has('deleteaccount'))"), callback.indexOf('} else if (error || !handoff)'));
-  assert.ok(branch.indexOf('replaceState') < branch.indexOf('acceptDeleteCallback('), 'the ticket leaves the URL first');
+  const strip = callback.indexOf('history.replaceState(null');
+  assert.ok(strip > 0 && strip < callback.indexOf('new URLSearchParams(search)'), 'one-time values leave the URL first');
   assert.doesNotMatch(branch, /exchangeHandoff|saveKey/);
   assert.match(api, /removeItem\('malibu\.account\.delete_ticket'\)/);
   assert.match(api, /removeItem\('malibu\.account\.delete_state'\)/);
