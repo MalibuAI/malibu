@@ -63,6 +63,18 @@ export function getFreeAccessTier(minTier) {
 }
 
 /**
+ * Daily allowance label for one free model. The model only sets the lowest
+ * tier that can use it; the account's own tier sets its limit, so a model open
+ * to several tiers reads "From N", never as the viewer's limit.
+ */
+export function freeModelLimitLabel(freeAccess, unit = 'reqs/day') {
+  const limit = freeAccess?.dailyLimit;
+  if (!limit) return 'Free';
+  const isTopTier = limit === FREE_ACCESS_TIERS[FREE_ACCESS_TIERS.length - 1].dailyLimit;
+  return `${isTopTier ? '' : 'From '}${limit} ${unit}`;
+}
+
+/**
  * Parses `free_access` metadata from a GET /v1/models entry.
  * Returns null when `free_access` is absent, malformed, or uses an unknown tier.
  */
@@ -220,11 +232,12 @@ export function renderDailyFreeModelsPanelHtml({
             <div class="free-model-main">
               <div class="free-model-top">
                 <span class="badge-free">FREE</span>
-                <span class="free-tier-pill">${esc(fa?.tierLabel || 'Free')} · ${fa?.dailyLimit ?? ''} reqs/day</span>
+                <span class="free-tier-pill">${esc(freeModelLimitLabel(fa))}</span>
                 <strong>${esc(item.name || item.id)}</strong>
               </div>
               <div class="free-model-meta">
                 <code>${esc(item.id)}</code>
+                ${fa?.requirement ? `<span>Open to: ${esc(fa.requirement)}${fa.minTier === 'pro_plus' ? '' : ' and up'}</span>` : ''}
                 ${altHtml}
               </div>
             </div>
@@ -249,6 +262,7 @@ export function renderDailyFreeModelsPanelHtml({
       ${ctaHtml}
     </div>
     <div class="free-tier-grid">${tiersHtml}</div>
+    <p class="hint" style="margin:0 0 10px;">Your account sets your daily limit, not the model. It is shared across all Daily FREE Models.</p>
     ${listHtml}
   </section>`;
 }
