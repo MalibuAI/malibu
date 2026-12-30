@@ -43,6 +43,7 @@ const PUBLIC_PAGES = [
 const OWN_HERO_PAGES = [
   'api-reference/index.html',
   'ambassadors/index.html',
+  'passes/index.html',
   'partners/index.html',
   'uncensored/shell/index.html',
 ];

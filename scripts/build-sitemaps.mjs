@@ -47,6 +47,7 @@ export const CORE_ROUTES = [
   '/api-reference/',
   '/affiliate/',
   '/ambassadors/',
+  '/passes/',
   '/partners/',
   '/partners/terms/',
   '/network/',

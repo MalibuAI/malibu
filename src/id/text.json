@@ -839,5 +839,6 @@
   "[0] with promo [1] (checked at checkout). Cancel in {0} click anytime.": "[0] dengan kode promo [1] (diperiksa saat checkout). Batalkan dengan {0} klik kapan saja.",
   "Malibu Pass": "Paket Malibu Pass",
   "Hard-capped monthly plans": "Paket bulanan berbatas keras",
-  "No {0}-hour or weekly lockouts. Stops at {1}% unless you enable PAYG overflow.": "Tanpa penguncian {0} jam atau mingguan. Berhenti di {1}% kecuali Anda mengaktifkan luapan bayar sesuai pemakaian."
+  "A fixed amount of DeepSeek usage every month. Stops at {0}% unless you enable PAYG overflow. [0]": "Jumlah pemakaian DeepSeek yang tetap setiap bulan. Berhenti di {0}% kecuali Anda mengaktifkan luapan bayar sesuai pemakaian. [0]",
+  "See Malibu Pass": "Lihat Malibu Pass"
 }

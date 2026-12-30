@@ -1,0 +1,66 @@
+// What /passes/ shows for each state of the live plan catalog. No DOM here, so tests can run it.
+
+/** Splits seats into rows like a small cinema: the middle rows are the widest. */
+export function seatRows(total) {
+  if (total <= 10) return [Math.ceil(total / 2), Math.floor(total / 2)].filter(Boolean);
+  const rows = [Math.floor(total / 3), 0, Math.floor(total / 3)];
+  rows[1] = total - rows[0] - rows[2];
+  return rows;
+}
+
+/** 'open' when at least one Pass can be bought, 'sold' when a waitlist or sold-out flag says so, else 'soon'. */
+export function passPageState(catalog) {
+  const tiers = catalog?.tiers || [];
+  if (tiers.some((t) => t.ctaMode === 'buy')) return 'open';
+  if (tiers.some((t) => t.soldOut && (t.salesEnabled || t.waitlistEnabled))) return 'sold';
+  return 'soon';
+}
+
+/** Seats left, only when the API sends a real count. The page never makes one up. */
+function liveSeats(rawTier) {
+  const total = rawTier?.seats_total;
+  const left = rawTier?.seats_left;
+  if (!Number.isInteger(total) || !Number.isInteger(left) || total < 1 || total > 60) return null;
+  return { total, left: Math.min(Math.max(left, 0), total) };
+}
+
+export function passTierView(plan, catalog, rawCatalog) {
+  const tier = catalog?.tiers?.find((t) => t.id === plan.id);
+  const mode = tier?.ctaMode || 'hidden';
+  const soldOut = Boolean(tier?.soldOut && (tier.salesEnabled || tier.waitlistEnabled));
+  const rawTiers = rawCatalog?.pass?.tiers;
+  const seats = tier?.salesEnabled && Array.isArray(rawTiers)
+    ? liveSeats(rawTiers.find((t) => t?.tier === plan.id))
+    : null;
+  const total = seats?.total || plan.batchSeats;
+  const left = soldOut ? 0 : seats?.left;
+  const counted = Number.isInteger(left) && left > 0;
+  const base = `/console/balance/?plan=${plan.id}`;
+  return {
+    total,
+    soldOut,
+    taken: soldOut ? total : (counted ? total - left : 0),
+    countNumber: soldOut ? 'Sold out' : String(counted ? left : total),
+    countLabel: soldOut ? '' : (counted ? `of ${total} left` : 'seats'),
+    seatsText: soldOut ? 'Sold out' : (counted ? `${left} of ${total} seats left` : `${total} seats`),
+    lotLabel: mode === 'buy' ? `Take a ${plan.shortName} seat`
+      : (mode === 'waitlist' ? 'Join the waitlist' : `See the ${plan.shortName}`),
+    ctaLabel: mode === 'buy' ? `Get ${plan.shortName}`
+      : (mode === 'waitlist' ? 'Join the waitlist' : (soldOut ? 'Sold out' : 'Opens soon')),
+    href: mode === 'buy' ? base : (mode === 'waitlist' ? `${base}&waitlist=1` : ''),
+  };
+}
+
+/** DeepSeek's own peak list price in USD per 1M tokens. A Pass counts usage at these prices. */
+export const DEEPSEEK_PEAK_USD = Object.freeze({ input: 0.3, cached: 0.006, output: 1.2 });
+
+/** Prices a month of tokens (in millions) and picks the smallest Pass that covers it; no plan means Unlimited. */
+export function fitMonth(tokens, plans) {
+  const peakUsd = Object.entries(DEEPSEEK_PEAK_USD).reduce((sum, [kind, usd]) => sum + tokens[kind] * usd, 0);
+  const plan = plans.find((p) => peakUsd <= p.peakValueUsd + 1e-9) || null;
+  return { peakUsd, offPeakUsd: peakUsd / 2, plan, share: plan ? Math.round((peakUsd / plan.peakValueUsd) * 100) : null };
+}
+
+export function tokenLabel(millions) {
+  return millions >= 1000 ? `${Number((millions / 1000).toFixed(2))}B` : `${millions}M`;
+}

@@ -773,11 +773,11 @@ export const PASS_PLANS = Object.freeze([
     peakValueUsd: 125,
     unitsPerPeriod: 104_200_000,
     unitsLabel: '104.2M',
-    maxConcurrentSlots: 2,
+    maxConcurrentSlots: 3,
     rpmLimit: 30,
-    batchSeats: 20,
+    batchSeats: 10,
     durationDays: 30,
-    summary: 'Hard monthly cap for interactive coding. No 5-hour or weekly lockouts. Stops at 100% unless you opt in to PAYG overflow.',
+    summary: 'Hard monthly cap for interactive coding. Use up to 20% of your month in any 24 hours. Stops at 100% unless you opt in to PAYG overflow.',
   }),
   Object.freeze({
     id: 'pass_plus',
@@ -789,18 +789,16 @@ export const PASS_PLANS = Object.freeze([
     peakValueUsd: 260,
     unitsPerPeriod: 216_700_000,
     unitsLabel: '216.7M',
-    maxConcurrentSlots: 3,
+    maxConcurrentSlots: 4,
     rpmLimit: 60,
-    batchSeats: 20,
+    batchSeats: 10,
     durationDays: 30,
-    summary: 'Higher hard monthly cap for daily interactive coding. No 5-hour or weekly lockouts. Stops at 100% unless you opt in to PAYG overflow.',
+    summary: 'Higher hard monthly cap for daily interactive coding. Use up to 20% of your month in any 24 hours. Stops at 100% unless you opt in to PAYG overflow.',
   }),
 ]);
 
 export const PASS_BONUS_MODELS = Object.freeze([
-  Object.freeze({ name: 'GLM 5.3 Flash Uncensored', note: '1M tokens/day Community pool' }),
-  Object.freeze({ name: 'GLM 5.3 Flash Free', note: 'Daily free quota' }),
-  Object.freeze({ name: 'GPT-6 Luna Free', note: 'Daily free quota' }),
+  Object.freeze({ name: 'GPT-6 Luna Free', note: 'up to 100 free requests a day' }),
 ]);
 
 export const PASS_DISCLOSURES = Object.freeze([

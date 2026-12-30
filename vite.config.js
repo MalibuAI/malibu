@@ -258,6 +258,7 @@ export default defineConfig({
         hostTroubleshoot: resolve(__dirname, 'host/troubleshoot/index.html'),
         affiliate: resolve(__dirname, 'affiliate/index.html'),
         ambassadors: resolve(__dirname, 'ambassadors/index.html'),
+        passes: resolve(__dirname, 'passes/index.html'),
         plans: resolve(__dirname, 'plans/index.html'),
         unlimited: resolve(__dirname, 'unlimited/index.html'),
         pilot: resolve(__dirname, 'pilot/index.html'),

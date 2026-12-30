@@ -326,7 +326,7 @@ export function renderPassSectionCardsHtml(passCatalog) {
       <ul class="plans-pass-specs">
         <li>Up to $${escapeText(t.peakValueUsd)} DeepSeek Peak value (${escapeText(t.unitsLabel)} weighted units, hard monthly cap)</li>
         <li>${escapeText(t.maxConcurrentSlots)} concurrent streams · ${escapeText(t.rpmLimit)} RPM</li>
-        <li>No 5-hour or weekly lockouts</li>
+        <li><a href="/passes/#limits">Up to 20% of your month in any 24 hours</a></li>
         <li>Hard stop at 100% with opt-in PAYG overflow</li>
       </ul>
       ${cta}
@@ -348,7 +348,7 @@ function hydratePassSection(data) {
   if (grid) grid.innerHTML = renderPassSectionCardsHtml(passCatalog);
   if (bonus) {
     const models = PASS_BONUS_MODELS.map((m) => `${m.name} (${m.note})`).join(', ');
-    bonus.textContent = `Included daily free bonus models: ${models}. DeepSeek V4.1 Flash 1214 Uncensored Free is included with Malibu Unlimited ($29), Pro, and Max Member Tiers.`;
+    bonus.textContent = `Included daily free model: ${models}. DeepSeek V4.1 Flash 1214 Uncensored Free is included with Malibu Unlimited ($29), Pro, and Max Member Tiers.`;
   }
   if (disclosures) {
     disclosures.textContent = PASS_DISCLOSURES.join(' ');

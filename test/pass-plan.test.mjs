@@ -27,17 +27,17 @@ test('PASS_PLANS match Batch 1 specs and never use Wholesale Pass or Unlimited w
   assert.equal(std.priceCents, 499);
   assert.equal(std.peakValueUsd, 125);
   assert.equal(std.unitsPerPeriod, 104_200_000);
-  assert.equal(std.maxConcurrentSlots, 2);
+  assert.equal(std.maxConcurrentSlots, 3);
   assert.equal(std.rpmLimit, 30);
-  assert.equal(std.batchSeats, 20);
+  assert.equal(std.batchSeats, 10);
 
   assert.equal(plus.name, 'Malibu Pass Plus');
   assert.equal(plus.priceCents, 999);
   assert.equal(plus.peakValueUsd, 260);
   assert.equal(plus.unitsPerPeriod, 216_700_000);
-  assert.equal(plus.maxConcurrentSlots, 3);
+  assert.equal(plus.maxConcurrentSlots, 4);
   assert.equal(plus.rpmLimit, 60);
-  assert.equal(plus.batchSeats, 20);
+  assert.equal(plus.batchSeats, 10);
 
   const combined = JSON.stringify({ PASS_PLANS, PASS_BONUS_MODELS, PASS_DISCLOSURES });
   assert.doesNotMatch(combined, /Wholesale Pass/i);

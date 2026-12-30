@@ -160,7 +160,7 @@ export function renderPassPanelHtml({
       </div>
       <p class="hint" style="margin:6px 0 12px;">
         ${slots} concurrent streams · ${rpm} RPM · ${escapePassHtml(periodEnd ? `Current period ends ${periodEnd} UTC` : '30-day billing cycle')}.
-        Included bonus models: ${escapePassHtml(bonusText)}.
+        Included free model: ${escapePassHtml(bonusText)}.
       </p>
       ${renderMeterHtml('Monthly weighted units', status.period_units, status.units_per_period || spec.unitsPerPeriod, metrics.periodPct, 'hard stop, no rollover')}
       ${metrics.day1Active ? renderMeterHtml('Day-1 ramp (first 24h)', status.day1_units, status.day1_units_cap, metrics.day1Pct, '10% of monthly cap') : ''}
@@ -200,7 +200,7 @@ export function renderPassPanelHtml({
         ${badgeHtml}
       </div>
       <div class="pass-offer-price">${escapePassHtml(formatPassPriceUsd(t.priceUsd))}<span> / month</span></div>
-      <p class="hint" style="margin:6px 0 8px;">Up to $${t.peakValueUsd} DeepSeek Peak value (${escapePassHtml(t.unitsLabel)} weighted units, hard cap) · ${t.maxConcurrentSlots} concurrent streams · ${t.rpmLimit} RPM · No 5-hour or weekly lockouts.</p>
+      <p class="hint" style="margin:6px 0 8px;">Up to $${t.peakValueUsd} DeepSeek Peak value (${escapePassHtml(t.unitsLabel)} weighted units, hard cap) · ${t.maxConcurrentSlots} concurrent streams · ${t.rpmLimit} RPM · <a href="/passes/#limits">Up to 20% of your month in any 24 hours</a>.</p>
       <div class="pass-offer-action">${actionHtml}</div>
     </article>`;
   }).join('');
@@ -233,7 +233,7 @@ export function renderPassPanelHtml({
       <a href="/plans/#pass" class="btn ghost sm">Compare plans ↗</a>
     </div>
     <p class="hint" style="margin:6px 0 12px;">
-      Daily free bonus models included: ${escapePassHtml(bonusText)}.
+      Daily free model included: ${escapePassHtml(bonusText)}.
       DeepSeek V4.1 Flash 1214 Uncensored Free is included with Malibu Unlimited ($29), Pro, and Max Member Tiers.
     </p>
     <div class="pass-offer-grid">${cardsHtml}</div>
