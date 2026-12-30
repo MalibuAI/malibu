@@ -124,4 +124,9 @@ test('Settings, the callback page and the legal pages agree', async () => {
   assert.match(terms, /delete your account in Console Settings/);
   assert.equal(privacy.match(/delete your account yourself in Console Settings/g)?.length, 2, 'Global and EU notices');
   assert.equal(privacy.match(/keep a one-way keyed hash of the sign-ins and verified email address/g)?.length, 2, 'both notices disclose the sign-in hold');
+  for (const text of [/and to enforce subscription bans, never the full card number/g, /<strong>Subscription bans\.<\/strong>/g,
+    /give our card payment processor the card identifiers of banned accounts/g, /While a subscription ban is in place, we keep/g]) {
+    assert.equal(privacy.match(text)?.length, 2, `both notices: ${text}`);
+  }
+  assert.match(terms, /<strong>Refusing new subscriptions\.<\/strong>/);
 });
