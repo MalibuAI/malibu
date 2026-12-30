@@ -12,7 +12,6 @@ import * as settings from './views/settings.js';
 import * as agentDocs from './views/agent-docs.js';
 import * as team from './views/team.js';
 import * as flop from './views/flop.js';
-import * as earn from './views/earn.js';
 import * as images from './views/images.js';
 import * as videos from './views/videos.js';
 import * as connect from './views/connect.js';
@@ -37,7 +36,6 @@ const VIEWS = {
   'agent-docs': agentDocs,
   team,
   flop,
-  earn,
   connect,
   tickets,
   support: tickets,
@@ -156,7 +154,6 @@ export function createWorkspace({
 
     activeView = viewId;
     panelEl?.classList.add('workspace-open');
-    // CSS hides the Mac pool chip on views where it is off-topic (Earn).
     if (panelEl) panelEl.dataset.workspaceView = viewId;
     workspaceTitleEl.textContent = groupId ? GROUPS[groupId].title : (mod.title || viewId);
     workspaceContentEl.innerHTML = '';

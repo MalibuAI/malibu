@@ -905,7 +905,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         </div>
       </details>
     </div>
-    <p class="hint billing-host-links"><span data-show-withdraw-row hidden>Host a node or earn commissions? <button type="button" class="linkish" data-show-withdraw>Show withdrawals</button> · </span>Existing Earn seller? <a href="/console/earn/">Open Earn</a></p>
+    <p class="hint billing-host-links" data-show-withdraw-row hidden>Host a node or earn commissions? <button type="button" class="linkish" data-show-withdraw>Show withdrawals</button></p>
 
 
     <!-- REVIEW WITHDRAWAL MODAL -->
@@ -979,6 +979,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     passPanelSlot.innerHTML = renderPassPanelHtml({
       catalog: lastPlanCatalog,
       ...passState,
+      unlimitedUnavailable: lastPlan?.unlimited?.renewal_locked === true || lastPlan?.unlimited?.subscriptions_unavailable === true,
     });
     if (urlPassId && !passPanelSlot.innerHTML) {
       passPanelSlot.innerHTML = renderPassFallbackHtml(urlPassId, { catalog: lastPlanCatalog, ...passState });
@@ -2252,7 +2253,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         ? (u.fairUseDailyExceeded && (u.fairUseLimit === 0 || u.fairUseUnits < u.fairUseLimit)
             ? '<p class="hint" style="margin:8px 0 0;color:var(--color-warning);">24h full-speed allowance used. Requests continue at standard PAYG rates until usage drops out of the rolling 24h window.</p>'
             : '<p class="hint" style="margin:8px 0 0;color:var(--color-warning);">Fair-use allowance reached for this period. Covered requests continue at standard PAYG rates until your next period.</p>')
-        : '<p class="hint" style="margin:8px 0 0;">Send <code>X-Wait-For-Slot: false</code> to fail fast with HTTP 429 when all slots are busy. Normal renewal opens 7 days before expiry.</p>'}
+        : `<p class="hint" style="margin:8px 0 0;">Send <code>X-Wait-For-Slot: false</code> to fail fast with HTTP 429 when all slots are busy.${u.renewalLocked ? '' : ' Normal renewal opens 7 days before expiry.'}</p>`}
+      ${u.renewalLocked ? '<p class="hint" style="margin:8px 0 0;">Malibu does not renew this plan. It works until the date above, and you will not be charged for it again. After that you can still use pay as you go.</p>' : ''}
       ${specsGridHtml}`
       : specsGridHtml;
 
@@ -2889,12 +2891,15 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       if (pendingConfirmTierId === UNLIMITED_PLAN.id && !planRes.value?.unavailable) {
         // Bought elsewhere (another tab, a card): there is nothing left to confirm.
         const now = parseUnlimitedPlanSummary(planRes.value, lastPlanCatalog);
-        if (parseUnlimitedSubscription(planRes.value).hasSubscription || (now.active && !now.isInRenewalWindow)) {
+        if (parseUnlimitedSubscription(planRes.value).hasSubscription || (now.active && !now.isInRenewalWindow)
+          || now.renewalLocked || now.subscriptionsUnavailable) {
           dropUnlimitedConfirm();
           clearPendingPlan();
         }
       }
       paintPlan(planRes.value, reqKey);
+      // The Pass panel offers Unlimited, so it follows the plan answer too.
+      paintPassPanel();
       if (reqGen === planRequestGen && requestedPlanId && !planRes.value?.unavailable) {
         const reqTier = requestedPlanId === 'unlimited'
           ? UNLIMITED_PLAN
@@ -2926,7 +2931,12 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
           // Keep the message about the payment.
         } else if (reqTier?.id === 'unlimited') {
           const u = parseUnlimitedPlanSummary(planRes.value, lastPlanCatalog);
-          if (u.active && !u.isInRenewalWindow) {
+          if (u.renewalLocked || u.subscriptionsUnavailable) {
+            // Never ask to confirm or fund a plan the account cannot have. The
+            // card of a running plan already says that it does not renew.
+            dropUnlimitedConfirm();
+            sayPass(u.active ? '' : unlimitedCheckoutUnavailableReason(u), !u.active);
+          } else if (u.active && !u.isInRenewalWindow) {
             sayPass(
               u.renewableFromDate
                 ? `${UNLIMITED_PLAN.name} is already active (renewable from ${u.renewableFromDate}).`

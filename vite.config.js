@@ -249,7 +249,6 @@ export default defineConfig({
         consoleAgentDocs: resolve(__dirname, 'console/agent-docs/index.html'),
         consoleTeam: resolve(__dirname, 'console/team/index.html'),
         consoleFlop: resolve(__dirname, 'console/flop/index.html'),
-        consoleEarn: resolve(__dirname, 'console/earn/index.html'),
         consoleTickets: resolve(__dirname, 'console/tickets/index.html'),
         consoleSupport: resolve(__dirname, 'console/support/index.html'),
         consoleSurvey: resolve(__dirname, 'console/survey/index.html'),

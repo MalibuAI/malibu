@@ -816,6 +816,8 @@ export const PASS_ERROR_MESSAGES = Object.freeze({
   pass_waitlist_closed: 'The Round 2 waitlist is currently closed.',
   pass_already_active: 'Your account already has an active Malibu Pass subscription.',
   pass_invite_invalid: 'That invite code is invalid, expired, or already used.',
+  plan_not_renewed: 'Malibu does not renew this plan for your account, so it cannot be bought again. Pay as you go still works.',
+  subscriptions_unavailable: 'Subscriptions are not available for this account. Questions: team@malibu.tech',
   pass_not_found: 'No active Malibu Pass subscription was found on this account.',
   pass_checkout_rate_limited: 'Too many checkout attempts. Wait a moment and try again.',
   pass_checkout_unavailable: 'Malibu Pass card checkout is temporarily unavailable.',

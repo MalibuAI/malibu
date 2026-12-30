@@ -1118,6 +1118,8 @@ export function parseUnlimitedPlanSummary(planData, catalog = null, nowMs = Date
     soldOut,
     walletEnabled: hasCatalog && cat.wallet_enabled === true,
     trialSold: hasCatalog && cat.trial_enabled === true,
+    renewalLocked: raw.renewal_locked === true,
+    subscriptionsUnavailable: raw.subscriptions_unavailable === true,
     agents,
   };
 }
@@ -1170,6 +1172,14 @@ export function resolveUnlimitedCardView(u, { planInFlight = false } = {}) {
   } else if (u.soldOut) {
     ctaLabel = 'Sold out';
   }
+  if (u.renewalLocked || u.subscriptionsUnavailable) {
+    if (!u.active) {
+      badgeText = 'Not available';
+      badgeClass = '';
+    }
+    ctaLabel = u.active ? 'Does not renew' : 'Not available';
+    ctaDisabled = true;
+  }
 
   return { badgeText, badgeClass, ctaLabel, ctaDisabled };
 }
@@ -1211,6 +1221,10 @@ export function formatPlanSubscribeError(err, planObj, balance = null, uncommitt
         refreshCatalog: true,
         message: 'Member Tiers unlock automatically from your 30-day deposits. Use Add balance below to unlock member discounts on covered models.',
       };
+    case 'plan_not_renewed':
+      return { shortfallUsd: 0, clearPending: true, message: 'Malibu does not renew this plan for your account, so it cannot be bought again. Pay as you go still works.' };
+    case 'subscriptions_unavailable':
+      return { shortfallUsd: 0, clearPending: true, message: 'Subscriptions are not available for this account. Questions: team@malibu.tech' };
     case 'plan_sales_closed':
       return { shortfallUsd: 0, clearPending: true, message: 'Unlimited Plan sales are paused right now.' };
     case 'plan_sold_out':

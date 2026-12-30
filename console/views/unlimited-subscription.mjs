@@ -184,11 +184,19 @@ export function unlimitedAutoCheckoutDecision({
   return asked;
 }
 
+/** Shown where the plan would be sold to an account Malibu does not renew it for. */
+export const UNLIMITED_NOT_AVAILABLE_MESSAGE = 'The Unlimited Plan is not available for this account. Pay as you go still works.';
+
+/** Shown where a plan would be sold to an account that can have no plan. */
+export const SUBSCRIPTIONS_NOT_AVAILABLE_MESSAGE = 'Subscriptions are not available for this account. Questions: team@malibu.tech';
+
 /**
  * Why Unlimited card checkout is off, or ''. It disables the card button and
  * ?go=checkout; paying from the balance is separate.
  */
-export function unlimitedCheckoutUnavailableReason({ hasCatalog, salesEnabled, soldOut } = {}, { cardsDisabled = false } = {}) {
+export function unlimitedCheckoutUnavailableReason({ hasCatalog, salesEnabled, soldOut, renewalLocked, subscriptionsUnavailable } = {}, { cardsDisabled = false } = {}) {
+  if (subscriptionsUnavailable) return SUBSCRIPTIONS_NOT_AVAILABLE_MESSAGE;
+  if (renewalLocked) return UNLIMITED_NOT_AVAILABLE_MESSAGE;
   if (!hasCatalog) return 'Unlimited Plan availability could not be checked. Refresh in a moment.';
   if (!salesEnabled) return 'Unlimited Plan sales are paused right now.';
   if (soldOut) return 'Unlimited Plan capacity is temporarily full right now. Try again shortly.';
@@ -361,6 +369,10 @@ export function parseUnlimitedSubscription(planData, nowMs = Date.now()) {
     // Checkout page ends. Nothing was charged and no plan started.
     refusedTrialOpen: unpaid && trialCardRefused && mode === 'trial' && status === 'incomplete',
     cancelAtPeriodEnd: Boolean(raw.cancel_at_period_end),
+    // Malibu does not renew this plan. Without a running plan it cannot be bought.
+    renewalLocked: raw.renewal_locked === true,
+    // The account cannot start, resume or extend any plan.
+    subscriptionsUnavailable: raw.subscriptions_unavailable === true,
     renewalIso,
     renewalPassed: Date.parse(renewalIso) <= nowMs,
     interval,
@@ -499,6 +511,10 @@ export function formatUnlimitedSubscriptionError(err, fallback) {
       return fallback;
     case 'plan_not_resumable':
       return 'Renewal cannot be turned back on for this plan. Refresh the page to see its latest status.';
+    case 'plan_not_renewed':
+      return 'Malibu does not renew this plan for your account, so it cannot be turned back on or bought again. Pay as you go still works.';
+    case 'subscriptions_unavailable':
+      return SUBSCRIPTIONS_NOT_AVAILABLE_MESSAGE;
     case 'billing_portal_unavailable':
       return 'The billing portal is available after your first card payment.';
     case 'stripe_upstream_error':
@@ -933,7 +949,7 @@ export function refusedTrialClosedMessage(now = {}) {
   if (!now.hasSubscription) return '';
   // Stripe already had a payment with another card that the plan did not show
   // yet, so the cancel turned off the renewal of a plan that runs.
-  if (now.cancelAtPeriodEnd) return 'Your plan started with another card and its renewal is now off. You can turn it back on here.';
+  if (now.cancelAtPeriodEnd) return `Your plan started with another card and its renewal is now off.${now.renewalLocked || now.subscriptionsUnavailable ? '' : ' You can turn it back on here.'}`;
   return 'Your plan has changed. See its latest status here.';
 }
 
@@ -1000,6 +1016,8 @@ export function renderUnlimitedSubscriptionHtml(state = {}) {
   const canResume = canResumeUnlimited(sub);
   const resumeTerms = `Turn renewal back on to keep the plan. Nothing is charged now. ${money(sub.priceUsd)} is charged to your saved card ${renewDate ? `on ${renewDate}` : 'at the end of this period'} and every ${sub.interval} after, until you cancel.`;
 
+  const notRenewedText = `Malibu does not renew this plan. It works until ${renewDate || 'the end of this period'}, and you will not be charged for it again. After that you can still use pay as you go.`;
+
   const over = sub.trialEnded ? 'Your trial has ended' : 'Your paid period has ended';
   const bill = `${money(sub.priceUsd)} payment`;
   let notice = '';
@@ -1044,6 +1062,7 @@ export function renderUnlimitedSubscriptionHtml(state = {}) {
         ${sub.cancelAtPeriodEnd ? '' : `<button type="button" class="btn ghost sm unl-cancel-btn" data-unl-cancel ${state.busy ? 'disabled' : ''}>Cancel plan</button>`}
       </div>
       ${canResume ? `<p class="hint">${esc(resumeTerms)}</p>` : ''}
+      ${sub.renewalLocked && sub.cancelAtPeriodEnd && !sub.unpaid ? `<p class="hint" data-unl-not-renewed>${esc(notRenewedText)}</p>` : ''}
       ${state.highlightCancel && !sub.cancelAtPeriodEnd ? `<p class="hint">One click cancels renewal.${sub.unpaid ? '' : ` The plan keeps working until ${esc(renewDate || 'the end of the paid period')}.`}</p>` : ''}
     </div>`;
 }
@@ -1140,7 +1159,7 @@ export function hasUnpaidUnlimited(planData) {
 
 /** True when "Turn renewal back on" applies to a parseUnlimitedSubscription() result. */
 export function canResumeUnlimited(sub = {}) {
-  return Boolean(sub.cancelAtPeriodEnd && !sub.unpaid && !sub.pastDue && !sub.renewalPassed);
+  return Boolean(sub.cancelAtPeriodEnd && !sub.renewalLocked && !sub.subscriptionsUnavailable && !sub.unpaid && !sub.pastDue && !sub.renewalPassed);
 }
 
 /**
@@ -1175,7 +1194,7 @@ export function billingPlanLine({ sub = {}, legacy = {}, tierLabel = '', discoun
  * Which Unlimited message fits an account outside Billing:
  * - 'renewal-off': the plan is running and ends at the period end.
  * - 'none': a running plan that renews, or a payment problem (those have
- *   their own notices).
+ *   their own notices), or a plan Malibu does not renew for this account.
  * - 'ended': the trial or plan is over (trialEnded says which).
  * - 'trial': the $1 trial is open to this visitor.
  * - 'monthly': no trial, or the account state could not be loaded.
@@ -1191,6 +1210,7 @@ export function unlimitedOfferState(planData, { signedIn = false, features = UNL
       ? { ...base, kind: 'renewal-off', trialActive: sub.trialActive, endsIso: sub.renewalIso }
       : { ...base, kind: 'none' };
   }
+  if (sub.renewalLocked || sub.subscriptionsUnavailable) return { ...base, kind: 'none' };
   if (sub.status === 'canceled') {
     // The API also reports 'canceled' when the first payment never went
     // through. An account that can still take the trial never had one, so do

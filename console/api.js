@@ -25,7 +25,6 @@ import { adAttributionForCheckout, ensureMarketingConsentRegion } from '../src/a
 import { mediaModelsAuthHeaders } from './catalog-helpers.mjs';
 import { extractPaidAlternative } from './free-access-helpers.mjs';
 import { createSharedFetch, sessionCacheKey } from './shared-fetch.mjs';
-import { clearSellerSession } from './seller-session.mjs';
 import { loadRateCard } from '../src/rate-card-source.mjs';
 import { loadDisplayRateCard } from '../src/member-display-prices.mjs';
 import {
@@ -70,19 +69,15 @@ export function loadKey() {
 
 export function saveKey(key) {
   try {
-    // A seller bind ticket and a wallet seller session belong to the account
-    // they were issued for: drop them whenever the key changes or the user
-    // signs out.
+    // An account deletion ticket belongs to the account it was issued for:
+    // drop it whenever the key changes or the user signs out.
     try {
-      sessionStorage.removeItem('malibu.earn.seller_bind');
-      sessionStorage.removeItem('malibu.earn.seller_bind_state');
       sessionStorage.removeItem('malibu.account.delete_ticket');
       sessionStorage.removeItem('malibu.account.delete_state');
       sessionStorage.removeItem('malibu.account.delete_error');
       sessionStorage.removeItem('malibu.account.deleted');
       for (const k of Object.keys(sessionStorage)) if (k.startsWith('malibu.survey.')) sessionStorage.removeItem(k);
     } catch { /* noop */ }
-    clearSellerSession();
     localStorage.removeItem('malibu.auth.wallet');
     if (key) {
       localStorage.setItem(KEY_STORAGE, key);

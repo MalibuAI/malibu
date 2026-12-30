@@ -140,10 +140,12 @@ export function renderPassPanelHtml({
   waitlistOpen = false,
   unlimitedActive = null,
   unlimitedUnpaid = false,
+  unlimitedUnavailable = false,
 } = {}) {
   const passCatalog = normalizePassCatalog(catalog);
   const active = Boolean(status && status.active === true);
-  if (!active && !passCatalog.visible) return '';
+  // No offer to an account that cannot have the Pass.
+  if (!active && (!passCatalog.visible || passBlocked(status))) return '';
 
   const bonusText = PASS_BONUS_MODELS.map((m) => `${m.name} (${m.note})`).join(' · ');
 
@@ -156,7 +158,7 @@ export function renderPassPanelHtml({
     const slots = Number(status.max_concurrent_slots) || spec.maxConcurrentSlots;
     const rpm = Number(status.rpm_limit) || spec.rpmLimit;
 
-    const nudgeHtml = metrics.showUnlimitedNudge
+    const nudgeHtml = metrics.showUnlimitedNudge && !unlimitedUnavailable && status.subscriptions_unavailable !== true
       ? `<div class="pass-nudge" data-pass-unlimited-nudge>
           <div>
             <strong>${metrics.nudgeReason === 'monthly' ? `You have used ${Math.round(metrics.periodPct)}% of your monthly Pass cap.` : `You have used ${Math.round(metrics.dailyPct)}% of your daily Pass limit.`}</strong>
@@ -195,6 +197,7 @@ export function renderPassPanelHtml({
         </label>
         ${cancelControl}
       </div>
+      ${cancelling && status.renewal_locked === true ? `<p class="hint" data-pass-not-renewed>Malibu does not renew this plan. It works until ${escapePassHtml(periodEnd || 'the end of this period')}, and you will not be charged for it again. After that you can still use pay as you go.</p>` : ''}
       ${error ? `<p class="hint pass-error-msg" role="alert">${escapePassHtml(error)}</p>` : ''}
       ${notice ? `<p class="hint" role="status">${escapePassHtml(notice)}</p>` : ''}
     </section>`;
@@ -322,6 +325,11 @@ export function renderPassSignedOutHtml(passId, { catalog = null, failed = false
   </section>`;
 }
 
+/** An account that cannot have a Pass. */
+function passBlocked(status) {
+  return status?.renewal_locked === true || status?.subscriptions_unavailable === true;
+}
+
 /** True for a buy link that should open the card page as soon as the buyer is signed in. */
 export function wantsPassCheckout(passId, search = '') {
   const params = new URLSearchParams(search);
@@ -333,7 +341,7 @@ export function wantsPassCheckout(passId, search = '') {
  * Pass or Unlimited, sold out, closed), or 'unknown' when the seats or the plans could not be loaded.
  */
 export function passCheckoutDecision(passId, { catalog = null, status = null, unlimitedActive = null, unlimitedUnpaid = false } = {}) {
-  if (status?.active === true || unlimitedActive === true || unlimitedUnpaid) return 'skip';
+  if (status?.active === true || unlimitedActive === true || unlimitedUnpaid || passBlocked(status)) return 'skip';
   if (unlimitedActive === null) return 'unknown';
   if (!catalog || catalog.unavailable || !status || status.unavailable || status.active !== false) return 'unknown';
   const tier = normalizePassCatalog(catalog).tiers.find((t) => t.id === passId);
@@ -352,6 +360,9 @@ export function renderPassFallbackHtml(passId, { catalog = null, status = null, 
   if (notice) {
     title = 'Malibu Pass checkout';
     line = escapePassHtml(notice);
+  } else if (passBlocked(status)) {
+    title = `${name} is not available for this account`;
+    line = 'Questions: team@malibu.tech.';
   } else if (known) {
     title = `${name} is not on sale right now`;
     line = 'Adding credits does not buy a Pass.';

@@ -352,3 +352,25 @@ test('a buy link opens the card page only for a signed-in account that can buy',
   assert.match(renderPassPanelHtml({ catalog: catalog(), status, unlimitedActive: true }), /You already have Unlimited/);
   assert.doesNotMatch(renderPassPanelHtml({ catalog: catalog(), status, unlimitedActive }), /You already have Unlimited/);
 });
+
+test('a Pass that Malibu does not renew explains it and is not offered again', () => {
+  const status = { active: true, tier: 'pass', status: 'active', period_end_utc: '2027-01-30T00:00:00Z', cancel_at_period_end: true };
+  assert.doesNotMatch(renderPassPanelHtml({ status }), /data-pass-not-renewed/);
+  assert.match(renderPassPanelHtml({ status: { ...status, renewal_locked: true } }), /Malibu does not renew this plan\. It works until /);
+  const catalog = { pass: { sales_enabled: true, tiers: [{ tier: 'pass', price_cents: 499, sales_enabled: true, sold_out: false }] } };
+  assert.match(renderPassPanelHtml({ catalog, status: { active: false } }), /data-pass-checkout=/);
+  assert.equal(renderPassPanelHtml({ catalog, status: { active: false, renewal_locked: true } }), '');
+  assert.equal(renderPassPanelHtml({ catalog, status: { active: false, subscriptions_unavailable: true } }), '');
+  // A buy link says why, and never opens the card page.
+  for (const blocked of [{ active: false, renewal_locked: true }, { active: false, subscriptions_unavailable: true }]) {
+    assert.equal(passCheckoutDecision('pass', { catalog, status: blocked, unlimitedActive: false }), 'skip');
+    const html = renderPassFallbackHtml('pass', { catalog, status: blocked });
+    assert.match(html, /not available for this account/);
+    assert.doesNotMatch(html, /not on sale/);
+  }
+  // Near the cap, Unlimited is suggested only to an account that can have it.
+  const nearCap = { ...status, period_units: 90, units_per_period: 100 };
+  assert.match(renderPassPanelHtml({ status: nearCap }), /data-pass-unlimited-nudge/);
+  assert.doesNotMatch(renderPassPanelHtml({ status: { ...nearCap, subscriptions_unavailable: true } }), /data-pass-unlimited-nudge/);
+  assert.doesNotMatch(renderPassPanelHtml({ status: nearCap, unlimitedUnavailable: true }), /data-pass-unlimited-nudge/);
+});

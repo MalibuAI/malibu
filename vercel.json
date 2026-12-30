@@ -161,6 +161,8 @@
       "destination": "https://malibu.tech/:path*",
       "permanent": true
     },
+    { "source": "/console/earn", "destination": "/console/", "permanent": false },
+    { "source": "/console/earn/", "destination": "/console/", "permanent": false },
     { "source": "/abliterated-deepseek", "destination": "/uncensored-deepseek/", "permanent": true },
     { "source": "/abliterated-deepseek/", "destination": "/uncensored-deepseek/", "permanent": true },
     { "source": "/docs", "destination": "/docs/getting-started/introduction", "permanent": true },
