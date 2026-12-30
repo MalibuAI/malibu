@@ -36,6 +36,8 @@ import {
   unlimitedAutoCheckoutDecision,
   unlimitedTrialUsedNoticeHtml,
   renderUnlimitedSubscriptionHtml,
+  calculateUnlimitedSavings,
+  renderUnlimitedSavingsHtml,
   unlimitedRailPill,
   unlimitedBillingContext,
   resolveUnlimitedCheckoutIntent,
@@ -306,7 +308,7 @@ test('a refused trial that is still open says why and leads to the monthly plan'
   assert.match(html, /nothing was charged/);
   assert.doesNotMatch(html, /Payment pending|has not started|data-unl-seat-step|data-unl-cancel|data-unl-portal|Dec 26, 2026/);
   assert.match(renderUnlimitedSubscriptionHtml({ sub: refused, busy: true }), /data-unl-refused-monthly disabled/);
-  assert.equal(unlimitedRailPill(refusedPlan).sub, 'Card declined');
+  assert.deepEqual([unlimitedRailPill(refusedPlan).label, unlimitedRailPill(refusedPlan).value], ['Unlimited', 'Card declined']);
 
   // Only the refused payment itself: not another unfinished payment, a trial
   // that started with another card, or a failed renewal.
@@ -436,7 +438,7 @@ test('subscription card has seat stepper, lane meter, UTC reset, cancel and port
   assert.match(html, /Next request in 2m \(10:02 UTC\)\. Keep running at \$0 extra, or turn on PAYG overflow below for full speed now\./);
   assert.match(html, /<details class="unl-lane-details">/);
   assert.match(html, /How usage is counted/);
-  assert.match(html, /2\.5M of 2\.5M units used in the last 24h\. Paced at 200k units\/hr\. Output tokens count 1:1, fresh input is 4x cheaper, and cached input is 200x cheaper \(a 100k cached turn with 1k output uses less than 0\.02% of your full-speed allowance\)\. Space frees up automatically every hour as usage from 24 hours ago expires\. Next request in 2m \(10:02 UTC\)\. Full speed returns at 00:00 UTC\./);
+  assert.match(html, /2\.5M of 2\.5M units used in the last 24h\. Paced at 200k units\/hr\. Output tokens count 1:1, fresh input is 4x cheaper, and cached input is 200x cheaper \(a 100k cached turn with 1k output uses less than 0\.02% of your full-speed allowance\)\. Each hour of usage expires 24 hours later \(idle hours have nothing to roll off\)\. Next request in 2m \(10:02 UTC\)\. Full speed returns at 00:00 UTC\./);
   assert.doesNotMatch(html, /0\.25x fresh input|0\.005x cached input/);
   const noCapSub = parseUnlimitedSubscription({
     unlimited: { active: true, agents: 1, subscription_status: 'active', renewal_date_utc: '2027-01-17T10:00:00Z', fair_use_units_per_day: 0 },
@@ -507,7 +509,7 @@ test('subscription card has seat stepper, lane meter, UTC reset, cancel and port
     },
   }, now);
   const fastRolloffHtml = renderUnlimitedSubscriptionHtml({ sub: fastRolloffSub, nowMs: now });
-  assert.match(fastRolloffHtml, /title="Next rolloff: \+1\.5M units at 10:45 UTC"><strong>17% left<\/strong> <span class="unl-lane-muted">· \+1\.5M in 45m<\/span>/);
+  assert.match(fastRolloffHtml, /title="Next rolloff: \+1\.5M units at 10:45 UTC"><strong>17% left<\/strong> <span class="unl-lane-muted">· \+1\.5M frees in 45m<\/span>/);
   assert.match(fastRolloffHtml, /Next rolloff: \+1\.5M units at 10:45 UTC\./);
   assert.doesNotMatch(fastRolloffHtml, /refills in/);
 
@@ -757,11 +759,12 @@ test('the sidebar names the Unlimited plan and unpaid plans get no deposit offer
   const ended = plan({ active: false, subscription_mode: 'monthly', subscription_status: 'canceled' });
 
   const pill = unlimitedRailPill(trial, '$0.00');
-  assert.deepEqual([pill.label, pill.value, pill.sub], ['Plan', 'Unlimited', 'Trial active · Balance $0.00']);
-  assert.equal(unlimitedRailPill(paid).sub, 'Active');
-  assert.equal(unlimitedRailPill(plan({ active: true })).value, 'Unlimited');
-  assert.match(unlimitedRailPill(failed).sub, /^Payment failed/);
-  assert.match(unlimitedRailPill(pending).sub, /^Payment pending/);
+  assert.deepEqual([pill.label, pill.value, pill.sub], ['Balance', '$0.00', 'Unlimited · Trial active']);
+  const paidPill = unlimitedRailPill(paid, '$14.72');
+  assert.deepEqual([paidPill.label, paidPill.value, paidPill.sub], ['Balance', '$14.72', 'Unlimited · Active']);
+  assert.deepEqual([unlimitedRailPill(plan({ active: true })).label, unlimitedRailPill(plan({ active: true })).value], ['Balance', '$0.00']);
+  assert.equal(unlimitedRailPill(failed).value, 'Payment failed');
+  assert.equal(unlimitedRailPill(pending).value, 'Payment pending');
   for (const other of [none, ended, null, { unavailable: true }]) assert.equal(unlimitedRailPill(other, '$5.00'), null);
 
   const prompt = (planData) => evaluateUpgradePromptState({ availableUsd: 0, quotaPercent: 95, dailyTokensLimit: 1_000_000, planData });
@@ -1299,9 +1302,58 @@ test('dedicated Unlimited route, Pricing & Billing hierarchy, and balance/?plan=
   // balance.js separates Unlimited mode from Pricing & Billing without tabs.
   const bal = read('console/views/balance.js');
   assert.doesNotMatch(bal, /class="billing-tabs"/);
-  assert.match(bal, /root\.innerHTML = `\$\{trialUsedSlotHtml\}\$\{billingStatsHtml\}\$\{sharedConfirmHtml\}\$\{unlimitedSectionHtml\}\$\{renderBillingPointerCardHtml\(\)\}`;/);
-  assert.match(bal, /\$\{addBalanceSectionHtml\}\$\{memberTiersHtml\}<div data-unlimited-pointer-slot>\$\{renderUnlimitedPointerCardHtml\(\)\}<\/div>\$\{billingExtrasHtml\}/);
+  assert.match(bal, /root\.innerHTML = `\$\{trialUsedSlotHtml\}\$\{sharedConfirmHtml\}\$\{unlimitedSectionHtml\}\$\{renderBillingPointerCardHtml\(\)\}`;/);
+  assert.match(bal, /\$\{memberTiersHtml\}\$\{addBalanceSectionHtml\}\$\{includedRatesStripHtml\}<div data-unlimited-pointer-slot>\$\{renderUnlimitedPointerCardHtml\(\)\}<\/div>\$\{billingExtrasHtml\}/);
   assert.match(bal, /const urlPlanId = !isUnlimitedMode && rawUrlPlanId === UNLIMITED_PLAN\.id \? '' : rawUrlPlanId;/);
+});
+
+test('calculateUnlimitedSavings and renderUnlimitedSavingsHtml cover empty, below break-even, profit, trial, and annual', () => {
+  assert.equal(renderUnlimitedSavingsHtml(null), '');
+  assert.equal(renderUnlimitedSavingsHtml({ active: false, unpaid: false }), '');
+  assert.equal(renderUnlimitedSavingsHtml({ active: true, unpaid: true }), '');
+
+  const zeroHtml = renderUnlimitedSavingsHtml({ active: true, unpaid: false, requests: 0, promptTokens: 0, cachedPromptTokens: 0, completionTokens: 0 });
+  assert.match(zeroHtml, /Value this billing period/);
+  assert.match(zeroHtml, /Send requests to <code>deepseek-v4\.1-flash-1214<\/code>/);
+
+  const below = {
+    active: true, unpaid: false, interval: 'month', seats: 1, priceUsd: 29,
+    requests: 42, promptTokens: 10_000_000, cachedPromptTokens: 2_000_000, completionTokens: 8_000_000,
+  };
+  const belowCalc = calculateUnlimitedSavings(below);
+  assert.equal(belowCalc.inProfit, false);
+  assert.equal(belowCalc.savedUsd, 0);
+  const belowHtml = renderUnlimitedSavingsHtml(below);
+  assert.match(belowHtml, /API value this period/);
+  assert.match(belowHtml, /\$12\.01/);
+  assert.match(belowHtml, /in official API value so far/);
+  assert.doesNotMatch(belowHtml, /Saved \$|-\$|-16/);
+
+  const profit = {
+    active: true, unpaid: false, interval: 'month', seats: 1, priceUsd: 29,
+    requests: 420, promptTokens: 120_000_000, cachedPromptTokens: 80_000_000, completionTokens: 40_000_000,
+  };
+  const profitCalc = calculateUnlimitedSavings(profit);
+  assert.equal(profitCalc.inProfit, true);
+  assert.ok(profitCalc.savedUsd > 30);
+  const profitHtml = renderUnlimitedSavingsHtml(profit);
+  assert.match(profitHtml, /Money saved this period/);
+  assert.match(profitHtml, /saved vs\. official API rates/);
+  assert.match(profitHtml, /2\.1x value/);
+  assert.equal(/[—–]/.test(profitHtml), false);
+
+  const trialCalc = calculateUnlimitedSavings({
+    active: true, unpaid: false, trialActive: true, interval: 'month', seats: 1, priceUsd: 29,
+    requests: 10, promptTokens: 5_000_000, cachedPromptTokens: 0, completionTokens: 2_000_000,
+  });
+  assert.equal(trialCalc.planCostUsd, 1);
+  assert.equal(trialCalc.inProfit, true);
+
+  const annualCalc = calculateUnlimitedSavings({
+    active: true, unpaid: false, trialActive: false, interval: 'year', seats: 2, priceUsd: 580,
+    requests: 10, promptTokens: 0, cachedPromptTokens: 0, completionTokens: 0,
+  });
+  assert.equal(Number(annualCalc.planCostUsd.toFixed(2)), Number(((290 / 12) * 2).toFixed(2)));
 });
 
 test('createWorkspace boots into the right view for Unlimited deep links, return params, and normal Billing', async () => {

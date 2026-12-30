@@ -194,18 +194,24 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   flex-shrink: 0;
 }
 .rail-balance-pill {
-  width: 100%;
+  width: calc(100% - 24px);
+  margin: 8px 12px 2px;
   text-align: left;
-  padding: 8px 12px;
-  border-radius: 10px;
+  padding: 7px 10px;
+  border-radius: 9px;
   background: var(--color-inset);
   border: 1px solid var(--color-line);
   color: var(--color-ink);
+  flex-shrink: 0;
   transition: border-color 140ms ease, background 140ms ease;
 }
 .rail-balance-pill:hover {
   border-color: var(--color-warning-line);
   background: var(--color-inset);
+}
+.rail-balance-pill:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
 .rail .item.rail-item-unlimited {
   margin: 2px 0;
@@ -2230,7 +2236,16 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   }
 }
 
-/* Unlimited busy behavior (wait / fail fast / PAYG overflow) */
+/* Unlimited unified card shell + busy behavior (wait / fail fast / PAYG overflow) */
+.unl-card-shell.has-busy .pass-unlimited-card {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-color: var(--color-line);
+}
+.unl-card-shell.has-busy .pass-unlimited-card.is-active + .unl-busy {
+  border-color: var(--color-positive-line);
+  border-top-color: var(--color-line);
+}
 .unl-busy[hidden] { display: none; }
 .unl-busy {
   margin-top: 10px;
@@ -2239,23 +2254,43 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   background: var(--color-canvas);
   border: 1px solid var(--color-line);
 }
+.unl-card-shell.has-busy .unl-busy {
+  margin-top: 0;
+  border-top: 1px solid var(--color-line);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  background: var(--color-surface);
+}
 .unl-busy-head { font-size: 13.5px; color: var(--color-ink); margin-bottom: 10px; }
 .unl-busy-head strong { font-weight: 600; }
 .unl-busy-tip { margin: 0 0 10px; font-size: 12.5px; line-height: 1.55; color: var(--color-ink-2); }
 .unl-busy-tip strong { color: var(--color-warning); font-weight: 600; }
-.unl-busy-options { display: grid; gap: 6px; }
+.unl-busy-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 720px) {
+  .unl-busy-options { grid-template-columns: minmax(0, 1fr); }
+}
 .unl-busy-opt,
 .unl-busy-sub {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 9px 12px;
+  padding: 10px 12px;
   border-radius: 10px;
   border: 1px solid var(--color-line);
   background: var(--color-surface);
   cursor: pointer;
+  min-width: 0;
+}
+.unl-card-shell.has-busy .unl-busy-opt,
+.unl-card-shell.has-busy .unl-busy-sub {
+  background: var(--color-canvas);
 }
 .unl-busy-opt.is-selected { border-color: var(--color-warning-line); background: var(--color-inset); }
+.unl-card-shell.has-busy .unl-busy-opt.is-selected { border-color: var(--color-warning-line); background: var(--color-inset); }
 .unl-busy-opt:focus-within,
 .unl-busy-sub:focus-within { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 .unl-busy-opt input,
@@ -2264,16 +2299,16 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
 .unl-busy-sub input:focus-visible { outline: none; }
 .unl-busy-opt input:disabled { cursor: progress; }
 .unl-busy-opt-body,
-.unl-busy-sub > span { display: grid; gap: 2px; min-width: 0; }
+.unl-busy-sub > span { display: grid; gap: 3px; min-width: 0; }
 .unl-busy-opt-title {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 8px;
+  gap: 5px 7px;
   font-size: 13px;
   color: var(--color-ink);
 }
-.unl-busy-opt-desc { font-size: 12px; line-height: 1.5; color: var(--color-ink-3); }
+.unl-busy-opt-desc { font-size: 12px; line-height: 1.45; color: var(--color-ink-3); }
 .unl-busy-current {
   font-family: var(--font-mono);
   font-size: 10px;
@@ -2281,7 +2316,7 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   text-transform: uppercase;
   color: var(--color-ink-3);
 }
-.unl-busy-sub { margin: 6px 0 0 24px; }
+.unl-busy-sub { margin: 8px 0 0; }
 .unl-busy-confirm {
   margin-top: 10px;
   padding: 10px 12px;
@@ -2298,6 +2333,108 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
 .unl-busy-status.ok { color: var(--color-positive); }
 .unl-busy-status.err { color: var(--color-danger); }
 .unl-busy-unavailable { margin: 0; font-size: 12.5px; }
+
+/* Unlimited period value / savings comparison card */
+.unl-savings {
+  margin-top: 14px;
+  padding: 16px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+  font-variant-numeric: tabular-nums;
+}
+.unl-savings.is-profit {
+  border-color: var(--color-positive-line);
+}
+.unl-savings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.unl-savings-head strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.unl-savings-empty {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-ink-3);
+}
+.unl-savings-hero {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.unl-savings-figure {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--color-ink-2);
+  font-size: 13px;
+}
+.unl-savings-amount {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: var(--color-ink);
+}
+.unl-savings-amount.is-positive {
+  color: var(--color-positive);
+}
+.unl-savings-meta {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--color-ink-3);
+  white-space: nowrap;
+}
+.unl-savings-bars {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+.unl-savings-bar-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--color-ink-2);
+}
+.unl-savings-bar-label strong {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.unl-savings-track {
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 9999px;
+  background: var(--color-inset);
+  overflow: hidden;
+}
+.unl-savings-fill {
+  height: 100%;
+  border-radius: 9999px;
+  background: var(--color-line-strong);
+  transition: width 240ms ease;
+}
+.unl-savings-fill.is-positive { background: var(--color-positive); }
+.unl-savings-fill.is-accent { background: var(--color-accent); }
+.unl-savings-fill.is-ref { background: var(--color-accent); }
+.unl-savings-fill.is-muted { background: var(--color-line-strong); }
+.unl-savings-foot {
+  margin: 12px 0 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--color-ink-3);
+}
 
 /* Unlimited Plan card subscription (offer + active subscription) */
 .unl-offer { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 24px; align-items: start; padding: 20px; background: var(--color-surface); border-color: var(--color-line); }

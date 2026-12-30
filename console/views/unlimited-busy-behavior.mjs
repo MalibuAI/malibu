@@ -22,21 +22,21 @@ const OPTIONS = Object.freeze([
     title: 'Wait for a slot',
     badge: 'No extra cost',
     badgeClass: 'badge pro',
-    desc: 'Default. The request waits briefly for a free slot, then gets HTTP 429 if none frees up.',
+    desc: 'Queue briefly for a free stream, then return HTTP 429.',
   },
   {
     value: 'fail_fast',
     title: 'Return 429 immediately',
     badge: 'No extra cost',
     badgeClass: 'badge pro',
-    desc: 'The request gets HTTP 429 right away, so your agent can retry or switch on its own.',
+    desc: 'Return HTTP 429 right away so your agent can retry or switch.',
   },
   {
     value: 'payg_overflow',
     title: 'Overflow to PAYG credits',
     badge: 'Uses PAYG credits',
     badgeClass: 'badge',
-    desc: 'The request runs at once at standard PAYG rates, paid from your credit balance.',
+    desc: 'Run at standard PAYG rates from your credit balance.',
   },
 ]);
 
@@ -103,9 +103,13 @@ function esc(s) {
  */
 export function renderBusyBehaviorHtml(state) {
   if (!state || state.status === 'hidden' || state.status === 'loading') return '';
+  const streamCount = Number(state.streams);
+  const heading = Number.isFinite(streamCount) && streamCount > 0
+    ? `When all ${Math.floor(streamCount)} streams are busy`
+    : 'When all streams are busy';
   const head = `
     <div class="unl-busy-head">
-      <strong id="unl-busy-title">When all slots are busy</strong>
+      <strong id="unl-busy-title">${esc(heading)}</strong>
     </div>`;
   if (state.status === 'error') {
     return `${head}
@@ -125,12 +129,15 @@ export function renderBusyBehaviorHtml(state) {
 
   const options = OPTIONS.map((o) => {
     const checked = draft.busyBehavior === o.value;
+    const desc = o.value === 'payg_overflow' && state.balanceText
+      ? `Run at standard PAYG rates from your credit balance (${state.balanceText} available).`
+      : o.desc;
     return `
       <label class="unl-busy-opt${checked ? ' is-selected' : ''}">
         <input type="radio" name="unl-busy-behavior" value="${o.value}" data-busy-choice${checked ? ' checked' : ''}${disabled} aria-describedby="unl-busy-desc-${o.value}" />
         <span class="unl-busy-opt-body">
           <span class="unl-busy-opt-title">${esc(o.title)}${saved.busyBehavior === o.value ? '<span class="unl-busy-current">Current</span>' : ''}<span class="${o.badgeClass}">${esc(o.badge)}</span></span>
-          <span class="unl-busy-opt-desc" id="unl-busy-desc-${o.value}">${esc(o.desc)}</span>
+          <span class="unl-busy-opt-desc" id="unl-busy-desc-${o.value}">${esc(desc)}</span>
         </span>
       </label>`;
   }).join('');
@@ -191,6 +198,8 @@ export function createBusyBehaviorPanel(mount, api) {
     message: '',
     messageKind: '',
     slowLane: false,
+    streams: 0,
+    balanceText: '',
   };
   let active = false;
   let shown = false;
@@ -214,6 +223,7 @@ export function createBusyBehaviorPanel(mount, api) {
     const keep = focusSelector || focusId(doc?.activeElement);
     mount.hidden = !visible;
     mount.innerHTML = visible ? renderBusyBehaviorHtml(state) : '';
+    api.onVisibilityChange?.(visible);
     if (visible && keep) {
       const target = mount.querySelector(keep)
         || (keep.startsWith('[data-busy-choice]') ? null : mount.querySelector('[data-busy-choice]:checked'));
@@ -331,10 +341,12 @@ export function createBusyBehaviorPanel(mount, api) {
   mount.addEventListener('keydown', onKeyDown);
 
   return {
-    update({ active: isActive, key = '', slowLane = false } = {}) {
+    update({ active: isActive, key = '', slowLane = false, streams, balanceText } = {}) {
       if (destroyed) return;
       active = Boolean(isActive);
       state.slowLane = Boolean(slowLane);
+      if (streams !== undefined) state.streams = Number(streams) || 0;
+      if (balanceText !== undefined) state.balanceText = String(balanceText || '');
       if (!active) { render(); return; }
       if (loadedKey !== key) {
         loadedKey = key;

@@ -57,8 +57,10 @@ test('errors: 404/405 mean the route is not deployed; 403 and 429 get specific c
 
 test('render: radiogroup with three options, badges, header override note, no dialogs', () => {
   const saved = { busyBehavior: 'wait', slowLaneOverflow: false };
-  const html = renderBusyBehaviorHtml({ status: 'ready', saved, draft: saved });
+  const html = renderBusyBehaviorHtml({ status: 'ready', saved, draft: saved, streams: 5, balanceText: '$14.72' });
   assert.match(html, /role="radiogroup" aria-labelledby="unl-busy-title"/);
+  assert.match(html, /When all 5 streams are busy/);
+  assert.match(html, /\$14\.72 available/);
   assert.equal((html.match(/type="radio"/g) || []).length, 3);
   assert.match(html, /Wait for a slot/);
   assert.match(html, /Return 429 immediately/);
@@ -244,11 +246,14 @@ test('wiring: api helpers, balance mount next to the Unlimited card, no browser 
   assert.match(api, /\/v1\/plans\/unlimited\/busy-behavior`, \{\n    method: 'PUT'/);
   const bal = read('console/views/balance.js');
   assert.match(bal, /data-unlimited-wrap>.*<\/div>\n\s*<section class="unl-busy" data-unlimited-busy/);
-  assert.match(bal, /const \{ active, slowLane \} = parseUnlimitedPlanSummary\(planData, lastPlanCatalog\);\n\s*busyPanel\?\.update\(\{ active, slowLane, key: forKey \}\)/);
+  assert.match(bal, /const \{ active, slowLane, maxConcurrentSlots \} = parseUnlimitedPlanSummary\(planData, lastPlanCatalog\);[\s\S]{0,180}busyPanel\?\.update\(\{/);
   assert.match(bal, /unlParams\.action !== 'unlimited-overflow'\) return;\n\s*busyMount\.scrollIntoView[\s\S]{0,250}searchParams\.delete\('action'\)/);
   assert.match(read('console/views/unlimited-busy-behavior.mjs'), /for \(const attr of \['data-busy-use-credits'/);
   assert.match(bal, /busyPanel\?\.destroy\(\)/);
   const mod = read('console/views/unlimited-busy-behavior.mjs');
   assert.doesNotMatch(mod, /\b(alert|confirm|prompt)\(/);
-  assert.match(read('console/console.css'), /\.unl-busy-opt:focus-within/);
+  const css = read('console/console.css');
+  assert.match(css, /\.unl-busy-opt:focus-within/);
+  assert.match(css, /\.unl-busy-options\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
+  assert.match(css, /\.unl-card-shell\.has-busy/);
 });

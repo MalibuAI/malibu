@@ -8,6 +8,7 @@
 
 import { UNLIMITED_FUNNEL_CONFIG, unlimitedStandardModel } from '../../src/unlimited-config.mjs';
 import { UNLIMITED_PLAN } from '../../src/plans-data.mjs';
+import { OFFICIAL_MODEL_BENCHMARKS } from '../../src/pricing-benchmarks.mjs';
 import {
   formatCentsUsd,
   formatPromoError,
@@ -73,9 +74,15 @@ function formatUtcClock(iso) {
 
 function formatUnits(n) {
   const v = Math.max(0, Number(n) || 0);
+  if (v >= 1_000_000_000) return `${(v / 1_000_000_000).toFixed(v >= 10_000_000_000 ? 1 : 2).replace(/\.?0+$/, '')}B`;
   if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(v >= 10_000_000 ? 0 : 1).replace(/\.0$/, '')}M`;
   if (v >= 1_000) return `${Math.round(v / 1_000)}k`;
   return String(Math.round(v));
+}
+
+function moneyFixed(usd) {
+  const n = Math.max(0, Number(usd) || 0);
+  return `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 /** Formats the time left until targetIso/ms as "<1m", "45m", "2h", or "3h 20m". */
@@ -374,6 +381,11 @@ export function parseUnlimitedSubscription(planData, nowMs = Date.now()) {
     backlogPct: backlogReported && Number.isFinite(rawBacklogPct) ? Math.min(1000, Math.max(0, Math.floor(rawBacklogPct))) : 0,
     backlogWarning: backlogReported && raw.slow_lane_debt_warning === true,
     backlogInflight: backlogReported && Number.isFinite(rawInflight) && rawInflight > 0 ? Math.floor(rawInflight) : 0,
+    requests: Math.max(0, Number(raw.requests) || 0),
+    promptTokens: Math.max(0, Number(raw.prompt_tokens) || 0),
+    cachedPromptTokens: Math.max(0, Number(raw.cached_prompt_tokens) || 0),
+    completionTokens: Math.max(0, Number(raw.completion_tokens) || 0),
+    periodStartIso: String(raw.period_start_utc || '').trim(),
   };
 }
 
@@ -794,7 +806,7 @@ export function laneMeterHtml(sub, { nowMs = Date.now(), busyBehavior = null } =
     if (sub.perDay > 0) {
       if (clock && sub.used24h > 0) {
         const rightReset = freed
-          ? (cd ? `${freed} in ${cd}` : `${freed} at ${clock}`)
+          ? (cd ? `${freed} frees in ${cd}` : `${freed} frees at ${clock}`)
           : (cd ? `refills in ${cd}` : `refills at ${clock}`);
         const rightTitle = freed
           ? `Next rolloff: ${freed} units at ${clock}`
@@ -834,7 +846,7 @@ export function laneMeterHtml(sub, { nowMs = Date.now(), busyBehavior = null } =
   const paceNote = sub.slowLane && sub.slowLaneUnitsPerHour > 0
     ? ` Paced at ${formatUnits(sub.slowLaneUnitsPerHour)} units/hr.`
     : '';
-  const ratioNote = 'Output tokens count 1:1, fresh input is 4x cheaper, and cached input is 200x cheaper (a 100k cached turn with 1k output uses less than 0.02% of your full-speed allowance). Space frees up automatically every hour as usage from 24 hours ago expires.';
+  const ratioNote = 'Output tokens count 1:1, fresh input is 4x cheaper, and cached input is 200x cheaper (a 100k cached turn with 1k output uses less than 0.02% of your full-speed allowance). Each hour of usage expires 24 hours later (idle hours have nothing to roll off).';
   const detailsHtml = `<details class="unl-lane-details">
         <summary>How usage is counted</summary>
         <p>${esc((sub.perDay > 0
@@ -1277,6 +1289,135 @@ export function renderBillingPointerCardHtml() {
 }
 
 /**
+ * Period savings estimate against DeepSeek API peak reference rates.
+ */
+export function calculateUnlimitedSavings(sub = {}) {
+  const bench = OFFICIAL_MODEL_BENCHMARKS['deepseek-v4.1-flash'];
+  const requests = Math.max(0, Number(sub?.requests) || 0);
+  const promptTokens = Math.max(0, Number(sub?.promptTokens) || 0);
+  const cachedPromptTokens = Math.min(promptTokens, Math.max(0, Number(sub?.cachedPromptTokens) || 0));
+  const completionTokens = Math.max(0, Number(sub?.completionTokens) || 0);
+  const freshPromptTokens = Math.max(0, promptTokens - cachedPromptTokens);
+  const totalTokens = promptTokens + completionTokens;
+  const officialUsd = ((freshPromptTokens / 1e6) * bench.in)
+    + ((cachedPromptTokens / 1e6) * bench.cached)
+    + ((completionTokens / 1e6) * bench.out);
+  const seats = Math.max(1, Number(sub?.seats) || 1);
+  const planCostUsd = sub?.trialActive
+    ? PRICING.trialUsd
+    : sub?.interval === 'year'
+      ? (PRICING.annualUsd / 12) * seats
+      : Number.isFinite(Number(sub?.priceUsd)) && Number(sub.priceUsd) > 0
+        ? Number(sub.priceUsd)
+        : PRICING.monthlyUsd * seats;
+  const savedUsd = Math.max(0, officialUsd - planCostUsd);
+  const multiple = planCostUsd > 0 ? officialUsd / planCostUsd : 0;
+  return {
+    requests,
+    promptTokens,
+    cachedPromptTokens,
+    freshPromptTokens,
+    completionTokens,
+    totalTokens,
+    officialUsd,
+    planCostUsd,
+    savedUsd,
+    multiple,
+    inProfit: officialUsd > planCostUsd,
+    hasUsage: totalTokens > 0 || requests > 0,
+    bench,
+  };
+}
+
+/**
+ * Renders the period value / savings comparison card beneath the Unlimited card.
+ */
+export function renderUnlimitedSavingsHtml(sub = {}) {
+  if (!sub || !sub.active || sub.unpaid) return '';
+  const s = calculateUnlimitedSavings(sub);
+  const modelId = unlimitedStandardModel().id;
+  const footNote = `Estimated from your current period tokens against DeepSeek API peak rates ($${s.bench.in.toFixed(2)}/1M fresh input, $${s.bench.cached}/1M cached, $${s.bench.out.toFixed(2)}/1M output).`;
+
+  if (!s.hasUsage) {
+    return `<section class="panel unl-savings is-empty" data-unl-savings aria-labelledby="unl-savings-title">
+      <div class="unl-savings-head">
+        <strong id="unl-savings-title">Value this billing period</strong>
+        <span class="badge">Period to date</span>
+      </div>
+      <p class="unl-savings-empty">Send requests to <code>${esc(modelId)}</code> to track your token usage and savings against official API rates.</p>
+    </section>`;
+  }
+
+  const reqLabel = `${s.requests.toLocaleString('en-US')} ${s.requests === 1 ? 'request' : 'requests'}`;
+  const usageMeta = `${formatUnits(s.totalTokens)} tokens · ${reqLabel}`;
+  const planLabel = sub.trialActive
+    ? 'Malibu Unlimited (trial)'
+    : sub.interval === 'year'
+      ? 'Malibu Unlimited (annual eq.)'
+      : 'Malibu Unlimited';
+  const planCostText = sub.interval === 'year' && !sub.trialActive
+    ? `${moneyFixed(s.planCostUsd)}/mo`
+    : moneyFixed(s.planCostUsd);
+
+  if (s.inProfit) {
+    const badgeText = s.multiple >= 1.5
+      ? `${s.multiple.toFixed(1)}x value`
+      : `Saved ${moneyFixed(s.savedUsd)}`;
+    const oursPct = Math.max(8, Math.min(100, Math.round((s.planCostUsd / s.officialUsd) * 100)));
+    return `<section class="panel unl-savings is-profit" data-unl-savings aria-labelledby="unl-savings-title">
+      <div class="unl-savings-head">
+        <strong id="unl-savings-title">Money saved this period</strong>
+        <span class="badge pro">${esc(badgeText)}</span>
+      </div>
+      <div class="unl-savings-hero">
+        <div class="unl-savings-figure">
+          <strong class="unl-savings-amount is-positive">${esc(moneyFixed(s.savedUsd))}</strong>
+          <span>saved vs. official API rates</span>
+        </div>
+        <span class="unl-savings-meta">${esc(usageMeta)}</span>
+      </div>
+      <div class="unl-savings-bars">
+        <div class="unl-savings-bar is-ours">
+          <div class="unl-savings-bar-label"><span>${esc(planLabel)}</span><strong>${esc(planCostText)}</strong></div>
+          <div class="unl-savings-track"><div class="unl-savings-fill is-positive" style="width:${oursPct}%"></div></div>
+        </div>
+        <div class="unl-savings-bar is-ref">
+          <div class="unl-savings-bar-label"><span>At DeepSeek API rates</span><strong>${esc(moneyFixed(s.officialUsd))}</strong></div>
+          <div class="unl-savings-track"><div class="unl-savings-fill is-ref" style="width:100%"></div></div>
+        </div>
+      </div>
+      <p class="unl-savings-foot">${esc(footNote)}</p>
+    </section>`;
+  }
+
+  const refPct = Math.max(4, Math.min(100, s.planCostUsd > 0 ? Math.round((s.officialUsd / s.planCostUsd) * 100) : 0));
+  return `<section class="panel unl-savings" data-unl-savings aria-labelledby="unl-savings-title">
+      <div class="unl-savings-head">
+        <strong id="unl-savings-title">API value this period</strong>
+        <span class="badge">Period to date</span>
+      </div>
+      <div class="unl-savings-hero">
+        <div class="unl-savings-figure">
+          <strong class="unl-savings-amount">${esc(moneyFixed(s.officialUsd))}</strong>
+          <span>in official API value so far</span>
+        </div>
+        <span class="unl-savings-meta">${esc(usageMeta)}</span>
+      </div>
+      <div class="unl-savings-bars">
+        <div class="unl-savings-bar is-ours">
+          <div class="unl-savings-bar-label"><span>${esc(planLabel)}</span><strong>${esc(planCostText)}</strong></div>
+          <div class="unl-savings-track"><div class="unl-savings-fill is-accent" style="width:100%"></div></div>
+        </div>
+        <div class="unl-savings-bar is-ref">
+          <div class="unl-savings-bar-label"><span>Official API value so far</span><strong>${esc(moneyFixed(s.officialUsd))}</strong></div>
+          <div class="unl-savings-track"><div class="unl-savings-fill is-muted" style="width:${refPct}%"></div></div>
+        </div>
+      </div>
+      <p class="unl-savings-foot">${esc(footNote)}</p>
+    </section>`;
+}
+
+/**
  * Sidebar pill for an account with an Unlimited plan, or null for everyone
  * else (the usual balance pill). balanceText is '' until it has loaded.
  */
@@ -1290,11 +1431,19 @@ export function unlimitedRailPill(planData, balanceText = '') {
   else if (sub.refusedTrialOpen) status = 'Card declined';
   else if (sub.unpaid) status = 'Payment pending';
   else if (sub.trialActive) status = 'Trial active';
+  if (sub.pastDue || sub.unpaid || sub.refusedTrialOpen) {
+    return {
+      label: 'Unlimited',
+      value: status,
+      sub: balanceText ? `Balance ${balanceText}` : '',
+      ariaLabel: `Unlimited Plan, ${status.toLowerCase()}, open Billing`,
+    };
+  }
   return {
-    label: 'Plan',
-    value: 'Unlimited',
-    sub: balanceText ? `${status} · Balance ${balanceText}` : status,
-    ariaLabel: `Unlimited Plan, ${status.toLowerCase()}, open Billing`,
+    label: 'Balance',
+    value: balanceText || '$0.00',
+    sub: `Unlimited · ${status}`,
+    ariaLabel: `Balance ${balanceText || '$0.00'}, Unlimited Plan ${status.toLowerCase()}, open Billing`,
   };
 }
 

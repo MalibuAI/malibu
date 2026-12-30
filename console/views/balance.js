@@ -104,6 +104,7 @@ import {
   unlimitedAutoCheckoutKind,
   unlimitedTrialUsedNoticeHtml,
   renderUnlimitedOfferHtml,
+  renderUnlimitedSavingsHtml,
   unlimitedOncePayButtonHtml,
   unlimitedPayListHtml,
   unlimitedPayMethods,
@@ -502,8 +503,11 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   const unlimitedSectionHtml = `
     <div id="billing-panel-unlimited" data-billing-panel="unlimited">
       <p class="hint" data-unlimited-status role="status"></p>
-      <div data-unlimited-wrap><p class="hint">Loading your plan…</p></div>
-      <section class="unl-busy" data-unlimited-busy aria-labelledby="unl-busy-title" hidden></section>
+      <div class="unl-card-shell" data-unlimited-shell>
+        <div data-unlimited-wrap><p class="hint">Loading your plan…</p></div>
+        <section class="unl-busy" data-unlimited-busy aria-labelledby="unl-busy-title" hidden></section>
+      </div>
+      <div data-unlimited-savings></div>
     </div>`;
 
   const addBalanceSectionHtml = `
@@ -689,6 +693,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         </div>
         <div class="row" style="margin:0;">
           <a href="/plans/" class="btn ghost sm">Compare rates</a>
+          <button type="button" class="btn ghost sm" data-pass-scroll-add-funds>Custom amount ↓</button>
           <button type="button" class="btn ghost sm" data-pass-cancel hidden>Turn off auto-renew</button>
         </div>
       </div>
@@ -697,7 +702,10 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       <div data-tier-value-slot></div>
       <div class="pass-tier-grid" data-pass-grid></div>
       <div data-tier-value-note-slot></div>
-      <div class="pass-included-strip" style="margin-top:14px;" data-pass-included-strip aria-label="Included in every Member Tier">
+    </section>`;
+
+    const includedRatesStripHtml = `
+      <div class="pass-included-strip" style="margin-top:14px;" data-pass-included-strip hidden aria-label="Included in every Member Tier">
         <div class="pass-included-head">
           <strong>Included in every Member Tier</strong>
           <span>100% kept as non-expiring credits · USD per 1M in/out (Claude, GPT, Gemini, and -tee use published PAYG rates)</span>
@@ -705,8 +713,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         <div class="pass-included-grid">
           ${renderPlanIncludedRowsHtml()}
         </div>
-      </div>
-    </section>`;
+      </div>`;
 
     const billingExtrasHtml = `
     <div class="billing-more">
@@ -874,9 +881,9 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     </div>`;
 
   if (isUnlimitedMode) {
-    root.innerHTML = `${trialUsedSlotHtml}${billingStatsHtml}${sharedConfirmHtml}${unlimitedSectionHtml}${renderBillingPointerCardHtml()}`;
+    root.innerHTML = `${trialUsedSlotHtml}${sharedConfirmHtml}${unlimitedSectionHtml}${renderBillingPointerCardHtml()}`;
   } else {
-    root.innerHTML = `${trialUsedSlotHtml}${billingStatsHtml}<p class="hint billing-payout-error" data-payout-load-error role="status"></p><div data-billing-upgrade-slot></div>${sharedConfirmHtml}${addBalanceSectionHtml}${memberTiersHtml}<div data-unlimited-pointer-slot>${renderUnlimitedPointerCardHtml()}</div>${billingExtrasHtml}<div data-pass-panel-slot></div>`;
+    root.innerHTML = `${trialUsedSlotHtml}${billingStatsHtml}<p class="hint billing-payout-error" data-payout-load-error role="status"></p><div data-billing-upgrade-slot></div>${sharedConfirmHtml}${memberTiersHtml}${addBalanceSectionHtml}${includedRatesStripHtml}<div data-unlimited-pointer-slot>${renderUnlimitedPointerCardHtml()}</div>${billingExtrasHtml}<div data-pass-panel-slot></div>`;
   }
 
   const el = (name) => root.querySelector(`[data-${name}]`);
@@ -1241,15 +1248,20 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   }
 
   let closed = false;
+  let lastAvailableBalanceText = '';
   // Unlimited busy behavior (wait / fail fast / PAYG overflow). Shown only
   // while an Unlimited Plan is active; hidden if the API lacks the route.
   const busyMount = el('unlimited-busy');
+  const busyShell = el('unlimited-shell');
   const busyPanel = busyMount
     ? createBusyBehaviorPanel(busyMount, {
       load: getUnlimitedBusyBehavior,
       save: updateUnlimitedBusyBehavior,
       onChange: () => {
         if (lastPlan) paintUnlimitedCard(lastPlan);
+      },
+      onVisibilityChange: (visible) => {
+        busyShell?.classList.toggle('has-busy', Boolean(visible));
       },
       // The long-wait email links here with ?action=unlimited-overflow.
       onShown: () => {
@@ -1731,9 +1743,11 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
 
   function paintPlan(planData, forKey = loadKey()) {
     const panel = el('pass-panel');
+    const includedStrip = el('pass-included-strip');
     if (!panel && !isUnlimitedMode) return;
     if (!planData || planData.unavailable) {
       if (panel) panel.hidden = true;
+      if (includedStrip) includedStrip.hidden = true;
       // A painted card stays: a failed refresh must not look like the plan is gone.
       if (!lastPlan) {
         el('unlimited-wrap')?.replaceChildren();
@@ -1747,10 +1761,18 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     if (planData !== lastPlan && forKey === loadKey()) onPlanLoaded?.(planData);
     lastPlan = planData;
     if (panel) panel.hidden = false;
+    if (includedStrip) includedStrip.hidden = false;
     const unlContext = currentUnlimitedContext();
     if (forKey === loadKey()) {
-      const { active, slowLane } = parseUnlimitedPlanSummary(planData, lastPlanCatalog);
-      busyPanel?.update({ active, slowLane, key: forKey });
+      const { active, slowLane, maxConcurrentSlots } = parseUnlimitedPlanSummary(planData, lastPlanCatalog);
+      const subStreams = parseUnlimitedSubscription(planData).streams;
+      busyPanel?.update({
+        active,
+        slowLane,
+        key: forKey,
+        streams: subStreams || maxConcurrentSlots || 0,
+        balanceText: lastAvailableBalanceText,
+      });
     }
     paintUsdcHint();
 
@@ -1782,7 +1804,6 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
 
     const legacySlot = el('member-legacy-slot');
     const progressSlot = el('member-progress-slot');
-    const includedStrip = el('pass-included-strip');
     const badge = el('pass-badge');
     const expiryEl = el('pass-expiry');
     const bonusEl = el('pass-bonus');
@@ -2009,10 +2030,14 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         const d = wrap.querySelector('.unl-lane-details');
         if (d) d.open = true;
       }
+      const savingsSlot = el('unlimited-savings');
+      if (savingsSlot) savingsSlot.innerHTML = renderUnlimitedSavingsHtml(sub);
       // Never focus Cancel: a stray Enter or Space must not cancel renewal.
       if (unlState.highlightCancel) scrollUnlimitedIntoView('');
       return true;
     }
+    const savingsSlot = el('unlimited-savings');
+    if (savingsSlot) savingsSlot.innerHTML = '';
     const intent = resolveUnlimitedCheckoutIntent(unlParams, unlFeatures, sub);
     const kind = shownUnlimitedKind(sub);
     const unavailableReason = unlimitedCheckoutUnavailableReason(u, { cardsDisabled: stripeMeta.accountDisabled });
@@ -2164,20 +2189,51 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         ${payHtml}
         ${usageHtml}
       </div>`;
+    const savingsSlot = el('unlimited-savings');
+    if (savingsSlot) {
+      savingsSlot.innerHTML = u.active
+        ? renderUnlimitedSavingsHtml({
+          active: u.active,
+          unpaid: false,
+          trialActive: false,
+          interval: 'month',
+          seats: u.agents,
+          priceUsd: u.priceUsd,
+          requests: u.requests,
+          promptTokens: u.promptTokens,
+          cachedPromptTokens: u.cachedPromptTokens,
+          completionTokens: u.completionTokens,
+        })
+        : '';
+    }
   }
 
   function paintBalance(b) {
     lastBalance = b;
     const creditVal = Number(b.credit_balance ?? 0);
     const usdcVal = Number(b.usdc_available ?? b.available ?? 0);
+    lastAvailableBalanceText = formatUsd(usdcVal + creditVal);
 
-    el('credit-val').textContent = formatUsd(creditVal);
-    el('usdc-val').textContent = formatUsd(usdcVal);
+    const creditEl = el('credit-val');
+    const usdcEl = el('usdc-val');
+    if (creditEl) creditEl.textContent = formatUsd(creditVal);
+    if (usdcEl) usdcEl.textContent = formatUsd(usdcVal);
     if (creditVal > 0) {
       const allowanceHint = el('allowance-hint');
       if (allowanceHint) {
         allowanceHint.textContent = STUDIO_BONUS_CLARITY_NOTE;
       }
+    }
+    if (busyPanel && lastPlan) {
+      const { active, slowLane, maxConcurrentSlots } = parseUnlimitedPlanSummary(lastPlan, lastPlanCatalog);
+      const subStreams = parseUnlimitedSubscription(lastPlan).streams;
+      busyPanel.update({
+        active,
+        slowLane,
+        key: loadKey(),
+        streams: subStreams || maxConcurrentSlots || 0,
+        balanceText: lastAvailableBalanceText,
+      });
     }
     const retryBtn = el('retry-balance');
     if (retryBtn) retryBtn.hidden = true;
