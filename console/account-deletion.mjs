@@ -83,6 +83,7 @@ export function acceptDeleteCallback(search, hash, { now = Date.now(), storage }
   const saved = take(DELETE_STATE_KEY, storage);
   if (!STATE_RE.test(state) || saved !== state) return false;
   if (saveDeleteTicket(f.get('delete_ticket'), now, storage)) return true;
+  clearDeleteTicket(storage);
   const code = q.get('error') || '';
   try { store(storage).setItem(DELETE_ERROR_KEY, CODE_RE.test(code) ? code : 'handoff_failed'); } catch { return false; }
   return true;
@@ -124,15 +125,18 @@ const ERRORS = {
 
 // A server error we do not know says nothing about what was deleted.
 export function deleteErrorMessage(code, status = 0) {
-  if (!Object.hasOwn(ERRORS, code) && status >= 500) return ERRORS.account_deletion_unknown;
-  return Object.hasOwn(ERRORS, code) ? ERRORS[code] : 'The sign-in did not finish. Nothing was deleted. Try again.';
+  if (Object.hasOwn(ERRORS, code)) return ERRORS[code];
+  if (status === 429) return ERRORS.rate_limited;
+  if (status >= 500) return ERRORS.account_deletion_unknown;
+  return 'The sign-in did not finish. Nothing was deleted. Try again.';
 }
 
 // What a started deletion is reported as: 'deleted', 'in_progress' or
 // 'needs_support', from the answer's status or an error code. '' means that the
 // account is not deleted: a revoked key or a suspension is no proof of it.
 export function deletionOutcome({ status = '', code = '' } = {}) {
-  if (status) return status === 'deleted' || status === 'needs_support' ? status : 'in_progress';
+  if (status === 'deleted' || status === 'in_progress' || status === 'needs_support') return status;
+  if (status) return '';
   if (code === 'account_deleted') return 'in_progress';
   return code === 'account_deletion_needs_support' ? 'needs_support' : '';
 }
@@ -160,11 +164,13 @@ const BLOCKERS = {
 // blocks the deletion: '' or the exact amount to send back.
 export function waivableReferrals(p = {}) {
   const only = Array.isArray(p.blockers) && p.blockers.length === 1 && p.blockers[0] === 'affiliate_earnings_unpaid';
-  return only && Number(p.affiliate_unpaid) > 0 ? String(p.affiliate_unpaid) : '';
+  const n = Number(p.affiliate_unpaid);
+  return only && Number.isFinite(n) && n > 0 ? String(p.affiliate_unpaid) : '';
 }
 
 export function blockerMessages(blockers = []) {
-  return blockers.map((b) => (Object.hasOwn(BLOCKERS, b) ? BLOCKERS[b] : 'This account needs a manual check.'));
+  const list = Array.isArray(blockers) ? blockers : [];
+  return list.map((b) => (Object.hasOwn(BLOCKERS, b) ? BLOCKERS[b] : 'This account needs a manual check.'));
 }
 
 export function usd(raw) {

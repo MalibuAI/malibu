@@ -77,6 +77,9 @@ export function saveKey(key) {
       sessionStorage.removeItem('malibu.earn.seller_bind');
       sessionStorage.removeItem('malibu.earn.seller_bind_state');
       sessionStorage.removeItem('malibu.account.delete_ticket');
+      sessionStorage.removeItem('malibu.account.delete_state');
+      sessionStorage.removeItem('malibu.account.delete_error');
+      sessionStorage.removeItem('malibu.account.deleted');
     } catch { /* noop */ }
     clearSellerSession();
     localStorage.removeItem('malibu.auth.wallet');
@@ -1073,44 +1076,62 @@ async function deviceAuthCall(path, body, fallback) {
 // Permanent account deletion (SPEC-006 §5.16): what is lost and what blocks
 // it, the wallet or email proof, and the deletion itself. Straight to the
 // gateway, for the same reason: it limits codes and challenges per client.
-async function accountDeletionCall(path, body, fallback) {
+async function accountDeletionCall(path, body, fallback, apiKey = '') {
+  const auth = apiKey ? { Authorization: `Bearer ${apiKey}` } : authHeaders();
   const r = await fetch(`${DEVICE_AUTH_ORIGIN}/v1/account/deletion${path}`, {
     method: body ? 'POST' : 'GET',
     mode: 'cors',
     credentials: 'omit',
     cache: 'no-store',
-    headers: { Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}), ...authHeaders() },
+    headers: { Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}), ...auth },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
-  const j = await readJSON(r);
-  if (!r.ok) throwGatewayError(r, j, fallback);
+  if (!r.ok) {
+    const j = await readJSON(r);
+    throwGatewayError(r, j, fallback);
+  }
+  let j;
+  try {
+    j = await r.json();
+  } catch {
+    const err = new Error(fallback);
+    err.status = r.status;
+    err.body = { error: { code: 'account_deletion_unknown' } };
+    throw err;
+  }
+  if (!j || typeof j !== 'object' || Array.isArray(j)) {
+    const err = new Error(fallback);
+    err.status = r.status;
+    err.body = { error: { code: 'account_deletion_unknown' } };
+    throw err;
+  }
   return j;
 }
 
-export function getAccountDeletion() {
-  return accountDeletionCall('', null, 'Could not check your account.');
+export function getAccountDeletion(apiKey = '') {
+  return accountDeletionCall('', null, 'Could not check your account.', apiKey);
 }
 
-export function createDeletionWalletChallenge({ chain, address }) {
-  return accountDeletionCall('/wallet/challenge', { chain, address }, 'Could not start the wallet check.');
+export function createDeletionWalletChallenge({ chain, address }, apiKey = '') {
+  return accountDeletionCall('/wallet/challenge', { chain, address }, 'Could not start the wallet check.', apiKey);
 }
 
-export function verifyDeletionWallet({ chain, address, nonce, signature }) {
-  return accountDeletionCall('/wallet/verify', { chain, address, nonce, signature }, 'Could not check the wallet signature.');
+export function verifyDeletionWallet({ chain, address, nonce, signature }, apiKey = '') {
+  return accountDeletionCall('/wallet/verify', { chain, address, nonce, signature }, 'Could not check the wallet signature.', apiKey);
 }
 
-export function sendDeletionCode() {
-  return accountDeletionCall('/email/start', {}, 'Could not send the code.');
+export function sendDeletionCode(apiKey = '') {
+  return accountDeletionCall('/email/start', {}, 'Could not send the code.', apiKey);
 }
 
-export function verifyDeletionCode({ challengeId, code }) {
-  return accountDeletionCall('/email/verify', { challenge_id: challengeId, code }, 'Could not check the code.');
+export function verifyDeletionCode({ challengeId, code }, apiKey = '') {
+  return accountDeletionCall('/email/verify', { challenge_id: challengeId, code }, 'Could not check the code.', apiKey);
 }
 
 // shown is what the owner was told they lose; the gateway deletes nothing when
 // it is more by now. waive is the unpaid referral amount they give up, or ''.
-export function deleteAccount(ticket, shown, waive = '') {
-  return accountDeletionCall('', { confirm: 'DELETE', ticket, shown, ...(waive ? { waive_referral_earnings: waive } : {}) }, 'Could not delete your account.');
+export function deleteAccount(ticket, shown, waive = '', apiKey = '') {
+  return accountDeletionCall('', { confirm: 'DELETE', ticket, shown, ...(waive ? { waive_referral_earnings: waive } : {}) }, 'Could not delete your account.', apiKey);
 }
 
 // lookupDeviceAuthorization returns {user_code, client_name, requested_at,

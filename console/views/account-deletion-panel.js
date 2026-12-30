@@ -5,10 +5,10 @@ import {
 } from '../api.js';
 import {
   DELETE_CONFIRM_WORD, DELETE_RETURN_URL, blockerMessages, clearDeleteTicket, clearLocalAccountData, deleteErrorMessage,
-  deletionLosses, deletionOutcome, hasWithdrawableCrypto, loadDeleteTicket, saveDeleteTicket,
+  deletionLosses, deletionOutcome, hasWithdrawableCrypto, isDeleteTicket, loadDeleteTicket, saveDeleteTicket,
   saveDeletedNotice, shownLosses, startDeleteSignIn, takeDeleteError, takeDeletedNotice, usd, waivableReferrals,
 } from '../account-deletion.mjs';
-import { connectWalletAccount, discoverWalletProviders, signChallengeWithWallet } from '../../src/wallet-auth.mjs';
+import { WALLET_AUTH_DOMAIN, connectWalletAccount, discoverWalletProviders, signChallengeWithWallet } from '../../src/wallet-auth.mjs';
 
 const SUPPORT = '<a href="mailto:team@malibu.tech?subject=Delete%20my%20account">team@malibu.tech</a>';
 
@@ -68,6 +68,7 @@ const DELETED_TEXT = {
 // Shown when this browser has signed in to another account meanwhile.
 const OTHER_ACCOUNT_DELETED = {
   deleted: 'The account you deleted is closed. This browser is now signed in to another account, which was not changed. Chats saved in this browser are still here; clear them in your browser if they are not yours.',
+  in_progress: 'The account you deleted is closed and we are still removing its data. This browser is now signed in to another account, which was not changed. Chats saved in this browser are still here; clear them in your browser if they are not yours.',
   needs_support: 'The account you deleted is closed, but we could not close its billing. Our support team has been told. This browser is now signed in to another account, which was not changed. Chats saved in this browser are still here; clear them in your browser if they are not yours.',
 };
 
@@ -79,7 +80,8 @@ function showDeleted(root, outcome) {
       <p role="status"></p>
       <div class="row"><a class="btn" href="/">Go to malibu.tech</a></div>
     </div>`);
-  root.querySelector('[data-account-deleted] p').innerHTML = DELETED_TEXT[outcome] || DELETED_TEXT.in_progress;
+  const text = Object.hasOwn(DELETED_TEXT, outcome) ? DELETED_TEXT[outcome] : DELETED_TEXT.in_progress;
+  root.querySelector('[data-account-deleted] p').innerHTML = text;
 }
 
 /** Adds the Delete account panel to the Settings view. */
@@ -87,13 +89,14 @@ export function mountAccountDeletion(root) {
   const deleted = takeDeletedNotice();
   if (deleted) {
     showDeleted(root, deleted);
-    return;
+    return () => {};
   }
-  if (!loadKey()) return;
+  if (!loadKey()) return () => {};
   root.insertAdjacentHTML('beforeend', MARKUP);
   const panel = root.querySelector('[data-account-delete]');
   const $ = (name) => panel.querySelector(`[data-del-${name}]`);
   let busy = false;
+  let disposed = false;
   let waivable = '';
   let challengeId = '';
   let shown = shownLosses();
@@ -101,11 +104,13 @@ export function mountAccountDeletion(root) {
   let accountKey = '';
 
   function status(text) {
+    if (disposed) return;
     $('status').textContent = text;
     $('status').hidden = !text;
   }
 
   function ready() {
+    if (disposed) return false;
     const ok = $('word').value.trim() === DELETE_CONFIRM_WORD && (!waivable || $('waive').checked);
     $('submit').disabled = !ok;
     return ok;
@@ -114,9 +119,11 @@ export function mountAccountDeletion(root) {
   function close() {
     accountKey = '';
     clearDeleteTicket();
+    challengeId = '';
+    if (disposed) return;
     $('word').value = '';
     $('waive').checked = false;
-    challengeId = '';
+    $('code').value = '';
     $('code-form').hidden = true;
     ready();
     $('body').hidden = true;
@@ -124,11 +131,20 @@ export function mountAccountDeletion(root) {
     status('');
   }
 
+  function ensureSameAccount() {
+    if (accountKey && accountKey !== loadKey()) {
+      close();
+      status('The sign-in in this browser changed. Nothing was deleted. Start again.');
+      return false;
+    }
+    return true;
+  }
+
   // Whether the key now in this browser belongs to a deleted account too: a new
   // key of the same one. No clear answer counts as another account.
   async function keyIsDeleted(key) {
     try {
-      await getAccountDeletion();
+      await getAccountDeletion(key);
       return false;
     } catch (err) {
       // Yet another sign-in may have replaced the key while this was checked.
@@ -144,7 +160,7 @@ export function mountAccountDeletion(root) {
       // Another tab signed in as someone else meanwhile: that account's key
       // and chats are not ours to remove.
       close();
-      status(OTHER_ACCOUNT_DELETED[outcome] || OTHER_ACCOUNT_DELETED.deleted);
+      status(Object.hasOwn(OTHER_ACCOUNT_DELETED, outcome) ? OTHER_ACCOUNT_DELETED[outcome] : OTHER_ACCOUNT_DELETED.deleted);
       return;
     }
     clearLocalAccountData();
@@ -158,12 +174,15 @@ export function mountAccountDeletion(root) {
     if (outcome) {
       // An earlier answer was lost, but that deletion went through.
       await finished(outcome);
-    } else if (err?.status === 404) {
+    } else if (err?.status === 404 && !code) {
+      if (disposed) return;
       status('');
       $('status').innerHTML = `Account deletion is not available here yet. Write to ${SUPPORT}.`;
       $('status').hidden = false;
+    } else if (err?.status) {
+      status(deleteErrorMessage(code, err.status));
     } else {
-      status(code ? deleteErrorMessage(code, err?.status) : 'We got no answer from Malibu. Try again, or write to team@malibu.tech.');
+      status('We got no answer from Malibu. Try again, or write to team@malibu.tech.');
     }
   }
 
@@ -176,11 +195,9 @@ export function mountAccountDeletion(root) {
   }
 
   async function run(fn) {
-    if (busy) return;
+    if (busy || disposed) return;
     busy = true;
-    if (accountKey && accountKey !== loadKey()) {
-      close();
-      status('The sign-in in this browser changed. Nothing was deleted. Start again.');
+    if (!ensureSameAccount()) {
       busy = false;
       return;
     }
@@ -196,74 +213,135 @@ export function mountAccountDeletion(root) {
     $('providers').append(b);
   }
 
+  function challengeMatches(challenge, chain, address) {
+    if (!challenge?.nonce || !challenge?.message) return false;
+    if (challenge.domain && challenge.domain !== WALLET_AUTH_DOMAIN) return false;
+    if (challenge.chain && challenge.chain !== chain) return false;
+    if (challenge.address) {
+      const same = chain === 'evm'
+        ? challenge.address.toLowerCase() === address.toLowerCase()
+        : challenge.address === address;
+      if (!same) return false;
+    }
+    return true;
+  }
+
+  function handleTicketResponse(ticket) {
+    if (!isDeleteTicket(ticket)) {
+      status('The sign-in did not return a valid ticket. Nothing was deleted. Try again.');
+      return false;
+    }
+    if (!saveDeleteTicket(ticket)) {
+      status('Your browser blocks site data. Nothing was deleted.');
+      return false;
+    }
+    return true;
+  }
+
   async function confirmWithWallet(wallet) {
+    const activeKey = accountKey || loadKey();
+    let connected;
     try {
       status(`Connecting ${wallet.name}…`);
-      const { chain, address } = await connectWalletAccount(wallet);
-      const challenge = await createDeletionWalletChallenge({ chain, address });
-      status(`Approve the message in ${wallet.name}…`);
-      const signature = await signChallengeWithWallet(wallet, challenge.message, challenge.address, { chainId: challenge.chain_id });
-      const { ticket } = await verifyDeletionWallet({ chain, address: challenge.address, nonce: challenge.nonce, signature });
-      if (!saveDeleteTicket(ticket)) throw new Error('Your browser blocks site data. Nothing was deleted.');
-      await open(); // the balance may have changed since the page asked
+      connected = await connectWalletAccount(wallet);
     } catch (err) {
-      if (err?.status) throw err;
-      status(err?.code === 4001 ? 'You declined the request in your wallet. Nothing was deleted.' : String(err?.message || 'The wallet did not sign. Nothing was deleted.'));
+      const declined = err?.code === 4001 || err?.cause?.code === 4001;
+      status(declined ? 'You declined the request in your wallet. Nothing was deleted.' : String(err?.message || 'The wallet did not connect. Nothing was deleted.'));
+      return;
     }
+    if (disposed || !ensureSameAccount()) return;
+    const { chain, address } = connected;
+    const challenge = await createDeletionWalletChallenge({ chain, address }, activeKey);
+    if (disposed || !ensureSameAccount()) return;
+    if (!challengeMatches(challenge, chain, address)) {
+      status('The wallet check returned an unexpected response. Nothing was deleted. Try again.');
+      return;
+    }
+    let signature;
+    try {
+      status(`Approve the message in ${wallet.name}…`);
+      signature = await signChallengeWithWallet(wallet, challenge.message, challenge.address || address, { chainId: challenge.chain_id });
+    } catch (err) {
+      const declined = err?.code === 4001 || err?.cause?.code === 4001;
+      status(declined ? 'You declined the request in your wallet. Nothing was deleted.' : String(err?.message || 'The wallet did not sign. Nothing was deleted.'));
+      return;
+    }
+    if (disposed || !ensureSameAccount()) return;
+    const res = await verifyDeletionWallet({ chain, address: challenge.address || address, nonce: challenge.nonce, signature }, activeKey);
+    if (disposed || !ensureSameAccount()) return;
+    if (!handleTicketResponse(res?.ticket)) return;
+    await open({ preserveAccount: true }); // the balance may have changed since the page asked
   }
 
   async function mailCode() {
+    const activeKey = accountKey || loadKey();
     status('Sending the code…');
-    const res = await sendDeletionCode();
-    challengeId = String(res.challenge_id || '');
+    const res = await sendDeletionCode(activeKey);
+    if (disposed || !ensureSameAccount()) return;
+    challengeId = String(res?.challenge_id || '');
+    if (!challengeId) {
+      status(deleteErrorMessage('email_send_failed'));
+      return;
+    }
     $('code-form').hidden = false;
     $('code').value = '';
     $('code').focus();
-    status(`We sent a code to ${res.email_hint}. It expires in 10 minutes.`);
+    status(`We sent a code to ${res?.email_hint || 'your address'}. It expires in 10 minutes.`);
   }
 
   async function confirmCode() {
-    const { ticket } = await verifyDeletionCode({ challengeId, code: $('code').value.replace(/\D+/g, '') });
-    if (!saveDeleteTicket(ticket)) {
-      status('Your browser blocks site data. Nothing was deleted.');
-      return;
-    }
+    const activeKey = accountKey || loadKey();
+    const res = await verifyDeletionCode({ challengeId, code: $('code').value.replace(/\D+/g, '') }, activeKey);
+    if (disposed || !ensureSameAccount()) return;
+    if (!handleTicketResponse(res?.ticket)) return;
     $('code-form').hidden = true;
-    await open(); // the balance may have changed since the page asked
+    await open({ preserveAccount: true }); // the balance may have changed since the page asked
   }
 
   async function renderProviders(providers, emailHint) {
+    if (disposed) return;
     $('providers').replaceChildren();
     for (const [id, name] of [['github', 'GitHub'], ['google', 'Google']]) {
       if (!providers.includes(id)) continue;
-      addButton(`Continue with ${name}`, () => {
+      addButton(`Continue with ${name}`, () => run(() => {
         const url = startDeleteSignIn(OAUTH_ORIGIN, authCallbackUrl(), id);
         if (url) location.assign(url);
         else status('Your browser blocks site data, so the sign-in cannot come back here. Nothing was deleted.');
-      });
+      }));
     }
     if (providers.includes('email')) addButton(`Email a code to ${emailHint}`, () => run(mailCode));
     const chains = providers.filter((p) => p === 'evm' || p === 'solana');
     if (!chains.length) return;
     const { detected } = await discoverWalletProviders();
+    if (disposed) return;
     const wallets = detected.filter((w) => chains.includes(w.chain));
     for (const w of wallets) addButton(`Sign with ${w.name}`, () => run(() => confirmWithWallet(w)));
-    if (!wallets.length && !$('providers').children.length) status('No wallet was found in this browser. Open this page where your wallet is installed.');
+    if (!wallets.length && !$('providers').children.length && !loadDeleteTicket()) {
+      status('No wallet was found in this browser. Open this page where your wallet is installed.');
+    }
   }
 
   function showStep() {
+    if (disposed) return;
     const proven = Boolean(loadDeleteTicket());
     $('signin').hidden = proven;
     $('form').hidden = !proven;
     if (proven) $('word').focus();
   }
 
-  async function open() {
+  async function open({ preserveAccount = false } = {}) {
+    if (disposed) return;
     status('Checking your account…');
-    accountKey = loadKey();
-    const preview = await getAccountDeletion();
+    if (!preserveAccount || !accountKey) accountKey = loadKey();
+    else if (!ensureSameAccount()) return;
+    const activeKey = accountKey;
+    const preview = await getAccountDeletion(activeKey);
+    if (disposed || !ensureSameAccount()) return;
     status('');
     shown = shownLosses(preview);
+    challengeId = '';
+    $('code').value = '';
+    $('code-form').hidden = true;
     $('word').value = '';
     $('waive').checked = false;
     $('account').textContent = preview.account_id ? `Account ${preview.account_id}` : '';
@@ -284,7 +362,8 @@ export function mountAccountDeletion(root) {
       $('form').hidden = true;
       return;
     }
-    await renderProviders(preview.sign_in_methods || [], preview.email_hint || 'your address');
+    const methods = Array.isArray(preview.sign_in_methods) ? preview.sign_in_methods : [];
+    await renderProviders(methods, preview.email_hint || 'your address');
     showStep();
   }
 
@@ -306,18 +385,26 @@ export function mountAccountDeletion(root) {
       $('submit').disabled = true;
       status('Deleting your account…');
       try {
-        const res = await deleteAccount(ticket, shown, waivable);
-        await finished(deletionOutcome({ status: res.status || 'in_progress' }));
+        const res = await deleteAccount(ticket, shown, waivable, accountKey);
+        const outcome = deletionOutcome({ status: typeof res?.status === 'string' ? res.status : '' });
+        if (!outcome) {
+          throw Object.assign(new Error('account_deletion_unknown'), { status: 502, body: { error: { code: 'account_deletion_unknown' } } });
+        }
+        await finished(outcome);
       } catch (err) {
-        ready();
-        if (errorCode(err) === 'deletion_sign_in_required') {
+        const code = errorCode(err);
+        if (code === 'deletion_sign_in_required') {
           clearDeleteTicket();
           showStep();
-        } else if (['account_deletion_blocked', 'account_deletion_changed'].includes(errorCode(err))) {
+          ready();
+        } else if (['account_deletion_blocked', 'account_deletion_changed'].includes(code)) {
           // Something changed since the page asked: show it before asking again.
-          await open();
+          // Keep submit disabled if refreshing the preview fails.
+          await open({ preserveAccount: true });
           status(deleteErrorMessage($('blocked').hidden ? 'account_deletion_changed' : 'account_deletion_blocked'));
           return;
+        } else {
+          ready();
         }
         throw err;
       }
@@ -329,8 +416,11 @@ export function mountAccountDeletion(root) {
   if (failed || loadDeleteTicket()) {
     run(async () => {
       await open();
+      if (disposed) return;
       if (failed) status(deleteErrorMessage(failed));
       panel.scrollIntoView({ block: 'center' });
     });
   }
+
+  return () => { disposed = true; };
 }

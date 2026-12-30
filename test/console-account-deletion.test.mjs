@@ -74,15 +74,21 @@ test('only the gateway can say that an account is deleted', () => {
   assert.equal(deletionOutcome({ status: 'deleted' }), 'deleted');
   assert.equal(deletionOutcome({ status: 'in_progress' }), 'in_progress');
   assert.equal(deletionOutcome({ status: 'needs_support' }), 'needs_support');
+  for (const status of ['failed', 'error', 'cancelled', 'unknown']) {
+    assert.equal(deletionOutcome({ status }), '', status);
+  }
   assert.equal(deletionOutcome({ code: 'account_deleted' }), 'in_progress');
   assert.equal(deletionOutcome({ code: 'account_deletion_needs_support' }), 'needs_support');
   for (const code of ['api_key_revoked', 'account_blocked', 'invalid_api_key', 'account_deletion_unavailable', '']) {
     assert.equal(deletionOutcome({ code }), '', code);
   }
   for (const code of ['api_key_revoked', 'account_blocked', 'account_deletion_changed']) assert.match(deleteErrorMessage(code), /Nothing was deleted/);
-  for (const [code, status] of [['account_deletion_unknown', 503], ['api_key_lookup_failed', 500]]) {
-    assert.doesNotMatch(deleteErrorMessage(code, status), /Nothing was deleted/, code);
+  for (const [code, status] of [['account_deletion_unknown', 503], ['api_key_lookup_failed', 500], ['', 502]]) {
+    assert.doesNotMatch(deleteErrorMessage(code, status), /Nothing was deleted/, `${code}:${status}`);
   }
+  assert.match(deleteErrorMessage('', 429), /Too many attempts/);
+  assert.deepEqual(blockerMessages(null), []);
+  assert.equal(waivableReferrals({ affiliate_unpaid: 'Infinity', blockers: ['affiliate_earnings_unpaid'] }), '');
 });
 
 test('the request repeats what the owner was shown', () => {
@@ -110,6 +116,10 @@ test('Settings, the callback page and the legal pages agree', async () => {
   assert.ok(branch.indexOf('replaceState') < branch.indexOf('acceptDeleteCallback('), 'the ticket leaves the URL first');
   assert.doesNotMatch(branch, /exchangeHandoff|saveKey/);
   assert.match(api, /removeItem\('malibu\.account\.delete_ticket'\)/);
+  assert.match(api, /removeItem\('malibu\.account\.delete_state'\)/);
+  assert.match(api, /removeItem\('malibu\.account\.delete_error'\)/);
+  assert.match(api, /removeItem\('malibu\.account\.deleted'\)/);
+  assert.match(callback, /sellerBind \|\| deleteAccount \? '' : captureSignInTicket/);
   assert.match(terms, /Deletion is permanent\./);
   assert.match(terms, /delete your account in Console Settings/);
   assert.equal(privacy.match(/delete your account yourself in Console Settings/g)?.length, 2, 'Global and EU notices');

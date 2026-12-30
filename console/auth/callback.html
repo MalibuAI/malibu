@@ -112,22 +112,25 @@
     // first so the one-time ticket leaves the address bar and history, then
     // hand the result to the Earn tab. Never exchanges a handoff.
     const sellerBind = params.has('sellerbind');
+    const deleteAccount = params.has('deleteaccount');
     const signInProvider = sellerBind ? 'github' : peekSignInProvider();
     const providerLabel = signInProvider === 'google' ? 'Google' : 'GitHub';
     const loadingMsgEl = document.querySelector('[data-loading-msg]');
     if (loadingMsgEl) {
-      loadingMsgEl.textContent = `Finishing ${providerLabel} sign-in and saving your API key.`;
+      loadingMsgEl.textContent = deleteAccount
+        ? 'Confirming your sign-in to return to Settings.'
+        : `Finishing ${providerLabel} sign-in and saving your API key.`;
     }
 
     // Normal Console sign-in: a #seller_bind ticket may ride along with the
     // handoff. It leaves the URL now and is kept only once the key is saved.
-    const signInTicket = sellerBind ? '' : captureSignInTicket(location, history);
+    const signInTicket = sellerBind || deleteAccount ? '' : captureSignInTicket(location, history);
 
     if (params.has('deleteaccount')) {
       // Fresh sign-in for account deletion (started in Settings, same tab).
       // Take the one-time ticket out of the URL first. Never saves a key.
       const { search, hash } = location;
-      history.replaceState(null, '', location.pathname);
+      try { history.replaceState(null, '', location.pathname); } catch { /* noop */ }
       if (acceptDeleteCallback(search, hash)) location.replace(DELETE_RETURN_URL);
       else fail('This sign-in was not started in this tab, or your browser blocks site data. Nothing was deleted.');
     } else if (sellerBind) {

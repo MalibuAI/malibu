@@ -240,10 +240,11 @@ export function mount(root, { navigate, toast, onSettingsSaved }) {
   root.addEventListener('click', onClick);
 
   loadModels().then(applySettings);
-  mountAccountDeletion(root);
+  const disposeAccountDeletion = mountAccountDeletion(root);
 
   return () => {
     form.removeEventListener('submit', onSubmit);
     root.removeEventListener('click', onClick);
+    disposeAccountDeletion?.();
   };
 }

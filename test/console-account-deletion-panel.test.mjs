@@ -68,12 +68,17 @@ async function mount(t, { preview = {}, remove }) {
   const deps = {
     ...helpers,
     OAUTH_ORIGIN: 'https://api.malibu.tech', authCallbackUrl: () => 'https://malibu.tech/cb',
+    WALLET_AUTH_DOMAIN: 'malibu.tech',
     loadKey: () => localStorage.getItem('malibu.mp.key') || '',
-    getAccountDeletion: async () => (page.onCheck?.(), page.preview) || refuse('account_deleted'),
+    getAccountDeletion: async (...args) => (page.onCheck?.(...args), page.preview) || refuse('account_deleted'),
     deleteAccount: async (...args) => { page.sent.push(args); return remove(page); },
-    discoverWalletProviders: async () => ({ detected: [] }),
+    createDeletionWalletChallenge: async (...args) => page.challenge?.(...args) || {},
+    verifyDeletionWallet: async (...args) => page.verifyWallet?.(...args) || {},
+    connectWalletAccount: async (...args) => page.connectWallet?.(...args) || { chain: 'evm', address: '0xabc' },
+    signChallengeWithWallet: async (...args) => page.signWallet?.(...args) || '0xsig',
+    discoverWalletProviders: async () => ({ detected: page.wallets || [] }),
   };
-  new Function(...Object.keys(deps), `${source}\nreturn mountAccountDeletion;`)(...Object.values(deps))(root);
+  page.dispose = new Function(...Object.keys(deps), `${source}\nreturn mountAccountDeletion;`)(...Object.values(deps))(root);
   await settle();
   page.confirm = async () => {
     page.$('word').value = 'DELETE';
@@ -178,4 +183,126 @@ test('only a real answer counts as deleted', async (t) => {
   const page = await mount(t, { remove: () => refuse('account_deleted') });
   await page.confirm();
   assert.equal(page.left, helpers.DELETE_RETURN_URL, 'an earlier answer was lost');
+});
+
+test('unexpected 200 responses do not clear this browser or report deletion', async (t) => {
+  for (const body of [{}, { status: '' }, { status: 'failed' }, { status: 'error' }, null]) {
+    const page = await mount(t, { remove: () => body });
+    await page.confirm();
+    assert.equal(page.left, '');
+    assert.equal(localStorage.getItem('malibu.mp.key'), 'key-a');
+    assert.equal(localStorage.getItem('malibu.threads'), 'chats');
+    assert.match(status(page), /could not check/);
+  }
+});
+
+test('codeless 5xx and 429 and coded 404 are reported accurately', async (t) => {
+  for (const [errStatus, code, re] of [
+    [502, '', /could not check/],
+    [429, '', /Too many attempts/],
+    [404, 'deletion_account_not_found', /does not belong to a Malibu account/],
+  ]) {
+    const page = await mount(t, { remove: () => refuse(code, errStatus) });
+    await page.confirm();
+    assert.match(status(page), re);
+  }
+  const page404 = await mount(t, { remove: () => refuse('', 404) });
+  await page404.confirm();
+  assert.match(page404.$('status').innerHTML, /not available here yet/);
+});
+
+test('failed refresh after 409 leaves submit disabled', async (t) => {
+  const page = await mount(t, {
+    remove: (p) => {
+      p.onCheck = () => { throw Object.assign(new Error('down'), { status: 503, body: {} }); };
+      refuse('account_deletion_changed', 409);
+    },
+  });
+  await page.confirm();
+  assert.equal(page.$('submit').disabled, true);
+  assert.match(status(page), /could not check/);
+});
+
+test('malformed wallet challenge or ticket fails closed with accurate copy', async (t) => {
+  const saved = ['localStorage', 'sessionStorage', 'document', 'location'].map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]);
+  t.after(() => {
+    for (const [k, d] of saved) {
+      if (d) Object.defineProperty(globalThis, k, d);
+      else delete globalThis[k];
+    }
+  });
+  const set = (k, value) => Object.defineProperty(globalThis, k, { configurable: true, writable: true, value });
+  set('localStorage', storage());
+  set('sessionStorage', storage());
+  set('document', { createElement: element });
+  set('location', { replace() {}, assign() {} });
+  localStorage.setItem('malibu.mp.key', 'key-a');
+  const els = new Map();
+  let markup = '';
+  const $ = (name) => {
+    if (!els.has(name)) els.set(name, element());
+    return els.get(name);
+  };
+  const panel = { ...element(), querySelector: (s) => $(s.match(/data-del-([a-z-]+)/)[1]) };
+  const root = { children: [], insertAdjacentHTML: (_, html) => { markup = html; }, querySelector: () => panel };
+  let signed = 0;
+  let challengeResp = { nonce: 'n1', message: 'msg', domain: 'evil.example', chain: 'evm', address: '0xabc' };
+  let verifyResp = { ticket: 'not-a-ticket' };
+  let switchOnConnect = false;
+  let challengeCalls = 0;
+  const deps = {
+    ...helpers,
+    OAUTH_ORIGIN: 'https://api.malibu.tech', authCallbackUrl: () => 'https://malibu.tech/cb',
+    WALLET_AUTH_DOMAIN: 'malibu.tech',
+    loadKey: () => localStorage.getItem('malibu.mp.key') || '',
+    getAccountDeletion: async () => ({ unspent_balance: '0', blockers: [], sign_in_methods: ['evm'] }),
+    deleteAccount: async () => ({ status: 'deleted' }),
+    createDeletionWalletChallenge: async () => { challengeCalls += 1; return challengeResp; },
+    verifyDeletionWallet: async () => verifyResp,
+    connectWalletAccount: async () => {
+      if (switchOnConnect) localStorage.setItem('malibu.mp.key', 'key-b');
+      return { chain: 'evm', address: '0xabc' };
+    },
+    signChallengeWithWallet: async () => { signed += 1; return '0xsig'; },
+    discoverWalletProviders: async () => ({ detected: [{ name: 'MetaMask', chain: 'evm' }] }),
+  };
+  const dispose = new Function(...Object.keys(deps), `${source}\nreturn mountAccountDeletion;`)(...Object.values(deps))(root);
+  assert.match(markup, /data-del-providers/);
+  $('open').fire('click');
+  await settle();
+  const walletBtn = $('providers').children[0];
+  walletBtn.fire('click');
+  await settle();
+  assert.equal(signed, 0);
+  assert.match($('status').textContent, /unexpected response/);
+
+  challengeResp = { nonce: 'n1', message: 'msg', domain: 'malibu.tech', chain: 'evm', address: '0xabc' };
+  walletBtn.fire('click');
+  await settle();
+  assert.equal(signed, 1);
+  assert.match($('status').textContent, /valid ticket/);
+  assert.doesNotMatch($('status').textContent, /blocks site data/);
+
+  const before = challengeCalls;
+  switchOnConnect = true;
+  walletBtn.fire('click');
+  await settle();
+  assert.equal(challengeCalls, before, 'account switched during wallet connect must not request challenge');
+  assert.match($('status').textContent, /sign-in in this browser changed/);
+  dispose();
+});
+
+test('oauth button ignores clicks after account switch', async (t) => {
+  const page = await mount(t, { preview: { sign_in_methods: ['github'] }, remove: () => ({ status: 'deleted' }) });
+  let assigned = '';
+  globalThis.location.assign = (u) => { assigned = u; };
+  helpers.clearDeleteTicket();
+  page.$('open').fire('click');
+  await settle();
+  const ghBtn = page.$('providers').children[0];
+  localStorage.setItem('malibu.mp.key', 'key-b');
+  ghBtn.fire('click');
+  await settle();
+  assert.equal(assigned, '');
+  assert.match(status(page), /sign-in in this browser changed/);
 });
