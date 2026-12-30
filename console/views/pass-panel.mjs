@@ -171,7 +171,7 @@ export function renderPassPanelHtml({
       <div class="pass-toggle-row">
         <label class="pass-toggle-label">
           <input type="checkbox" data-pass-payg-toggle ${paygOn ? 'checked' : ''} ${busy ? 'disabled' : ''} />
-          <span><strong>Opt-in PAYG overflow</strong> (off by default). When enabled, requests past your daily limit (20% of your month in any 24 hours), past your monthly cap or during pacing bill your credit balance at standard PAYG rates.</span>
+          <span><strong>Opt-in PAYG overflow</strong> (off by default). When enabled, requests past your daily limit${metrics.dailyShare ? ` (${metrics.dailyShare}% of your month in any 24 hours)` : ''}, past your monthly cap or during pacing bill your credit balance at standard PAYG rates.</span>
         </label>
         ${cancelControl}
       </div>
@@ -245,5 +245,53 @@ export function renderPassPanelHtml({
     ${notice ? `<p class="hint" role="status">${escapePassHtml(notice)}</p>` : ''}
     <ul class="pass-disclosures">${PASS_DISCLOSURES.map((line) => `<li>${escapePassHtml(line)}</li>`).join('')}</ul>
     ${waitlistHtml}
+  </section>`;
+}
+
+/** The Pass a link asks for (?plan=pass or ?plan=pass_plus), else ''. */
+export function requestedPassId(planId) {
+  return PASS_PLANS.some((p) => p.id === planId) ? planId : '';
+}
+
+/**
+ * Signed-out Billing view for a Pass link. It names the Pass, its price and renewal, and leads
+ * with GitHub sign-in, because a GitHub account is the usual way to be allowed to buy.
+ */
+export function renderPassSignedOutHtml(passId, catalog = null) {
+  const spec = getPassTierById(passId);
+  const loaded = Boolean(catalog && !catalog.unavailable);
+  const tier = normalizePassCatalog(catalog).tiers.find((t) => t.id === spec.id);
+  const mode = loaded ? (tier?.ctaMode || 'hidden') : 'buy';
+  const name = escapePassHtml(spec.name);
+  const price = escapePassHtml(formatPassPriceUsd(tier?.priceUsd || spec.priceUsd));
+  const footer = '<p class="hint" style="margin:14px 0 0;"><a href="/passes/">About Malibu Pass</a> · <a href="/console/balance/">Add credits instead</a></p>';
+  if (mode === 'hidden') {
+    return `<section class="panel" data-pass-signed-out="${escapePassHtml(spec.id)}" style="margin-top:0;">
+      <h2>${name} is not on sale right now</h2>
+      <p class="hint">Unlimited is open below. If you already have a Pass, sign in to manage it.</p>
+      <div class="row"><button type="button" class="btn ghost" data-account>Sign in</button></div>
+      ${footer}
+    </section>`;
+  }
+  const copy = mode === 'waitlist'
+    ? 'Sign in to join the waitlist. Joining is free.'
+    : `${price} a month by card. Renews every month until you cancel. Up to $${spec.peakValueUsd} of DeepSeek V4.1 Flash 1214 usage a month at DeepSeek's peak price.`;
+  return `<section class="panel" data-pass-signed-out="${escapePassHtml(spec.id)}" style="margin-top:0;">
+    <h2>${mode === 'waitlist' ? `Join the ${name} waitlist` : `Sign in to get ${name}`}</h2>
+    <p class="hint">${copy}</p>
+    ${mode === 'buy' ? '<p class="hint">Use a GitHub account at least 180 days old with a verified email. If you already have $5 of past pay-as-you-go use with your first payment at least 14 days ago, sign in to that Malibu account instead. Adding credits does not buy a Pass.</p>' : ''}
+    <div class="row">
+      <button type="button" class="btn" data-pass-github>Sign in with GitHub</button>
+      <button type="button" class="btn ghost" data-account>Other ways to sign in</button>
+    </div>
+    ${footer}
+  </section>`;
+}
+
+/** Shown to signed-in visitors who followed a Pass link while nothing is on sale. */
+export function renderPassClosedHtml(passId) {
+  return `<section class="panel pass-console-panel" id="pass-section" data-pass-panel="closed">
+    <h2 style="margin:0;">${escapePassHtml(getPassTierById(passId).name)} is not on sale right now</h2>
+    <p class="hint">Adding credits does not buy a Pass. <a href="/passes/">About Malibu Pass</a></p>
   </section>`;
 }

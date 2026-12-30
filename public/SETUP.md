@@ -242,8 +242,10 @@ never switch models on your own.
        cancel). It covers only deepseek-v4.1-flash-1214. If the model is a
        different one, say that I would also switch to that model.
      - Add a balance at https://malibu.tech/console/balance/ and pay as I go.
-     - Get a Malibu Pass at https://malibu.tech/passes/ if seats are open. It
-       also covers only deepseek-v4.1-flash-1214.
+     - Get a Malibu Pass at https://malibu.tech/passes/ if seats are open:
+       $4.99 a month, or $9.99 for Pass Plus, by card, renewing until I cancel.
+       The page says who can buy. It also covers only deepseek-v4.1-flash-1214,
+       so if the model is a different one, say that I would also switch to it.
      If I say I already have a plan or a Malibu Pass, ask me to check that it is
      on the account that owns this key.
      Remind me to pay from the account that owns this key. That account lists

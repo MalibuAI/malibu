@@ -74,6 +74,7 @@ import {
   peekPendingPlan,
   sanitizeConsoleReturnPath,
   savePendingPlan,
+  startGitHubSignIn,
   takePendingPlan,
 } from '../auth.js';
 import { UNLIMITED_FUNNEL_CONFIG, currentUnlimitedFeatures } from '../../src/unlimited-config.mjs';
@@ -197,7 +198,13 @@ import {
 } from './balance-helpers.mjs';
 import { evaluateUpgradePromptState, renderUpgradePromptHtml } from './upgrade-prompt.mjs';
 import { createBusyBehaviorPanel } from './unlimited-busy-behavior.mjs';
-import { passErrorMessage, renderPassPanelHtml } from './pass-panel.mjs';
+import {
+  passErrorMessage,
+  renderPassClosedHtml,
+  renderPassPanelHtml,
+  renderPassSignedOutHtml,
+  requestedPassId,
+} from './pass-panel.mjs';
 import { SUGGESTED_TOPUP_USD } from '../topup-suggestion.mjs';
 import { paintTierValue, pickTierValue } from '../../src/tier-value.mjs';
 
@@ -326,6 +333,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   // On Pricing & Billing (pageMode === 'balance'), ignore a stale ?plan=unlimited
   // param so clicking Pricing & Billing always leads with PAYG and Member Tiers.
   const urlPlanId = !isUnlimitedMode && rawUrlPlanId === UNLIMITED_PLAN.id ? '' : rawUrlPlanId;
+  // Links from /passes/ and Pricing lead with the Pass instead of deposits.
+  const urlPassId = isUnlimitedMode ? '' : requestedPassId(urlPlanId);
   // A top-up link without a plan replaces a plan chosen earlier.
   const urlTopup = parseTopupParam(window.location.search);
   if (urlTopup && !urlPlanId) clearPendingPlan();
@@ -364,13 +373,16 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     let memberTiers = normalizeMemberTiersCatalog(DEFAULT_MEMBER_TIERS_CATALOG);
     let rateCard = null;
     let tierValue = null;
+    let passCatalog = null;
     const paintSignedOut = () => {
       const active = root.contains(document.activeElement) ? document.activeElement : null;
-      const focusAttr = ['data-account', 'data-prepaid', 'data-value-model', 'data-value-workload', 'data-open-unlimited', 'data-open-billing']
+      const focusAttr = ['data-account', 'data-prepaid', 'data-value-model', 'data-value-workload', 'data-open-unlimited', 'data-open-billing', 'data-pass-github']
         .find((name) => active?.hasAttribute(name));
       const focusValue = focusAttr ? active.getAttribute(focusAttr) : '';
       if (isUnlimitedMode) {
         root.innerHTML = `${renderSignedOutHtml(UNLIMITED_PLAN.id, undefined, signedOutOpts)}${renderBillingPointerCardHtml()}`;
+      } else if (urlPassId) {
+        root.innerHTML = `${renderPassSignedOutHtml(urlPassId, passCatalog)}${renderUnlimitedPointerCardHtml()}`;
       } else {
         tierValue = liveTierValue(memberTiers, rateCard, tierValue);
         root.innerHTML = renderSignedOutHtml(targetPlan, undefined, {
@@ -391,6 +403,11 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         .then((catalog) => {
           if (disposed) return;
           if (!catalog || catalog.unavailable) return;
+          if (urlPassId) {
+            passCatalog = catalog;
+            paintSignedOut();
+            return;
+          }
           // Re-render with the live member tiers, or with the legacy plans only
           // when the catalog clearly reports them (member tiers off). A 404,
           // an empty or a malformed body keeps the built-in member tiers.
@@ -404,7 +421,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         .then((card) => {
           if (disposed) return;
           rateCard = card;
-          if (!memberTiers) return;
+          if (!memberTiers || urlPassId) return;
           const previous = tierValue;
           tierValue = liveTierValue(memberTiers, rateCard, previous);
           paintTierCardValues(root, {
@@ -426,6 +443,10 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       if (picked) {
         paintTierValue(root, picked, tierValue);
         tierValue = picked;
+        return;
+      }
+      if (e.target.closest('[data-pass-github]')) {
+        startGitHubSignIn();
         return;
       }
       if (e.target.closest('[data-account]')) {
@@ -883,7 +904,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   if (isUnlimitedMode) {
     root.innerHTML = `${trialUsedSlotHtml}${sharedConfirmHtml}${unlimitedSectionHtml}${renderBillingPointerCardHtml()}`;
   } else {
-    root.innerHTML = `${trialUsedSlotHtml}${billingStatsHtml}<p class="hint billing-payout-error" data-payout-load-error role="status"></p><div data-billing-upgrade-slot></div>${sharedConfirmHtml}${memberTiersHtml}${addBalanceSectionHtml}${includedRatesStripHtml}<div data-unlimited-pointer-slot>${renderUnlimitedPointerCardHtml()}</div>${billingExtrasHtml}<div data-pass-panel-slot></div>`;
+    const passSlotHtml = '<div data-pass-panel-slot></div>';
+    root.innerHTML = `${urlPassId ? passSlotHtml : ''}${trialUsedSlotHtml}${billingStatsHtml}<p class="hint billing-payout-error" data-payout-load-error role="status"></p><div data-billing-upgrade-slot></div>${sharedConfirmHtml}${memberTiersHtml}${addBalanceSectionHtml}${includedRatesStripHtml}<div data-unlimited-pointer-slot>${renderUnlimitedPointerCardHtml()}</div>${billingExtrasHtml}${urlPassId ? '' : passSlotHtml}`;
   }
 
   const el = (name) => root.querySelector(`[data-${name}]`);
@@ -938,6 +960,9 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       catalog: lastPlanCatalog,
       ...passState,
     });
+    if (urlPassId && !passPanelSlot.innerHTML && lastPlanCatalog && !lastPlanCatalog.unavailable) {
+      passPanelSlot.innerHTML = renderPassClosedHtml(urlPassId);
+    }
   }
 
   if (passPanelSlot && !isUnlimitedMode) {

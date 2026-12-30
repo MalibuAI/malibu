@@ -14,6 +14,8 @@ import {
   passErrorMessage,
   passProgressMetrics,
   renderPassPanelHtml,
+  renderPassSignedOutHtml,
+  requestedPassId,
 } from '../console/views/pass-panel.mjs';
 import { renderPassSectionCardsHtml } from '../src/plans-page.mjs';
 
@@ -66,6 +68,7 @@ test('normalizePassCatalog gates buy vs waitlist vs hidden strictly from catalog
 
   const cardsHtml = renderPassSectionCardsHtml(open);
   assert.match(cardsHtml, /Get Malibu Pass/);
+  assert.match(cardsHtml, /Round 1 · 10 seats/);
   assert.match(cardsHtml, /Join Round 2 waitlist/);
   assert.doesNotMatch(cardsHtml, /Get Malibu Pass Plus/);
 
@@ -263,4 +266,23 @@ test('terms/index.html Section 07 includes Malibu Pass & Pass Plus clauses with 
   assert.equal(terms.split('started from December 31, 2026 (UTC), and to earlier ones from January 30, 2027').length - 1, 2);
   const passBlock = section07.split('id="pass"')[1] || '';
   assert.doesNotMatch(passBlock, /Wholesale Pass|&mdash;|—/);
+});
+
+test('a Pass link shows signed-out visitors the Pass, not deposits', async () => {
+  const cat = (x = {}, on = true) => ({ pass: { sales_enabled: on, waitlist_enabled: x.wait === true, tiers: [{ tier: 'pass_plus', price_cents: 999, sold_out: x.sold === true }] } });
+  assert.equal(requestedPassId('pass_plus'), 'pass_plus');
+  assert.equal(requestedPassId('builder'), '');
+  const buy = renderPassSignedOutHtml('pass_plus', cat());
+  assert.match(buy, /Sign in to get Malibu Pass Plus/);
+  assert.match(buy, /\$9\.99 a month by card\. Renews every month until you cancel/);
+  assert.match(buy, /data-pass-github/);
+  assert.match(buy, /Adding credits does not buy a Pass/);
+  assert.doesNotMatch(buy, /data-prepaid|Google/);
+  assert.match(renderPassSignedOutHtml('pass_plus', cat({ sold: true, wait: true })), /Join the Malibu Pass Plus waitlist/);
+  const closed = renderPassSignedOutHtml('pass_plus', cat({}, false));
+  assert.match(closed, /not on sale right now/);
+  assert.doesNotMatch(closed, /data-pass-github/);
+  const src = await read('console/views/balance.js');
+  assert.match(src, /else if \(urlPassId\) \{\s+root\.innerHTML = `\$\{renderPassSignedOutHtml/);
+  assert.match(src, /root\.innerHTML = `\$\{urlPassId \? passSlotHtml : ''\}/);
 });

@@ -837,7 +837,7 @@
   "~{0}B/mo pace · {1}M req": "Ritmo de ~{0} mil M/mes · {1} M sol.",
   "~{0}T/mo pace · {1}M req": "Ritmo de ~{0} billones/mes · {1} M sol.",
   "[0] with promo [1] (checked at checkout). Cancel in {0} click anytime.": "[0] con el código [1] (se comprueba al pagar). Cancela en {0} clic cuando quieras.",
-  "Malibu Pass": "Malibu Pase",
+  "Malibu Pass": "Malibu Pass",
   "Hard-capped monthly plans": "Planes mensuales con tope fijo",
   "A fixed amount of DeepSeek usage every month. Stops at {0}% unless you enable PAYG overflow. [0]": "Una cantidad fija de uso de DeepSeek cada mes. Se detiene al {0}% salvo que actives el desborde de pago por uso. [0]",
   "See Malibu Pass": "Ver Malibu Pass"

@@ -850,7 +850,8 @@ export function normalizePassCatalog(rawCatalog) {
     if (!match) continue;
     const salesEnabled = salesGlobal && match.sales_enabled !== false;
     const waitlistEnabled = waitlistGlobal && match.waitlist_enabled !== false;
-    const soldOut = match.sold_out === true || match.seats_left === 0;
+    const soldOut = match.sold_out === true
+      || (Number.isInteger(match.seats_left) && match.seats_left <= 0 && match.seats_total > 0);
     const priceCents = Number(match.price_cents);
     const priceUsd = Number.isFinite(priceCents) && priceCents > 0 ? Math.round(priceCents) / 100 : spec.priceUsd;
     let ctaMode = 'hidden';
@@ -859,6 +860,7 @@ export function normalizePassCatalog(rawCatalog) {
     else if (!salesEnabled && waitlistEnabled) ctaMode = 'waitlist';
     tiers.push({
       ...spec,
+      batchSeats: Number.isInteger(match.seats_total) && match.seats_total > 0 ? match.seats_total : spec.batchSeats,
       priceUsd,
       priceCents: Number.isFinite(priceCents) && priceCents > 0 ? Math.round(priceCents) : spec.priceCents,
       salesEnabled,

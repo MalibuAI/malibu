@@ -1,3 +1,4 @@
+import { PASS_PLANS } from './plans-data.mjs';
 import { OFFICIAL_MODEL_BENCHMARKS } from './pricing-benchmarks.mjs';
 
 // What /passes/ shows for each state of the live plan catalog. No DOM here, so tests can run it.
@@ -17,7 +18,7 @@ export function seatRows(total) {
 export function passPageState(catalog) {
   const tiers = catalog?.tiers || [];
   if (tiers.some((t) => t.ctaMode === 'buy')) return 'open';
-  if (tiers.length && tiers.every((t) => t.soldOut && (t.salesEnabled || t.waitlistEnabled))) {
+  if (tiers.length === PASS_PLANS.length && tiers.every((t) => t.soldOut && (t.salesEnabled || t.waitlistEnabled))) {
     return tiers.some((t) => t.waitlistEnabled) ? 'sold' : 'full';
   }
   return 'soon';
@@ -27,9 +28,12 @@ export function passPageState(catalog) {
 function liveSeats(rawTier) {
   const total = rawTier?.seats_total;
   const left = rawTier?.seats_left;
-  if (!Number.isInteger(total) || !Number.isInteger(left) || total < 1 || total > 60) return null;
+  if (!Number.isInteger(total) || !Number.isInteger(left) || total < 1) return null;
   return { total, left: Math.min(Math.max(left, 0), total) };
 }
+
+/** The most chairs drawn for one Pass; larger rounds are drawn to scale. */
+export const MAX_CHAIRS = 60;
 
 export function passTierView(plan, catalog, rawCatalog) {
   const tier = catalog?.tiers?.find((t) => t.id === plan.id);
@@ -39,14 +43,16 @@ export function passTierView(plan, catalog, rawCatalog) {
   const seats = tier?.salesEnabled && Array.isArray(rawTiers)
     ? liveSeats(rawTiers.find((t) => t?.tier === plan.id))
     : null;
-  const total = seats?.total || plan.batchSeats;
+  const total = seats?.total || tier?.batchSeats || plan.batchSeats;
+  const chairs = Math.min(total, MAX_CHAIRS);
   const left = soldOut ? 0 : seats?.left;
   const counted = Number.isInteger(left) && left > 0;
   const base = `/console/balance/?plan=${plan.id}`;
   return {
     total,
+    chairs,
     soldOut,
-    taken: soldOut ? total : (counted ? total - left : 0),
+    taken: soldOut ? chairs : (counted ? Math.floor(((total - left) / total) * chairs) : 0),
     countNumber: soldOut ? 'Sold out' : String(counted ? left : total),
     countLabel: soldOut ? '' : (counted ? `of ${total} left` : 'seats'),
     seatsText: soldOut ? 'Sold out' : (counted ? `${left} of ${total} seats left` : `${total} seats`),

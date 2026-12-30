@@ -1545,6 +1545,7 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     export const peekPendingPlan = () => '';
     export const sanitizeConsoleReturnPath = (p) => p;
     export const savePendingPlan = (p) => { globalThis.__savedPending.push(p); };
+    export const startGitHubSignIn = () => { globalThis.__savedPending.push('github-sign-in'); };
     export const takePendingPlan = () => '';
   `;
   const abs = (rel) => JSON.stringify(new URL(`../${rel}`, import.meta.url).href);
@@ -1675,6 +1676,18 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     const bal = read('console/views/balance.js');
     assert.match(bal, /function handoffUnlimitedToBalance\(rail = ''\) \{\s*savePendingPlan\(UNLIMITED_PLAN\.id\);\s*rememberUnlimitedDeposit\(rail \|\| unlState\.depositRail \|\| activeDepositRail\);/);
     assert.ok((bal.match(/handoffUnlimitedToBalance\(/g) || []).length >= 4);
+
+    // A Pass link while signed out leads with the Pass, not with deposits.
+    globalThis.__testSignedIn = false;
+    globalThis.__savedPending = [];
+    globalThis.location.search = '?plan=pass_plus';
+    const passRoot = makeRoot();
+    const unmountPass = mount(passRoot, { pageMode: 'balance' });
+    assert.match(passRoot.innerHTML, /Sign in to get Malibu Pass Plus/);
+    assert.doesNotMatch(passRoot.innerHTML, /data-prepaid|Member Tiers|Sign in to add funds/);
+    passRoot.fire('click', { target: { closest: (sel) => (sel === '[data-pass-github]' ? {} : null) } });
+    assert.deepEqual(globalThis.__savedPending, ['pass_plus', 'github-sign-in']);
+    unmountPass?.();
   } finally {
     globalThis.window = prev.window;
     globalThis.document = prev.document;

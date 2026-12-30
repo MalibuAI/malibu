@@ -42,7 +42,7 @@ test('a number of seats left shows only when the API sends one', () => {
   const live = view(PASS, data({ pass: { seats_total: 20, seats_left: 6 } }));
   assert.equal(live.seatsText, '6 of 20 seats left');
   assert.equal(live.taken, 14);
-  assert.equal(view(PASS, data({ pass: { seats_total: 20, seats_left: '6' } })).seatsText, '10 seats');
+  assert.equal(view(PASS, data({ pass: { seats_total: 20, seats_left: '6' } })).seatsText, '20 seats');
 });
 
 test('seat rows always add up', () => {
@@ -105,7 +105,7 @@ test('the page has every element its script needs', async () => {
   const html = await read('passes/index.html');
   const script = await read('src/passes.js');
   for (const plan of PASS_PLANS) {
-    const cut = (open) => html.slice(html.indexOf(open), html.indexOf(open) + 1200);
+    const cut = (open) => html.slice(html.indexOf(open)).split(/data-lot="|data-buy="|<\/article>/).slice(0, 2).join('');
     for (const attr of ['data-seats', 'class="count"', 'data-count-num', 'data-count-label', 'data-lot-go']) {
       assert.ok(cut(`data-lot="${plan.id}"`).includes(attr), `${plan.id} ${attr}`);
     }
@@ -136,4 +136,16 @@ test('seats, comparison and free requests match the plan data', async () => {
   for (const file of ['passes/index.html', 'src/plans-data.mjs', 'src/plans-page.mjs', 'console/views/pass-panel.mjs']) {
     assert.doesNotMatch(await read(file), /Batch [12]/, file);
   }
+});
+
+test('odd seat counts: oversold is sold out, a missing Pass never reads as sold out, big rounds are drawn to scale', () => {
+  assert.equal(view(PASS, data({ pass: { seats_total: 10, seats_left: -1 } })).seatsText, 'Sold out');
+  assert.equal(view(PASS, data({ pass: { seats_total: 0, seats_left: 0 } })).soldOut, false);
+  const big = view(PASS, data({ pass: { seats_total: 100, seats_left: 40 } }));
+  assert.equal(big.seatsText, '40 of 100 seats left');
+  assert.equal(big.chairs, 60);
+  assert.equal(big.taken, 36);
+  const one = data({ pass: { sold_out: true } });
+  one.pass.tiers.pop();
+  assert.equal(passPageState(normalizePassCatalog(one)), 'soon');
 });

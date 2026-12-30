@@ -49,14 +49,14 @@ function render(data) {
   for (const plan of PASS_PLANS) {
     const view = passTierView(plan, catalog, data);
     const lot = root.querySelector(`[data-lot="${plan.id}"]`);
-    drawSeats(lot, view.total);
+    drawSeats(lot, view.chairs);
     playFill(lot, view.taken);
     lot.toggleAttribute('data-sold', view.soldOut);
     lot.querySelector('.count').toggleAttribute('data-word', view.soldOut);
     lot.querySelector('[data-count-num]').textContent = view.countNumber;
     lot.querySelector('[data-count-label]').textContent = view.countLabel;
     lot.querySelector('[data-lot-go]').textContent = view.lotLabel;
-    // While the other Pass is still on sale, the hero does not advertise a sold-out one.
+    // The hero does not advertise a sold-out Pass.
     root.querySelector(`[data-hero="${plan.id}"]`).toggleAttribute('data-off', view.soldOut);
 
     const buy = root.querySelector(`[data-buy="${plan.id}"]`);
