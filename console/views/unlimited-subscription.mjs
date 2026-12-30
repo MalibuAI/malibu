@@ -371,6 +371,8 @@ export function parseUnlimitedSubscription(planData, nowMs = Date.now()) {
     cancelAtPeriodEnd: Boolean(raw.cancel_at_period_end),
     // Malibu does not renew this plan. Without a running plan it cannot be bought.
     renewalLocked: raw.renewal_locked === true,
+    // The account can have no plan. A plan that still renews keeps doing so.
+    subscriptionsUnavailable: raw.subscriptions_unavailable === true,
     renewalIso,
     renewalPassed: Date.parse(renewalIso) <= nowMs,
     interval,
@@ -947,7 +949,7 @@ export function refusedTrialClosedMessage(now = {}) {
   if (!now.hasSubscription) return '';
   // Stripe already had a payment with another card that the plan did not show
   // yet, so the cancel turned off the renewal of a plan that runs.
-  if (now.cancelAtPeriodEnd) return `Your plan started with another card and its renewal is now off.${now.renewalLocked ? '' : ' You can turn it back on here.'}`;
+  if (now.cancelAtPeriodEnd) return `Your plan started with another card and its renewal is now off.${now.renewalLocked || now.subscriptionsUnavailable ? '' : ' You can turn it back on here.'}`;
   return 'Your plan has changed. See its latest status here.';
 }
 
@@ -1157,7 +1159,7 @@ export function hasUnpaidUnlimited(planData) {
 
 /** True when "Turn renewal back on" applies to a parseUnlimitedSubscription() result. */
 export function canResumeUnlimited(sub = {}) {
-  return Boolean(sub.cancelAtPeriodEnd && !sub.renewalLocked && !sub.unpaid && !sub.pastDue && !sub.renewalPassed);
+  return Boolean(sub.cancelAtPeriodEnd && !sub.renewalLocked && !sub.subscriptionsUnavailable && !sub.unpaid && !sub.pastDue && !sub.renewalPassed);
 }
 
 /**
@@ -1208,7 +1210,7 @@ export function unlimitedOfferState(planData, { signedIn = false, features = UNL
       ? { ...base, kind: 'renewal-off', trialActive: sub.trialActive, endsIso: sub.renewalIso }
       : { ...base, kind: 'none' };
   }
-  if (sub.renewalLocked) return { ...base, kind: 'none' };
+  if (sub.renewalLocked || sub.subscriptionsUnavailable) return { ...base, kind: 'none' };
   if (sub.status === 'canceled') {
     // The API also reports 'canceled' when the first payment never went
     // through. An account that can still take the trial never had one, so do

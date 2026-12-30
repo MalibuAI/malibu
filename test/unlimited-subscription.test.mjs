@@ -1702,10 +1702,13 @@ test('a plan Malibu does not renew: no resume button, no offer, plain explanatio
   // Renewal not off yet: never promise there is no further charge.
   assert.doesNotMatch(renderUnlimitedSubscriptionHtml({ sub: { ...locked, cancelAtPeriodEnd: false }, nowMs: now }), /data-unl-not-renewed/);
 
+  assert.equal(canResumeUnlimited(parse({ ...running, subscriptions_unavailable: true })), false);
+
   const state = (raw) => unlimitedOfferState({ unlimited: raw }, { signedIn: true, nowMs: now }).kind;
   assert.equal(state(running), 'renewal-off');
   assert.equal(state({ ...running, renewal_locked: true }), 'none');
   assert.equal(state({ active: false, subscription_status: 'canceled', trial_eligible: false, renewal_locked: true }), 'none');
+  assert.equal(state({ active: false, trial_eligible: true, subscriptions_unavailable: true }), 'none');
 
   const catalog = { unlimited: { sales_enabled: true, sold_out: false } };
   const over = parseUnlimitedPlanSummary({ unlimited: { active: false, renewal_locked: true } }, catalog);

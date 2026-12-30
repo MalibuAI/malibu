@@ -123,8 +123,8 @@ export function renderPassPanelHtml({
 } = {}) {
   const passCatalog = normalizePassCatalog(catalog);
   const active = Boolean(status && status.active === true);
-  // No offer to an account Malibu does not renew the Pass for.
-  if (!active && (!passCatalog.visible || status?.renewal_locked === true)) return '';
+  // No offer to an account that cannot have the Pass.
+  if (!active && (!passCatalog.visible || status?.renewal_locked === true || status?.subscriptions_unavailable === true)) return '';
 
   const bonusText = PASS_BONUS_MODELS.map((m) => `${m.name} (${m.note})`).join(' · ');
 

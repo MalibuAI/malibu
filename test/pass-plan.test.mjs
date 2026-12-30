@@ -275,4 +275,5 @@ test('a Pass that Malibu does not renew explains it and is not offered again', (
   const catalog = { pass: { sales_enabled: true, tiers: [{ tier: 'pass', price_cents: 499, sales_enabled: true, sold_out: false }] } };
   assert.match(renderPassPanelHtml({ catalog, status: { active: false } }), /data-pass-checkout=/);
   assert.equal(renderPassPanelHtml({ catalog, status: { active: false, renewal_locked: true } }), '');
+  assert.equal(renderPassPanelHtml({ catalog, status: { active: false, subscriptions_unavailable: true } }), '');
 });

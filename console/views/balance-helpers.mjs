@@ -1172,7 +1172,7 @@ export function resolveUnlimitedCardView(u, { planInFlight = false } = {}) {
   } else if (u.soldOut) {
     ctaLabel = 'Sold out';
   }
-  if (u.renewalLocked) {
+  if (u.renewalLocked || u.subscriptionsUnavailable) {
     if (!u.active) {
       badgeText = 'Not available';
       badgeClass = '';
