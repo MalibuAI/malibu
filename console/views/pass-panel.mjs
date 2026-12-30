@@ -138,6 +138,7 @@ export function renderPassPanelHtml({
   waitlistJoinedTier = '',
   waitlistError = '',
   waitlistOpen = false,
+  unlimitedActive = null,
 } = {}) {
   const passCatalog = normalizePassCatalog(catalog);
   const active = Boolean(status && status.active === true);
@@ -180,7 +181,7 @@ export function renderPassPanelHtml({
         ${slots} concurrent streams · ${rpm} RPM · ${escapePassHtml(periodEnd ? `Current period ends ${periodEnd} UTC` : '30-day billing cycle')}.
         Included free model: ${escapePassHtml(bonusText)}.
       </p>
-      ${Number(status.period_units) > 0 ? '' : renderPassSetupHtml()}
+      ${Number(status.period_units) > 0 || unlimitedActive === true ? '' : renderPassSetupHtml()}
       ${renderMeterHtml('Monthly weighted units', status.period_units, status.units_per_period || spec.unitsPerPeriod, metrics.periodPct, 'hard stop, no rollover')}
       ${metrics.dailyCap > 0 ? renderMeterHtml('Last 24 hours', metrics.dailyUnits, metrics.dailyCap, metrics.dailyPct, metrics.dailyShare ? `up to ${metrics.dailyShare}% of your month` : '') : ''}
       ${Number(status.rolling_1h_units_cap) > 0 ? renderMeterHtml('Last hour', status.rolling_1h_units, status.rolling_1h_units_cap, metrics.r1hPct) : ''}
@@ -252,6 +253,7 @@ export function renderPassPanelHtml({
       Daily free model included: ${escapePassHtml(bonusText)}.
       DeepSeek V4.1 Flash 1214 Uncensored Free is included with Malibu Unlimited ($29), Pro, and Max Member Tiers.
     </p>
+    ${unlimitedActive === true ? '<p class="pass-eligibility-box" data-pass-has-unlimited><strong>You already have Unlimited.</strong> It covers the same model without a monthly cap, so a Pass would not be used while Unlimited is active.</p>' : ''}
     <div class="pass-offer-grid">${cardsHtml}</div>
     ${visibleTiers.some((t) => t.ctaMode === 'buy') ? `<div class="pass-invite-row">
       <label class="lbl" for="pass-invite-code">Invite code (optional)</label>
@@ -290,6 +292,7 @@ export function renderPassSignedOutHtml(passId, { catalog = null, failed = false
       lines: [
         `${escapePassHtml(formatPassPriceUsd(tier?.priceUsd))} a month by card. Renews every month until you cancel. Up to $${spec.peakValueUsd} of DeepSeek V4.1 Flash 1214 usage a month at DeepSeek's peak price.`,
         'New to Malibu? Continue with a GitHub account at least 180 days old with a verified email, then pay by card. Adding credits does not buy a Pass.',
+        `You can use up to 20% of your month in any 24 hours, and usage stops at your monthly limit unless you turn on pay-as-you-go. Prepaid cards, Apple Pay, Google Pay and Link are not accepted yet. <a href="/passes/#limits">See the limits</a>`,
       ],
     },
     waitlist: { title: `Join the ${name} waitlist`, lines: ['Sign in to join the waitlist. Joining is free.'] },
@@ -325,10 +328,11 @@ export function wantsPassCheckout(passId, search = '') {
 
 /**
  * What a buy link does once the account has loaded: 'start' the checkout, 'skip' it (already has a
- * Pass, sold out, closed), or 'unknown' when the seats or the account's Pass could not be loaded.
+ * Pass or Unlimited, sold out, closed), or 'unknown' when the seats or the plans could not be loaded.
  */
-export function passCheckoutDecision(passId, { catalog = null, status = null } = {}) {
-  if (status?.active === true) return 'skip';
+export function passCheckoutDecision(passId, { catalog = null, status = null, unlimitedActive = null } = {}) {
+  if (status?.active === true || unlimitedActive === true) return 'skip';
+  if (unlimitedActive === null) return 'unknown';
   if (!catalog || catalog.unavailable || !status || status.unavailable || status.active !== false) return 'unknown';
   const tier = normalizePassCatalog(catalog).tiers.find((t) => t.id === passId);
   return tier?.ctaMode === 'buy' ? 'start' : 'skip';

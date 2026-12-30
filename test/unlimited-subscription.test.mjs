@@ -1506,9 +1506,9 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     export const formatTokenCount = (n) => String(n || 0);
     export const getAutoRecharge = async () => ({});
     export const getBalance = async () => ({ account_id: 'acct_123', credit_balance: 0, usdc_available: '0', held: '0', deposit_rails: ['base_usdc', 'stripe_card'], stripe_card: { enabled: true, min_topup_usd: 10, max_topup_usd: 500 } });
-    export const getMyPlan = async () => ({ active: false, unlimited: { active: true, subscription_status: 'active', subscription_mode: 'monthly', subscription_seats: 1, agents: 1, max_concurrent_slots: 5, fair_use_units_per_day: 8000000, fair_use_units_24h: 120000, renewal_date_utc: '2027-02-01T00:00:00Z' } });
+    export const getMyPlan = async () => globalThis.__pass?.plan ?? ({ active: false, unlimited: { active: true, subscription_status: 'active', subscription_mode: 'monthly', subscription_seats: 1, agents: 1, max_concurrent_slots: 5, fair_use_units_per_day: 8000000, fair_use_units_24h: 120000, renewal_date_utc: '2027-02-01T00:00:00Z' } });
     export const getPayoutSummary = async () => { throw new Error('should not fetch payout summary in unlimited mode'); };
-    export const getPlansCatalog = async () => ({ unlimited: { sales_enabled: true, sold_out: false, trial_enabled: true } });
+    export const getPlansCatalog = async () => globalThis.__pass?.catalog ?? ({ unlimited: { sales_enabled: true, sold_out: false, trial_enabled: true } });
     export const getRateCard = async () => ({ models: [] });
     export const getStake = async () => ({ daily_tokens_limit: 1000000 });
     export const getUsage = async () => ({ quota: { daily_tokens_limit: 1000000, used: 0 } });
@@ -1534,8 +1534,8 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     export const cancelCryptoPromoClaim = async () => ({});
     export const getUnlimitedBusyBehavior = async () => ({ busy_behavior: 'wait', slow_lane_overflow: false });
     export const updateUnlimitedBusyBehavior = async () => ({ busy_behavior: 'wait', slow_lane_overflow: false });
-    export const getPassStatus = async () => ({ active: false });
-    export const createPassCheckout = async () => ({});
+    export const getPassStatus = async () => globalThis.__pass?.status() ?? ({ active: false });
+    export const createPassCheckout = async (args) => globalThis.__pass?.checkout(args) ?? ({});
     export const setPassPaygFallback = async () => ({ active: false });
     export const cancelPassSubscription = async () => ({ active: false });
     export const joinPassWaitlist = async () => ({ joined: true, tier: 'pass' });
@@ -1693,7 +1693,74 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     passRoot.fire('click', { target: { closest: (sel) => (sel === '[data-pass-add-credits]' ? {} : null) } });
     assert.deepEqual(globalThis.__savedPending, ['pass_plus', 'cleared']);
     unmountPass?.();
+
+    // Signed in, a buy link opens Stripe once; coming back from Stripe says what happened.
+    globalThis.__testSignedIn = true;
+    const appended = [];
+    globalThis.document.createElement = (tag) => {
+      const node = makeEl(tag);
+      node.remove = () => { node.isConnected = false; };
+      return node;
+    };
+    globalThis.document.body = { appendChild: (node) => { node.isConnected = true; appended.push(node); }, contains: () => false };
+    const visit = async (search, { status = { active: false }, unlimited = false, checkout } = {}) => {
+      const log = { checkouts: [], went: [], urls: [], statusCalls: 0 };
+      globalThis.__pass = {
+        plan: { active: false, unlimited: { active: unlimited } },
+        catalog: { plans: [], pass: { sales_enabled: true, waitlist_enabled: true, tiers: [{ tier: 'pass', price_cents: 499 }, { tier: 'pass_plus', price_cents: 999 }] } },
+        status: () => { log.statusCalls += 1; return status; },
+        checkout: (args) => { log.checkouts.push(args); return checkout(args); },
+      };
+      Object.assign(globalThis.location, { search, href: `https://malibu.tech/console/balance/${search}`, assign: (to) => log.went.push(to) });
+      globalThis.window.history.replaceState = (_s, _t, to) => log.urls.push(to);
+      const pageRoot = makeRoot();
+      const slotHtml = () => pageRoot.querySelector('[data-pass-panel-slot]')?.innerHTML || '';
+      const stop = mount(pageRoot, { pageMode: 'balance', navigate() {} });
+      await new Promise((r) => setTimeout(r, 30));
+      return { log, html: slotHtml(), stop };
+    };
+    const STRIPE = 'https://checkout.stripe.com/c/pay/cs_test_1';
+
+    const bought = await visit('?plan=pass_plus&go=checkout', { checkout: () => ({ checkout_url: STRIPE }) });
+    assert.deepEqual(bought.log.went, [STRIPE]);
+    assert.equal(bought.log.checkouts.length, 1);
+    assert.equal(bought.log.checkouts[0].tier, 'pass_plus');
+    assert.ok(bought.log.checkouts[0].idempotencyKey);
+    assert.match(bought.log.checkouts[0].successUrl, /plan=pass_plus&checkout=success$/);
+    assert.ok(bought.log.urls.some((to) => !/go=checkout/.test(to)), 'go=checkout leaves the address');
+    bought.stop?.();
+
+    const refused = await visit('?plan=pass&go=checkout', { checkout: () => { throw Object.assign(new Error('no'), { code: 'pass_reputation_required' }); } });
+    assert.deepEqual(refused.log.went, []);
+    assert.equal(appended.at(-1).isConnected, false, 'the opening screen is gone');
+    assert.match(refused.html, /Eligibility required for Round 1/);
+    refused.stop?.();
+
+    const odd = await visit('?plan=pass&go=checkout', { checkout: () => ({ checkout_url: 'https://example.com/pay' }) });
+    assert.deepEqual(odd.log.went, [], 'only Stripe checkout links are opened');
+    assert.match(odd.html, /unexpected link\. Nothing was charged/);
+    odd.stop?.();
+
+    const holder = await visit('?plan=pass&go=checkout', { status: { active: true, tier: 'pass' }, checkout: () => ({ checkout_url: STRIPE }) });
+    assert.equal(holder.log.checkouts.length, 0);
+    holder.stop?.();
+
+    const covered = await visit('?plan=pass&go=checkout', { unlimited: true, checkout: () => ({ checkout_url: STRIPE }) });
+    assert.equal(covered.log.checkouts.length, 0);
+    assert.match(covered.html, /You already have Unlimited/);
+    covered.stop?.();
+
+    const paid = await visit('?plan=pass&checkout=success', { checkout: () => ({}) });
+    assert.match(paid.html, /Checkout complete\. Refreshing your Malibu Pass status/);
+    assert.equal(paid.log.checkouts.length, 0);
+    assert.ok(paid.log.urls.some((to) => !/checkout=/.test(to)), 'checkout=success leaves the address');
+    paid.stop?.();
+
+    const cancelled = await visit('?plan=pass&checkout=cancel', { checkout: () => ({}) });
+    assert.match(cancelled.html, /Checkout cancelled\. Nothing was charged/);
+    cancelled.stop?.();
   } finally {
+    delete globalThis.__pass;
     globalThis.window = prev.window;
     globalThis.document = prev.document;
     globalThis.location = prev.location;

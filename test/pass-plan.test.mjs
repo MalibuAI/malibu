@@ -283,6 +283,8 @@ test('a Pass link shows signed-out visitors the Pass, not deposits', async () =>
   assert.match(buy, /\$9\.99 a month by card\. Renews every month until you cancel/);
   assert.match(buy, /data-pass-github>Continue with GitHub/);
   assert.match(buy, /data-account>Sign in another way/);
+  assert.match(buy, /up to 20% of your month in any 24 hours/);
+  assert.match(buy, /Prepaid cards, Apple Pay, Google Pay and Link are not accepted/);
   assert.match(buy, /href="\/privacy\/"[\s\S]*href="\/terms\/"[\s\S]*operator-readable/);
   assert.match(buy, /Adding credits does not buy a Pass/);
   assert.doesNotMatch(buy, /data-prepaid/);
@@ -338,10 +340,15 @@ test('a buy link opens the card page only for a signed-in account that can buy',
 
   const catalog = (x = {}) => ({ pass: { sales_enabled: true, waitlist_enabled: true, tiers: [{ tier: 'pass', price_cents: 499, ...x }] } });
   const status = { active: false };
-  assert.equal(passCheckoutDecision('pass', { catalog: catalog(), status }), 'start');
-  assert.equal(passCheckoutDecision('pass', { catalog: catalog({ sold_out: true }), status }), 'skip');
-  assert.equal(passCheckoutDecision('pass_plus', { catalog: catalog(), status }), 'skip');
-  assert.equal(passCheckoutDecision('pass', { catalog: catalog(), status: { active: true } }), 'skip');
-  assert.equal(passCheckoutDecision('pass', { catalog: null, status }), 'unknown');
-  assert.equal(passCheckoutDecision('pass', { catalog: catalog(), status: null }), 'unknown');
+  const unlimitedActive = false;
+  assert.equal(passCheckoutDecision('pass', { catalog: catalog(), status, unlimitedActive }), 'start');
+  assert.equal(passCheckoutDecision('pass', { catalog: catalog({ sold_out: true }), status, unlimitedActive }), 'skip');
+  assert.equal(passCheckoutDecision('pass_plus', { catalog: catalog(), status, unlimitedActive }), 'skip');
+  assert.equal(passCheckoutDecision('pass', { catalog: catalog(), status: { active: true }, unlimitedActive }), 'skip');
+  assert.equal(passCheckoutDecision('pass', { catalog: null, status, unlimitedActive }), 'unknown');
+  assert.equal(passCheckoutDecision('pass', { catalog: catalog(), status: null, unlimitedActive }), 'unknown');
+  assert.equal(passCheckoutDecision('pass', { catalog: catalog(), status, unlimitedActive: true }), 'skip');
+  assert.equal(passCheckoutDecision('pass', { catalog: catalog(), status }), 'unknown', 'the plan did not load');
+  assert.match(renderPassPanelHtml({ catalog: catalog(), status, unlimitedActive: true }), /You already have Unlimited/);
+  assert.doesNotMatch(renderPassPanelHtml({ catalog: catalog(), status, unlimitedActive }), /You already have Unlimited/);
 });

@@ -62,9 +62,7 @@ import {
 import {
   alertBody, alertView, describeAlertResult, featureUnavailable, keysView, parseTopupParam,
 } from '../budget-alerts.mjs';
-import { DEFAULT_MEMBER_TIERS_CATALOG, UNLIMITED_MODEL_CHOICES, UNLIMITED_PLAN, WHOLESALE_TIERS, normalizeMemberTiersCatalog, resolveMemberCatalog,
-  getPassTierById,
-} from '../../src/plans-data.mjs';
+import { DEFAULT_MEMBER_TIERS_CATALOG, UNLIMITED_MODEL_CHOICES, UNLIMITED_PLAN, WHOLESALE_TIERS, getPassTierById, normalizeMemberTiersCatalog, resolveMemberCatalog } from '../../src/plans-data.mjs';
 import { renderQRSvg } from '../../src/qr-svg.mjs';
 import {
   readWalletAuthSession,
@@ -988,20 +986,34 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   }
 
   /** Opens the card page for a Pass. Returns true when the browser is on its way there. */
-  async function startPassCheckout(tier) {
+  async function startPassCheckout(tier, { auto = false } = {}) {
     passState.busy = true;
     passState.error = '';
     passState.errorCode = '';
     passState.notice = '';
     paintPassPanel();
     try {
-      const res = await createPassCheckout({ tier, inviteCode: passState.inviteCode });
+      // The same key for the same choice, so a repeated click reuses one checkout.
+      const intent = `${tier}:${passState.inviteCode}`;
+      if (passState.checkoutKey?.intent !== intent) passState.checkoutKey = { intent, id: nextIdempotencyKey() };
+      const back = (result) => unlimitedReturnUrl(sanitizeConsoleReturnPath(`/console/balance/?plan=${tier}&checkout=${result}`));
+      const res = await createPassCheckout({
+        tier,
+        inviteCode: passState.inviteCode,
+        successUrl: back('success'),
+        cancelUrl: back('cancel'),
+        idempotencyKey: passState.checkoutKey.id,
+      });
       if (closed) return false;
-      if (res?.checkout_url) {
+      if (!isSafeStripeCheckoutUrl(res?.checkout_url)) {
+        passState.error = 'Checkout returned an unexpected link. Nothing was charged.';
+      } else if (auto && !autoCheckoutOverlay?.isConnected) {
+        // Too slow: the buyer is already using the page, so do not take them away from it.
+        passState.notice = 'Your checkout is ready. Choose your Pass to continue.';
+      } else {
         window.location.assign(res.checkout_url);
         return true;
       }
-      passState.error = 'Checkout link was missing. Please try again.';
     } catch (err) {
       passState.errorCode = String(err?.code || '').trim().toLowerCase();
       passState.error = passErrorMessage(err, 'Could not start Malibu Pass checkout.');
@@ -1017,18 +1029,16 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   async function maybeStartPassCheckout() {
     if (!passCheckoutAsked) return;
     passCheckoutAsked = false;
+    // One attempt per link: Back from Stripe, a refresh or another tab must not open the card page again.
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('go');
+      window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+    } catch {}
     // The opening screen timed out: do not take the buyer away from the page they now use.
     if (!autoCheckoutOverlay?.isConnected) return;
-    const decision = passCheckoutDecision(urlPassId, { catalog: lastPlanCatalog, status: passState.status });
-    if (decision !== 'unknown') {
-      // Back from Stripe, or a refresh, must not open the card page again.
-      try {
-        const url = new URL(window.location.href);
-        url.searchParams.delete('go');
-        window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
-      } catch {}
-    }
-    if (decision !== 'start' || !(await startPassCheckout(urlPassId))) removeAutoCheckoutOverlay();
+    const decision = passCheckoutDecision(urlPassId, { catalog: lastPlanCatalog, ...passState });
+    if (decision !== 'start' || !(await startPassCheckout(urlPassId, { auto: true }))) removeAutoCheckoutOverlay();
   }
 
   if (passPanelSlot && !isUnlimitedMode) {
@@ -2808,6 +2818,9 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       } else if (planRes.status === 'fulfilled' && planRes.value?.pass) {
         passState.status = planRes.value.pass;
       }
+      passState.unlimitedActive = planRes.status === 'fulfilled' && planRes.value && !planRes.value.unavailable
+        ? parseUnlimitedPlanSummary(planRes.value, lastPlanCatalog).active
+        : null;
       if (passState.checkoutPending && passState.status?.active === true) {
         passState.checkoutPending = false;
         passState.notice = 'Checkout complete.';
@@ -4710,21 +4723,22 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   }
 
   // ---- ?checkout=success / ?checkout=cancel from Pass or Unlimited Stripe Checkout ----
-  const isPassReturn = rawUrlPlanId === 'pass' || rawUrlPlanId === 'pass_plus';
-  if (isPassReturn && unlParams.checkout) {
+  // unlParams is empty on Billing, so a Pass return reads the URL itself.
+  const passReturn = urlPassId ? parseUnlimitedFunnelParams(window.location.search).checkout : '';
+  if (passReturn) {
     try {
       const url = new URL(window.location.href);
       url.searchParams.delete('checkout');
       window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
     } catch {}
-    if (unlParams.checkout === 'success') {
+    if (passReturn === 'success') {
       passState.checkoutPending = true;
       passState.notice = 'Checkout complete. Refreshing your Malibu Pass status…';
       toast?.('Malibu Pass checkout complete.');
       unlReturnTimers = [3000, 8000, 15000].map((ms) => setTimeout(() => {
         if (closed) return;
         if (ms === 15000 && passState.checkoutPending) {
-          passState.notice = 'Checkout complete. Your Pass can take a few minutes to show. Refresh this page, and do not pay again.';
+          passState.notice = 'Payment received. Your Pass can take a few minutes to show, so refresh this page and do not pay again. If the last seat sold while you paid, or the card was not accepted, we cancel the Pass and refund you automatically. Questions: team@malibu.tech.';
         }
         refreshAll().catch(() => {});
       }, ms));
@@ -4757,6 +4771,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     if (!e.persisted || closed) return;
     if (unlState.busy) setUnlimitedBusy(false);
     stripeCheckoutKey = '';
+    removeAutoCheckoutOverlay();
     if (stripeCheckoutBusy) {
       stripeCheckoutBusy = false;
       paintStripeCardState();
