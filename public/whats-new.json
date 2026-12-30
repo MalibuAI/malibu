@@ -2,6 +2,39 @@
   "schema_version": 1,
   "items": [
     {
+      "id": "daily-free-models-gpt6-luna-2026-12-30",
+      "kind": "feature",
+      "date": "2026-12-30",
+      "title": "Daily free models: GPT-6 Luna and up to 250/day",
+      "summary": "Verified GitHub and Google accounts get 25 free requests/day on GPT-6 Luna (Test Drive). Starter Plan, Builder Plan, and funded accounts get 100/day across GPT-6 Luna and DeepSeek V4.1 Flash. Pro Plan, Max Plan, and Unlimited Plan get 250/day including DeepSeek V4.1 Flash Uncensored, with live quota tracking in Console. GLM 5.3 Flash Free is retired.",
+      "badge": "NEW",
+      "pill": "25 to 250/day",
+      "cta": "Track Quota",
+      "href": "/console/?view=limits"
+    },
+    {
+      "id": "unlimited-smooth-slow-lane-2026-12-30",
+      "kind": "feature",
+      "date": "2026-12-30",
+      "title": "Unlimited Plan slow lane now tapers smoothly",
+      "summary": "Slow-lane concurrency on Unlimited Plan now steps down smoothly from 5 streams to 2 and 1 instead of pausing abruptly. Console shows a warning at 65% backlog with a shortcut to pay-as-you-go overflow.",
+      "badge": "UPGRADE",
+      "pill": "Smooth taper",
+      "cta": "See Unlimited",
+      "href": "/unlimited/"
+    },
+    {
+      "id": "self-serve-account-deletion-2026-12-30",
+      "kind": "feature",
+      "date": "2026-12-30",
+      "title": "Self-serve account deletion in Console Settings",
+      "summary": "Account owners can now permanently delete their account from Console Settings after a fresh sign-in check using an email code, GitHub, Google, or a wallet.",
+      "badge": "NEW",
+      "pill": "Settings",
+      "cta": "Open Settings",
+      "href": "/console/?view=settings"
+    },
+    {
       "id": "best-value-model-picker-2026-12-27",
       "kind": "feature",
       "date": "2026-12-27",

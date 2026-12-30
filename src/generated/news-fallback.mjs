@@ -2,8 +2,58 @@
 // Do not edit by hand; run `npm run news:sync` after modifying public/news.json.
 export const DEFAULT_NEWS_FEED = Object.freeze({
   "schema_version": 1,
-  "updated_at": "2026-12-27",
+  "updated_at": "2026-12-30",
   "items": [
+    {
+      "id": "daily-free-models-gpt6-luna-2026-12-30",
+      "date": "2026-12-30",
+      "title": "Daily free models: GPT-6 Luna and up to 250/day",
+      "summary": "Verified GitHub and Google accounts get 25 free requests/day on GPT-6 Luna (Test Drive). Starter Plan, Builder Plan, and funded accounts get 100/day across GPT-6 Luna and DeepSeek V4.1 Flash. Pro Plan, Max Plan, and Unlimited Plan get 250/day including DeepSeek V4.1 Flash Uncensored, with live quota tracking in Console. GLM 5.3 Flash Free is retired.",
+      "badge": "NEW",
+      "cta_label": "Track Quota",
+      "cta_url": "/console/?view=limits",
+      "banner_text": "25 free reqs/day on GPT-6 Luna, 100/day on Starter Plan and Builder Plan, 250/day on Pro Plan, Max Plan, and Unlimited Plan",
+      "pinned_banner": true,
+      "surfaces": [
+        "web_banner",
+        "console",
+        "macos_app"
+      ],
+      "price_pill": "25 to 250/day"
+    },
+    {
+      "id": "unlimited-smooth-slow-lane-2026-12-30",
+      "date": "2026-12-30",
+      "title": "Unlimited Plan slow lane now tapers smoothly",
+      "summary": "Slow-lane concurrency on Unlimited Plan now steps down smoothly from 5 streams to 2 and 1 instead of pausing abruptly. Console shows a warning at 65% backlog with a shortcut to pay-as-you-go overflow.",
+      "badge": "UPGRADE",
+      "cta_label": "See Unlimited",
+      "cta_url": "/unlimited/",
+      "banner_text": "Unlimited Plan slow lane now tapers smoothly from 5 streams to 2 and 1, with a 65% backlog warning in Console",
+      "pinned_banner": false,
+      "surfaces": [
+        "web_banner",
+        "console",
+        "macos_app"
+      ],
+      "price_pill": "Smooth taper"
+    },
+    {
+      "id": "self-serve-account-deletion-2026-12-30",
+      "date": "2026-12-30",
+      "title": "Self-serve account deletion in Console Settings",
+      "summary": "Account owners can now permanently delete their account from Console Settings after a fresh sign-in check using an email code, GitHub, Google, or a wallet.",
+      "badge": "NEW",
+      "cta_label": "Open Settings",
+      "cta_url": "/console/?view=settings",
+      "banner_text": "Account owners can permanently delete their account in Console Settings",
+      "pinned_banner": false,
+      "surfaces": [
+        "web_banner",
+        "console"
+      ],
+      "price_pill": "Settings"
+    },
     {
       "id": "best-value-model-picker-2026-12-27",
       "date": "2026-12-27",
@@ -29,7 +79,7 @@ export const DEFAULT_NEWS_FEED = Object.freeze({
       "cta_label": "See Unlimited",
       "cta_url": "/unlimited/",
       "banner_text": "Malibu Unlimited Plan: 5 concurrent streams per $29 seat, up to 25 with 5 seats",
-      "pinned_banner": true,
+      "pinned_banner": false,
       "surfaces": [
         "web_banner",
         "console",

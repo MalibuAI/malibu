@@ -42,15 +42,15 @@ test('canonical public/news.json validates, includes Dec 19 updates, and stays s
   const result = validateNewsFeed(feed);
   assert.equal(result.ok, true, result.errors.join('\n'));
   assert.equal(feed.schema_version, NEWS_SCHEMA_VERSION);
-  assert.equal(feed.updated_at, '2026-12-27');
-  assert.equal(feed.items.length, 16);
-  assert.equal(feed.items[0].date, '2026-12-27');
+  assert.equal(feed.updated_at, '2026-12-30');
+  assert.equal(feed.items.length, 19);
+  assert.equal(feed.items[0].date, '2026-12-30');
 
   const pinned = feed.items.filter((i) => i.pinned_banner);
   assert.equal(pinned.length, 1);
-  assert.equal(pinned[0].id, 'unlimited-5-streams-per-seat-2026-12-26');
-  assert.equal(pinned[0].cta_url, '/unlimited/');
-  assert.match(pinned[0].banner_text, /5 concurrent streams per \$29 seat/);
+  assert.equal(pinned[0].id, 'daily-free-models-gpt6-luna-2026-12-30');
+  assert.equal(pinned[0].cta_url, '/console/?view=limits');
+  assert.match(pinned[0].banner_text, /25 free reqs\/day on GPT-6 Luna/);
   // The retired legacy Builder-rate banner must not come back.
   assert.equal(feed.items.some((i) => i.id === 'deepseek-v41-flash-plans-2026-12-09'), false);
   assert.equal(/\$0\.014/.test(JSON.stringify(feed)), false);
