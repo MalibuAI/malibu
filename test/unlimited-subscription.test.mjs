@@ -14,6 +14,7 @@ import {
 import { UNLIMITED_PLAN, UNLIMITED_SEAT_PRICE_USD } from '../src/plans-data.mjs';
 import {
   UNLIMITED_RETURN_PATHS,
+  UNLIMITED_TRIAL_REFUND_NOTE,
   buildRenewalDisclosure,
   clampSeats,
   formatUnlimitedSubscriptionError,
@@ -390,7 +391,12 @@ test('offer card shows terms, the right CTA, and the $1 or $29 choice', () => {
 
   const monthly = renderUnlimitedOfferHtml({ kind: 'monthly', seats: 2, features: { ...ALL_ON, annualEnabled: false } });
   assert.match(monthly, /Subscribe \(\$58\/mo\)/);
-  assert.doesNotMatch(monthly, /data-unl-trial-refund/, 'the note is for the trial only');
+  assert.doesNotMatch(monthly, /data-unl-trial-refund/, 'no trial used: the 14-day refund applies');
+  for (const [kind, method] of [['monthly', 'card'], ['annual', 'card'], ['monthly', 'tron_trc20']]) {
+    const used = renderUnlimitedOfferHtml({ kind, method, tronEnabled: true, trialEligible: false, features: ALL_ON });
+    assert.match(used, /data-unl-trial-refund>If you have used the \$1 day, this payment is not refunded/, `${kind} by ${method}`);
+  }
+  assert.ok(read('unlimited/index.html').includes(UNLIMITED_TRIAL_REFUND_NOTE), 'the page and Console state the same rule');
   assert.match(renderUnlimitedSignedOutPanelHtml({ kind: 'trial' }), /data-unl-trial-refund/, 'signed-out buyers see it too');
   assert.doesNotMatch(renderUnlimitedSignedOutPanelHtml({ kind: 'monthly' }), /data-unl-trial-refund/);
   assert.doesNotMatch(monthly, /data-unl-seat-step="1"[^>]*disabled/, 'below max seats the + button is enabled');

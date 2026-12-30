@@ -278,7 +278,7 @@
   "Sign in": "Đăng nhập",
   "Try a day for ${0}": "Dùng thử một ngày với ${0}",
   "Get Unlimited for ${0}": "Mua Unlimited với ${0}",
-  "${0} day: card only, then ${1}/mo, cancel anytime.": "Ngày dùng thử ${0}: chỉ thẻ, sau đó ${1}/tháng, hủy bất cứ lúc nào.",
+  "${0} day: card only, then ${1}/mo, cancel anytime. No change-of-mind refund on the ${2}.": "Ngày dùng thử ${0}: chỉ thẻ, sau đó ${1}/tháng, hủy bất cứ lúc nào. Không hoàn lại ${2} nếu chỉ vì đổi ý.",
   "${0}: card, Alipay, WeChat Pay or crypto.": "${0}: thẻ, Alipay, WeChat Pay hoặc tiền mã hóa.",
   "${0}: card.": "${0}: thẻ.",
   "Try for ${0}": "Dùng thử với ${0}",

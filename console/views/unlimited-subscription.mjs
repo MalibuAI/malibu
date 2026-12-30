@@ -239,12 +239,14 @@ export function unlimitedTrialUsedNoticeHtml({ params = {}, features = {}, sub =
 export const UNLIMITED_USE_RULES = 'Each seat is for one person\u2019s own use. No reselling, no shared team keys, no listing on Malibu Earn and no production app backends.';
 export const UNLIMITED_RULES_URL = '/terms/#unlimited';
 
-/** Shown before the trial starts, so the refund rule is not only in the Terms. */
+/** Refund rule for trial buyers, on the plan card and the sign-in panel. /unlimited/ repeats it. */
 export const UNLIMITED_TRIAL_REFUND_NOTE = `The ${money(PRICING.trialUsd)} day is your chance to test the plan. The ${money(PRICING.monthlyUsd)} charge after it is not refunded just because you changed your mind.`;
+/** For later purchases. trial_eligible can be false without a trial, so it stays conditional. */
+export const UNLIMITED_AFTER_TRIAL_REFUND_NOTE = `If you have used the ${money(PRICING.trialUsd)} day, this payment is not refunded just because you changed your mind.`;
 export const UNLIMITED_TRIAL_REFUND_URL = '/terms/#unlimited-trial-refund';
 
-function unlimitedTrialRefundHtml() {
-  return `<p data-unl-trial-refund>${esc(UNLIMITED_TRIAL_REFUND_NOTE)} <a href="${UNLIMITED_TRIAL_REFUND_URL}" target="_blank" rel="noopener">Refund rules</a></p>`;
+function unlimitedTrialRefundHtml(note = UNLIMITED_TRIAL_REFUND_NOTE) {
+  return `<p data-unl-trial-refund>${esc(note)} <a href="${UNLIMITED_TRIAL_REFUND_URL}" target="_blank" rel="noopener">Refund rules</a></p>`;
 }
 
 function unlimitedRulesHtml() {
@@ -736,7 +738,7 @@ export function renderUnlimitedOfferHtml(state = {}) {
         <div class="unl-terms" data-unl-terms>
           <p><strong>${esc(d.today)}</strong> ${esc(d.renewal)}</p>
           ${d.cancel ? `<p>${esc(d.cancel)}</p>` : ''}
-          ${kind === 'trial' ? unlimitedTrialRefundHtml() : ''}
+          ${kind === 'trial' ? unlimitedTrialRefundHtml() : state.trialEligible === false ? unlimitedTrialRefundHtml(UNLIMITED_AFTER_TRIAL_REFUND_NOTE) : ''}
           ${state.note ? `<p class="unl-terms-note">${esc(state.note)}</p>` : ''}
         </div>
         ${state.signInRequired ? `<div class="unl-offer-actions">

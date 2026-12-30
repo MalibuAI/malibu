@@ -278,7 +278,7 @@
   "Sign in": "Iniciar sesión",
   "Try a day for ${0}": "Prueba un día por ${0}",
   "Get Unlimited for ${0}": "Consigue Unlimited por ${0}",
-  "${0} day: card only, then ${1}/mo, cancel anytime.": "Día de ${0}: solo tarjeta, luego ${1}/mes, cancela cuando quieras.",
+  "${0} day: card only, then ${1}/mo, cancel anytime. No change-of-mind refund on the ${2}.": "Día de ${0}: solo tarjeta, luego ${1}/mes, cancela cuando quieras. Los ${2} no se reembolsan por cambiar de opinión.",
   "${0}: card, Alipay, WeChat Pay or crypto.": "${0}: tarjeta, Alipay, WeChat Pay o cripto.",
   "${0}: card.": "${0}: tarjeta.",
   "Try for ${0}": "Probar por ${0}",
