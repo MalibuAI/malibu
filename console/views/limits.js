@@ -3,7 +3,7 @@ import {
   formatTokenCount, quotaPct, loadSettings,
 } from '../api.js';
 import { invalidLocalKeyRecovery, clearFailedRecovery } from '../credential-state.mjs';
-import { listActiveFreeAccessModels, renderDailyFreeModelsPanelHtml } from '../free-access-helpers.mjs';
+import { listActiveFreeAccessModels, parseFreeAccessAccountStatus, renderDailyFreeModelsPanelHtml } from '../free-access-helpers.mjs';
 import { modelDisplayName } from '../../j/network-routability.mjs';
 import { buildLimitsCards } from './limits-helpers.mjs';
 
@@ -54,6 +54,7 @@ export function mount(root, { navigate, esc, toast, openSignIn, openAccount, onA
         listModels().catch(() => null),
       ]);
       const freeModels = listActiveFreeAccessModels(modelsResp, { displayName: modelDisplayName });
+      const freeAccessStatus = parseFreeAccessAccountStatus(myPlan);
       const q = usage?.quota || {};
       const limit = Number(q.daily_tokens_limit) || 0;
       const used = Number(q.daily_tokens_used) || 0;
@@ -82,7 +83,7 @@ export function mount(root, { navigate, esc, toast, openSignIn, openAccount, onA
             <p class="hint" style="margin:0;">Your current API key is a pay-as-you-go ledger with <code>daily_tokens_limit = 0</code>. Sign in or add funds (Card, Base USDC, or Tron USDT) to route paid inference.</p>
           `}
         </div>
-        ${renderDailyFreeModelsPanelHtml({ models: freeModels, esc })}
+        ${renderDailyFreeModelsPanelHtml({ models: freeModels, freeAccessStatus, esc })}
         <div class="panel">
           <h2>Need higher limits?</h2>
           <p class="hint" style="margin:0;">Fund your balance by Card (Stripe), USDC on Base (x402), or USDT on Tron (TRC-20) for overflow beyond free pool tokens.</p>

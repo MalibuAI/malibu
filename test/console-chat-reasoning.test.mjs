@@ -7,14 +7,19 @@ import {
   DEMO_MAX_REPLY_TOKENS,
   MAX_REPLY_TOKENS,
   MIN_REPLY_TOKENS,
+  REPLY_TOKEN_PRESETS,
   buildChatFinishNotice,
+  buildReplyTokenOptions,
   resolveEffectiveReplyTokens,
   sanitizeStoredReasoningEffort,
+  splitFinishNoticeSettingsLink,
 } from '../console/chat-reply-helpers.mjs';
 
 const agentSource = await readFile(new URL('../console/agent.js', import.meta.url), 'utf8');
 const consoleSource = await readFile(new URL('../console/index.html', import.meta.url), 'utf8');
 const cssSource = await readFile(new URL('../console/console.css', import.meta.url), 'utf8');
+const settingsSource = await readFile(new URL('../console/views/settings.js', import.meta.url), 'utf8');
+const workspaceSource = await readFile(new URL('../console/workspace.js', import.meta.url), 'utf8');
 
 test('resolveEffectiveReplyTokens enforces demo vs signed-in limits', () => {
   assert.equal(MIN_REPLY_TOKENS, 64);
@@ -94,4 +99,84 @@ test('console/index.html wires reasoning display, finish notices, persistence, a
   assert.match(consoleSource, /return \{ role: m\.role, content: parts \};/);
   assert.match(cssSource, /\.msg-reasoning\b/);
   assert.match(cssSource, /\.msg-truncation-notice\b/);
+});
+
+test('buildReplyTokenOptions returns presets, preserves custom values, and caps demo sessions', () => {
+  assert.deepEqual(REPLY_TOKEN_PRESETS, [1024, 2048, 4096, 8192, 16384]);
+
+  assert.deepEqual(buildReplyTokenOptions({ current: 8192, isDemo: true }), [
+    { value: '512', label: '512 (demo)', custom: false },
+  ]);
+
+  const presetOpts = buildReplyTokenOptions({ current: 4096, isDemo: false });
+  assert.deepEqual(presetOpts.map((o) => o.value), ['1024', '2048', '4096', '8192', '16384']);
+  assert.equal(presetOpts.every((o) => o.custom === false), true);
+  assert.equal(presetOpts[2].label, 'Max: 4096');
+
+  const customOpts = buildReplyTokenOptions({ current: 3000, isDemo: false });
+  assert.deepEqual(customOpts.map((o) => o.value), ['1024', '2048', '3000', '4096', '8192', '16384']);
+  assert.deepEqual(customOpts[2], { value: '3000', label: 'Max: 3000 (custom)', custom: true });
+
+  const clampedOpts = buildReplyTokenOptions({ current: 32, isDemo: false });
+  assert.deepEqual(clampedOpts[0], { value: '64', label: 'Max: 64 (custom)', custom: true });
+});
+
+test('splitFinishNoticeSettingsLink makes Settings clickable only when signed in', () => {
+  const signedInNotice = buildChatFinishNotice({
+    finishReason: 'length',
+    content: '',
+    reasoning: 'thinking...',
+    maxTokens: 4096,
+    isDemo: false,
+  });
+  assert.deepEqual(splitFinishNoticeSettingsLink(signedInNotice, { signedIn: true }), [
+    { type: 'text', text: 'Stopped at the 4096-token reply limit while reasoning before writing a final answer. Raise Max tokens in ' },
+    { type: 'settings-link', text: 'Settings' },
+    { type: 'text', text: ' or lower Reasoning effort.' },
+  ]);
+  assert.deepEqual(splitFinishNoticeSettingsLink(signedInNotice, { signedIn: false }), [
+    { type: 'text', text: signedInNotice },
+  ]);
+
+  const demoNotice = buildChatFinishNotice({
+    finishReason: 'length',
+    content: '',
+    reasoning: 'thinking...',
+    maxTokens: 512,
+    isDemo: true,
+  });
+  assert.deepEqual(splitFinishNoticeSettingsLink(demoNotice, { signedIn: true }), [
+    { type: 'text', text: demoNotice },
+  ]);
+  assert.deepEqual(splitFinishNoticeSettingsLink('', { signedIn: true }), []);
+});
+
+test('console wires inline Max tokens picker, Settings sync, clickable notice link, and wrapping CSS', () => {
+  assert.match(consoleSource, /data-max-tokens-wrap/);
+  assert.match(consoleSource, /data-max-tokens\b/);
+  assert.match(consoleSource, /function syncMaxTokensUi\(\)/);
+  assert.match(consoleSource, /buildReplyTokenOptions\(\{ current, isDemo \}\)/);
+  assert.match(consoleSource, /maxTokensEl\.disabled = isDemo/);
+  assert.match(consoleSource, /Sign in to raise the reply token limit beyond 512/);
+  assert.match(consoleSource, /saveSettings\(\{ maxTokens: next \}\)/);
+  assert.match(consoleSource, /syncMaxTokensUi\(\);/);
+  assert.match(consoleSource, /splitFinishNoticeSettingsLink\(notice, \{ signedIn: authMode\(\) === 'key' \}\)/);
+  assert.match(consoleSource, /btn\.addEventListener\('click', \(\) => workspace\.open\('settings'\)\)/);
+  assert.match(consoleSource, /\.app \{ display: grid; grid-template-columns: 280px minmax\(0, 1fr\);/);
+  assert.match(consoleSource, /\.stream \{[^}]*overflow-x: hidden;/);
+  assert.match(consoleSource, /\.stream-inner \{[^}]*width: 100%;[^}]*min-width: 0;/);
+  assert.match(consoleSource, /\.msg \{[^}]*min-width: 0;[^}]*max-width: 100%;/);
+
+  assert.match(workspaceSource, /onSettingsSaved,/);
+  assert.match(settingsSource, /onSettingsSaved\?\.\(\);/);
+
+  const noticeBlock = cssSource.match(/\.msg-truncation-notice\s*\{([^}]*)\}/)?.[1] || '';
+  assert.match(noticeBlock, /max-width:\s*100%/);
+  assert.match(noticeBlock, /min-width:\s*0/);
+  assert.match(noticeBlock, /box-sizing:\s*border-box/);
+  assert.match(noticeBlock, /white-space:\s*normal/);
+  assert.match(noticeBlock, /overflow-wrap:\s*anywhere/);
+  assert.match(noticeBlock, /word-break:\s*break-word/);
+  assert.match(cssSource, /\.msg-truncation-link\s*\{/);
+  assert.match(cssSource, /\.model-pick\.max-tokens-pick\.is-disabled/);
 });

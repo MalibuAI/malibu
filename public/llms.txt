@@ -7,7 +7,7 @@
 - [Models & Pricing](https://malibu.tech/models/): Uncensored (abliterated) and frontier models across text, code, reasoning, and tools, with published USD per-million-token rates and cached prompt discounts.
 - Highlighted flagship & coding routes:
   - `deepseek-v4.1-flash-1214`: $0.099 in / $0.395 out ($0.002 cached) per 1M tokens.
-  - `deepseek-v4.1-flash`: $0.042 in / $0.175 out ($0.006 cached) per 1M tokens.
+  - `deepseek-v4.1-flash`: $0.042 in / $0.175 out ($0.0025 cached) per 1M tokens.
   - Frontier models including Claude, GPT, Gemini, DeepSeek V4.1, Kimi K3/K3.1, GLM 5.2/5.3, and Qwen 3/4.
 - Highlighted uncensored & TEE routes:
   - `deepseek-v4.1-flash-1214-uncensored`: $0.14 in / $0.48 out ($0.024 cached) per 1M tokens.
@@ -45,7 +45,7 @@
 
 ## Pricing (Member Tiers & Unlimited Plan)
 
-- [Malibu Unlimited Plan](https://malibu.tech/unlimited/): Flat-rate DeepSeek V4.1 Flash 1214 coding-agent plan, $29 per seat per month (card subscription with a $1 24-hour trial, or $290 a year; or 30 days paid from a Base USDC or Tron USDT balance), 5 concurrent streams per seat (up to 25 with 5 seats). No monthly token cap; very heavy days run in a slower lane, never billed extra. Tri-protocol OpenAI + Anthropic + Responses API. It runs on standard API routes; -tee routes are available on the same key, billed pay-as-you-go.
+- [Malibu Unlimited Plan](https://malibu.tech/unlimited/): Flat-rate DeepSeek V4.1 Flash 1214 coding-agent plan, $29 per seat per month (card subscription with a $1 24-hour trial, or $290 a year; or 30 days paid from a Base USDC or Tron USDT balance), 5 concurrent streams per seat (up to 25 with 5 seats). No monthly token cap; very heavy days run in a slower lane, not billed extra unless you turn on slow-lane overflow to PAYG credits in Console (off by default). Tri-protocol OpenAI + Anthropic + Responses API. It runs on standard API routes; -tee routes are available on the same key, billed pay-as-you-go.
 - [Member Tiers](https://malibu.tech/plans/): Member discounts for pay-as-you-go. Paid deposits by card, Base USDC, or Tron USDT over the last 30 days set the tier automatically: Starter ($9, 5% off), Builder ($19, 8% off), Pro ($49, 10% off), Max ($149, 12% off). The discount comes off live pay-as-you-go prices (input, cached input, and output), a reached tier stays active for 30 days, and there is nothing to subscribe to. 100% of every deposit remains spendable as non-expiring universal credits across all Malibu models. Promo, affiliate, and free credits do not count toward tiers.
 - Covered models (11): `deepseek-v4.1-flash-1214`, `deepseek-v4.1-flash-1214-uncensored`, `glm-5.3`, `glm-5.3-uncensored`, `qwen-4-35b-uncensored`, `deepseek-v4-pro-0813`, `gpt-6-astra`, `gpt-6.2-astra`, `gpt-6.1-sol`, `gpt-6.2-sol`, `grok-4.7`. Claude models, TEE SKUs (such as `deepseek-v4.1-flash-1214-uncensored-tee`), and all other catalog models bill at Malibu's standard pay-as-you-go rate card (still 100% payable with universal credits). Members never pay more than pay-as-you-go. Live tiers and covered models: `GET https://api.malibu.tech/v1/plans/catalog` (`member_tiers`; the catalog and rate card list `qwen-4-35b-uncensored` under its rate-card ID `qwen-4-35b-a3b-uncensored`).
 

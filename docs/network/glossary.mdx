@@ -57,8 +57,8 @@ icon: book-a
 | **Pinned tier** | A provider listed in the coordinator's own configuration. Routed like a trusted provider. |
 | **Seat** | One concurrent request slot a provider advertises. The coordinator dispatches only to providers with a free seat. |
 | **Throughput floor** | The minimum estimated tokens/sec an Apple Silicon provider needs before the coordinator dispatches to it. |
-| **Prefix cache** | Reuse of a provider's KV cache for a repeated prompt prefix. Automatic reuse shows in `usage.prompt_tokens_details.cached_tokens` and bills at the full prompt rate. Only a sticky-conversation hit bills at the cache-hit rate (`usage.cached_prompt_tokens`). |
-| **Sticky conversation** | A buyer-supplied `X-MacProvider-Conversation` tag that gives follow-up turns a preference for the provider that served the earlier turn, for up to 1,800 seconds. Live on the public API. A preference, not a guarantee; the cache-hit rate applies only on a sticky hit. |
+| **Prefix cache** | Reuse of a provider's KV cache for a repeated prompt prefix. Automatic reuse shows in `usage.prompt_tokens_details.cached_tokens` and bills at the cache-hit rate, with no header needed. On Apple Silicon pool models, that applies to the request's first routing attempt. See [Prefix-cache billing](/network/metering-and-billing#prefix-cache-billing). |
+| **Sticky conversation** | A buyer-supplied `X-MacProvider-Conversation` tag that gives follow-up turns a preference for the provider that served the earlier turn, for up to 1,800 seconds. Live on the public API. A preference, not a guarantee. It can make a cache hit more likely, but is not needed for the cache-hit rate. |
 | **Provider pinning (buyer)** | Steering a request to a specific provider. Not available to buyers. |
 | **Circuit breaker** | Marks a provider degraded, and therefore unroutable, after repeated faults in a short window. |
 | **`breaker_qualifying`** | The ledger fault flag for a request that faulted. It produces zero credits. |

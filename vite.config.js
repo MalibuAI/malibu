@@ -240,6 +240,7 @@ export default defineConfig({
         consoleChat: resolve(__dirname, 'console/chat/index.html'),
         consoleActivity: resolve(__dirname, 'console/activity/index.html'),
         consoleLimits: resolve(__dirname, 'console/limits/index.html'),
+        consoleUnlimited: resolve(__dirname, 'console/unlimited/index.html'),
         consoleBalance: resolve(__dirname, 'console/balance/index.html'),
         consoleAffiliates: resolve(__dirname, 'console/affiliates/index.html'),
         consolePartner: resolve(__dirname, 'console/partner/index.html'),

@@ -39,7 +39,7 @@ export const STRIPE_AUTO_RECHARGE_MIN_TRIGGER_USD = 1;
 export const STRIPE_AUTO_RECHARGE_MAX_MONTHLY_CAP_USD = 10000;
 export const BASE_USDC_PRESET_AMOUNTS = [9, 10, 19, 25, 50, 100, 250];
 export const STRIPE_PRESET_AMOUNTS = [10, 19, 25, 50, 100, 250, 500];
-export const VALID_PLAN_IDS = ['starter', 'builder', 'pro', 'max', 'unlimited'];
+export const VALID_PLAN_IDS = ['starter', 'builder', 'pro', 'max', 'unlimited', 'pass', 'pass_plus'];
 
 export function getStripePresetAmounts(stripeMeta = null) {
   const minUsd = Number.isFinite(Number(stripeMeta?.minTopupUsd)) ? Number(stripeMeta.minTopupUsd) : STRIPE_DEFAULT_MIN_TOPUP_USD;
@@ -1117,6 +1117,7 @@ export function parseUnlimitedPlanSummary(planData, catalog = null, nowMs = Date
     salesEnabled,
     soldOut,
     walletEnabled: hasCatalog && cat.wallet_enabled === true,
+    trialSold: hasCatalog && cat.trial_enabled === true,
     agents,
   };
 }

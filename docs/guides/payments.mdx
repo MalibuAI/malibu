@@ -53,7 +53,7 @@ The rates are **credits per million tokens**, and they come from the model's row
 
 **Units:** the card's `usd_per_million_credits` is `1.0`, so 1,000,000 credits = $1.00 and 1 credit = $0.000001. A rate of `120000` credits per Mtok means $0.12 per million tokens. Per-model prices in USD: [Model catalog](/operations/model-catalog) and [Economics → live rate card](/guides/economics#live-rate-card).
 
-**Cached prompt tokens** are billed at the lower `prompt_cache_hit_rate_per_mtok` only when a follow-up turn is routed back to the provider that already holds the conversation prefix in cache (see [Sticky conversations](/guides/sticky-conversations)). Every other prompt token is billed at the full prompt rate.
+**Cached prompt tokens** are billed at the lower `prompt_cache_hit_rate_per_mtok` automatically, with no header needed. On Claude models, tokens written to the cache through `cache_control` on `/v1/messages` are billed at 1.25x the prompt rate. Every other prompt token is billed at the full prompt rate. See [Prefix-cache billing](/network/metering-and-billing#prefix-cache-billing).
 
 Gross and provider credits both use banker's rounding (round half to even), so rounding does not drift in one direction across many small requests.
 

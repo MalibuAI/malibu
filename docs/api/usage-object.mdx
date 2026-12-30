@@ -4,7 +4,7 @@ description: "OpenAI usage shape plus cached_prompt_tokens, and the /v1/usage qu
 icon: chart-column
 ---
 
-Every chat completion includes a `usage` object in OpenAI's shape. It carries both OpenAI's nested cache field and a Malibu field that tracks billing.
+Every chat completion includes a `usage` object in OpenAI's shape, with OpenAI's nested cache field. Apple Silicon pool responses add a Malibu field that tracks billing.
 
 ## Shape
 
@@ -26,29 +26,25 @@ A live second turn from 23 Sep 2026 that sent a sticky conversation tag:
 | `completion_tokens`                    | Tokens generated in the response.                                                                    |
 | `total_tokens`                         | Sum of the two above.                                                                                |
 | `prompt_tokens_details.cached_tokens`  | Prompt tokens the provider **actually reused** from its cache. Includes automatic prefix-cache hits. |
-| `cached_prompt_tokens`                 | Prompt tokens **billed at the cache-hit rate**. Non-zero only on a sticky-conversation hit.          |
+| `cached_prompt_tokens`                 | Apple Silicon pool only: prompt tokens **billed at the cache-hit rate**.                             |
 
-The two cache fields can differ. `cached_tokens` counts every prefix reuse. `cached_prompt_tokens` counts only reuse that earned the discount.
+On the Apple Silicon pool, use `cached_prompt_tokens` to see what was billed at the discounted rate. Router, frontier and TEE models return only `cached_tokens`.
 
 The object may also include a model-hash diagnostic field. Ignore fields you don't use.
 
 ## `prompt_tokens_details.cached_tokens` (observed reuse)
 
-This is the field OpenAI-compatible clients read as cache reads. The gateway derives a prefix-cache key automatically for authenticated requests, from the system prompt and tools, or from the messages up to the first user turn. Repeated scaffolds can therefore hit a provider's cache without any header. These automatic hits show up here and are billed at the **full** prompt rate.
+This is the field OpenAI-compatible clients read as cache reads. The gateway derives a prefix-cache key automatically for authenticated requests, from the system prompt and tools, or from the messages up to the first user turn. Repeated scaffolds can therefore hit a provider's cache without any header. These automatic hits show up here and bill at the **cache-hit** rate. On the Apple Silicon pool, that applies to the request's first routing attempt. On Claude models, caching uses the `cache_control` breakpoints you send to `/v1/messages`.
 
 ## `cached_prompt_tokens` (discounted reuse)
 
-Non-zero when all of these hold:
+Returned by the Apple Silicon pool. It counts the reused tokens that were billed at the cache-hit rate, whether the hit was automatic or came from a sticky conversation tag.
 
-* The request sent `X-MacProvider-Conversation`.
-* It routed to the same provider as an earlier turn with that tag, within the sticky TTL (currently 1,800 seconds).
-* The provider reused a shared prefix.
-
-It is `0` when there is no tag, when the sticky provider was unavailable and the request routed elsewhere, or when the prefix did not match. The field is always present, so you can read it without checking first.
+It is `0` when nothing was reused, or when the request was retried on another provider. Router, frontier and TEE models omit this field. For those, use `prompt_tokens_details.cached_tokens`.
 
 ## Billing
 
-Rate-card rows carry `prompt_rate_per_mtok`, `completion_rate_per_mtok`, and `prompt_cache_hit_rate_per_mtok`. Tokens in `cached_prompt_tokens` meter at the cache-hit rate. The rest of the prompt meters at the prompt rate. See [Metering & billing](/network/metering-and-billing) for the formula and [Sticky conversations](/guides/sticky-conversations) for how to opt in.
+Rate-card rows carry `prompt_rate_per_mtok`, `completion_rate_per_mtok`, and `prompt_cache_hit_rate_per_mtok`. Cached tokens meter at the cache-hit rate. The rest of the prompt meters at the prompt rate. See [Metering & billing](/network/metering-and-billing) for the formula and for Claude cache writes, which bill at 1.25x the prompt rate.
 
 ## Reading from the SDK
 
@@ -63,10 +59,9 @@ resp = client.chat.completions.create(
 usage = resp.usage
 print(usage.prompt_tokens, usage.completion_tokens, usage.total_tokens)
 print("reused:", usage.prompt_tokens_details.cached_tokens if usage.prompt_tokens_details else 0)
-print("billed at cache rate:", getattr(usage, "cached_prompt_tokens", 0))
 ```
 
-`cached_prompt_tokens` is not a typed attribute in `openai-python`. The SDK keeps unknown fields, so `getattr` (or `usage.model_extra`) reads it.
+On Apple Silicon pool models, read `cached_prompt_tokens` with `getattr(usage, "cached_prompt_tokens", 0)`. It is not a typed attribute in `openai-python`, but the SDK keeps unknown fields.
 
 For streaming, the last chunk before `[DONE]` always carries the same `usage` object. You don't need to set `stream_options.include_usage`.
 

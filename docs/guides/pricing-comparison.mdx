@@ -81,7 +81,7 @@ The blend columns price **1M prompt + 0.5M completion** tokens.
 1. Download `https://api.malibu.tech/v1/rate-card?include_routed=1` and record `generated_at` and `version`.
 2. Download a public commercial aggregator's list prices and record the date.
 3. Convert Malibu credits: `usd_per_mtok = credits_per_mtok / 1e6 * usd_per_million_credits`.
-4. Compare the same token mix. If your agent replays context with a [sticky conversation tag](/guides/sticky-conversations), include `prompt_cache_hit_rate_per_mtok`.
+4. Compare the same token mix. If your agent replays context, include `prompt_cache_hit_rate_per_mtok` for the tokens served from cache.
 
 ## Default row (no model match)
 

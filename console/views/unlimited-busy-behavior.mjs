@@ -22,21 +22,21 @@ const OPTIONS = Object.freeze([
     title: 'Wait for a slot',
     badge: 'No extra cost',
     badgeClass: 'badge pro',
-    desc: 'Default. The request waits briefly for a free slot, then gets HTTP 429 if none frees up.',
+    desc: 'Queue briefly for a free stream, then return HTTP 429.',
   },
   {
     value: 'fail_fast',
     title: 'Return 429 immediately',
     badge: 'No extra cost',
     badgeClass: 'badge pro',
-    desc: 'The request gets HTTP 429 right away, so your agent can retry or switch on its own.',
+    desc: 'Return HTTP 429 right away so your agent can retry or switch.',
   },
   {
     value: 'payg_overflow',
     title: 'Overflow to PAYG credits',
     badge: 'Uses PAYG credits',
     badgeClass: 'badge',
-    desc: 'The request runs at once at standard PAYG rates, paid from your credit balance.',
+    desc: 'Run at standard PAYG rates from your credit balance.',
   },
 ]);
 
@@ -97,13 +97,19 @@ function esc(s) {
 
 /**
  * Panel markup. state: { status: 'ready' | 'error', saved, draft, saving,
- * message, messageKind: '' | 'ok' | 'err' }.
+ * message, messageKind: '' | 'ok' | 'err', slowLane }. While the account is in
+ * the slow lane without slow-lane overflow, a tip offers to select it; the
+ * inline confirm still has to be accepted before anything bills.
  */
 export function renderBusyBehaviorHtml(state) {
   if (!state || state.status === 'hidden' || state.status === 'loading') return '';
+  const streamCount = Number(state.streams);
+  const heading = Number.isFinite(streamCount) && streamCount > 0
+    ? `When all ${Math.floor(streamCount)} streams are busy`
+    : 'When all streams are busy';
   const head = `
     <div class="unl-busy-head">
-      <strong id="unl-busy-title">When all slots are busy</strong>
+      <strong id="unl-busy-title">${esc(heading)}</strong>
     </div>`;
   if (state.status === 'error') {
     return `${head}
@@ -117,14 +123,21 @@ export function renderBusyBehaviorHtml(state) {
   const disabled = saving ? ' disabled' : '';
   const isOverflow = draft.busyBehavior === 'payg_overflow';
 
+  const offer = !(draft.busyBehavior === 'payg_overflow' && draft.slowLaneOverflow);
+  const tip = state.slowLane && !saved.slowLaneOverflow ? `
+    <p class="unl-busy-tip" data-busy-tip><strong>Unlimited (paced speed).</strong> Skip slow-lane waits by running paced requests on PAYG credits at standard rates.${offer ? ` <button type="button" class="unl-link-btn" data-busy-use-credits${disabled}>Use credits in the slow lane</button>` : ''}</p>` : '';
+
   const options = OPTIONS.map((o) => {
     const checked = draft.busyBehavior === o.value;
+    const desc = o.value === 'payg_overflow' && state.balanceText
+      ? `Run at standard PAYG rates from your credit balance (${state.balanceText} available).`
+      : o.desc;
     return `
       <label class="unl-busy-opt${checked ? ' is-selected' : ''}">
         <input type="radio" name="unl-busy-behavior" value="${o.value}" data-busy-choice${checked ? ' checked' : ''}${disabled} aria-describedby="unl-busy-desc-${o.value}" />
         <span class="unl-busy-opt-body">
           <span class="unl-busy-opt-title">${esc(o.title)}${saved.busyBehavior === o.value ? '<span class="unl-busy-current">Current</span>' : ''}<span class="${o.badgeClass}">${esc(o.badge)}</span></span>
-          <span class="unl-busy-opt-desc" id="unl-busy-desc-${o.value}">${esc(o.desc)}</span>
+          <span class="unl-busy-opt-desc" id="unl-busy-desc-${o.value}">${esc(desc)}</span>
         </span>
       </label>`;
   }).join('');
@@ -134,7 +147,7 @@ export function renderBusyBehaviorHtml(state) {
       <input type="checkbox" data-busy-slow-lane${draft.slowLaneOverflow ? ' checked' : ''}${disabled} aria-describedby="unl-busy-slow-desc" />
       <span>
         <span class="unl-busy-opt-title">Also overflow when slow-lane paced</span>
-        <span class="unl-busy-opt-desc" id="unl-busy-slow-desc">After the rolling 24h full-speed allowance is used, paced requests also run on PAYG credits instead of waiting. Off by default.</span>
+        <span class="unl-busy-opt-desc" id="unl-busy-slow-desc">After your rolling 24h full-speed allowance is used, paced requests run on PAYG credits instead of waiting. Off by default.</span>
       </span>
     </label>` : '';
 
@@ -163,7 +176,7 @@ export function renderBusyBehaviorHtml(state) {
     ? ' Overflow responses carry <code>X-Malibu-Billing-Mode: payg_overflow</code> and show as PAYG overflow in Activity.'
     : '';
   const msgClass = state.messageKind === 'err' ? ' err' : (state.messageKind === 'ok' ? ' ok' : '');
-  return `${head}
+  return `${head}${tip}
     <div class="unl-busy-options" role="radiogroup" aria-labelledby="unl-busy-title"${saving ? ' aria-busy="true"' : ''}>${options}
     </div>${slowLane}${actions}
     <p class="hint unl-busy-note">An explicit <code>X-Wait-For-Slot</code> request header overrides this setting.${overflowNote}</p>
@@ -172,8 +185,9 @@ export function renderBusyBehaviorHtml(state) {
 
 /**
  * Wires the panel into `mount`. api: { load(): Promise<body>, save(body):
- * Promise<body> }. Call update({ active, key }) after each plan answer and
- * destroy() when the view closes.
+ * Promise<body>, onShown?() }; onShown runs once, when the settings first show.
+ * Call update({ active, key, slowLane }) after each plan answer and destroy()
+ * when the view closes.
  */
 export function createBusyBehaviorPanel(mount, api) {
   const state = {
@@ -183,8 +197,12 @@ export function createBusyBehaviorPanel(mount, api) {
     saving: false,
     message: '',
     messageKind: '',
+    slowLane: false,
+    streams: 0,
+    balanceText: '',
   };
   let active = false;
+  let shown = false;
   let loadedKey = null;
   let gen = 0;
   let destroyed = false;
@@ -192,7 +210,7 @@ export function createBusyBehaviorPanel(mount, api) {
   function focusId(node) {
     if (!node || !mount.contains(node)) return '';
     if (node.matches?.('[data-busy-choice]')) return `[data-busy-choice][value="${node.value}"]`;
-    for (const attr of ['data-busy-slow-lane', 'data-busy-save', 'data-busy-cancel', 'data-busy-retry']) {
+    for (const attr of ['data-busy-use-credits', 'data-busy-slow-lane', 'data-busy-save', 'data-busy-cancel', 'data-busy-retry']) {
       if (node.hasAttribute?.(attr)) return `[${attr}]`;
     }
     return '';
@@ -205,10 +223,15 @@ export function createBusyBehaviorPanel(mount, api) {
     const keep = focusSelector || focusId(doc?.activeElement);
     mount.hidden = !visible;
     mount.innerHTML = visible ? renderBusyBehaviorHtml(state) : '';
+    api.onVisibilityChange?.(visible);
     if (visible && keep) {
       const target = mount.querySelector(keep)
         || (keep.startsWith('[data-busy-choice]') ? null : mount.querySelector('[data-busy-choice]:checked'));
       target?.focus?.({ preventScroll: true });
+    }
+    if (visible && !shown) {
+      shown = true;
+      api.onShown?.();
     }
   }
 
@@ -228,6 +251,7 @@ export function createBusyBehaviorPanel(mount, api) {
       state.draft = { ...state.saved };
       state.status = 'ready';
       say('');
+      api.onChange?.(state.saved);
     } catch (err) {
       if (destroyed || myGen !== gen) return;
       // Not deployed yet: hide. Anything else: a quiet line with Retry.
@@ -249,6 +273,7 @@ export function createBusyBehaviorPanel(mount, api) {
       state.saved = body && typeof body === 'object' && body.busy_behavior ? parseBusyBehavior(body) : wanted;
       state.draft = { ...state.saved };
       say('Saved.', 'ok');
+      api.onChange?.(state.saved);
     } catch (err) {
       if (destroyed || myGen !== gen) return;
       if (isBusyBehaviorUnsupported(err)) {
@@ -290,7 +315,15 @@ export function createBusyBehaviorPanel(mount, api) {
     }
   }
 
+  function useCredits() {
+    if (state.saving) return;
+    state.draft = { busyBehavior: 'payg_overflow', slowLaneOverflow: true };
+    say('');
+    render('[data-busy-choice][value="payg_overflow"]');
+  }
+
   function onClick(e) {
+    if (e.target.closest?.('[data-busy-use-credits]')) { useCredits(); return; }
     if (e.target.closest?.('[data-busy-save]')) { save(); return; }
     if (e.target.closest?.('[data-busy-cancel]')) { cancel(); return; }
     if (e.target.closest?.('[data-busy-retry]')) { load(); }
@@ -308,9 +341,12 @@ export function createBusyBehaviorPanel(mount, api) {
   mount.addEventListener('keydown', onKeyDown);
 
   return {
-    update({ active: isActive, key = '' } = {}) {
+    update({ active: isActive, key = '', slowLane = false, streams, balanceText } = {}) {
       if (destroyed) return;
       active = Boolean(isActive);
+      state.slowLane = Boolean(slowLane);
+      if (streams !== undefined) state.streams = Number(streams) || 0;
+      if (balanceText !== undefined) state.balanceText = String(balanceText || '');
       if (!active) { render(); return; }
       if (loadedKey !== key) {
         loadedKey = key;

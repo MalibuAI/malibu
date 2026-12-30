@@ -23,6 +23,7 @@ import {
 } from './models-data.mjs';
 import { deepseekComparisonHtml, resolvePriceComparison } from './pricing-benchmarks.mjs';
 import { formatContextWindow, formatMediaUsd, normalizeReasoningEfforts } from '../console/catalog-helpers.mjs';
+import { freeModelLimitLabel, freeModelOpenTo } from '../console/free-access-helpers.mjs';
 import { candidateSlugs, checkBundle, serviceSummary, formatUtc } from './model-verify.mjs';
 import { loadDisplayRateCard } from './member-display-prices.mjs';
 import { isFallbackRateCard } from './rate-card-source.mjs';
@@ -362,13 +363,13 @@ export function unpricedCopy(item) {
   }
   const free = item.freeAccess;
   if (free) {
-    const quota = `${free.dailyLimit} requests/day`;
+    const quota = freeModelLimitLabel(free, 'requests/day');
     return {
       price: 'Free',
       priceSub: quota,
       pool: null,
-      quotaTitle: `${free.tierLabel} · ${quota}`,
-      quotaSub: free.requirement,
+      quotaTitle: quota,
+      quotaSub: freeModelOpenTo(free),
       summary: null,
     };
   }

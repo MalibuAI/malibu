@@ -1,0 +1,251 @@
+// Malibu Pass ($4.99) & Malibu Pass Plus ($9.99) Console panel helpers.
+import {
+  PASS_BONUS_MODELS,
+  PASS_DISCLOSURES,
+  PASS_ERROR_MESSAGES,
+  PASS_PLANS,
+  getPassTierById,
+  normalizePassCatalog,
+} from '../../src/plans-data.mjs';
+
+export function escapePassHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  }[ch]));
+}
+
+export function formatPassUnits(units) {
+  const n = Number(units || 0);
+  if (!Number.isFinite(n) || n <= 0) return '0';
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+  if (n >= 1_000) return `${Math.round(n / 1_000)}k`;
+  return String(Math.round(n));
+}
+
+export function formatPassPriceUsd(priceUsd) {
+  const n = Number(priceUsd || 0);
+  if (!Number.isFinite(n) || n <= 0) return '$0.00';
+  return `$${n.toFixed(2)}`;
+}
+
+function clampPct(used, cap) {
+  const u = Number(used || 0);
+  const c = Number(cap || 0);
+  if (!Number.isFinite(u) || !Number.isFinite(c) || c <= 0) return 0;
+  return Math.max(0, Math.min(100, Math.round((u / c) * 1000) / 10));
+}
+
+/**
+ * Extracts a structured Pass error message from a gateway Error object or code string.
+ */
+export function passErrorMessage(errOrCode, fallback = 'Could not complete Malibu Pass request.') {
+  const code = typeof errOrCode === 'string'
+    ? errOrCode.trim().toLowerCase()
+    : String(errOrCode?.code || errOrCode?.error?.code || '').trim().toLowerCase();
+  if (code && Object.hasOwn(PASS_ERROR_MESSAGES, code)) {
+    return PASS_ERROR_MESSAGES[code];
+  }
+  const msg = typeof errOrCode === 'object' ? String(errOrCode?.message || '').trim() : '';
+  return msg || fallback;
+}
+
+/**
+ * Computes monthly, Day-1 (10%), and rolling 1h/24h/7d progress metrics plus
+ * the contextual Malibu Unlimited ($29/mo) nudge trigger.
+ */
+export function passProgressMetrics(status) {
+  const s = status && typeof status === 'object' ? status : {};
+  const periodPct = clampPct(s.period_units, s.units_per_period);
+  const day1Active = s.day1_active === true;
+  const day1Pct = clampPct(s.day1_units, s.day1_units_cap);
+  const r1hPct = clampPct(s.rolling_1h_units, s.rolling_1h_units_cap);
+  const r24hPct = clampPct(s.rolling_24h_units, s.rolling_24h_units_cap);
+  const r7dPct = clampPct(s.rolling_7d_units, s.rolling_7d_units_cap);
+  const nudgeForDay1 = day1Active && day1Pct >= 80;
+  const nudgeForMonthly = periodPct >= 70;
+  return {
+    periodPct,
+    day1Active,
+    day1Pct,
+    r1hPct,
+    r24hPct,
+    r7dPct,
+    showUnlimitedNudge: Boolean(nudgeForDay1 || nudgeForMonthly),
+    nudgeReason: nudgeForMonthly
+      ? 'monthly'
+      : (nudgeForDay1 ? 'day1' : ''),
+  };
+}
+
+function formatDateUtc(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+}
+
+function renderMeterHtml(label, used, cap, pct, note = '') {
+  const hasCap = Number(cap) > 0;
+  const valueText = hasCap
+    ? `${formatPassUnits(used)} / ${formatPassUnits(cap)} units (${pct}%)`
+    : `${formatPassUnits(used)} units`;
+  const fillClass = pct >= 90 ? 'is-danger' : (pct >= 70 ? 'is-warn' : '');
+  return `<div class="pass-meter">
+    <div class="pass-meter-head">
+      <span>${escapePassHtml(label)}${note ? ` <span class="hint">· ${escapePassHtml(note)}</span>` : ''}</span>
+      <span class="mono">${escapePassHtml(valueText)}</span>
+    </div>
+    ${hasCap ? `<div class="pass-meter-track" role="progressbar" aria-label="${escapePassHtml(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}"><div class="pass-meter-fill ${fillClass}" style="width:${pct}%"></div></div>` : ''}
+  </div>`;
+}
+
+/**
+ * Renders the Malibu Pass Console panel.
+ * Returns '' when the account has no active Pass and catalog sales/waitlist are both off.
+ */
+export function renderPassPanelHtml({
+  catalog = null,
+  status = null,
+  busy = false,
+  error = '',
+  errorCode = '',
+  notice = '',
+  inviteCode = '',
+  waitlistTier = 'pass',
+  waitlistEmail = '',
+  waitlistJoinedTier = '',
+  waitlistError = '',
+  waitlistOpen = false,
+} = {}) {
+  const passCatalog = normalizePassCatalog(catalog);
+  const active = Boolean(status && status.active === true);
+  if (!active && !passCatalog.visible) return '';
+
+  const bonusText = PASS_BONUS_MODELS.map((m) => `${m.name} (${m.note})`).join(' · ');
+
+  if (active) {
+    const spec = getPassTierById(status.tier);
+    const metrics = passProgressMetrics(status);
+    const periodEnd = formatDateUtc(status.period_end_utc);
+    const cancelling = status.cancel_at_period_end === true;
+    const paygOn = status.payg_fallback === true;
+    const slots = Number(status.max_concurrent_slots) || spec.maxConcurrentSlots;
+    const rpm = Number(status.rpm_limit) || spec.rpmLimit;
+
+    const nudgeHtml = metrics.showUnlimitedNudge
+      ? `<div class="pass-nudge" data-pass-unlimited-nudge>
+          <div>
+            <strong>${metrics.nudgeReason === 'monthly' ? `You have used ${Math.round(metrics.periodPct)}% of your monthly Pass cap.` : 'You are close to the Day-1 (10%) ramp limit.'}</strong>
+            <span>Malibu Unlimited ($29/mo) has no monthly token cap and includes DeepSeek V4.1 Flash 1214 Uncensored Free.</span>
+          </div>
+          <a href="/console/balance/?plan=unlimited" class="btn sm">Upgrade to Unlimited</a>
+        </div>`
+      : '';
+
+    const cancelControl = cancelling
+      ? `<span class="badge">Ends ${escapePassHtml(periodEnd || 'at period end')}</span>`
+      : `<button type="button" class="btn ghost sm" data-pass-cancel ${busy ? 'disabled' : ''}>Cancel at period end</button>`;
+
+    return `<section class="panel pass-console-panel" id="pass-section" data-pass-panel="active" aria-labelledby="pass-panel-title">
+      <div class="billing-col-head">
+        <div>
+          <div class="pass-unlimited-kicker">Active subscription · Hard monthly cap</div>
+          <h2 id="pass-panel-title" style="margin:2px 0 0;">${escapePassHtml(spec.name)} (${escapePassHtml(formatPassPriceUsd(spec.priceUsd))}/mo)</h2>
+        </div>
+        <span class="badge pro">${escapePassHtml(cancelling ? 'Cancelling' : (status.status || 'active'))}</span>
+      </div>
+      <p class="hint" style="margin:6px 0 12px;">
+        ${slots} concurrent streams · ${rpm} RPM · ${escapePassHtml(periodEnd ? `Current period ends ${periodEnd} UTC` : '30-day billing cycle')}.
+        Included bonus models: ${escapePassHtml(bonusText)}.
+      </p>
+      ${renderMeterHtml('Monthly weighted units', status.period_units, status.units_per_period || spec.unitsPerPeriod, metrics.periodPct, 'hard stop, no rollover')}
+      ${metrics.day1Active ? renderMeterHtml('Day-1 ramp (first 24h)', status.day1_units, status.day1_units_cap, metrics.day1Pct, '10% of monthly cap') : ''}
+      <div class="pass-rolling-grid">
+        ${renderMeterHtml('Rolling 1h', status.rolling_1h_units, status.rolling_1h_units_cap, metrics.r1hPct)}
+        ${renderMeterHtml('Rolling 24h', status.rolling_24h_units, status.rolling_24h_units_cap, metrics.r24hPct)}
+        ${renderMeterHtml('Rolling 7d', status.rolling_7d_units, status.rolling_7d_units_cap, metrics.r7dPct)}
+      </div>
+      ${nudgeHtml}
+      <div class="pass-toggle-row">
+        <label class="pass-toggle-label">
+          <input type="checkbox" data-pass-payg-toggle ${paygOn ? 'checked' : ''} ${busy ? 'disabled' : ''} />
+          <span><strong>Opt-in PAYG overflow</strong> (off by default). When enabled, requests past your monthly cap or during pacing bill your credit balance at standard PAYG rates.</span>
+        </label>
+        ${cancelControl}
+      </div>
+      ${error ? `<p class="hint pass-error-msg" role="alert">${escapePassHtml(error)}</p>` : ''}
+      ${notice ? `<p class="hint" role="status">${escapePassHtml(notice)}</p>` : ''}
+    </section>`;
+  }
+
+  const tiers = passCatalog.tiers.length ? passCatalog.tiers : PASS_PLANS.map((p) => ({ ...p, ctaMode: 'hidden' }));
+  const visibleTiers = tiers.filter((t) => t.ctaMode !== 'hidden');
+  if (!visibleTiers.length) return '';
+
+  const showWaitlistForm = waitlistOpen || visibleTiers.some((t) => t.ctaMode === 'waitlist');
+  const cardsHtml = visibleTiers.map((t) => {
+    const actionHtml = t.ctaMode === 'buy'
+      ? `<button type="button" class="btn sm" data-pass-checkout="${escapePassHtml(t.id)}" ${busy ? 'disabled' : ''}>Get ${escapePassHtml(t.name)} · ${escapePassHtml(formatPassPriceUsd(t.priceUsd))}/mo</button>`
+      : `<button type="button" class="btn ghost sm" data-pass-waitlist-pick="${escapePassHtml(t.id)}" ${busy ? 'disabled' : ''}>Join Batch 2 waitlist</button>`;
+    const badgeHtml = t.soldOut
+      ? '<span class="badge">Batch 1 sold out</span>'
+      : `<span class="badge pro">Batch 1 · ${t.batchSeats} seats</span>`;
+    return `<article class="pass-offer-card" data-pass-tier="${escapePassHtml(t.id)}">
+      <div class="pass-offer-head">
+        <strong>${escapePassHtml(t.name)}</strong>
+        ${badgeHtml}
+      </div>
+      <div class="pass-offer-price">${escapePassHtml(formatPassPriceUsd(t.priceUsd))}<span> / month</span></div>
+      <p class="hint" style="margin:6px 0 8px;">Up to $${t.peakValueUsd} DeepSeek Peak value (${escapePassHtml(t.unitsLabel)} weighted units, hard cap) · ${t.maxConcurrentSlots} concurrent streams · ${t.rpmLimit} RPM · No 5-hour or weekly lockouts.</p>
+      <div class="pass-offer-action">${actionHtml}</div>
+    </article>`;
+  }).join('');
+
+  const repNote = errorCode === 'pass_reputation_required'
+    ? `<div class="pass-eligibility-box" role="alert"><strong>Eligibility required for Batch 1:</strong> ${escapePassHtml(PASS_ERROR_MESSAGES.pass_reputation_required)}</div>`
+    : '';
+
+  const waitlistHtml = showWaitlistForm
+    ? `<form class="pass-waitlist-form" data-pass-waitlist-form>
+        <div class="lbl">Batch 2 waitlist</div>
+        <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;">
+          <select name="tier" aria-label="Pass tier for waitlist" data-pass-waitlist-tier>
+            ${PASS_PLANS.map((p) => `<option value="${escapePassHtml(p.id)}" ${waitlistTier === p.id ? 'selected' : ''}>${escapePassHtml(p.name)} (${escapePassHtml(formatPassPriceUsd(p.priceUsd))}/mo)</option>`).join('')}
+          </select>
+          <input type="email" name="email" placeholder="you@example.com (optional)" value="${escapePassHtml(waitlistEmail)}" data-pass-waitlist-email />
+          <button type="submit" class="btn ghost sm" ${busy ? 'disabled' : ''}>Join waitlist</button>
+        </div>
+        ${waitlistJoinedTier ? `<p class="hint" role="status">Joined Batch 2 waitlist for ${escapePassHtml(getPassTierById(waitlistJoinedTier).name)}.</p>` : ''}
+        ${waitlistError ? `<p class="hint pass-error-msg" role="alert">${escapePassHtml(waitlistError)}</p>` : ''}
+      </form>`
+    : '';
+
+  return `<section class="panel pass-console-panel" id="pass-section" data-pass-panel="offer" aria-labelledby="pass-panel-title">
+    <div class="billing-col-head">
+      <div>
+        <div class="pass-unlimited-kicker">Hard-capped monthly plans · Batch 1</div>
+        <h2 id="pass-panel-title" style="margin:2px 0 0;">Malibu Pass &amp; Pass Plus</h2>
+      </div>
+      <a href="/plans/#pass" class="btn ghost sm">Compare plans ↗</a>
+    </div>
+    <p class="hint" style="margin:6px 0 12px;">
+      Daily free bonus models included: ${escapePassHtml(bonusText)}.
+      DeepSeek V4.1 Flash 1214 Uncensored Free is included with Malibu Unlimited ($29), Pro, and Max Member Tiers.
+    </p>
+    <div class="pass-offer-grid">${cardsHtml}</div>
+    ${visibleTiers.some((t) => t.ctaMode === 'buy') ? `<div class="pass-invite-row">
+      <label class="lbl" for="pass-invite-code">Invite code (optional)</label>
+      <input id="pass-invite-code" type="text" autocomplete="off" placeholder="Enter Batch 1 invite code" value="${escapePassHtml(inviteCode)}" data-pass-invite-input />
+      <span class="hint">Sent in the <code>X-Malibu-Invite-Code</code> header if you do not yet meet the GitHub or PAYG eligibility rule.</span>
+    </div>` : ''}
+    ${repNote}
+    ${error && errorCode !== 'pass_reputation_required' ? `<p class="hint pass-error-msg" role="alert">${escapePassHtml(error)}</p>` : ''}
+    ${notice ? `<p class="hint" role="status">${escapePassHtml(notice)}</p>` : ''}
+    <ul class="pass-disclosures">${PASS_DISCLOSURES.map((line) => `<li>${escapePassHtml(line)}</li>`).join('')}</ul>
+    ${waitlistHtml}
+  </section>`;
+}

@@ -8,6 +8,11 @@ icon: list
 
 ## December 2026
 
+### Docs correction: cached-token billing (30 December 2026)
+
+- **Cached tokens get the cache-hit rate automatically.** The docs said only sticky-conversation hits earned it. No header is needed, on router models or the Apple Silicon pool. Claude models cache only through the `cache_control` breakpoints you send to `/v1/messages`. Older entries below describe the previous rule. See [Prefix-cache billing](/network/metering-and-billing#prefix-cache-billing).
+- **Claude cache writes.** Tokens written to the cache through `cache_control` on `/v1/messages` bill at 1.25x the prompt rate.
+
 ### `gateway_busy` and 24-hour usage breakdowns (24 December 2026)
 
 - **New retryable `503 gateway_busy`.** The gateway caps the request bodies all in-flight requests hold at once. A chat, Responses, Messages or image request that does not fit is refused with `503 gateway_busy`, `retryable: true`, `Retry-After: 1` and `Connection: close`, and is not charged. On `/v1/messages` its type is `overloaded_error`. A request alone on the gateway always fits, so a body within the size limit is never refused for good.

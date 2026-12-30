@@ -138,9 +138,9 @@ Supported schema features and limits: [Structured output](/agentic/structured-ou
 
 ## Prompt-cache reuse and sticky conversations
 
-Repeated scaffolds (the same system prompt and tools) are cached automatically, with no client change. `usage.prompt_tokens_details.cached_tokens` reports the reuse, and those tokens bill at the normal prompt rate.
+Repeated scaffolds (the same system prompt and tools) are cached automatically on most models, with no client change. `usage.prompt_tokens_details.cached_tokens` reports the reuse, and those tokens bill at the **cache-hit rate** (on Apple Silicon pool models, on the request's first routing attempt). Claude models cache only through the `cache_control` breakpoints you send to `/v1/messages`.
 
-To ask the router to prefer the provider that served earlier turns, and get the **cache-hit rate** on reused tokens when it does, send a stable tag in `X-MacProvider-Conversation`:
+On Apple Silicon pool models, you can also ask the router to prefer the provider that served earlier turns, which can make a hit more likely. Send a stable tag in `X-MacProvider-Conversation`:
 
 ```python theme={null}
 client_sticky = OpenAI(
@@ -155,12 +155,12 @@ resp = client_sticky.chat.completions.create(
     model="glm-5.3-flash-uncensored",
     messages=history,  # your full message list, resent each turn
 )
-print(resp.usage.prompt_tokens_details.cached_tokens, getattr(resp.usage, "cached_prompt_tokens", 0))
+print(resp.usage.prompt_tokens_details.cached_tokens if resp.usage.prompt_tokens_details else 0)
 ```
 
 * The tag is opaque and buyer-chosen: 1–128 characters from `[A-Za-z0-9._:-]`. An empty header is ignored. A whitespace-only or too-long tag, or one with other characters, returns `400`.
 * The gateway HMACs it with your `account_id` before forwarding, so tags never collide across accounts.
-* Stickiness is a preference, not a guarantee. The request often routes to another provider, and then `cached_prompt_tokens` is `0`. The cache discount applies only when the sticky provider serves the request.
+* Stickiness is a preference, not a guarantee. The request often routes to another provider, which may not hold your prefix.
 
 Details: [Sticky conversations](/guides/sticky-conversations).
 
@@ -232,7 +232,7 @@ receipt = raw.headers.get("X-MacProvider-Receipt")
 
 print("request id: ", raw.headers.get("X-Request-ID"))
 print("served by:  ", raw.headers.get("X-Provider-Id"))
-print("cached toks:", getattr(resp.usage, "cached_prompt_tokens", 0))
+print("cached toks:", resp.usage.prompt_tokens_details.cached_tokens if resp.usage.prompt_tokens_details else 0)
 print("receipt:    ", (receipt or "none")[:60])
 print("payload:    ", json.loads(resp.choices[0].message.content))
 ```
@@ -273,7 +273,7 @@ const resp = await client.chat.completions.create(
 | Header                          | Direction | Purpose                                              |
 | ------------------------------- | --------- | ---------------------------------------------------- |
 | `X-Malibu-Sort`                 | Request   | Rank routes by `latency`, `throughput`, `price`, or `privacy` |
-| `X-MacProvider-Conversation`    | Request   | Sticky-conversation tag for cache-hit billing        |
+| `X-MacProvider-Conversation`    | Request   | Sticky-conversation tag to prefer one provider       |
 | `Idempotency-Key`               | Request   | Reject duplicate submissions with `409` (no replay)  |
 | `X-Request-ID`                  | Response  | Request identifier (also accepted on request)        |
 | `X-Provider-Id`                 | Response  | Which provider served this request                   |

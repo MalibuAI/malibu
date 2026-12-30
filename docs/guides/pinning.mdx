@@ -20,7 +20,7 @@ from openai import OpenAI
 client = OpenAI(base_url="https://api.malibu.tech/v1", api_key="<your-malibu-api-key>")
 
 raw = client.chat.completions.with_raw_response.create(
-    model="llama-3.2-3b-instruct",
+    model="glm-5.3-flash-uncensored",
     messages=[{"role": "user", "content": "Hello"}],
 )
 served_by = raw.headers.get("X-Provider-Id")   # e.g. "mp-26592d71…"

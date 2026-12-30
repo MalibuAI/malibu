@@ -336,7 +336,7 @@ print(next(block.text for block in reply.content if block.type == "text"))</code
 <h2 id="limits-title">Limits</h2>
 <div class="apiref-table"><table><thead><tr><th scope="col">Limit</th><th scope="col">Value</th></tr></thead><tbody>
 <tr><td>Unlimited requests at once</td><td>5 for each $29 seat, up to 25 with 5 seats. Up to 2 more wait up to 10 seconds for a free place. Any others return <code>429 plan_slots_busy</code> at once.</td></tr>
-<tr><td>Very heavy days on Unlimited</td><td>After the full-speed allowance for a rolling 24 hours, requests run in a slower lane, up to 2 at a time per seat. You are not billed extra. See <a href="/docs/network/metering-and-billing">Unlimited limits</a>.</td></tr>
+<tr><td>Very heavy days on Unlimited</td><td>After the full-speed allowance for a rolling 24 hours, requests run in a slower lane, up to 5 at a time per seat. You are not billed extra. See <a href="/docs/network/metering-and-billing">Unlimited limits</a>.</td></tr>
 <tr><td>Request size</td><td>32 MB</td></tr>
 <tr><td>Context and reply length</td><td>Set by the model. See <a href="#models">Models</a>.</td></tr>
 </tbody></table></div>

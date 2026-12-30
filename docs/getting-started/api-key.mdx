@@ -87,7 +87,7 @@ See [Uncensored router & TEE](/network/router-and-tee) and [Trust disclosure](/n
 * **Anthropic Messages & OpenAI Responses:** [`/v1/messages`](/api/messages) (supporting live Claude models as well as uncensored and open-weight models) and [`/v1/responses`](/api/responses).
 * **Multi-turn tool calling:** First-turn emission, second-turn `role: "tool"` acceptance, and assistant-history rendering. **Validate tool calls before you execute them.** See [Buyer-side validation](/agentic/buyer-side-validation).
 * **Structured output:** `response_format: {"type": "json_schema", ...}` with the OpenAI strict-mode subset.
-* **Prompt-cache reuse:** Automatic for repeated scaffolds. Send `X-MacProvider-Conversation` to prefer the same provider across turns; the cache-hit rate applies when that preference wins. See [Sticky conversations](/guides/sticky-conversations).
+* **Prompt-cache reuse:** Automatic for repeated scaffolds, and reused tokens bill at the cache-hit rate. On Apple Silicon pool models, send `X-MacProvider-Conversation` to prefer the same provider across turns. See [Sticky conversations](/guides/sticky-conversations).
 * **Signed receipts (Apple Silicon pool):** Paid Apple Silicon requests settle against signed receipts checked by the network, and some non-streaming responses carry a v0.3 receipt header in `X-MacProvider-Receipt`. For receipt metadata, use `GET /v1/receipts`.
 
 Every pattern with runnable code lives in [Using Malibu with the OpenAI SDK](/guides/openai-sdk).

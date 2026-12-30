@@ -61,14 +61,18 @@ A request that never reached a provider (for example `503 no_provider_available`
 
 ## Prefix-cache billing
 
-Cached prompt tokens are billed at the row's `prompt_cache_hit_rate_per_mtok` only on a **sticky-conversation hit**: the request sent `X-MacProvider-Conversation`, actually routed back to the provider that served the earlier turn within the sticky TTL (1,800 seconds), and that provider reused the shared prefix. The sticky preference often does not win, so many tagged turns bill at the full prompt rate. The discount applies only on the request's first routing attempt. A retry on another provider bills at the full prompt rate. See [Sticky conversations](/guides/sticky-conversations).
+Cached prompt tokens are billed at the row's `prompt_cache_hit_rate_per_mtok` automatically. No header is needed.
 
-Authenticated chat completions also carry an automatic prefix-cache key, so a Mac can reuse its KV cache for a repeated prompt prefix without any header. Those automatic hits are billed at the **full** prompt rate.
+* **Router, frontier and TEE models** (such as DeepSeek V4.1 Flash 1214): the cached tokens reported for the request bill at the cache-hit rate.
+* **Apple Silicon pool models:** authenticated text chat completions carry an automatic prefix-cache key, so a Mac can reuse its KV cache for a repeated prompt prefix. Reused tokens bill at the cache-hit rate on the request's first routing attempt. A retry on another provider bills at the full prompt rate.
+* **Claude cache writes:** caching on Claude models uses the `cache_control` breakpoints you send to `/v1/messages`. Tokens written to the cache bill at **1.25x** the prompt rate, and later reads bill at the cache-hit rate.
 
-The `usage` object reports the two separately:
+A cache hit is never guaranteed. All other prompt tokens bill at the full prompt rate. Requests you drop early can miss the discount: see [Early disconnects](#early-disconnects). On the Apple Silicon pool, sending `X-MacProvider-Conversation` asks the router to prefer the provider that served the earlier turn, which can make a hit more likely. See [Sticky conversations](/guides/sticky-conversations).
 
-* `prompt_tokens_details.cached_tokens` (OpenAI-standard) counts every prefix the provider reused, including automatic hits.
-* `cached_prompt_tokens` (Malibu) counts only the tokens billed at the cache-hit rate.
+The `usage` object reports cached tokens in:
+
+* `prompt_tokens_details.cached_tokens` (OpenAI-standard): prompt tokens served from cache.
+* `cached_prompt_tokens` (Malibu, Apple Silicon pool): the tokens billed at the cache-hit rate.
 
 ```json theme={null}
 {
@@ -80,7 +84,17 @@ The `usage` object reports the two separately:
 }
 ```
 
-That example is a sticky second turn. `cached_prompt_tokens` is `0` when there was no sticky hit. On streaming responses it appears in the final usage chunk. Details: [Usage object](/api/usage-object).
+That example is a second turn that reused the first turn's prefix. `cached_prompt_tokens` is `0` when nothing was billed at the cache-hit rate. On streaming responses it appears in the final usage chunk. Details: [Usage object](/api/usage-object).
+
+### Early disconnects
+
+A pay-as-you-go request that you drop before usage is reported can still be charged, without the cache discount:
+
+* **Router and frontier models, streaming:** an upper estimate of the prompt, plus the output delivered so far.
+* **Router and frontier models, non-streaming:** up to the full amount reserved: the maximum prompt estimate plus your whole `max_tokens`, or a default output limit if you don't set it.
+* **TEE models:** up to the full amount reserved, even when streaming, because Malibu cannot read the sealed answer. The model's full output limit is reserved unless you send the `X-Malibu-Max-Tokens` header.
+
+Claude requests that use `cache_control` bill that prompt at 1.25x. [Apple Silicon pool](/network/trust-disclosure) requests bill only for the delivered part.
 
 ## Verified model settlement
 
@@ -111,8 +125,8 @@ Malibu offers two separate billing modes on the same API key:
   * **Covered models (11):** `deepseek/deepseek-v4.1-flash-1214`, `deepseek/deepseek-v4.1-flash-1214-uncensored`, `z-ai/glm-5.3`, `zai-org/glm-5.3-uncensored`, `qwen-4-35b-a3b-uncensored`, `deepseek/deepseek-v4-pro-0813`, `gpt-6-astra`, `gpt-6.2-astra`, `gpt-6.1-sol`, `gpt-6.2-sol`, and `x-ai/grok-4.7`. Claude models, `-tee` routes, and unlisted models stay on standard PAYG.
   * **Legacy plans:** Pre-cutover deposit-plan subscribers keep the lower of their legacy fixed rate and their member rate per token class until expiry, and `POST /v1/plans/cancel` remains available if `auto_renew` is on. Once member tiers are enabled, `POST /v1/plans/subscribe` returns HTTP `410` (`plans_replaced_by_member_tiers`) for `starter`, `builder`, `pro`, and `max` (`unlimited` is unaffected; unknown tiers return HTTP `400` `invalid_plan_tier`).
 * **[Unlimited Plan](https://malibu.tech/unlimited/) (`billing_mode: subscription_fee`):** `$29` per seat per month, covers flat-rate requests on **DeepSeek V4.1 Flash 1214** (`deepseek-v4.1-flash-1214`, excluding `-uncensored`, `-tee`, and `:fast`) across **5 concurrent in-flight slots** per seat (up to 25 with 5 seats), within the fair-use limits below. There are two ways to pay. A **card subscription** (Stripe) renews automatically every month at `$29` per seat or every year at `$290` per seat, can start with a `$1` 24-hour trial (one per card and account) that renews at `$29`/month unless cancelled, and is cancelled in 1 click under Pricing & Billing in Console (it keeps working until the paid period ends). A **balance purchase** debits `$29` per seat from your uncommitted paid balance (Base USDC or Tron USDT) for 30 days, does not auto-renew, and is renewed by hand within 7 days of expiry. Either way the fee is consumed on purchase and the plan can be held alongside any Starter to Max Member Tier. Every other model on the same key bills at its normal rate.
-* **Concurrency & capacity controls:** By default, an Unlimited request beyond your concurrent slots (5 per seat) waits briefly for a slot; send `X-Wait-For-Slot: false` to fail fast with HTTP `429` (`plan_slots_busy`). If low-cost Unlimited capacity is temporarily unavailable, requests return HTTP `503` (`unlimited_capacity_unavailable`) cleanly rather than silently billing higher rates. There is no monthly token cap. On very heavy days covered calls keep running in a slow lane (up to 2 in-flight requests per seat) instead of stopping. Slow-lane calls are never billed extra; one that cannot start within about two minutes returns HTTP `429` (`plan_slow_lane_paced`) with `Retry-After`. `GET /v1/plans/me` reports `fair_use_units_24h`, `slow_lane`, `slow_lane_units_per_hour`, and `next_admit_utc`.
-* **Prompt cache in long agent loops:** In our measurements, the prompt cache of a long conversation stays reliably warm for about 45 to 60 seconds between turns (not a guarantee). After a longer pause the next turn can miss the cache and re-read the whole prompt as uncached input, which counts many times more fair-use units than the same tokens read from cache. In the slow lane that makes the next wait longer, which makes the following miss more likely. For 24/7 agent loops, keep turns close together and compact long sessions (for example with `/compact` in Claude Code) before they reach about 100k to 150k tokens.
+* **Concurrency & capacity controls:** By default, an Unlimited request beyond your concurrent slots (5 per seat) waits briefly for a slot; send `X-Wait-For-Slot: false` to fail fast with HTTP `429` (`plan_slots_busy`). If low-cost Unlimited capacity is temporarily unavailable, requests return HTTP `503` (`unlimited_capacity_unavailable`) cleanly rather than silently billing higher rates. There is no monthly token cap. On very heavy days covered calls keep running in a slow lane (up to 5 in-flight requests per seat) instead of stopping. Slow-lane calls are not billed extra unless you turn on **Overflow to PAYG credits** with **Also overflow when slow-lane paced** in Console; calls that overflow bill to your balance at standard PAYG rates, or get `429` at once if your balance or key budget is too low. **Overflow to PAYG credits** also bills full-speed calls made when all your slots are busy. An explicit `X-Wait-For-Slot` header overrides these settings for that request. Without slow-lane overflow, a call can wait up to about 9 minutes to start with `stream: true`, or about 3.5 minutes without it. If it still cannot start, it returns HTTP `429` (`plan_slow_lane_paced`) with `Retry-After`; a stream that is already open gets the same error code as a stream event, with `retry_after_ms`. The `429` comes at once if too many of your calls are already waiting, or if you send `X-Wait-For-Slot: false`. `GET /v1/plans/me` reports `fair_use_units_24h`, `slow_lane`, `slow_lane_units_per_hour`, and `next_admit_utc`.
+* **Prompt cache in long agent loops:** The prompt cache uses memory-based (LRU) eviction rather than a fixed 60-second timer. In live traffic, active sessions commonly stay warm across pauses of several minutes (often 5 to 15 minutes depending on load, not a guarantee) before gradually evicting over longer idle gaps. A cold miss re-reads input uncached (50x more fair-use units than cached reads), which makes slow-lane waits longer when you are past the daily full-speed allowance. For 24/7 agent loops, keep turns steady and compact long sessions (for example with `/compact` in Claude Code) before they reach about 100k to 150k tokens.
 
 ## Settlement cadence
 

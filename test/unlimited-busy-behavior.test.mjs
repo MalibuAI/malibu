@@ -57,8 +57,10 @@ test('errors: 404/405 mean the route is not deployed; 403 and 429 get specific c
 
 test('render: radiogroup with three options, badges, header override note, no dialogs', () => {
   const saved = { busyBehavior: 'wait', slowLaneOverflow: false };
-  const html = renderBusyBehaviorHtml({ status: 'ready', saved, draft: saved });
+  const html = renderBusyBehaviorHtml({ status: 'ready', saved, draft: saved, streams: 5, balanceText: '$14.72' });
   assert.match(html, /role="radiogroup" aria-labelledby="unl-busy-title"/);
+  assert.match(html, /When all 5 streams are busy/);
+  assert.match(html, /\$14\.72 available/);
   assert.equal((html.match(/type="radio"/g) || []).length, 3);
   assert.match(html, /Wait for a slot/);
   assert.match(html, /Return 429 immediately/);
@@ -185,6 +187,44 @@ test('panel: a 403 from a restricted key leaves the saved setting and explains w
   assert.equal(mount.hidden, false);
 });
 
+test('slow-lane tip: shown only in the slow lane without slow-lane overflow', () => {
+  const wait = { busyBehavior: 'wait', slowLaneOverflow: false };
+  const slots = { busyBehavior: 'payg_overflow', slowLaneOverflow: false };
+  const slow = { busyBehavior: 'payg_overflow', slowLaneOverflow: true };
+  const html = (saved, extra = {}) => renderBusyBehaviorHtml({ status: 'ready', saved, draft: saved, slowLane: true, ...extra });
+  assert.match(html(wait), /Unlimited \(paced speed\)\..*on PAYG credits at standard rates/);
+  assert.match(html(slots), /data-busy-use-credits/);
+  assert.doesNotMatch(html(slow), /data-busy-tip/);
+  assert.doesNotMatch(html(wait, { slowLane: false }), /data-busy-tip/);
+  // Once selected, the tip stays without its button until saved.
+  assert.match(html(wait, { draft: slow }), /data-busy-tip/);
+  assert.doesNotMatch(html(wait, { draft: slow }), /data-busy-use-credits/);
+  assert.equal(/[—–]/.test(html(wait)), false);
+});
+
+test('slow-lane tip: its button selects the setting and still needs the confirm', async () => {
+  const mount = fakeMount();
+  const puts = [];
+  let shown = 0;
+  const panel = createBusyBehaviorPanel(mount, {
+    load: async () => ({ busy_behavior: 'wait', slow_lane_overflow: false }),
+    save: async (body) => { puts.push(body); return body; },
+    onShown: () => { shown += 1; },
+  });
+  panel.update({ active: true, key: 'k1', slowLane: true });
+  assert.equal(shown, 0, 'not before the settings load');
+  await tick();
+  mount.fire('click', button('data-busy-use-credits'));
+  assert.equal(puts.length, 0);
+  assert.match(mount.innerHTML, /or the slow lane paces a request/);
+  mount.fire('click', button('data-busy-save'));
+  await tick();
+  assert.deepEqual(puts, [{ busy_behavior: 'payg_overflow', slow_lane_overflow: true }]);
+  assert.doesNotMatch(mount.innerHTML, /data-busy-tip/);
+  panel.update({ active: true, key: 'k1', slowLane: false });
+  assert.equal(shown, 1);
+});
+
 test('activity: payg_overflow rows get a PAYG overflow label and CSV column', () => {
   assert.equal(activityBillingModeLabel({ billing_mode: 'payg_overflow' }), 'PAYG overflow');
   assert.equal(activityBillingModeLabel({ billing_mode: null }), '');
@@ -206,9 +246,14 @@ test('wiring: api helpers, balance mount next to the Unlimited card, no browser 
   assert.match(api, /\/v1\/plans\/unlimited\/busy-behavior`, \{\n    method: 'PUT'/);
   const bal = read('console/views/balance.js');
   assert.match(bal, /data-unlimited-wrap>.*<\/div>\n\s*<section class="unl-busy" data-unlimited-busy/);
-  assert.match(bal, /busyPanel\?\.update\(\{ active: parseUnlimitedPlanSummary\(planData, lastPlanCatalog\)\.active/);
+  assert.match(bal, /const \{ active, slowLane, maxConcurrentSlots \} = parseUnlimitedPlanSummary\(planData, lastPlanCatalog\);[\s\S]{0,180}busyPanel\?\.update\(\{/);
+  assert.match(bal, /unlParams\.action !== 'unlimited-overflow'\) return;\n\s*busyMount\.scrollIntoView[\s\S]{0,250}searchParams\.delete\('action'\)/);
+  assert.match(read('console/views/unlimited-busy-behavior.mjs'), /for \(const attr of \['data-busy-use-credits'/);
   assert.match(bal, /busyPanel\?\.destroy\(\)/);
   const mod = read('console/views/unlimited-busy-behavior.mjs');
   assert.doesNotMatch(mod, /\b(alert|confirm|prompt)\(/);
-  assert.match(read('console/console.css'), /\.unl-busy-opt:focus-within/);
+  const css = read('console/console.css');
+  assert.match(css, /\.unl-busy-opt:focus-within/);
+  assert.match(css, /\.unl-busy-options\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
+  assert.match(css, /\.unl-card-shell\.has-busy/);
 });

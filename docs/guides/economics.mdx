@@ -66,7 +66,7 @@ Excerpt from `GET https://api.malibu.tech/v1/rate-card?include_routed=1` (`gener
 
 The TEE row has no vendor prefix: `deepseek-v4.1-flash-1214-uncensored-tee` is its exact rate-card key and model id (since 2026-12-18; use it instead of the older `deepseek/deepseek-v4.1-flash-uncensored-tee` key, which the card still prices separately).
 
-Router-backed models in `GET /v1/stats/router.json` stay routable independently of the Apple Silicon pool; MLX-only models depend on which Macs are online. See `/v1/models` (authenticated), the [Model catalog](/operations/model-catalog), and [Network status](/status). The **cached prompt** rate applies only to prefix-cache hits on a sticky follow-up turn; every other prompt token bills at the full prompt rate. See [Sticky conversations](/guides/sticky-conversations).
+Router-backed models in `GET /v1/stats/router.json` stay routable independently of the Apple Silicon pool; MLX-only models depend on which Macs are online. See `/v1/models` (authenticated), the [Model catalog](/operations/model-catalog), and [Network status](/status). The **cached prompt** rate applies automatically to prompt tokens served from cache. Other prompt tokens bill at the full prompt rate, except Claude cache writes, which bill at 1.25x. See [Prefix-cache billing](/network/metering-and-billing#prefix-cache-billing).
 
 ### Reward ledger (preview)
 

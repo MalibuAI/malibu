@@ -54,7 +54,7 @@ Settlement uses a separate v0.4 receipt that providers send to the coordinator. 
 
 ```python theme={null}
 raw = client.chat.completions.with_raw_response.create(
-    model="llama-3.2-3b-instruct",
+    model="glm-5.3-flash-uncensored",
     messages=[{"role": "user", "content": "Hello"}],
 )
 resp = raw.parse()

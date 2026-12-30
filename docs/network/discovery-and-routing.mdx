@@ -50,13 +50,13 @@ The coordinator then reserves a seat and dispatches. If a dispatch attempt fails
 
 Send `X-MacProvider-Conversation: <tag>` to express a preference for the provider that served earlier turns. Within the sticky TTL (1,800 seconds, reported live in `/v1/models` under `tier1_disclosure.sticky_affinity`), the sticky provider wins only when it is eligible and also ranks first under the ordering above (an exact tie counts). In practice, the preference often does not win, and the request routes to the top-ranked provider instead. Tags are scoped to your account, so the same tag from two accounts routes independently. `DELETE /v1/sticky` clears your sticky routing state. See [Sticky conversations](/guides/sticky-conversations).
 
-Only a sticky hit bills cached prompt tokens at the lower cache-hit rate (see [Metering & billing](/network/metering-and-billing#prefix-cache-billing)).
+The tag is not needed for the lower cache-hit rate, which applies to automatic cache hits too (see [Metering & billing](/network/metering-and-billing#prefix-cache-billing)).
 
 Stickiness is a preference, not a pin. Buyers cannot pin a request to a specific provider; see [Provider attribution](/guides/pinning).
 
 ## Automatic prefix-cache key
 
-Authenticated chat completions also carry an automatic prefix-cache key, derived by HMAC from the prompt prefix. It lets the serving Mac reuse its KV cache across tool turns and shows up in `usage.prompt_tokens_details.cached_tokens`. It **does not affect routing**, and those tokens are billed at the full prompt rate. Without a sticky tag, requests that repeat a prefix may land on different Macs.
+Authenticated chat completions also carry an automatic prefix-cache key, derived by HMAC from the prompt prefix. It lets the serving Mac reuse its KV cache across tool turns and shows up in `usage.prompt_tokens_details.cached_tokens`. It **does not affect routing**. Reused tokens bill at the cache-hit rate on the request's first routing attempt. Without a sticky tag, requests that repeat a prefix may land on different Macs.
 
 ## Response headers
 

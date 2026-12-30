@@ -8,6 +8,7 @@
 
 import { UNLIMITED_FUNNEL_CONFIG, unlimitedStandardModel } from '../../src/unlimited-config.mjs';
 import { UNLIMITED_PLAN } from '../../src/plans-data.mjs';
+import { OFFICIAL_MODEL_BENCHMARKS, formatBenchmarkUsd } from '../../src/pricing-benchmarks.mjs';
 import {
   formatCentsUsd,
   formatPromoError,
@@ -73,9 +74,30 @@ function formatUtcClock(iso) {
 
 function formatUnits(n) {
   const v = Math.max(0, Number(n) || 0);
+  if (v >= 1_000_000_000) return `${(v / 1_000_000_000).toFixed(v >= 10_000_000_000 ? 1 : 2).replace(/\.?0+$/, '')}B`;
   if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(v >= 10_000_000 ? 0 : 1).replace(/\.0$/, '')}M`;
   if (v >= 1_000) return `${Math.round(v / 1_000)}k`;
   return String(Math.round(v));
+}
+
+function moneyFixed(usd) {
+  const n = Math.max(0, Number(usd) || 0);
+  return `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+/** Formats the time left until targetIso/ms as "<1m", "45m", "2h", or "3h 20m". */
+export function formatCountdown(target, nowMs = Date.now()) {
+  const targetMs = typeof target === 'number' ? target : Date.parse(String(target || ''));
+  if (!Number.isFinite(targetMs) || !Number.isFinite(nowMs)) return '';
+  const diffMs = targetMs - nowMs;
+  if (diffMs <= 0) return '';
+  const totalMin = Math.floor(diffMs / 60_000);
+  if (totalMin < 1) return '<1m';
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  if (h === 0) return `${m}m`;
+  if (m === 0) return `${h}h`;
+  return `${h}h ${m}m`;
 }
 
 /**
@@ -101,12 +123,33 @@ export function parseUnlimitedFunnelParams(search = '', { maxSeats = PRICING.max
   const seats = /^[1-9][0-9]?$/.test(seatsRaw) ? clampSeats(seatsRaw, maxSeats) : 1;
   const srcRaw = get('src');
   const src = /^[a-z0-9][a-z0-9._-]{0,47}$/.test(srcRaw) ? srcRaw : '';
-  const action = get('action') === 'cancel-unlimited' ? 'cancel-unlimited' : '';
+  const actionRaw = get('action');
+  // unlimited-overflow: the long-wait email links to the busy-behavior panel.
+  const action = actionRaw === 'cancel-unlimited' || actionRaw === 'unlimited-overflow' ? actionRaw : '';
   const checkoutRaw = get('checkout');
   const checkout = checkoutRaw === 'success' || checkoutRaw === 'cancel' ? checkoutRaw : '';
   const go = get('go') === 'checkout' ? 'checkout' : '';
   const promo = normalizePromoInput(p.get('promo') || '');
   return { plan, mode, billing, payment, seats, src, action, checkout, go, promo };
+}
+
+/**
+ * True when a /console/balance/ query string targets the Unlimited funnel or
+ * return flow, so existing links and Stripe redirects route directly to the
+ * dedicated Unlimited view while preserving every query param.
+ * Plain Add balance top-ups use `?stripe=success|cancel`, never `?checkout=`.
+ */
+export function isUnlimitedDeepLink(search = '') {
+  const p = parseUnlimitedFunnelParams(search);
+  let rawPlan = '';
+  try {
+    rawPlan = String(new URLSearchParams(search || '').get('plan') || '').trim().toLowerCase();
+  } catch {}
+  if (rawPlan && rawPlan !== 'unlimited') return false;
+  if (p.plan === 'unlimited') return true;
+  if (p.checkout === 'success' || p.checkout === 'cancel') return true;
+  if (p.action === 'cancel-unlimited' || p.action === 'unlimited-overflow') return true;
+  return false;
 }
 
 /**
@@ -185,6 +228,18 @@ export function resolveUnlimitedCheckoutIntent(params = {}, features = {}, statu
     return { kind: 'monthly', seats, note: 'The $1 trial is not available right now, so this is the monthly plan.' };
   }
   return { kind: 'monthly', seats, note: '' };
+}
+
+/**
+ * Notice for the top of Billing when a buyer pressed a $1 button but the
+ * account already used its $1 day, so Stripe did not open. '' for everyone else.
+ * mode: unlimitedCardMode(); trialSold: the plan catalog still sells the $1 day.
+ */
+export function unlimitedTrialUsedNoticeHtml({ params = {}, features = {}, sub = {}, mode = '', trialSold = false, blocked = false } = {}) {
+  if (params.mode !== 'trial' || mode !== 'offer' || !trialSold || sub.trialEligible !== false || sub.trialCardRefused) return '';
+  const intent = resolveUnlimitedCheckoutIntent(params, features, sub);
+  if (!features.trialEnabled || intent.kind !== 'monthly') return '';
+  return `<div class="billing-notice"><strong>You already used your ${money(PRICING.trialUsd)} day</strong><p>Each account gets one. Nothing was charged.${blocked ? '' : ` You can still get Unlimited for ${money(PRICING.monthlyUsd)} below.`}</p></div>`;
 }
 
 /** Use rules shown next to the checkout button; full text is in the Terms. */
@@ -283,6 +338,13 @@ export function parseUnlimitedSubscription(planData, nowMs = Date.now()) {
   const rawRolloff = Number(raw.daily_reset_rolloff_units);
   const resetRolloffUnits = resetIso && Number.isFinite(rawRolloff) && rawRolloff > 0 ? rawRolloff : 0;
   const nextAdmitIso = String(raw.next_admit_utc || '').trim();
+  // Slow-lane backlog (deferred debt). The API sends it only in the slow lane
+  // with backlog pacing on; slow_lane_deferred_max_units marks it as reported,
+  // so an older API (no field) shows nothing.
+  const backlogMax = Number(raw.slow_lane_deferred_max_units);
+  const backlogReported = Number.isFinite(backlogMax) && backlogMax > 0;
+  const rawBacklogPct = Number(raw.slow_lane_debt_pct);
+  const rawInflight = Number(raw.slow_lane_inflight_limit);
   return {
     hasSubscription,
     status,
@@ -315,7 +377,37 @@ export function parseUnlimitedSubscription(planData, nowMs = Date.now()) {
     nextAdmitIso: Number.isFinite(Date.parse(nextAdmitIso)) && Date.parse(nextAdmitIso) > nowMs ? nextAdmitIso : '',
     resetIso,
     resetRolloffUnits,
+    backlogReported,
+    backlogPct: backlogReported && Number.isFinite(rawBacklogPct) ? Math.min(1000, Math.max(0, Math.floor(rawBacklogPct))) : 0,
+    backlogWarning: backlogReported && raw.slow_lane_debt_warning === true,
+    backlogInflight: backlogReported && Number.isFinite(rawInflight) && rawInflight > 0 ? Math.floor(rawInflight) : 0,
+    requests: Math.max(0, Number(raw.requests) || 0),
+    promptTokens: Math.max(0, Number(raw.prompt_tokens) || 0),
+    cachedPromptTokens: Math.max(0, Number(raw.cached_prompt_tokens) || 0),
+    completionTokens: Math.max(0, Number(raw.completion_tokens) || 0),
+    periodStartIso: String(raw.period_start_utc || '').trim(),
   };
+}
+
+/**
+ * Early warning when the slow-lane backlog nears its limit (empty unless the
+ * API reports the warning). Says what happens to requests, that it clears by
+ * itself, and offers PAYG overflow when it is off.
+ */
+export function slowLaneBacklogHtml(sub, { overflowActive = false } = {}) {
+  if (!sub || !sub.slowLane || !sub.backlogWarning) return '';
+  const atLimit = sub.backlogPct >= 100;
+  const parallel = sub.backlogInflight > 0
+    ? ` Requests now run ${sub.backlogInflight === 1 ? 'one at a time' : `up to ${sub.backlogInflight} at a time`}.`
+    : '';
+  const lead = atLimit
+    ? 'Your paced-speed backlog is full, so new requests wait until part of it clears.'
+    : `Your paced-speed backlog is at ${sub.backlogPct}% of its limit, so waits between requests are getting longer.`;
+  const clears = ' It drains on its own over time, and sending fewer requests clears it sooner.';
+  const action = overflowActive
+    ? ''
+    : ' <button type="button" class="unl-link-btn" data-unl-backlog-overflow>Run paced requests on PAYG credits</button>';
+  return `<div class="unl-lane-cue unl-warn" role="status" data-unl-backlog>${esc(lead + parallel + clears)}${action}</div>`;
 }
 
 export function isSafeStripePortalUrl(rawUrl) {
@@ -665,39 +757,116 @@ export function renderUnlimitedOfferHtml(state = {}) {
     </div>`;
 }
 
-function laneMeterHtml(sub) {
-  const pct = sub.slowLane || sub.metered ? 100 : sub.fastPct;
-  const status = sub.metered
-    ? 'Allowance used: covered requests bill at pay-as-you-go rates'
-    : sub.slowLane
-      ? `Slow lane${sub.slowLaneUnitsPerHour ? `, paced to ${formatUnits(sub.slowLaneUnitsPerHour)} units an hour` : ''}`
-      : 'Fast lane';
-  const detail = sub.perDay > 0
-    ? `${formatUnits(sub.used24h)} of ${formatUnits(sub.perDay)} full-speed units used in the last 24h`
-    : 'Full speed';
-  const when = [];
-  if (sub.slowLane && sub.nextAdmitIso) when.push(`next request admitted ${formatUtcClock(sub.nextAdmitIso)}`);
-  if (sub.resetIso) {
-    const clock = formatUtcClock(sub.resetIso);
-    if (sub.slowLane || sub.metered) {
-      when.push(sub.resetRolloffUnits > 0
-        ? `full speed returns ${clock} (${formatUnits(sub.resetRolloffUnits)} units roll off)`
-        : `full speed returns ${clock}`);
+export function laneMeterHtml(sub, { nowMs = Date.now(), busyBehavior = null } = {}) {
+  const isSlowOrMetered = Boolean(sub.slowLane || sub.metered);
+  const rawPct = isSlowOrMetered ? 100 : Math.round(Number(sub.fastPct) || 0);
+  const pct = Math.min(100, Math.max(0, rawPct));
+  const pctLeft = Math.min(100, Math.max(0, 100 - pct));
+  const clock = sub.resetIso ? formatUtcClock(sub.resetIso) : '';
+  const cd = sub.resetIso ? formatCountdown(sub.resetIso, nowMs) : '';
+  const freed = sub.resetRolloffUnits > 0 ? `+${formatUnits(sub.resetRolloffUnits)}` : '';
+
+  let leftHtml = '';
+  let rightHtml = '';
+  let detailTimeNote = '';
+
+  if (sub.metered) {
+    leftHtml = '<strong>Daily allowance used</strong> <span class="unl-lane-muted">· PAYG active</span>';
+    if (clock) {
+      const rightText = cd ? `Full speed in ${cd}` : `Full speed at ${clock}`;
+      const rightTitle = freed
+        ? `Full speed returns at ${clock} (${freed} units freed)`
+        : `Full speed returns at ${clock}`;
+      rightHtml = `<span class="unl-lane-right" title="${esc(rightTitle)}">${esc(rightText)}</span>`;
+      detailTimeNote = freed
+        ? ` Full speed returns at ${clock} (${freed} units freed).`
+        : ` Full speed returns at ${clock}.`;
     } else {
-      when.push(sub.resetRolloffUnits > 0
-        ? `${formatUnits(sub.resetRolloffUnits)} units roll off at ${clock}`
-        : `next hourly usage rolls off ${clock}`);
+      rightHtml = '<span class="unl-lane-right">Billed at PAYG rates</span>';
+    }
+  } else if (sub.slowLane) {
+    leftHtml = '<strong>Unlimited (paced speed)</strong> <span class="unl-lane-muted">· 24h full-speed used</span>';
+    if (clock) {
+      const rightText = cd ? `Full speed in ${cd}` : `Full speed at ${clock}`;
+      const rightTitle = freed
+        ? `Full speed returns at ${clock} (${freed} units freed)`
+        : `Full speed returns at ${clock}`;
+      rightHtml = `<span class="unl-lane-right" title="${esc(rightTitle)}">${esc(rightText)}</span>`;
+      detailTimeNote = freed
+        ? ` Full speed returns at ${clock} (${freed} units freed).`
+        : ` Full speed returns at ${clock}.`;
+    } else {
+      rightHtml = '<span class="unl-lane-right">Paced speed</span>';
+    }
+  } else {
+    const usageMeta = sub.perDay > 0
+      ? ` <span class="unl-lane-muted">· ${esc(`${formatUnits(sub.used24h)} / ${formatUnits(sub.perDay)} units (24h)`)}</span>`
+      : '';
+    leftHtml = `<strong>Full speed</strong>${usageMeta}`;
+    if (sub.perDay > 0) {
+      if (clock && sub.used24h > 0) {
+        const rightReset = freed
+          ? (cd ? `${freed} frees in ${cd}` : `${freed} frees at ${clock}`)
+          : (cd ? `refills in ${cd}` : `refills at ${clock}`);
+        const rightTitle = freed
+          ? `Next rolloff: ${freed} units at ${clock}`
+          : `Next refill at ${clock}`;
+        rightHtml = `<span class="unl-lane-right" title="${esc(rightTitle)}"><strong>${pctLeft}% left</strong> <span class="unl-lane-muted">· ${esc(rightReset)}</span></span>`;
+        detailTimeNote = freed
+          ? ` Next rolloff: ${freed} units at ${clock}.`
+          : ` Next refill at ${clock}.`;
+      } else {
+        rightHtml = `<span class="unl-lane-right"><strong>${pctLeft}% left</strong></span>`;
+        if (clock) detailTimeNote = ` Next refill at ${clock}.`;
+      }
+    } else {
+      rightHtml = '<span class="unl-lane-right"><strong>Active</strong></span>';
     }
   }
-  return `<div class="unl-lane ${sub.slowLane || sub.metered ? 'is-slow' : ''}" data-unl-lane>
+
+  let nextAdmitPrefix = '';
+  if (sub.slowLane && sub.nextAdmitIso) {
+    const admitClock = formatUtcClock(sub.nextAdmitIso);
+    const admitCd = formatCountdown(sub.nextAdmitIso, nowMs);
+    nextAdmitPrefix = admitCd
+      ? `Next request in ${admitCd} (${admitClock}). `
+      : `Next request at ${admitClock}. `;
+    detailTimeNote = ` ${admitCd ? `Next request in ${admitCd} (${admitClock}).` : `Next request at ${admitClock}.`}${detailTimeNote}`;
+  }
+
+  const overflowActive = Boolean(
+    busyBehavior && busyBehavior.busyBehavior === 'payg_overflow' && busyBehavior.slowLaneOverflow,
+  );
+  const cueHtml = sub.slowLane
+    ? `<div class="unl-lane-cue${overflowActive ? ' is-active' : ''}">${esc(overflowActive
+      ? 'PAYG overflow is on: paced requests run at full speed on your credit balance.'
+      : `${nextAdmitPrefix}Keep running at $0 extra, or turn on PAYG overflow below for full speed now.`)}</div>`
+    : '';
+  const backlogHtml = slowLaneBacklogHtml(sub, { overflowActive });
+  const paceNote = sub.slowLane && sub.slowLaneUnitsPerHour > 0
+    ? ` Paced at ${formatUnits(sub.slowLaneUnitsPerHour)} units/hr.`
+    : '';
+  const ratioNote = 'Output tokens count 1:1, fresh input is 4x cheaper, and cached input is 200x cheaper (a 100k cached turn with 1k output uses less than 0.02% of your full-speed allowance). Each hour of usage expires 24 hours later (idle hours have nothing to roll off).';
+  const detailsHtml = `<details class="unl-lane-details">
+        <summary>How usage is counted</summary>
+        <p>${esc((sub.perDay > 0
+          ? `${formatUnits(sub.used24h)} of ${formatUnits(sub.perDay)} units used in the last 24h.${paceNote} ${ratioNote}`
+          : ratioNote) + detailTimeNote)}</p>
+      </details>`;
+  const fillStyle = !isSlowOrMetered && pct > 0
+    ? `width:${pct}%;background-size:${Math.max(100, Math.round((100 / pct) * 100))}% 100%`
+    : `width:${pct}%`;
+  return `<div class="unl-lane ${isSlowOrMetered ? 'is-slow' : ''}" data-unl-lane>
       <div class="unl-lane-head">
-        <strong>${esc(status)}</strong>
-        <span>${esc(detail)}</span>
+        <span class="unl-lane-left">${leftHtml}</span>
+        ${rightHtml}
       </div>
-      <div class="unl-lane-track" role="meter" aria-label="Full-speed allowance used today" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}">
-        <div class="unl-lane-fill" style="width:${pct}%"></div>
+      <div class="unl-lane-track" role="meter" aria-label="Rolling 24-hour full-speed allowance used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}">
+        <div class="unl-lane-fill" style="${fillStyle}"></div>
       </div>
-      ${when.length ? `<div class="unl-lane-foot">${esc(when.join(' · '))}</div>` : ''}
+      ${cueHtml}
+      ${backlogHtml}
+      ${detailsHtml}
     </div>`;
 }
 
@@ -862,7 +1031,7 @@ export function renderUnlimitedSubscriptionHtml(state = {}) {
       <dl class="unl-sub-rows">
         ${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}
       </dl>
-      ${sub.unpaid ? '' : laneMeterHtml(sub)}
+      ${sub.unpaid ? '' : laneMeterHtml(sub, { nowMs: state.nowMs, busyBehavior: state.busyBehavior })}
       <div class="unl-sub-seats">
         ${seatStepperHtml({ seats: pending, max: seatMax, disabled: seatLocked })}
         ${seatsChanged && !seatLocked ? `<button type="button" class="btn sm" data-unl-seats-save>Change to ${pending} seat${pending === 1 ? '' : 's'}</button>` : ''}
@@ -1049,6 +1218,35 @@ export function unlimitedChatState(planData, { signedIn = false, features = UNLI
 }
 
 /**
+ * Sidebar status dot + pill for the primary Unlimited nav button, or null
+ * when the flag is off or a signed-in account's plan is still loading.
+ */
+export function unlimitedRailBadge(planData, { signedIn = false, features = UNLIMITED_FUNNEL_CONFIG.features } = {}) {
+  if (!features.cardSubscriptionEnabled) return null;
+  if (signedIn && (!planData || planData.unavailable)) return null;
+  if (signedIn) {
+    const sub = parseUnlimitedSubscription(planData);
+    if (sub.hasSubscription || sub.active) {
+      if (sub.unpaid || sub.pastDue || sub.refusedTrialOpen) {
+        const text = sub.pastDue ? 'Past due' : sub.refusedTrialOpen ? 'Declined' : sub.status === 'paused' ? 'Paused' : 'Pending';
+        return { tone: 'warn', text };
+      }
+      if (sub.metered) return { tone: 'slow', text: 'PAYG' };
+      if (sub.slowLane) return { tone: 'slow', text: 'Paced' };
+      const pct = Math.min(100, Math.max(0, Math.round(Number(sub.fastPct) || 0)));
+      const pctLeft = Math.min(100, Math.max(0, 100 - pct));
+      return { tone: 'fast', text: sub.perDay > 0 ? `${pctLeft}% left` : 'Active' };
+    }
+  }
+  const state = unlimitedOfferState(planData, { signedIn, features });
+  if (!isUnlimitedPurchaseOffer(state)) return null;
+  return {
+    tone: 'offer',
+    text: state.kind === 'trial' ? `${money(PRICING.trialUsd)} trial` : `${money(PRICING.monthlyUsd)}/mo`,
+  };
+}
+
+/**
  * Sidebar link for accounts without the plan, or null. A signed-in account
  * gets it only once its plan has loaded, so a subscriber never sees it.
  */
@@ -1058,9 +1256,170 @@ export function unlimitedRailOffer(planData, { signedIn = false, features = UNLI
   if (!isUnlimitedPurchaseOffer(state)) return null;
   return {
     label: `Unlimited \u00b7 ${money(PRICING.monthlyUsd)}/mo`,
-    // Same choice as the banner. No go=checkout: Billing shows the terms first.
-    href: `/console/balance/?plan=unlimited&${state.kind === 'trial' ? 'mode=trial' : 'billing=monthly'}&src=console-sidebar`,
+    // Same choice as the banner. No go=checkout: Unlimited shows the terms first.
+    href: `/console/unlimited/?plan=unlimited&${state.kind === 'trial' ? 'mode=trial' : 'billing=monthly'}&src=console-sidebar`,
   };
+}
+
+/** Compact 1-row pointer on Pricing & Billing linking to the Unlimited page. */
+export function renderUnlimitedPointerCardHtml({ active = false } = {}) {
+  const title = active ? `Your ${UNLIMITED_FUNNEL_CONFIG.brand.planName}` : UNLIMITED_FUNNEL_CONFIG.brand.planName;
+  const copy = active
+    ? 'Manage seats, your rolling 24h allowance, and PAYG overflow on the Unlimited page.'
+    : `Flat-rate ${unlimitedStandardModel().name} (${money(PRICING.monthlyUsd)}/mo per seat, ${PRICING.concurrentStreamsPerSeat} concurrent streams, no monthly token cap).`;
+  const cta = active ? 'Manage Unlimited \u2192' : 'Open Unlimited \u2192';
+  return `<div class="billing-pointer" data-unlimited-pointer>
+      <div class="billing-pointer-copy">
+        <strong>${esc(title)}</strong>
+        <span>${esc(copy)}</span>
+      </div>
+      <button type="button" class="btn ghost sm" data-open-unlimited>${esc(cta)}</button>
+    </div>`;
+}
+
+/** Subtle 1-row pointer on Unlimited linking to Pricing & Billing. */
+export function renderBillingPointerCardHtml() {
+  return `<div class="billing-pointer is-subtle" data-billing-pointer>
+      <div class="billing-pointer-copy">
+        <strong>Need PAYG credits or Member Tiers?</strong>
+        <span>Top up by Card, Base USDC, or Tron USDT, and unlock deposit discounts for other models.</span>
+      </div>
+      <button type="button" class="btn ghost sm" data-open-billing>Pricing &amp; Billing \u2192</button>
+    </div>`;
+}
+
+/**
+ * Period savings estimate against DeepSeek API peak reference rates.
+ */
+export function calculateUnlimitedSavings(sub = {}) {
+  const bench = OFFICIAL_MODEL_BENCHMARKS['deepseek-v4.1-flash'];
+  const requests = Math.max(0, Number(sub?.requests) || 0);
+  const promptTokens = Math.max(0, Number(sub?.promptTokens) || 0);
+  const cachedPromptTokens = Math.min(promptTokens, Math.max(0, Number(sub?.cachedPromptTokens) || 0));
+  const completionTokens = Math.max(0, Number(sub?.completionTokens) || 0);
+  const freshPromptTokens = Math.max(0, promptTokens - cachedPromptTokens);
+  const totalTokens = promptTokens + completionTokens;
+  const officialUsd = ((freshPromptTokens / 1e6) * bench.in)
+    + ((cachedPromptTokens / 1e6) * bench.cached)
+    + ((completionTokens / 1e6) * bench.out);
+  const seats = Math.max(1, Number(sub?.seats) || 1);
+  const planCostUsd = sub?.trialActive
+    ? PRICING.trialUsd
+    : sub?.interval === 'year'
+      ? (PRICING.annualUsd / 12) * seats
+      : Number.isFinite(Number(sub?.priceUsd)) && Number(sub.priceUsd) > 0
+        ? Number(sub.priceUsd)
+        : PRICING.monthlyUsd * seats;
+  const savedUsd = Math.max(0, officialUsd - planCostUsd);
+  const multiple = planCostUsd > 0 ? officialUsd / planCostUsd : 0;
+  return {
+    requests,
+    promptTokens,
+    cachedPromptTokens,
+    freshPromptTokens,
+    completionTokens,
+    totalTokens,
+    officialUsd,
+    planCostUsd,
+    savedUsd,
+    multiple,
+    inProfit: officialUsd > planCostUsd,
+    hasUsage: totalTokens > 0 || requests > 0,
+    bench,
+  };
+}
+
+/**
+ * Renders the period value / savings comparison card beneath the Unlimited card.
+ */
+export function renderUnlimitedSavingsHtml(sub = {}) {
+  if (!sub || !sub.active || sub.unpaid) return '';
+  const s = calculateUnlimitedSavings(sub);
+  const modelId = unlimitedStandardModel().id;
+  const periodStartLabel = sub.periodStartIso ? formatUtc(sub.periodStartIso, { withTime: false }) : '';
+  const periodPrefix = periodStartLabel ? `Since ${periodStartLabel}. ` : '';
+  const inRate = formatBenchmarkUsd(s.bench.in) || `$${s.bench.in.toFixed(2)}`;
+  const cachedRate = formatBenchmarkUsd(s.bench.cached) || `$${s.bench.cached.toFixed(3)}`;
+  const outRate = formatBenchmarkUsd(s.bench.out) || `$${s.bench.out.toFixed(2)}`;
+  const footNote = `${periodPrefix}Estimated from your current period tokens against DeepSeek API peak rates (${inRate}/1M fresh input, ${cachedRate}/1M cached, ${outRate}/1M output).`;
+
+  if (!s.hasUsage) {
+    return `<section class="panel unl-savings is-empty" data-unl-savings aria-labelledby="unl-savings-title">
+      <div class="unl-savings-head">
+        <strong id="unl-savings-title">Value this billing period</strong>
+        <span class="badge">Period to date</span>
+      </div>
+      <p class="unl-savings-empty">Send requests to <code>${esc(modelId)}</code> to track your token usage and savings against official API rates.</p>
+    </section>`;
+  }
+
+  const reqLabel = `${s.requests.toLocaleString('en-US')} ${s.requests === 1 ? 'request' : 'requests'}`;
+  const usageMeta = `${formatUnits(s.totalTokens)} tokens · ${reqLabel}`;
+  const planLabel = sub.trialActive
+    ? 'Malibu Unlimited (trial)'
+    : sub.interval === 'year'
+      ? 'Malibu Unlimited (annual eq.)'
+      : 'Malibu Unlimited';
+  const planCostText = sub.interval === 'year' && !sub.trialActive
+    ? `${moneyFixed(s.planCostUsd)}/mo`
+    : moneyFixed(s.planCostUsd);
+
+  if (s.inProfit) {
+    const badgeText = s.multiple >= 1.5
+      ? `${s.multiple.toFixed(1)}x value`
+      : `Saved ${moneyFixed(s.savedUsd)}`;
+    const oursPct = Math.max(8, Math.min(100, Math.round((s.planCostUsd / s.officialUsd) * 100)));
+    return `<section class="panel unl-savings is-profit" data-unl-savings aria-labelledby="unl-savings-title">
+      <div class="unl-savings-head">
+        <strong id="unl-savings-title">Money saved this period</strong>
+        <span class="badge pro">${esc(badgeText)}</span>
+      </div>
+      <div class="unl-savings-hero">
+        <div class="unl-savings-figure">
+          <strong class="unl-savings-amount is-positive">${esc(moneyFixed(s.savedUsd))}</strong>
+          <span>saved vs. official API rates</span>
+        </div>
+        <span class="unl-savings-meta">${esc(usageMeta)}</span>
+      </div>
+      <div class="unl-savings-bars">
+        <div class="unl-savings-bar is-ours">
+          <div class="unl-savings-bar-label"><span>${esc(planLabel)}</span><strong>${esc(planCostText)}</strong></div>
+          <div class="unl-savings-track"><div class="unl-savings-fill is-positive" style="width:${oursPct}%"></div></div>
+        </div>
+        <div class="unl-savings-bar is-ref">
+          <div class="unl-savings-bar-label"><span>At DeepSeek API rates</span><strong>${esc(moneyFixed(s.officialUsd))}</strong></div>
+          <div class="unl-savings-track"><div class="unl-savings-fill is-ref" style="width:100%"></div></div>
+        </div>
+      </div>
+      <p class="unl-savings-foot">${esc(footNote)}</p>
+    </section>`;
+  }
+
+  const refPct = Math.max(4, Math.min(100, s.planCostUsd > 0 ? Math.round((s.officialUsd / s.planCostUsd) * 100) : 0));
+  return `<section class="panel unl-savings" data-unl-savings aria-labelledby="unl-savings-title">
+      <div class="unl-savings-head">
+        <strong id="unl-savings-title">API value this period</strong>
+        <span class="badge">Period to date</span>
+      </div>
+      <div class="unl-savings-hero">
+        <div class="unl-savings-figure">
+          <strong class="unl-savings-amount">${esc(moneyFixed(s.officialUsd))}</strong>
+          <span>in official API value so far</span>
+        </div>
+        <span class="unl-savings-meta">${esc(usageMeta)}</span>
+      </div>
+      <div class="unl-savings-bars">
+        <div class="unl-savings-bar is-ours">
+          <div class="unl-savings-bar-label"><span>${esc(planLabel)}</span><strong>${esc(planCostText)}</strong></div>
+          <div class="unl-savings-track"><div class="unl-savings-fill is-accent" style="width:100%"></div></div>
+        </div>
+        <div class="unl-savings-bar is-ref">
+          <div class="unl-savings-bar-label"><span>Official API value so far</span><strong>${esc(moneyFixed(s.officialUsd))}</strong></div>
+          <div class="unl-savings-track"><div class="unl-savings-fill is-muted" style="width:${refPct}%"></div></div>
+        </div>
+      </div>
+      <p class="unl-savings-foot">${esc(footNote)}</p>
+    </section>`;
 }
 
 /**
@@ -1077,11 +1436,19 @@ export function unlimitedRailPill(planData, balanceText = '') {
   else if (sub.refusedTrialOpen) status = 'Card declined';
   else if (sub.unpaid) status = 'Payment pending';
   else if (sub.trialActive) status = 'Trial active';
+  if (sub.pastDue || sub.unpaid || sub.refusedTrialOpen) {
+    return {
+      label: 'Unlimited',
+      value: status,
+      sub: balanceText ? `Balance ${balanceText}` : '',
+      ariaLabel: `Unlimited Plan, ${status.toLowerCase()}, open Billing`,
+    };
+  }
   return {
-    label: 'Plan',
-    value: 'Unlimited',
-    sub: balanceText ? `${status} · Balance ${balanceText}` : status,
-    ariaLabel: `Unlimited Plan, ${status.toLowerCase()}, open Billing`,
+    label: 'Balance',
+    value: balanceText || '$0.00',
+    sub: `Unlimited · ${status}`,
+    ariaLabel: `Balance ${balanceText || '$0.00'}, Unlimited Plan ${status.toLowerCase()}, open Billing`,
   };
 }
 

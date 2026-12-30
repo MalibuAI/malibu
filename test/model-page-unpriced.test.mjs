@@ -116,7 +116,9 @@ test('the page says why a model has no price', () => {
   assert.equal(unpricedCopy(onPage('glm-5.3-flash')), null);
   const free = unpricedCopy(onPage('glm-5.3-flash-free'));
   assert.equal(free.price, 'Free');
-  assert.equal(free.priceSub, '25 requests/day');
+  assert.equal(free.priceSub, 'From 25 requests/day');
+  assert.equal(free.quotaTitle, 'From 25 requests/day');
+  assert.equal(free.quotaSub, 'Any verified account');
   const auto = unpricedCopy(onPage('malibu/auto'));
   assert.equal(auto.price, 'Varies');
   assert.match(auto.quotaSub, /rate of the model that answers/);

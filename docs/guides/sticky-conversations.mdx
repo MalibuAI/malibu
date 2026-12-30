@@ -1,10 +1,10 @@
 ---
 title: Sticky conversations
-description: Reuse a provider's prompt cache across turns, automatically or with a conversation tag that can earn the cache-hit rate.
+description: Reuse a provider's prompt cache across turns, automatically or with a conversation tag that prefers one provider.
 icon: messages-square
 ---
 
-> Reuse a provider's prompt cache across turns, automatically or with a conversation tag that can earn the cache-hit rate.
+> Reuse a provider's prompt cache across turns, automatically or with a conversation tag that prefers one provider.
 
 Malibu offers two levels of prompt-cache reuse:
 
@@ -12,18 +12,18 @@ Malibu offers two levels of prompt-cache reuse:
 | --- | --- | --- |
 | What you do | Nothing | Send `X-MacProvider-Conversation: <tag>` |
 | Routing | Normal routing | A preference for the provider that served the tag's earlier turns, for up to 1,800 s. Often routes elsewhere |
-| Reported in | `usage.prompt_tokens_details.cached_tokens` | Both `cached_tokens` and `usage.cached_prompt_tokens` |
-| Billing | Full prompt rate | Cached tokens bill at `prompt_cache_hit_rate_per_mtok`, only when the sticky provider serves the turn |
+| Reported in | `usage.prompt_tokens_details.cached_tokens` | The same field |
+| Billing | Cached tokens bill at `prompt_cache_hit_rate_per_mtok` | The same rate |
 
 ## Automatic prefix cache (no header)
 
 For authenticated requests, the gateway derives a prefix-cache key from your request's scaffold: the system prompt and `tools`, or the messages up to the first user turn. It uses that key without any client change. When a provider already holds that prefix, it can skip re-reading it, and `prompt_tokens_details.cached_tokens` reports the reuse. This is the field OpenAI-compatible agents read as cache reads.
 
-Automatic hits are billed at the normal prompt rate. The key is scoped to your account, and it does not change which provider serves the request.
+Automatic hits are billed at the cache-hit rate. The key is scoped to your account and API key. On the Apple Silicon pool, it does not change which provider serves the request. Claude models cache only through the `cache_control` breakpoints you send to `/v1/messages`.
 
-## Sticky conversation tag (cache-hit rate)
+## Sticky conversation tag
 
-Send an opaque, buyer-chosen tag on every turn of a conversation. Turns with the same tag carry a preference for the provider that served the earlier turns. The preference is not a guarantee: the router keeps the sticky provider only when it is also the top-ranked choice for the request, so turns often route elsewhere. When the sticky provider does serve the turn and reuses the shared prefix, the reused tokens are billed at the discounted cache-hit rate and reported in `cached_prompt_tokens`.
+Send an opaque, buyer-chosen tag on every turn of a conversation. Turns with the same tag carry a preference for the provider that served the earlier turns. The preference is not a guarantee: the router keeps the sticky provider only when it is also the top-ranked choice for the request, so turns often route elsewhere. When the sticky provider does serve the turn, it is more likely to still hold the shared prefix. Tags apply to the Apple Silicon pool.
 
 ```python theme={null}
 from openai import OpenAI
@@ -38,7 +38,7 @@ client_sticky = OpenAI(
 
 # Turn 1: cold prefix
 resp1 = client_sticky.chat.completions.create(
-    model="llama-3.2-3b-instruct",
+    model="glm-5.3-flash-uncensored",
     messages=[
         {"role": "system", "content": "You are a code review assistant."},
         {"role": "user", "content": "Explain the SOLID principles."},
@@ -47,7 +47,7 @@ resp1 = client_sticky.chat.completions.create(
 
 # Turn 2: same tag; if the sticky provider serves it, the shared prefix is reused
 resp2 = client_sticky.chat.completions.create(
-    model="llama-3.2-3b-instruct",
+    model="glm-5.3-flash-uncensored",
     messages=[
         {"role": "system", "content": "You are a code review assistant."},
         {"role": "user", "content": "Explain the SOLID principles."},
@@ -57,13 +57,13 @@ resp2 = client_sticky.chat.completions.create(
 )
 
 u = resp2.usage
-print(u.prompt_tokens, u.prompt_tokens_details.cached_tokens, getattr(u, "cached_prompt_tokens", 0))
+print(u.prompt_tokens, u.prompt_tokens_details.cached_tokens if u.prompt_tokens_details else 0)
 ```
 
 In a live two-turn check on 23 Sep 2026 where the sticky provider served turn 2, it reported `"prompt_tokens": 53, "cached_prompt_tokens": 41, "prompt_tokens_details": {"cached_tokens": 41}` on turn 2.
 
 <Note>
-  The header name uses an `X-MacProvider-` prefix. That is the wire name the gateway accepts. There is no `X-Malibu-Conversation` alias.
+  The header name uses an `X-MacProvider-` prefix. The gateway also accepts `X-Malibu-Conversation`. Send only one of the two.
 </Note>
 
 ## How it works
@@ -71,12 +71,12 @@ In a live two-turn check on 23 Sep 2026 where the sticky provider served turn 2,
 * The tag is **opaque and buyer-chosen**. Use a stable per-thread identifier such as a UUID or your app's thread ID. An empty header is ignored. The gateway rejects whitespace-only tags, tags longer than 128 bytes, and characters outside `[A-Za-z0-9._:-]` with `400 invalid_conversation_tag`.
 * The gateway **HMACs the tag with your `account_id`** and forwards only the derived key. One buyer's `thread-42` never collides with another buyer's `thread-42`, and providers never see the raw tag.
 * Stickiness lasts up to the TTL that `/v1/models` reports under `tier1_disclosure.sticky_affinity.ttl_seconds` (1,800 seconds on 23 Sep 2026).
-* Stickiness is a **preference, not a guarantee**. If the sticky provider is not the top-ranked choice, or is disconnected, busy, or draining, the request goes through normal routing and `cached_prompt_tokens` is `0`. The cache-hit discount applies only on a sticky hit.
-* `cached_prompt_tokens` is always present, so you can read it without checking first.
+* Stickiness is a **preference, not a guarantee**. If the sticky provider is not the top-ranked choice, or is disconnected, busy, or draining, the request goes through normal routing, and the serving provider may not hold your prefix.
+* Apple Silicon pool responses also carry `cached_prompt_tokens`, the tokens billed at the cache-hit rate. Router, frontier and TEE models omit it, so read it with a default.
 
 ## Privacy trade-off
 
-When it wins, stickiness routes more of one conversation to one provider. `/v1/models` states this directly: that provider can observe and correlate more of your traffic than under default routing. Omit the tag if that matters more than the discount.
+When it wins, stickiness routes more of one conversation to one provider. `/v1/models` states this directly: that provider can observe and correlate more of your traffic than under default routing. Omit the tag if that matters more than a better chance of a cache hit. Without a tag, the serving Mac may still keep an encrypted automatic prompt cache for a limited time. See [Trust disclosure](/network/trust-disclosure).
 
 To clear your sticky routing state, call:
 
@@ -89,7 +89,7 @@ The call deletes only your account's entries, and repeating it is safe.
 
 ## Billing
 
-Sticky cache hits are metered separately from fresh prompt tokens. See [API → Usage object](/api/usage-object) for both cache fields and [Metering & billing](/network/metering-and-billing) for the formula.
+Cache hits, automatic or sticky, are metered separately from fresh prompt tokens. See [API → Usage object](/api/usage-object) for both cache fields and [Metering & billing](/network/metering-and-billing) for the formula.
 
 ## When to use a tag
 

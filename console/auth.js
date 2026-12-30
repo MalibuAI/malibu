@@ -27,7 +27,7 @@ const PRESERVED_RETURN_PARAMS = [
 // sign-in only on the connect view and only in the device-code alphabet, so
 // an OAuth authorization code (also ?code=, with digits) is never carried.
 const DEVICE_CODE_RE = /^[BCDFGHJKLMNPQRSTVWXZ]{4}-?[BCDFGHJKLMNPQRSTVWXZ]{4}$/;
-const VALID_PLAN_IDS = new Set(['starter', 'builder', 'pro', 'max', 'unlimited']);
+const VALID_PLAN_IDS = new Set(['starter', 'builder', 'pro', 'max', 'unlimited', 'pass', 'pass_plus']);
 // Mirrors RESERVED_SLUGS in src/referral-attribution.mjs (console/auth.js stays
 // dependency-free so standalone data-URL ESM tests can import it directly).
 const RESERVED_REF_SLUGS = new Set([
@@ -52,7 +52,7 @@ const RETURN_PARAM_RULES = {
   payment: (v) => (v === 'crypto' || v === 'card' || v === 'wallet' ? v : ''),
   seats: (v) => (/^[1-9][0-9]?$/.test(v) ? v : ''),
   src: (v) => (/^[a-z0-9][a-z0-9._-]{0,47}$/.test(v) ? v : ''),
-  action: (v) => (v === 'cancel-unlimited' ? v : ''),
+  action: (v) => (v === 'cancel-unlimited' || v === 'unlimited-overflow' ? v : ''),
   checkout: (v) => (v === 'success' || v === 'cancel' ? v : ''),
   go: (v) => (v === 'checkout' ? v : ''),
   intent: (v) => (v === 'payg' || v === 'plans' || v === 'unlimited' ? v : ''),

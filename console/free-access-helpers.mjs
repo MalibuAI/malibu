@@ -13,6 +13,7 @@ export const FREE_ACCESS_TIERS = Object.freeze([
     dailyLimit: 25,
     requires: 'verified_account',
     requirement: 'Verified GitHub or Google signup (no card)',
+    openTo: 'Any verified account',
   }),
   Object.freeze({
     id: 'entry_paid',
@@ -20,6 +21,7 @@ export const FREE_ACCESS_TIERS = Object.freeze([
     dailyLimit: 100,
     requires: 'active_paid_subscription_or_deposit',
     requirement: '$5+ deposit, Starter Plan, or Builder Plan',
+    openTo: '$5+ deposit or any paid plan',
   }),
   Object.freeze({
     id: 'pro_plus',
@@ -27,6 +29,7 @@ export const FREE_ACCESS_TIERS = Object.freeze([
     dailyLimit: 250,
     requires: 'pro_max_or_unlimited_subscription',
     requirement: 'Pro Plan, Max Plan, or Unlimited Plan',
+    openTo: 'Pro, Max, or Unlimited Plan',
   }),
 ]);
 
@@ -60,6 +63,28 @@ export function sanitizeModelSlug(raw) {
 export function getFreeAccessTier(minTier) {
   const key = String(minTier || '').trim().toLowerCase();
   return Object.hasOwn(FREE_ACCESS_TIER_MAP, key) ? FREE_ACCESS_TIER_MAP[key] : null;
+}
+
+/**
+ * Daily allowance label for one free model. The model only sets the lowest
+ * tier that can use it; the account's own tier sets its limit, so a model open
+ * to several tiers reads "From N", never as the viewer's limit.
+ */
+export function freeModelLimitLabel(freeAccess, unit = 'reqs/day') {
+  const limit = freeAccess?.dailyLimit;
+  if (!limit) return 'Free';
+  const isTopTier = freeAccess.minTier === FREE_ACCESS_TIERS[FREE_ACCESS_TIERS.length - 1].id;
+  return `${isTopTier ? '' : 'From '}${limit} ${unit}`;
+}
+
+/** Everyone who can use a free model: its lowest tier and all tiers above. */
+export function freeModelOpenTo(freeAccess) {
+  return getFreeAccessTier(freeAccess?.minTier)?.openTo || '';
+}
+
+/** Limit plus who can use the model, as one line of text. */
+export function freeModelBadgeLabel(freeAccess) {
+  return [freeModelLimitLabel(freeAccess), freeModelOpenTo(freeAccess)].filter(Boolean).join(' · ');
 }
 
 /**
@@ -188,56 +213,183 @@ export function extractPaidAlternative(errOrResponse, bodyText = '') {
   return sanitizeModelSlug(readPaidAltFromBody(bodyText));
 }
 
+const FREE_ACCESS_TIER_RANK = Object.freeze({
+  test_drive: 1,
+  entry_paid: 2,
+  pro_plus: 3,
+});
+
+/**
+ * Returns true when an account on `userTier` meets or exceeds `modelMinTier`.
+ */
+export function isFreeModelUnlocked(modelMinTier, userTier) {
+  const minKey = String(modelMinTier || '').trim().toLowerCase();
+  const userKey = String(userTier || '').trim().toLowerCase();
+  const minRank = Object.hasOwn(FREE_ACCESS_TIER_RANK, minKey) ? FREE_ACCESS_TIER_RANK[minKey] : 0;
+  const userRank = Object.hasOwn(FREE_ACCESS_TIER_RANK, userKey) ? FREE_ACCESS_TIER_RANK[userKey] : 0;
+  return minRank > 0 && userRank >= minRank;
+}
+
+/**
+ * Parses `free_access` status from GET /v1/plans/me.
+ * Returns null when absent or malformed so older backends degrade gracefully.
+ */
+export function parseFreeAccessAccountStatus(planResp) {
+  const raw = planResp?.free_access;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const enabled = raw.enabled === true;
+  const resetsAtUtc = typeof raw.resets_at_utc === 'string' && raw.resets_at_utc.trim()
+    ? raw.resets_at_utc.trim()
+    : '';
+  if (!enabled) {
+    return {
+      enabled: false,
+      tier: 'none',
+      tierLabel: '',
+      entitled: false,
+      dailyLimit: 0,
+      usedToday: 0,
+      remainingToday: 0,
+      resetsAtUtc,
+      pct: 0,
+      isWarn: false,
+      isExhausted: false,
+    };
+  }
+  const tierRaw = String(raw.tier || '').trim().toLowerCase();
+  const knownTier = getFreeAccessTier(tierRaw);
+  const entitled = raw.entitled === true && Boolean(knownTier);
+  const tier = entitled ? knownTier.id : 'none';
+  const dailyLimit = entitled ? Math.max(0, Number(raw.daily_limit) || 0) : 0;
+  const usedToday = Math.max(0, Number(raw.used_today) || 0);
+  const remainingToday = entitled
+    ? Math.max(0, raw.remaining_today != null ? (Number(raw.remaining_today) || 0) : (dailyLimit - usedToday))
+    : 0;
+  const pct = entitled && dailyLimit > 0 ? Math.min(100, Math.max(0, (usedToday / dailyLimit) * 100)) : 0;
+  return {
+    enabled: true,
+    tier,
+    tierLabel: entitled ? knownTier.label : '',
+    entitled,
+    dailyLimit,
+    usedToday,
+    remainingToday,
+    resetsAtUtc,
+    pct,
+    isWarn: entitled && dailyLimit > 0 && pct >= 80 && remainingToday > 0,
+    isExhausted: entitled && dailyLimit > 0 && remainingToday <= 0,
+  };
+}
+
 /**
  * Renders the Console Daily FREE Models panel shared between Dashboard and
- * Limits views. Degrades cleanly when /v1/models returns 0 `free_access` rows.
+ * Limits views. Degrades cleanly when /v1/models returns 0 `free_access` rows
+ * or when /v1/plans/me omits `free_access`.
  */
 export function renderDailyFreeModelsPanelHtml({
   models = [],
+  freeAccessStatus = null,
   esc = escapeHtmlText,
   showCta = true,
   ctaHref = '',
   ctaGo = 'balance',
 } = {}) {
   const activeModels = Array.isArray(models) ? models : [];
-  const tiersHtml = FREE_ACCESS_TIERS.map((tier) => `
-    <div class="free-tier-card" data-free-tier-card="${esc(tier.id)}">
+  const status = freeAccessStatus?.enabled ? freeAccessStatus : null;
+
+  const tiersHtml = FREE_ACCESS_TIERS.map((tier) => {
+    const isCurrent = Boolean(status?.entitled && status.tier === tier.id);
+    return `
+    <div class="free-tier-card${isCurrent ? ' is-current' : ''}" data-free-tier-card="${esc(tier.id)}"${isCurrent ? ' aria-current="true"' : ''}>
       <div class="free-tier-card-top">
-        <span class="free-tier-label">${esc(tier.label)}</span>
+        <span class="free-tier-label-wrap">
+          <span class="free-tier-label">${esc(tier.label)}</span>
+          ${isCurrent ? '<span class="free-tier-current-pill">Your tier</span>' : ''}
+        </span>
         <span class="free-tier-limit">${tier.dailyLimit} reqs/day</span>
       </div>
       <div class="free-tier-req">${esc(tier.requirement)}</div>
-    </div>`).join('');
+    </div>`;
+  }).join('');
+
+  let usageHtml = '';
+  if (status) {
+    if (status.entitled) {
+      const stateClass = status.isExhausted ? ' is-exhausted' : (status.isWarn ? ' is-warn' : '');
+      const statusLabel = status.isExhausted
+        ? 'Daily cap reached'
+        : `${status.remainingToday} left`;
+      usageHtml = `<div class="free-usage-box${stateClass}" data-free-usage-bar>
+        <div class="free-usage-head">
+          <span class="free-usage-title">Today's free usage (${esc(status.tierLabel)})</span>
+          <span class="free-usage-counts">${status.usedToday} / ${status.dailyLimit} reqs used today · ${esc(statusLabel)} · resets ${DAILY_FREE_RESET_TEXT}</span>
+        </div>
+        <div class="free-usage-track" role="progressbar" aria-label="Daily free requests used" aria-valuenow="${status.usedToday}" aria-valuemin="0" aria-valuemax="${status.dailyLimit}">
+          <div class="free-usage-fill${stateClass}" style="width:${status.pct.toFixed(1)}%"></div>
+        </div>
+      </div>`;
+    } else {
+      usageHtml = `<div class="free-usage-box free-usage-unentitled" data-free-usage-unentitled>
+        <div class="free-usage-title">Unlock Daily FREE Models</div>
+        <p class="hint" style="margin:2px 0 0;">Sign in with GitHub or Google for Test Drive (25 reqs/day, no card). Add a $5+ deposit or activate a Starter Plan or Builder Plan for Entry Paid (100 reqs/day).</p>
+      </div>`;
+    }
+  }
 
   const listHtml = activeModels.length
     ? `<div class="free-models-list" role="list" aria-label="Active Daily FREE Models">
         ${activeModels.map((item) => {
           const fa = item.freeAccess;
+          const unlocked = status ? (status.entitled && isFreeModelUnlocked(fa?.minTier, status.tier)) : null;
+          const rowStateClass = status ? (unlocked ? ' is-unlocked' : ' is-locked') : '';
           const altHtml = fa?.paidAlternative
             ? `<span class="free-model-alt">Paid option: <code>${esc(fa.paidAlternative)}</code></span>`
             : '';
-          return `<div class="free-model-row" role="listitem">
+          const statePillHtml = status
+            ? (unlocked
+              ? `<span class="free-state-pill is-unlocked">Unlocked</span>`
+              : `<span class="free-state-pill is-locked">Locked</span>`)
+            : '';
+          const limitPillHtml = status && unlocked
+            ? `<span class="free-tier-pill">${status.remainingToday} left today · ${status.dailyLimit} reqs/day</span>`
+            : (status && !unlocked
+              ? `<span class="free-req-pill">Requires ${esc(fa?.requirement || 'a higher tier')}</span>`
+              : `<span class="free-tier-pill">${esc(freeModelLimitLabel(fa))}</span>`);
+          const openToHtml = (!status && freeModelOpenTo(fa))
+            ? `<span>Open to: ${esc(freeModelOpenTo(fa))}</span>`
+            : '';
+          const actionHtml = status && !unlocked
+            ? `<span class="free-model-locked-action" aria-disabled="true">Locked</span>`
+            : `<button type="button" class="btn ghost free-copy-btn" data-copy-free-id="${esc(item.id)}" aria-label="Copy model ID ${esc(item.id)}">Copy ID</button>`;
+          return `<div class="free-model-row${rowStateClass}" role="listitem" data-free-model-state="${status ? (unlocked ? 'unlocked' : 'locked') : 'unknown'}">
             <div class="free-model-main">
               <div class="free-model-top">
                 <span class="badge-free">FREE</span>
-                <span class="free-tier-pill">${esc(fa?.tierLabel || 'Free')} · ${fa?.dailyLimit ?? ''} reqs/day</span>
+                ${statePillHtml}
+                ${limitPillHtml}
                 <strong>${esc(item.name || item.id)}</strong>
               </div>
               <div class="free-model-meta">
                 <code>${esc(item.id)}</code>
+                ${openToHtml}
                 ${altHtml}
               </div>
             </div>
-            <button type="button" class="btn ghost free-copy-btn" data-copy-free-id="${esc(item.id)}" aria-label="Copy model ID ${esc(item.id)}">Copy ID</button>
+            ${actionHtml}
           </div>`;
         }).join('')}
       </div>`
     : `<p class="hint free-models-empty" data-free-models-empty>Active <code>-free</code> model IDs appear here automatically once enabled in <code>GET /v1/models</code>. Check your tier allowances above in the meantime.</p>`;
 
-  const ctaHtml = showCta
+  const hasProPlusModels = activeModels.some((m) => m.freeAccess?.minTier === 'pro_plus');
+  const hideCta = Boolean(status?.entitled && status.tier === 'pro_plus');
+  const ctaLabel = (status?.entitled && status.tier === 'entry_paid' && hasProPlusModels)
+    ? 'Upgrade to Pro & Up'
+    : 'Upgrade / Add $5+';
+  const ctaHtml = (showCta && !hideCta)
     ? (ctaHref
-      ? `<a class="btn ghost free-models-cta" href="${esc(ctaHref)}">Upgrade / Add $5+</a>`
-      : `<button class="btn ghost free-models-cta" type="button" data-go="${esc(ctaGo)}">Upgrade / Add $5+</button>`)
+      ? `<a class="btn ghost free-models-cta" href="${esc(ctaHref)}">${esc(ctaLabel)}</a>`
+      : `<button class="btn ghost free-models-cta" type="button" data-go="${esc(ctaGo)}">${esc(ctaLabel)}</button>`)
     : '';
 
   return `<section class="panel free-models-panel" data-daily-free-panel aria-label="Daily FREE Models">
@@ -249,6 +401,8 @@ export function renderDailyFreeModelsPanelHtml({
       ${ctaHtml}
     </div>
     <div class="free-tier-grid">${tiersHtml}</div>
+    ${usageHtml}
+    <p class="hint" style="margin:0 0 10px;">Your daily limit depends on your account tier, not the model, and is shared across all Daily FREE Models.</p>
     ${listHtml}
   </section>`;
 }

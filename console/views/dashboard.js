@@ -9,7 +9,7 @@ import { invalidLocalKeyRecovery, clearFailedRecovery } from '../credential-stat
 import { mountPlansBanner } from '../plans-banner.mjs';
 import { evaluateUpgradePromptState, renderUpgradePromptHtml } from './upgrade-prompt.mjs';
 import { modelDisplayName } from '../../j/network-routability.mjs';
-import { listActiveFreeAccessModels, renderDailyFreeModelsPanelHtml } from '../free-access-helpers.mjs';
+import { listActiveFreeAccessModels, parseFreeAccessAccountStatus, renderDailyFreeModelsPanelHtml } from '../free-access-helpers.mjs';
 import {
   buildChartSeries, buildPaymentRailPills, formatAxisLabel, reqTimestamp, summarizeLiveModels, usageDayNote,
 } from './dashboard-helpers.mjs';
@@ -263,6 +263,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
         listModels().catch(() => null),
       ]);
       const freeModels = listActiveFreeAccessModels(modelsResp, { displayName: modelDisplayName });
+      const freeAccessStatus = parseFreeAccessAccountStatus(planData);
 
       const models = Array.isArray(usage?.models) ? usage.models : [];
       const recent = Array.isArray(usage?.recent_requests) ? usage.recent_requests : [];
@@ -400,7 +401,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
           </div>
         </div>
 
-        ${renderDailyFreeModelsPanelHtml({ models: freeModels, esc })}
+        ${renderDailyFreeModelsPanelHtml({ models: freeModels, freeAccessStatus, esc })}
 
         <div class="panel">
           <div class="console-card-head" style="margin-bottom:8px;">

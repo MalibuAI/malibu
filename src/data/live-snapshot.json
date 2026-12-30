@@ -154,7 +154,7 @@
       "deepseek/deepseek-v4.1-flash": {
         "completion_rate_per_mtok": 175000,
         "global_multiplier_ppm": 1000000,
-        "prompt_cache_hit_rate_per_mtok": 6000,
+        "prompt_cache_hit_rate_per_mtok": 2500,
         "prompt_rate_per_mtok": 42000,
         "provider_share_bps": 9000
       },
