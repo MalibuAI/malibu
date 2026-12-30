@@ -7,11 +7,11 @@ import {
   formatReasoningEffortsLabel,
 } from '../catalog-helpers.mjs';
 import {
-  DAILY_FREE_RESET_TEXT,
   freeModelLimitLabel,
   freeModelOpenTo,
   isFreeModelUnlocked,
   parseFreeAccessAccountStatus,
+  renderFreeUsageStripHtml,
 } from '../free-access-helpers.mjs';
 import { modelDisplayName } from '../../j/network-routability.mjs';
 import {
@@ -266,29 +266,12 @@ export function mount(root, { navigate, esc, toast }) {
       freeUsageSlot.hidden = true;
       return;
     }
-    if (freeAccessStatus.entitled) {
-      const stateClass = freeAccessStatus.isExhausted ? ' is-exhausted' : (freeAccessStatus.isWarn ? ' is-warn' : '');
-      const remainingLabel = freeAccessStatus.isExhausted
-        ? 'Daily cap reached'
-        : `${freeAccessStatus.remainingToday} left`;
-      freeUsageSlot.innerHTML = `<div class="free-usage-box free-usage-box--table${stateClass}" data-free-usage-bar>
-        <div class="free-usage-head">
-          <span class="free-usage-title">Today's free usage (${esc(freeAccessStatus.tierLabel)})</span>
-          <span class="free-usage-counts">${freeAccessStatus.usedToday} / ${freeAccessStatus.dailyLimit} reqs used · ${esc(remainingLabel)} · resets ${DAILY_FREE_RESET_TEXT}</span>
-        </div>
-        <div class="free-usage-track" role="progressbar" aria-label="Daily free requests used" aria-valuenow="${freeAccessStatus.usedToday}" aria-valuemin="0" aria-valuemax="${freeAccessStatus.dailyLimit}">
-          <div class="free-usage-fill${stateClass}" style="width:${freeAccessStatus.pct.toFixed(1)}%"></div>
-        </div>
-      </div>`;
-    } else {
-      freeUsageSlot.innerHTML = `<div class="free-usage-box free-usage-box--table free-usage-unentitled" data-free-usage-unentitled>
-        <div class="free-usage-head">
-          <span class="free-usage-title">Unlock Daily FREE Models</span>
-          <span class="free-usage-counts">Sign in with GitHub or Google for Test Drive (25 reqs/day, no card). Add a $5+ deposit or activate a Starter Plan or Builder Plan for Entry Paid (100 reqs/day).</span>
-        </div>
-      </div>`;
-    }
-    freeUsageSlot.hidden = false;
+    freeUsageSlot.innerHTML = renderFreeUsageStripHtml({
+      freeAccessStatus,
+      esc,
+      extraClass: 'free-usage-box--table',
+    });
+    freeUsageSlot.hidden = !freeUsageSlot.innerHTML;
   }
 
   function draw() {

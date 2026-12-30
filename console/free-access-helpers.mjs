@@ -282,6 +282,41 @@ export function parseFreeAccessAccountStatus(planResp) {
 }
 
 /**
+ * Renders the compact Daily FREE Models usage strip shown above the
+ * `/console/models` table when the `Free` filter is active.
+ * Returns an empty string when `freeAccessStatus` is absent or disabled.
+ */
+export function renderFreeUsageStripHtml({
+  freeAccessStatus = null,
+  esc = escapeHtmlText,
+  extraClass = '',
+} = {}) {
+  if (!freeAccessStatus?.enabled) return '';
+  const cls = extraClass ? ` ${esc(extraClass)}` : '';
+  if (freeAccessStatus.entitled) {
+    const stateClass = freeAccessStatus.isExhausted ? ' is-exhausted' : (freeAccessStatus.isWarn ? ' is-warn' : '');
+    const remainingLabel = freeAccessStatus.isExhausted
+      ? 'Daily cap reached'
+      : `${freeAccessStatus.remainingToday} left`;
+    return `<div class="free-usage-box${cls}${stateClass}" data-free-usage-bar>
+        <div class="free-usage-head">
+          <span class="free-usage-title">Today's free usage (${esc(freeAccessStatus.tierLabel)})</span>
+          <span class="free-usage-counts">${freeAccessStatus.usedToday} / ${freeAccessStatus.dailyLimit} reqs used · ${esc(remainingLabel)} · resets ${DAILY_FREE_RESET_TEXT}</span>
+        </div>
+        <div class="free-usage-track" role="progressbar" aria-label="Daily free requests used" aria-valuenow="${freeAccessStatus.usedToday}" aria-valuemin="0" aria-valuemax="${freeAccessStatus.dailyLimit}">
+          <div class="free-usage-fill${stateClass}" style="width:${freeAccessStatus.pct.toFixed(1)}%"></div>
+        </div>
+      </div>`;
+  }
+  return `<div class="free-usage-box${cls} free-usage-unentitled" data-free-usage-unentitled>
+        <div class="free-usage-head">
+          <span class="free-usage-title">Unlock Daily FREE Models</span>
+          <span class="free-usage-counts">Sign in with GitHub or Google for Test Drive (25 reqs/day, no card). Add a $5+ deposit or activate a Starter Plan or Builder Plan for Entry Paid (100 reqs/day).</span>
+        </div>
+      </div>`;
+}
+
+/**
  * Renders the Console Daily FREE Models panel shared between Dashboard and
  * Limits views. Degrades cleanly when /v1/models returns 0 `free_access` rows
  * or when /v1/plans/me omits `free_access`.
