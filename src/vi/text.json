@@ -839,5 +839,6 @@
   "[0] with promo [1] (checked at checkout). Cancel in {0} click anytime.": "[0] với mã [1] (được kiểm tra khi thanh toán). Hủy với {0} cú nhấp bất cứ lúc nào.",
   "Malibu Pass": "Gói Malibu Pass",
   "Hard-capped monthly plans": "Gói tháng có trần cứng",
-  "No {0}-hour or weekly lockouts. Stops at {1}% unless you enable PAYG overflow.": "Không khóa {0} giờ hoặc theo tuần. Tự dừng ở {1}% trừ khi bạn bật trả theo mức dùng khi vượt trần."
+  "No {0}-hour or weekly lockouts. Stops at {1}% unless you enable PAYG overflow.": "Không khóa {0} giờ hoặc theo tuần. Tự dừng ở {1}% trừ khi bạn bật trả theo mức dùng khi vượt trần.",
+  "{0} free reqs/day on GPT-{1} Luna for verified accounts, {2}/day on funded, Starter, and Builder tiers, {3}/day on Pro, Max, and Unlimited Plan": "{0} yêu cầu miễn phí/ngày với GPT-{1} Luna cho tài khoản đã xác minh, {2}/ngày với tài khoản đã nạp tiền và hạng Starter, Builder, {3}/ngày với Pro, Max và gói Unlimited"
 }

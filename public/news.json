@@ -10,7 +10,7 @@
       "badge": "NEW",
       "cta_label": "Track Quota",
       "cta_url": "/console/?view=limits",
-      "banner_text": "25 free reqs/day on GPT-6 Luna, 100/day on Starter Plan and Builder Plan, 250/day on Pro Plan, Max Plan, and Unlimited Plan",
+      "banner_text": "25 free reqs/day on GPT-6 Luna for verified accounts, 100/day on funded, Starter, and Builder tiers, 250/day on Pro, Max, and Unlimited Plan",
       "pinned_banner": true,
       "surfaces": [
         "web_banner",

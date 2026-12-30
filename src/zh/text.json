@@ -839,5 +839,6 @@
   "[0] with promo [1] (checked at checkout). Cancel in {0} click anytime.": "[0]，使用优惠码 [1]（结账时验证）。随时可点击 {0} 次取消。",
   "Malibu Pass": "Malibu 通行证",
   "Hard-capped monthly plans": "硬上限月度方案",
-  "No {0}-hour or weekly lockouts. Stops at {1}% unless you enable PAYG overflow.": "没有 {0} 小时或每周锁定。达到 {1}% 后自动停止，除非开启按量付费超额续用。"
+  "No {0}-hour or weekly lockouts. Stops at {1}% unless you enable PAYG overflow.": "没有 {0} 小时或每周锁定。达到 {1}% 后自动停止，除非开启按量付费超额续用。",
+  "{0} free reqs/day on GPT-{1} Luna for verified accounts, {2}/day on funded, Starter, and Builder tiers, {3}/day on Pro, Max, and Unlimited Plan": "已验证账户每天 {0} 次免费 GPT-{1} Luna 请求；已充值账户、Starter 和 Builder 等级每天 {2} 次；Pro、Max 和 Unlimited 套餐每天 {3} 次"
 }

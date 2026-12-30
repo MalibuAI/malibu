@@ -839,5 +839,6 @@
   "[0] with promo [1] (checked at checkout). Cancel in {0} click anytime.": "[0] dengan kode promo [1] (diperiksa saat checkout). Batalkan dengan {0} klik kapan saja.",
   "Malibu Pass": "Paket Malibu Pass",
   "Hard-capped monthly plans": "Paket bulanan berbatas keras",
-  "No {0}-hour or weekly lockouts. Stops at {1}% unless you enable PAYG overflow.": "Tanpa penguncian {0} jam atau mingguan. Berhenti di {1}% kecuali Anda mengaktifkan luapan bayar sesuai pemakaian."
+  "No {0}-hour or weekly lockouts. Stops at {1}% unless you enable PAYG overflow.": "Tanpa penguncian {0} jam atau mingguan. Berhenti di {1}% kecuali Anda mengaktifkan luapan bayar sesuai pemakaian.",
+  "{0} free reqs/day on GPT-{1} Luna for verified accounts, {2}/day on funded, Starter, and Builder tiers, {3}/day on Pro, Max, and Unlimited Plan": "{0} permintaan gratis/hari di GPT-{1} Luna untuk akun terverifikasi, {2}/hari untuk akun bersaldo dan tingkat Starter serta Builder, {3}/hari untuk Pro, Max, dan paket Unlimited"
 }

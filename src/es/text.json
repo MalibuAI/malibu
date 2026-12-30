@@ -839,5 +839,6 @@
   "[0] with promo [1] (checked at checkout). Cancel in {0} click anytime.": "[0] con el código [1] (se comprueba al pagar). Cancela en {0} clic cuando quieras.",
   "Malibu Pass": "Malibu Pase",
   "Hard-capped monthly plans": "Planes mensuales con tope fijo",
-  "No {0}-hour or weekly lockouts. Stops at {1}% unless you enable PAYG overflow.": "Sin bloqueos de {0} horas ni semanales. Se detiene al {1}% salvo que actives el desborde de pago por uso."
+  "No {0}-hour or weekly lockouts. Stops at {1}% unless you enable PAYG overflow.": "Sin bloqueos de {0} horas ni semanales. Se detiene al {1}% salvo que actives el desborde de pago por uso.",
+  "{0} free reqs/day on GPT-{1} Luna for verified accounts, {2}/day on funded, Starter, and Builder tiers, {3}/day on Pro, Max, and Unlimited Plan": "{0} solicitudes gratis/día en GPT-{1} Luna para cuentas verificadas, {2}/día en cuentas con saldo y niveles Starter y Builder, {3}/día en Pro, Max y Plan Unlimited"
 }
