@@ -204,7 +204,6 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
       const modelsResp = await listModels().catch(() => null);
       const modelSummary = summarizeLiveModels(modelsResp, status, network);
       const freeModels = listActiveFreeAccessModels(modelsResp, { displayName: modelDisplayName });
-      const freeAccessStatus = parseFreeAccessAccountStatus(planData);
       const local = aggregateLocalUsage(period === '7d' ? 7 : period === '30d' ? 30 : 1);
       const signedOutPills = buildPaymentRailPills({ signedOut: true });
       const oauthProviders = status?.auth?.google ? 'Google, GitHub' : 'GitHub';

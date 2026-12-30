@@ -28,7 +28,6 @@ export function mount(root, { navigate, esc, toast, openSignIn, openAccount, onA
     if (authMode() !== 'key') {
       const modelsResp = await listModels().catch(() => null);
       const freeModels = listActiveFreeAccessModels(modelsResp, { displayName: modelDisplayName });
-      const freeAccessStatus = parseFreeAccessAccountStatus(myPlan);
       el.className = '';
       el.innerHTML = `
         <div class="grid">
