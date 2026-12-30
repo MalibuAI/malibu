@@ -1,5 +1,5 @@
 import {
-  getUsage, getMyPlan, listModels, authMode, saveKey, isInvalidLocalCredential,
+  getUsage, getMyPlan, listModels, listPublicModels, authMode, saveKey, isInvalidLocalCredential,
   formatTokenCount, quotaPct, loadSettings,
 } from '../api.js';
 import { invalidLocalKeyRecovery, clearFailedRecovery } from '../credential-state.mjs';
@@ -26,7 +26,7 @@ export function mount(root, { navigate, esc, toast, openSignIn, openAccount, onA
     const settings = loadSettings();
 
     if (authMode() !== 'key') {
-      const modelsResp = await listModels().catch(() => null);
+      const modelsResp = await listPublicModels().catch(() => listModels().catch(() => null));
       const freeModels = listActiveFreeAccessModels(modelsResp, { displayName: modelDisplayName });
       el.className = '';
       el.innerHTML = `

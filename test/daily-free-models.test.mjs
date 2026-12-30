@@ -410,3 +410,36 @@ test('renderDailyFreeModelsPanelHtml renders live usage bar, Your tier highlight
   assert.ok(exhaustedHtml.includes('25 / 25 reqs used today · Daily cap reached · resets 00:00 UTC'));
   assert.ok(exhaustedHtml.includes('free-usage-fill is-exhausted'));
 });
+
+test('guest/demo views load public catalog so demo tokens never hide -free models', () => {
+  const read = (rel) => readFileSync(join(process.cwd(), rel), 'utf8');
+  const dashboard = read('console/views/dashboard.js');
+  const limits = read('console/views/limits.js');
+  const models = read('console/views/models.js');
+
+  assert.match(dashboard, /\blistPublicModels\b/);
+  assert.match(dashboard, /if \(authMode\(\) !== 'key'\) \{\s*const modelsResp = await listPublicModels\(\)\.catch\(\(\) => listModels\(\)\.catch\(\(\) => null\)\);/);
+
+  assert.match(limits, /\blistPublicModels\b/);
+  assert.match(limits, /if \(authMode\(\) !== 'key'\) \{\s*const modelsResp = await listPublicModels\(\)\.catch\(\(\) => listModels\(\)\.catch\(\(\) => null\)\);/);
+
+  assert.match(models, /\blistPublicModels\b/);
+  assert.match(models, /const isKeyAuth = authMode\(\) === 'key';/);
+  assert.match(models, /isKeyAuth\s*\?\s*listModels\(\)\s*:\s*listPublicModels\(\)\.catch\(\(\) => listModels\(\)\)/);
+  assert.match(models, /isKeyAuth \? getMyPlan\(\)\.catch\(\(\) => null\) : Promise\.resolve\(null\)/);
+});
+
+test('models view renders live remaining cap when unlocked, locked ID without copy button, and FREE filter usage strip', () => {
+  const models = readFileSync(join(process.cwd(), 'console/views/models.js'), 'utf8');
+  assert.match(models, /data-free-usage-slot/);
+  assert.match(models, /activeFilter !== 'free' \|\| !freeAccessStatus\?\.enabled/);
+  assert.match(models, /Today's free usage \(\$\{esc\(freeAccessStatus\.tierLabel\)\}\)/);
+  assert.match(models, /\$\{freeAccessStatus\.usedToday\} \/ \$\{freeAccessStatus\.dailyLimit\} reqs used · \$\{esc\(remainingLabel\)\} · resets \$\{DAILY_FREE_RESET_TEXT\}/);
+  assert.match(models, /data-free-usage-unentitled/);
+  assert.match(models, /\$\{freeAccessStatus\.remainingToday\} left today · \$\{freeAccessStatus\.dailyLimit\} reqs\/day/);
+  assert.match(models, /Requires \$\{esc\(freeAccess\.requirement\)\}/);
+  assert.match(models, /freeStatusActive && !freeUnlocked\s*\?\s*`<span class="pricing-id-locked"[\s\S]*?<code class="pricing-id-code">\$\{esc\(item\.id\)\}<\/code><span class="pricing-id-locked-hint">Locked<\/span><\/span>`/);
+  assert.match(models, /data-free-model-state="\$\{freeUnlocked \? 'unlocked' : 'locked'\}"/);
+  // Signed-out / absent status keeps fallback pills
+  assert.match(models, /freeModelLimitLabel\(freeAccess\).*freeModelOpenTo\(freeAccess\)/);
+});

@@ -4307,6 +4307,24 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   overflow-wrap: anywhere;
 }
 
+.pricing-id-locked {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 100%;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--color-ink-3);
+}
+
+.pricing-id-locked-hint {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-ink-3);
+  white-space: nowrap;
+}
+
 .copy-icon-stack {
   position: relative;
   display: inline-flex;
@@ -4649,6 +4667,12 @@ dialog.key-once .key-once-foot { margin: 16px 0 0; }
   border-radius: var(--radius-control);
   background: var(--color-inset);
   border: 1px solid var(--color-free-line);
+}
+.free-usage-box--table {
+  margin: 16px 0 0;
+}
+.free-usage-box--table .free-usage-head:last-child {
+  margin-bottom: 0;
 }
 .free-usage-box.is-warn {
   border-color: var(--color-warning-line);

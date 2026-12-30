@@ -249,13 +249,10 @@ test('detail card follows the top pick until a dot is opened', (t) => {
   assert.doesNotMatch(p.card(), /Claude|Gemini/);
 });
 
-test('console Frontier uses the public catalog when no API key is in use', () => {
+test('console models catalog and Frontier use the public catalog when no API key is in use', () => {
   const consoleModels = read('console/views/models.js');
-  assert.match(consoleModels, /authMode\(\) === 'key' \? null : listPublicModels\(\)/);
-  // The table must never wait for the public list.
-  const all = consoleModels.slice(consoleModels.indexOf('await Promise.all(['));
-  assert.doesNotMatch(all.slice(0, all.indexOf(']);')), /[pP]ublicModels/);
-  assert.match(consoleModels, /activeView === 'frontier' && publicItems \? publicItems : liveItems/);
+  assert.match(consoleModels, /isKeyAuth\s*\?\s*listModels\(\)\s*:\s*listPublicModels\(\)\.catch\(\(\)\s*=>\s*listModels\(\)\)/);
+  assert.doesNotMatch(consoleModels, /publicItems/);
 });
 
 test('opening a dot does not change the keyboard order of the dots', () => {

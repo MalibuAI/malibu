@@ -1,6 +1,6 @@
 import {
   getUsage, getBalance, getStatus, getRateCard, getMyPlan, loadKey, createPrepaidAccount,
-  listModels, authMode, saveKey, isInvalidLocalCredential,
+  listModels, listPublicModels, authMode, saveKey, isInvalidLocalCredential,
   formatTokenCount, formatMicroUsd, estimateUsageRowUsd,
   aggregateLocalUsage, inferPlan, quotaPct, fetchNetworkOverview,
 } from '../api.js';
@@ -201,7 +201,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
       .join('');
 
     if (authMode() !== 'key') {
-      const modelsResp = await listModels().catch(() => null);
+      const modelsResp = await listPublicModels().catch(() => listModels().catch(() => null));
       const modelSummary = summarizeLiveModels(modelsResp, status, network);
       const freeModels = listActiveFreeAccessModels(modelsResp, { displayName: modelDisplayName });
       const local = aggregateLocalUsage(period === '7d' ? 7 : period === '30d' ? 30 : 1);

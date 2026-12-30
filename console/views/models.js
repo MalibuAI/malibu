@@ -6,7 +6,13 @@ import {
   formatContextWindow,
   formatReasoningEffortsLabel,
 } from '../catalog-helpers.mjs';
-import { freeModelLimitLabel, freeModelOpenTo, isFreeModelUnlocked, parseFreeAccessAccountStatus } from '../free-access-helpers.mjs';
+import {
+  DAILY_FREE_RESET_TEXT,
+  freeModelLimitLabel,
+  freeModelOpenTo,
+  isFreeModelUnlocked,
+  parseFreeAccessAccountStatus,
+} from '../free-access-helpers.mjs';
 import { modelDisplayName } from '../../j/network-routability.mjs';
 import {
   buildPricingCatalog,
@@ -60,8 +66,6 @@ export function mount(root, { navigate, esc, toast }) {
   let activeView = 'table';
   let searchQuery = '';
   let liveItems = [];
-  // Full public catalog for the Frontier chart when no API key is in use.
-  let publicItems = null;
   let freeAccessStatus = null;
   let loaded = false;
   let modelStats = null;
@@ -175,11 +179,13 @@ export function mount(root, { navigate, esc, toast }) {
         <button type="button" class="c-filter-pill" data-dir-filter="reasoning" aria-pressed="false">Reasoning <span data-dir-count="reasoning">0</span></button>
       </div>
     </div>
+    <div data-free-usage-slot hidden></div>
     <div data-content class="c-models-empty">Loading live models and pricing...</div>
     <p class="c-member-note" data-member-price-note hidden></p>
     <p class="c-member-note">DeepSeek V4.1 Flash savings, up to 86%, compare with DeepSeek's peak API price, uncached. Its off-peak price is half.</p>`;
 
   const el = root.querySelector('[data-content]');
+  const freeUsageSlot = root.querySelector('[data-free-usage-slot]');
   const noteEl = root.querySelector('[data-member-price-note]');
   const searchEl = root.querySelector('[data-search]');
   const clearBtn = root.querySelector('[data-search-clear]');
@@ -253,9 +259,41 @@ export function mount(root, { navigate, esc, toast }) {
     return `<span class="pricing-price-main">${esc(cur)}</span>`;
   }
 
+  function renderFreeUsageStrip() {
+    if (!freeUsageSlot) return;
+    if (activeView !== 'table' || activeFilter !== 'free' || !freeAccessStatus?.enabled) {
+      freeUsageSlot.innerHTML = '';
+      freeUsageSlot.hidden = true;
+      return;
+    }
+    if (freeAccessStatus.entitled) {
+      const stateClass = freeAccessStatus.isExhausted ? ' is-exhausted' : (freeAccessStatus.isWarn ? ' is-warn' : '');
+      const remainingLabel = freeAccessStatus.isExhausted
+        ? 'Daily cap reached'
+        : `${freeAccessStatus.remainingToday} left`;
+      freeUsageSlot.innerHTML = `<div class="free-usage-box free-usage-box--table${stateClass}" data-free-usage-bar>
+        <div class="free-usage-head">
+          <span class="free-usage-title">Today's free usage (${esc(freeAccessStatus.tierLabel)})</span>
+          <span class="free-usage-counts">${freeAccessStatus.usedToday} / ${freeAccessStatus.dailyLimit} reqs used · ${esc(remainingLabel)} · resets ${DAILY_FREE_RESET_TEXT}</span>
+        </div>
+        <div class="free-usage-track" role="progressbar" aria-label="Daily free requests used" aria-valuenow="${freeAccessStatus.usedToday}" aria-valuemin="0" aria-valuemax="${freeAccessStatus.dailyLimit}">
+          <div class="free-usage-fill${stateClass}" style="width:${freeAccessStatus.pct.toFixed(1)}%"></div>
+        </div>
+      </div>`;
+    } else {
+      freeUsageSlot.innerHTML = `<div class="free-usage-box free-usage-box--table free-usage-unentitled" data-free-usage-unentitled>
+        <div class="free-usage-head">
+          <span class="free-usage-title">Unlock Daily FREE Models</span>
+          <span class="free-usage-counts">Sign in with GitHub or Google for Test Drive (25 reqs/day, no card). Add a $5+ deposit or activate a Starter Plan or Builder Plan for Entry Paid (100 reqs/day).</span>
+        </div>
+      </div>`;
+    }
+    freeUsageSlot.hidden = false;
+  }
+
   function draw() {
     syncControls();
-    const sourceItems = activeView === 'frontier' && publicItems ? publicItems : liveItems;
+    const sourceItems = liveItems;
     const cmpMap = new Map();
     for (const it of sourceItems) {
       cmpMap.set(it, resolvePriceComparison(it.id, it.price, canonicalCatalogId));
@@ -344,10 +382,12 @@ export function mount(root, { navigate, esc, toast }) {
         noteEl.textContent = '';
         noteEl.hidden = true;
       }
+      renderFreeUsageStrip();
       return;
     }
 
     disposeFrontier();
+    renderFreeUsageStrip();
 
     if (!filtered.length) {
       el.className = 'c-models-empty';
@@ -404,14 +444,22 @@ export function mount(root, { navigate, esc, toast }) {
             const shield = item.tee ? teeShieldSvg() : '';
             const specsTitle = modelSpecsTitle(item);
             const freeAccess = item.freeAccess || null;
-            const freeStateHtml = freeAccess && freeAccessStatus?.enabled
-              ? ((freeAccessStatus.entitled && isFreeModelUnlocked(freeAccess.minTier, freeAccessStatus.tier))
-                ? '<span class="free-state-pill is-unlocked">Unlocked</span>'
-                : '<span class="free-state-pill is-locked">Locked</span>')
-              : '';
+            const freeStatusActive = Boolean(freeAccess && freeAccessStatus?.enabled);
+            const freeUnlocked = freeStatusActive
+              ? (freeAccessStatus.entitled && isFreeModelUnlocked(freeAccess.minTier, freeAccessStatus.tier))
+              : null;
             const freeBadgesHtml = freeAccess
-              ? `<span class="badge-free">FREE</span>${freeStateHtml}<span class="free-tier-pill">${esc(freeModelLimitLabel(freeAccess))}</span><span class="free-tier-pill">${esc(freeModelOpenTo(freeAccess))}</span>`
+              ? (freeStatusActive
+                ? (freeUnlocked
+                  ? `<span class="badge-free">FREE</span><span class="free-state-pill is-unlocked">Unlocked</span><span class="free-tier-pill">${freeAccessStatus.remainingToday} left today · ${freeAccessStatus.dailyLimit} reqs/day</span>`
+                  : `<span class="badge-free">FREE</span><span class="free-state-pill is-locked">Locked</span><span class="free-req-pill">Requires ${esc(freeAccess.requirement)}</span>`)
+                : `<span class="badge-free">FREE</span><span class="free-tier-pill">${esc(freeModelLimitLabel(freeAccess))}</span><span class="free-tier-pill">${esc(freeModelOpenTo(freeAccess))}</span>`)
               : '';
+            const idControlHtml = freeStatusActive && !freeUnlocked
+              ? `<span class="pricing-id-locked" title="Locked: requires ${esc(freeAccess.requirement)}"><code class="pricing-id-code">${esc(item.id)}</code><span class="pricing-id-locked-hint">Locked</span></span>`
+              : `<button type="button" class="pricing-id-copy" data-copy-id="${esc(item.id)}" aria-label="Copy model ID ${esc(item.id)}" title="Click to copy model ID">
+                      <code class="pricing-id-code">${esc(item.id)}</code>${copyIconSvg()}<span class="pricing-copied-tag" aria-hidden="true">Copied</span>
+                    </button>`;
             const paidAltSlug = freeAccess?.paidAlternative || '';
             const paidAltTarget = paidAltSlug
               ? (liveIdMap.get(paidAltSlug.toLowerCase()) || liveIdMap.get(canonicalCatalogId(paidAltSlug).toLowerCase()) || null)
@@ -421,7 +469,7 @@ export function mount(root, { navigate, esc, toast }) {
                 ? `<div class="free-model-meta"><span class="free-model-alt">Paid: <a class="linkish" href="${esc(modelPageHref(paidAltTarget))}">${esc(paidAltSlug)}</a></span></div>`
                 : `<div class="free-model-meta"><span class="free-model-alt">Paid: <code>${esc(paidAltSlug)}</code></span></div>`)
               : '';
-            return `<tr class="c-model-row pricing-row" data-model-href="${esc(pageHref)}">
+            return `<tr class="c-model-row pricing-row" data-model-href="${esc(pageHref)}"${freeStatusActive ? ` data-free-model-state="${freeUnlocked ? 'unlocked' : 'locked'}"` : ''}>
               <td class="pricing-cell-model" data-label="Model">
                 <div class="pricing-model-cell-flex">
                   ${monogramHtml}
@@ -430,9 +478,7 @@ export function mount(root, { navigate, esc, toast }) {
                       <span class="pricing-model-name"><a class="pricing-row-link" href="${esc(pageHref)}"${specsTitle ? ` title="${esc(specsTitle)}"` : ''}>${esc(item.name)}</a>${memberPriceMarkHtml(item.price)}</span>
                       ${liveDot}${shield}${freeBadgesHtml}
                     </div>
-                    <button type="button" class="pricing-id-copy" data-copy-id="${esc(item.id)}" aria-label="Copy model ID ${esc(item.id)}" title="Click to copy model ID">
-                      <code class="pricing-id-code">${esc(item.id)}</code>${copyIconSvg()}<span class="pricing-copied-tag" aria-hidden="true">Copied</span>
-                    </button>
+                    ${idControlHtml}
                     ${paidAltHtml}
                     ${renderTelemetryStrip(item, modelStats, 'pricing-telemetry')}
                   </div>
@@ -457,7 +503,8 @@ export function mount(root, { navigate, esc, toast }) {
 
   async function load() {
     try {
-      if (authMode() !== 'key') await ensureDemoToken().catch(() => null);
+      const isKeyAuth = authMode() === 'key';
+      if (!isKeyAuth) await ensureDemoToken().catch(() => null);
       // Telemetry loads on its own so a slow /v1/stats/models never holds
       // the catalog: rows render with placeholders and are patched in place.
       fetchModelStats().then((stats) => {
@@ -468,18 +515,23 @@ export function mount(root, { navigate, esc, toast }) {
           else applyTelemetry(el, modelStats);
         }
       });
-      const publicModels = authMode() === 'key' ? null : listPublicModels().catch(() => null);
+      // Guest/demo sessions scope /v1/models to the demo allowlist (hiding
+      // routed and -free models), so use the public catalog for both the
+      // table and the Frontier chart when no API key is active.
+      const modelsPromise = isKeyAuth
+        ? listModels()
+        : listPublicModels().catch(() => listModels());
       let modelsFetchErr = null;
       const [routability, routerStats, rateCard, status, modelsResp, planData] = await Promise.all([
         fetch('/v1/stats/routability', { headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
         fetch('/v1/stats/router.json', { headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
         getDisplayRateCard().catch(() => null),
         getStatus().catch(() => null),
-        listModels().catch((err) => {
+        modelsPromise.catch((err) => {
           modelsFetchErr = err || new Error('Could not load live models.');
           return null;
         }),
-        authMode() === 'key' ? getMyPlan().catch(() => null) : Promise.resolve(null),
+        isKeyAuth ? getMyPlan().catch(() => null) : Promise.resolve(null),
       ]);
       if (disposed) return;
       if (modelsFetchErr) throw modelsFetchErr;
@@ -545,15 +597,12 @@ export function mount(root, { navigate, esc, toast }) {
       liveItems = buildItems(modelsResp);
       loaded = true;
       draw();
-      // Loads on its own so a slow public list never holds the table.
-      publicModels?.then((resp) => {
-        if (disposed || !resp) return;
-        const fullCatalog = buildItems(resp);
-        publicItems = fullCatalog.length ? fullCatalog : null;
-        if (activeView === 'frontier') draw();
-      }).catch(() => {});
     } catch (e) {
       if (disposed) return;
+      if (freeUsageSlot) {
+        freeUsageSlot.innerHTML = '';
+        freeUsageSlot.hidden = true;
+      }
       el.className = 'c-models-empty err';
       el.innerHTML = `<p>${esc(e?.message || 'Could not load live models.')}</p><p style="margin-top:10px;"><button type="button" class="linkish" data-retry-models>Retry</button></p>`;
       if (noteEl) {
