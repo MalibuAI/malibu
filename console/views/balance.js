@@ -1923,9 +1923,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   // offer card on screen so nothing unexpected is started.
   function maybeAutoStartUnlimitedCheckout(wrap, { planData, sub, intentKind, catalogKnown, blocked }) {
     if (unlState.autoCheckoutTried) return;
-    const promoToCheck = unlParams.promo || unlPromo.code;
     const decision = unlimitedAutoCheckoutDecision({
-      params: unlParams, planData, sub, intentKind, catalogKnown, blocked, chosenKind: unlState.kind, promoCode: promoToCheck,
+      params: unlParams, planData, sub, intentKind, catalogKnown, blocked, chosenKind: unlState.kind,
     });
     if (decision === 'none' || decision === 'wait') return;
     unlState.autoCheckoutTried = true;
@@ -1939,6 +1938,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     if (decision === 'skip') { removeAutoCheckoutOverlay(); return; }
     // When a promo code is present on go=checkout (URL or sessionStorage), never
     // charge a $1 trial or auto-redirect before the buyer reviews the server-verified price.
+    const promoToCheck = unlParams.promo || unlPromo.code;
     if (promoToCheck) {
       const targetMode = decision === 'annual' ? 'annual' : 'monthly';
       unlState.kind = targetMode;

@@ -163,11 +163,10 @@ export function unlimitedAutoCheckoutKind(params = {}) {
 //   fetch failed, trial eligibility unknown). Keep go=checkout and decide on a
 //   later render.
 // - 'skip': decided not to start checkout (existing subscription, sold out,
-//   paused, the offer shown is not what was clicked, or the after-trial refund
-//   note on the card has to be read first).
+//   paused, or the offer shown is not what was clicked, such as a used trial).
 // - 'trial' | 'monthly' | 'annual': start that checkout.
 export function unlimitedAutoCheckoutDecision({
-  params = {}, planData = null, sub = null, intentKind = '', catalogKnown = false, blocked = false, chosenKind = '', promoCode = '',
+  params = {}, planData = null, sub = null, intentKind = '', catalogKnown = false, blocked = false, chosenKind = '',
 } = {}) {
   if (params.go !== 'checkout' || chosenKind) return 'none';
   if (!planData || planData.unavailable || !catalogKnown || !sub) return 'wait';
@@ -175,9 +174,6 @@ export function unlimitedAutoCheckoutDecision({
   if (!asked || sub.hasSubscription || blocked) return 'skip';
   if (asked === 'trial' && sub.trialEligible == null) return 'wait';
   if (intentKind !== asked) return 'skip';
-  // The after-trial refund note is on the card, so show it before payment.
-  // A promo code stops at the card anyway, once balance.js has checked it.
-  if (asked !== 'trial' && sub.trialEligible === false && !promoCode) return 'skip';
   return asked;
 }
 
@@ -242,16 +238,6 @@ export function unlimitedTrialUsedNoticeHtml({ params = {}, features = {}, sub =
 /** Use rules shown next to the checkout button; full text is in the Terms. */
 export const UNLIMITED_USE_RULES = 'Each seat is for one person\u2019s own use. No reselling, no shared team keys, no listing on Malibu Earn and no production app backends.';
 export const UNLIMITED_RULES_URL = '/terms/#unlimited';
-
-/** Refund rule for trial buyers, on the plan card and the sign-in panel. /unlimited/ repeats it. */
-export const UNLIMITED_TRIAL_REFUND_NOTE = `The ${money(PRICING.trialUsd)} day is your chance to test the plan. The ${money(PRICING.monthlyUsd)} charge after it is not refunded just because you changed your mind.`;
-/** For later purchases. trial_eligible can be false without a trial, so it stays conditional. */
-export const UNLIMITED_AFTER_TRIAL_REFUND_NOTE = `If you have used the ${money(PRICING.trialUsd)} day, this payment is not refunded just because you changed your mind.`;
-export const UNLIMITED_TRIAL_REFUND_URL = '/terms/#unlimited-trial-refund';
-
-function unlimitedTrialRefundHtml(note = UNLIMITED_TRIAL_REFUND_NOTE) {
-  return `<p data-unl-trial-refund>${esc(note)} <a href="${UNLIMITED_TRIAL_REFUND_URL}" target="_blank" rel="noopener">Refund rules</a></p>`;
-}
 
 function unlimitedRulesHtml() {
   return `<p data-unl-rules>${esc(UNLIMITED_USE_RULES)} <a href="${UNLIMITED_RULES_URL}" target="_blank" rel="noopener">Plan rules</a></p>`;
@@ -742,7 +728,6 @@ export function renderUnlimitedOfferHtml(state = {}) {
         <div class="unl-terms" data-unl-terms>
           <p><strong>${esc(d.today)}</strong> ${esc(d.renewal)}</p>
           ${d.cancel ? `<p>${esc(d.cancel)}</p>` : ''}
-          ${kind === 'trial' ? unlimitedTrialRefundHtml() : state.trialEligible === false ? unlimitedTrialRefundHtml(UNLIMITED_AFTER_TRIAL_REFUND_NOTE) : ''}
           ${state.note ? `<p class="unl-terms-note">${esc(state.note)}</p>` : ''}
         </div>
         ${state.signInRequired ? `<div class="unl-offer-actions">
@@ -1076,7 +1061,6 @@ export function renderUnlimitedSignedOutPanelHtml({ kind = 'monthly', seats = 1,
       <div class="unl-terms">
         <p><strong>${esc(d.today)}</strong> ${esc(d.renewal)}</p>
         <p>${esc(d.cancel)}</p>
-        ${k === 'trial' ? unlimitedTrialRefundHtml() : ''}
         ${unlimitedRulesHtml()}
         ${note ? `<p class="unl-terms-note">${esc(note)}</p>` : ''}
       </div>

@@ -14,7 +14,6 @@ import {
 import { UNLIMITED_PLAN, UNLIMITED_SEAT_PRICE_USD } from '../src/plans-data.mjs';
 import {
   UNLIMITED_RETURN_PATHS,
-  UNLIMITED_TRIAL_REFUND_NOTE,
   buildRenewalDisclosure,
   clampSeats,
   formatUnlimitedSubscriptionError,
@@ -26,7 +25,6 @@ import {
   closeRefusedTrial,
   refusedTrialClosedMessage,
   renderUnlimitedOfferHtml,
-  renderUnlimitedSignedOutPanelHtml,
   unlimitedPayMethods,
   pickPayMethod,
   initialBillingTab,
@@ -377,8 +375,6 @@ test('offer card shows terms, the right CTA, and the $1 or $29 choice', () => {
   const html = renderUnlimitedOfferHtml({ kind: 'trial', seats: 2, features: ALL_ON, nowMs: Date.parse('2026-12-17T10:00:00Z') });
   assert.match(html, /data-unl-checkout="trial"/);
   assert.match(html, /Start \$1 trial/);
-  assert.match(html, /data-unl-trial-refund>[^<]*\$29 charge after it is not refunded[^<]*<a href="\/terms\/#unlimited-trial-refund"/);
-  assert.match(read('terms/index.html'), /id="unlimited-trial-refund"/, 'the refund link has a target');
   assert.match(html, /Dec 18, 2026, 10:00 UTC/);
   assert.match(html, /data-unl-kind="monthly" aria-pressed="false"><b>\$29<\/b><span>Card or crypto\.</);
   assert.equal(html.match(/data-unl-method/g).length, 1, 'the $1 day is card only');
@@ -391,14 +387,6 @@ test('offer card shows terms, the right CTA, and the $1 or $29 choice', () => {
 
   const monthly = renderUnlimitedOfferHtml({ kind: 'monthly', seats: 2, features: { ...ALL_ON, annualEnabled: false } });
   assert.match(monthly, /Subscribe \(\$58\/mo\)/);
-  assert.doesNotMatch(monthly, /data-unl-trial-refund/, 'no trial used: the 14-day refund applies');
-  for (const [kind, method] of [['monthly', 'card'], ['annual', 'card'], ['monthly', 'tron_trc20']]) {
-    const used = renderUnlimitedOfferHtml({ kind, method, tronEnabled: true, trialEligible: false, features: ALL_ON });
-    assert.match(used, /data-unl-trial-refund>If you have used the \$1 day, this payment is not refunded/, `${kind} by ${method}`);
-  }
-  assert.ok(read('unlimited/index.html').includes(UNLIMITED_TRIAL_REFUND_NOTE), 'the page and Console state the same rule');
-  assert.match(renderUnlimitedSignedOutPanelHtml({ kind: 'trial' }), /data-unl-trial-refund/, 'signed-out buyers see it too');
-  assert.doesNotMatch(renderUnlimitedSignedOutPanelHtml({ kind: 'monthly' }), /data-unl-trial-refund/);
   assert.doesNotMatch(monthly, /data-unl-seat-step="1"[^>]*disabled/, 'below max seats the + button is enabled');
   assert.doesNotMatch(monthly, /data-unl-kind="annual"/);
 
@@ -428,24 +416,6 @@ test('an account with cards off can pay from the balance, and ?go=checkout never
   const decide = (cardsDisabled) => unlimitedAutoCheckoutDecision({ ...go, blocked: Boolean(unlimitedCheckoutUnavailableReason(open, { cardsDisabled })) });
   assert.equal(decide(false), 'monthly');
   assert.equal(decide(true), 'skip');
-});
-
-test('go=checkout stops at the card for a buyer who used the $1 day, so the refund note is seen', () => {
-  const decide = (billing, trialEligible, promoCode = '') => unlimitedAutoCheckoutDecision({
-    promoCode,
-    params: { plan: 'unlimited', billing, go: 'checkout' }, planData: {}, sub: { trialEligible }, intentKind: billing, catalogKnown: true,
-  });
-  for (const billing of ['monthly', 'annual']) {
-    assert.equal(decide(billing, false), 'skip', billing);
-    assert.equal(decide(billing, true), billing);
-    assert.equal(decide(billing, null), billing);
-    assert.equal(decide(billing, false, 'SAVE10'), billing, 'a promo code still gets checked');
-  }
-  // balance.js checks the code and returns to the card before it can press the pay button.
-  const js = read('console/views/balance.js');
-  const fn = js.slice(js.indexOf('function maybeAutoStartUnlimitedCheckout'), js.indexOf('function scrollUnlimitedIntoView'));
-  assert.match(fn, /promoCode: promoToCheck/);
-  assert.match(fn, /if \(promoToCheck\) \{[\s\S]*?validateUnlPromo\([\s\S]*?return;\n    \}[\s\S]*?btn\.click\(\)/);
 });
 
 test('subscription card has seat stepper, lane meter, UTC reset, cancel and portal', () => {
@@ -1146,9 +1116,9 @@ test('go=checkout waits for account state, then starts only the exact plan click
   assert.equal(decide(trialQ, { unlimited: {} }), 'wait'); // trial eligibility unknown
   // Signed in, fresh account: start exactly what was clicked.
   assert.equal(decide(trialQ, fresh), 'trial');
-  assert.equal(decide('?plan=unlimited&billing=monthly&go=checkout', fresh), 'monthly');
+  assert.equal(decide('?plan=unlimited&billing=monthly&go=checkout', usedTrial), 'monthly');
   assert.equal(decide('?plan=unlimited&billing=annual&go=checkout', fresh), 'annual');
-  // Used trial: a $1 link shows another offer, and a $29 or $290 link stops at the refund note on the card.
+  // Used trial: the offer is not what was clicked, so nothing starts.
   assert.equal(decide(trialQ, usedTrial), 'skip');
   // Existing subscription, sold out or paused: nothing starts.
   assert.equal(decide(trialQ, { unlimited: { trial_eligible: false, subscription_status: 'active' } }), 'skip');
