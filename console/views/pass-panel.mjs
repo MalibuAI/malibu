@@ -123,7 +123,8 @@ export function renderPassPanelHtml({
 } = {}) {
   const passCatalog = normalizePassCatalog(catalog);
   const active = Boolean(status && status.active === true);
-  if (!active && !passCatalog.visible) return '';
+  // No offer to an account Malibu does not renew the Pass for.
+  if (!active && (!passCatalog.visible || status?.renewal_locked === true)) return '';
 
   const bonusText = PASS_BONUS_MODELS.map((m) => `${m.name} (${m.note})`).join(' · ');
 
@@ -177,6 +178,7 @@ export function renderPassPanelHtml({
         </label>
         ${cancelControl}
       </div>
+      ${cancelling && status.renewal_locked === true ? `<p class="hint" data-pass-not-renewed>Malibu does not renew this plan. It works until ${escapePassHtml(periodEnd || 'the end of this period')}, and you will not be charged for it again. After that you can still use pay as you go.</p>` : ''}
       ${error ? `<p class="hint pass-error-msg" role="alert">${escapePassHtml(error)}</p>` : ''}
       ${notice ? `<p class="hint" role="status">${escapePassHtml(notice)}</p>` : ''}
     </section>`;

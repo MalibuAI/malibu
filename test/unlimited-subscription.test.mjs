@@ -41,6 +41,8 @@ import {
   unlimitedRailPill,
   unlimitedBillingContext,
   resolveUnlimitedCheckoutIntent,
+  canResumeUnlimited,
+  unlimitedOfferState,
 } from '../console/views/unlimited-subscription.mjs';
 
 // console/*.js is browser ESM without a package "type"; load it as a data: module.
@@ -1682,4 +1684,37 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     globalThis.__testSignedIn = prev.signedIn;
     globalThis.__savedPending = prev.savedPending;
   }
+});
+
+test('a plan Malibu does not renew: no resume button, no offer, plain explanation', () => {
+  const now = Date.parse('2026-12-17T10:00:00Z');
+  const parse = (raw) => parseUnlimitedSubscription({ unlimited: raw }, now);
+  const running = { active: true, agents: 1, subscription_status: 'active', cancel_at_period_end: true, renewal_date_utc: '2027-01-17T10:00:00Z' };
+  assert.equal(parse(running).renewalLocked, false, 'an API without the field changes nothing');
+  assert.equal(canResumeUnlimited(parse(running)), true);
+
+  const locked = parse({ ...running, renewal_locked: true });
+  assert.equal(canResumeUnlimited(locked), false);
+  const html = renderUnlimitedSubscriptionHtml({ sub: locked, nowMs: now });
+  assert.doesNotMatch(html, /data-unl-resume|Turn renewal back on/);
+  assert.match(html, /Malibu does not renew this plan\. It works until Jan 17, 2027, 10:00 UTC, and you will not be charged for it again\./);
+  assert.match(html, /data-unl-portal/);
+  // Renewal not off yet: never promise there is no further charge.
+  assert.doesNotMatch(renderUnlimitedSubscriptionHtml({ sub: { ...locked, cancelAtPeriodEnd: false }, nowMs: now }), /data-unl-not-renewed/);
+
+  const state = (raw) => unlimitedOfferState({ unlimited: raw }, { signedIn: true, nowMs: now }).kind;
+  assert.equal(state(running), 'renewal-off');
+  assert.equal(state({ ...running, renewal_locked: true }), 'none');
+  assert.equal(state({ active: false, subscription_status: 'canceled', trial_eligible: false, renewal_locked: true }), 'none');
+
+  const catalog = { unlimited: { sales_enabled: true, sold_out: false } };
+  const over = parseUnlimitedPlanSummary({ unlimited: { active: false, renewal_locked: true } }, catalog);
+  assert.match(unlimitedCheckoutUnavailableReason(over), /not available for this account/);
+  assert.deepEqual(resolveUnlimitedCardView(over), { badgeText: 'Not available', badgeClass: '', ctaLabel: 'Not available', ctaDisabled: true });
+  const paid = parseUnlimitedPlanSummary({ unlimited: { active: true, renewal_locked: true, renewable_from_utc: '2026-01-01T00:00:00Z' } }, catalog);
+  assert.equal(resolveUnlimitedCardView(paid).ctaLabel, 'Does not renew');
+  assert.equal(resolveUnlimitedCardView(paid).ctaDisabled, true);
+
+  assert.match(formatUnlimitedSubscriptionError({ body: { error: { code: 'plan_not_renewed' } } }, 'x'), /does not renew this plan/);
+  assert.doesNotMatch(refusedTrialClosedMessage(locked), /turn it back on/);
 });

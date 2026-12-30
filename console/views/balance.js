@@ -2153,7 +2153,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         ? (u.fairUseDailyExceeded && (u.fairUseLimit === 0 || u.fairUseUnits < u.fairUseLimit)
             ? '<p class="hint" style="margin:8px 0 0;color:var(--color-warning);">24h full-speed allowance used. Requests continue at standard PAYG rates until usage drops out of the rolling 24h window.</p>'
             : '<p class="hint" style="margin:8px 0 0;color:var(--color-warning);">Fair-use allowance reached for this period. Covered requests continue at standard PAYG rates until your next period.</p>')
-        : '<p class="hint" style="margin:8px 0 0;">Send <code>X-Wait-For-Slot: false</code> to fail fast with HTTP 429 when all slots are busy. Normal renewal opens 7 days before expiry.</p>'}
+        : `<p class="hint" style="margin:8px 0 0;">Send <code>X-Wait-For-Slot: false</code> to fail fast with HTTP 429 when all slots are busy.${u.renewalLocked ? '' : ' Normal renewal opens 7 days before expiry.'}</p>`}
+      ${u.renewalLocked ? '<p class="hint" style="margin:8px 0 0;">Malibu does not renew this plan. It works until the date above, and you will not be charged for it again. After that you can still use pay as you go.</p>' : ''}
       ${specsGridHtml}`
       : specsGridHtml;
 

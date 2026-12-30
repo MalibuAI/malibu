@@ -267,3 +267,12 @@ test('terms/index.html Section 07 includes Malibu Pass & Pass Plus clauses with 
   const passBlock = section07.split('id="pass"')[1] || '';
   assert.doesNotMatch(passBlock, /Wholesale Pass|&mdash;|—/);
 });
+
+test('a Pass that Malibu does not renew explains it and is not offered again', () => {
+  const status = { active: true, tier: 'pass', status: 'active', period_end_utc: '2027-01-30T00:00:00Z', cancel_at_period_end: true };
+  assert.doesNotMatch(renderPassPanelHtml({ status }), /data-pass-not-renewed/);
+  assert.match(renderPassPanelHtml({ status: { ...status, renewal_locked: true } }), /Malibu does not renew this plan\. It works until /);
+  const catalog = { pass: { sales_enabled: true, tiers: [{ tier: 'pass', price_cents: 499, sales_enabled: true, sold_out: false }] } };
+  assert.match(renderPassPanelHtml({ catalog, status: { active: false } }), /data-pass-checkout=/);
+  assert.equal(renderPassPanelHtml({ catalog, status: { active: false, renewal_locked: true } }), '');
+});
