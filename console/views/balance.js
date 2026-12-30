@@ -2825,9 +2825,9 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       } else if (planRes.status === 'fulfilled' && planRes.value?.pass) {
         passState.status = planRes.value.pass;
       }
-      passState.unlimitedActive = planRes.status === 'fulfilled' && planRes.value && !planRes.value.unavailable
-        ? parseUnlimitedPlanSummary(planRes.value, lastPlanCatalog).active || parseUnlimitedSubscription(planRes.value).hasSubscription
-        : null;
+      const planLoaded = planRes.status === 'fulfilled' && planRes.value && !planRes.value.unavailable;
+      passState.unlimitedActive = planLoaded ? parseUnlimitedPlanSummary(planRes.value, lastPlanCatalog).active : null;
+      passState.unlimitedUnpaid = Boolean(planLoaded && !passState.unlimitedActive && parseUnlimitedSubscription(planRes.value).hasSubscription);
       if (passState.checkoutPending && passState.status?.active === true) {
         passState.checkoutPending = false;
         passState.notice = 'Checkout complete.';

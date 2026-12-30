@@ -139,6 +139,7 @@ export function renderPassPanelHtml({
   waitlistError = '',
   waitlistOpen = false,
   unlimitedActive = null,
+  unlimitedUnpaid = false,
 } = {}) {
   const passCatalog = normalizePassCatalog(catalog);
   const active = Boolean(status && status.active === true);
@@ -254,6 +255,7 @@ export function renderPassPanelHtml({
       DeepSeek V4.1 Flash 1214 Uncensored Free is included with Malibu Unlimited ($29), Pro, and Max Member Tiers.
     </p>
     ${unlimitedActive === true ? '<p class="pass-eligibility-box" data-pass-has-unlimited><strong>You already have Unlimited.</strong> It covers the same model without a monthly cap, so a Pass would not be used while Unlimited is active.</p>' : ''}
+    ${unlimitedUnpaid ? '<p class="pass-eligibility-box" data-pass-unlimited-unpaid><strong>You have an Unlimited subscription without a completed payment.</strong> If that payment goes through later, you would pay for both plans. Check Unlimited before you buy a Pass.</p>' : ''}
     <div class="pass-offer-grid">${cardsHtml}</div>
     ${visibleTiers.some((t) => t.ctaMode === 'buy') ? `<div class="pass-invite-row">
       <label class="lbl" for="pass-invite-code">Invite code (optional)</label>
@@ -330,8 +332,8 @@ export function wantsPassCheckout(passId, search = '') {
  * What a buy link does once the account has loaded: 'start' the checkout, 'skip' it (already has a
  * Pass or Unlimited, sold out, closed), or 'unknown' when the seats or the plans could not be loaded.
  */
-export function passCheckoutDecision(passId, { catalog = null, status = null, unlimitedActive = null } = {}) {
-  if (status?.active === true || unlimitedActive === true) return 'skip';
+export function passCheckoutDecision(passId, { catalog = null, status = null, unlimitedActive = null, unlimitedUnpaid = false } = {}) {
+  if (status?.active === true || unlimitedActive === true || unlimitedUnpaid) return 'skip';
   if (unlimitedActive === null) return 'unknown';
   if (!catalog || catalog.unavailable || !status || status.unavailable || status.active !== false) return 'unknown';
   const tier = normalizePassCatalog(catalog).tiers.find((t) => t.id === passId);

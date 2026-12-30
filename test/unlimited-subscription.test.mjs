@@ -1762,6 +1762,23 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     assert.equal(slow.log.checkouts.length, 1);
     slow.stop?.();
 
+    // The prepared checkout is only for the same Pass, and only while Stripe still keeps it.
+    for (const change of ['tier', 'time']) {
+      const kept = await visit('?plan=pass&go=checkout', { checkout: () => new Promise((r) => { answer = r; }) });
+      appended.at(-1).remove();
+      answer({ checkout_url: STRIPE });
+      await settle();
+      const realNow = Date.now;
+      if (change === 'time') Date.now = () => realNow() + 26 * 60_000;
+      const again = kept.buy(change === 'tier' ? 'pass_plus' : 'pass');
+      Date.now = realNow;
+      answer({ checkout_url: `${STRIPE}_new` });
+      await again;
+      assert.deepEqual(kept.log.went, [`${STRIPE}_new`], change);
+      assert.equal(kept.log.checkouts.length, 2, change);
+      kept.stop?.();
+    }
+
     const refused = await visit('?plan=pass&go=checkout', { checkout: () => { throw Object.assign(new Error('no'), { code: 'pass_reputation_required' }); } });
     assert.deepEqual(refused.log.went, []);
     assert.equal(appended.at(-1).isConnected, false, 'the opening screen is gone');
@@ -1784,7 +1801,8 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
 
     const overdue = await visit('?plan=pass&go=checkout', { unlimited: { active: false, subscription_status: 'past_due' }, checkout: () => ({ checkout_url: STRIPE }) });
     assert.equal(overdue.log.checkouts.length, 0);
-    assert.match(overdue.html, /You already have Unlimited/);
+    assert.match(overdue.html, /without a completed payment/);
+    assert.doesNotMatch(overdue.html, /You already have Unlimited/);
     overdue.stop?.();
 
     const paid = await visit('?plan=pass&checkout=success', { checkout: () => ({}) });
