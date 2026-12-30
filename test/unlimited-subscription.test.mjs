@@ -1143,7 +1143,7 @@ test('/unlimited/ static checkout hrefs carry go=checkout like the runtime hrefs
 
 test('go=checkout covers the Console with an opening-checkout screen until Stripe or a decision', () => {
   const balance = readFileSync(new URL('../console/views/balance.js', import.meta.url), 'utf8');
-  assert.match(balance, /const autoCheckoutOverlay = \(\(\) => \{\n\s*const asked = unlimitedAutoCheckoutKind\(parseUnlimitedFunnelParams\(window\.location\.search\)\);/);
+  assert.match(balance, /const autoCheckoutOverlay = \(\(\) => \{\n\s*const asked = isUnlimitedMode \? unlimitedAutoCheckoutKind\(parseUnlimitedFunnelParams\(window\.location\.search\)\) : '';/);
   assert.ok(balance.indexOf('const autoCheckoutOverlay') < balance.indexOf('<div class="billing-stats">'));
   assert.match(balance, /if \(decision === 'skip'\) \{ removeAutoCheckoutOverlay\(\); return; \}/);
   assert.match(balance, /removeAutoCheckoutOverlay\(\);\n\s*sayUnlimited\(formatUnlimitedSubscriptionError\(err, 'Could not start checkout\.'\), true\);/);
@@ -1545,6 +1545,7 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     export const peekPendingPlan = () => '';
     export const sanitizeConsoleReturnPath = (p) => p;
     export const savePendingPlan = (p) => { globalThis.__savedPending.push(p); };
+    export const startGitHubSignIn = () => {};
     export const takePendingPlan = () => '';
   `;
   const abs = (rel) => JSON.stringify(new URL(`../${rel}`, import.meta.url).href);

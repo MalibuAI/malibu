@@ -312,7 +312,7 @@ export function renderPassSectionCardsHtml(passCatalog) {
       ? '<span class="plans-pass-badge plans-pass-badge--sold">Round 1 sold out</span>'
       : `<span class="plans-pass-badge">Round 1 · ${escapeText(t.batchSeats)} seats</span>`;
     const cta = t.ctaMode === 'buy'
-      ? `<a href="${escapeText(`/console/balance/?plan=${encodeURIComponent(t.id)}`)}" class="plans-card-cta ${isPlus ? 'plans-card-cta--primary' : 'plans-card-cta--outline'}">Get ${escapeText(t.name)}</a>`
+      ? `<a href="${escapeText(`/console/balance/?plan=${encodeURIComponent(t.id)}&go=checkout`)}" class="plans-card-cta ${isPlus ? 'plans-card-cta--primary' : 'plans-card-cta--outline'}">Get ${escapeText(t.name)}</a>`
       : `<a href="${escapeText(`/console/balance/?plan=${encodeURIComponent(t.id)}&waitlist=1`)}" class="plans-card-cta plans-card-cta--outline">Join Round 2 waitlist</a>`;
     return `<article class="plans-pass-card${isPlus ? ' plans-pass-card--plus' : ''}" data-pass-card="${escapeText(t.id)}">
       <div class="plans-pass-head">

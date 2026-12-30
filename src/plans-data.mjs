@@ -802,6 +802,7 @@ export const PASS_BONUS_MODELS = Object.freeze([
 ]);
 
 export const PASS_DISCLOSURES = Object.freeze([
+  'Renews every month until you cancel.',
   'Interactive coding only: no unattended 24/7 loops, batch jobs, or shared keys.',
   'Hard monthly cap with no rollover; stops at 100% unless you enable PAYG overflow.',
   'Card only in Round 1 (no Apple Pay, Google Pay, Link, prepaid cards or crypto).',

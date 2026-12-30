@@ -289,7 +289,7 @@ export function renderPassSignedOutHtml(passId, { catalog = null, failed = false
       title: `Sign in to get ${name}`,
       lines: [
         `${escapePassHtml(formatPassPriceUsd(tier?.priceUsd))} a month by card. Renews every month until you cancel. Up to $${spec.peakValueUsd} of DeepSeek V4.1 Flash 1214 usage a month at DeepSeek's peak price.`,
-        'Sign in with a GitHub account at least 180 days old with a verified email. If you already have $5 of past pay-as-you-go use with your first payment at least 14 days ago, sign in to that Malibu account instead. Adding credits does not buy a Pass.',
+        'New to Malibu? Continue with a GitHub account at least 180 days old with a verified email, then pay by card. Adding credits does not buy a Pass.',
       ],
     },
     waitlist: { title: `Join the ${name} waitlist`, lines: ['Sign in to join the waitlist. Joining is free.'] },
@@ -308,9 +308,30 @@ export function renderPassSignedOutHtml(passId, { catalog = null, failed = false
   return `<section class="panel" data-pass-signed-out="${mode}" style="margin-top:0;">
     <h2>${view.title}</h2>
     ${view.lines.map((line) => `<p class="hint">${line}</p>`).join('')}
-    <div class="row"><button type="button" class="btn${mode === 'buy' || mode === 'waitlist' ? '' : ' ghost'}" data-account>Sign in</button></div>
+    ${mode === 'buy' ? `<div class="row"><button type="button" class="btn" data-pass-github>Continue with GitHub</button></div>
+    <p class="hint" style="margin:10px 0 0;"><a href="/privacy/" target="_blank" rel="noopener">Privacy</a> · <a href="/terms/" target="_blank" rel="noopener">Terms</a> · Community routes are operator-readable (non-TEE).</p>
+    <p class="hint" style="margin:18px 0 8px;">Already a Malibu customer? You can also buy with $5 of past pay-as-you-go use and a first payment at least 14 days ago.</p>
+    <div class="row"><button type="button" class="btn ghost sm" data-account>Sign in another way</button></div>`
+    : `<div class="row"><button type="button" class="btn${mode === 'waitlist' ? '' : ' ghost'}" data-account>Sign in</button></div>`}
     <p class="hint" style="margin:14px 0 0;"><a href="/passes/">About Malibu Pass</a> · <a href="/console/balance/" data-pass-add-credits>Add credits instead</a></p>
   </section>`;
+}
+
+/** True for a buy link that should open the card page as soon as the buyer is signed in. */
+export function wantsPassCheckout(passId, search = '') {
+  const params = new URLSearchParams(search);
+  return Boolean(passId) && params.get('go') === 'checkout' && !params.get('checkout');
+}
+
+/**
+ * What a buy link does once the account has loaded: 'start' the checkout, 'skip' it (already has a
+ * Pass, sold out, closed), or 'unknown' when the seats or the account's Pass could not be loaded.
+ */
+export function passCheckoutDecision(passId, { catalog = null, status = null } = {}) {
+  if (status?.active === true) return 'skip';
+  if (!catalog || catalog.unavailable || !status || status.unavailable || status.active !== false) return 'unknown';
+  const tier = normalizePassCatalog(catalog).tiers.find((t) => t.id === passId);
+  return tier?.ctaMode === 'buy' ? 'start' : 'skip';
 }
 
 /**

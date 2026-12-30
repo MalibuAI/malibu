@@ -13,11 +13,13 @@ import {
 import {
   PASS_SETUP_PROMPT,
   passErrorMessage,
+  passCheckoutDecision,
   passProgressMetrics,
   renderPassPanelHtml,
   renderPassFallbackHtml,
   renderPassSignedOutHtml,
   requestedPassId,
+  wantsPassCheckout,
 } from '../console/views/pass-panel.mjs';
 import { renderPassSectionCardsHtml } from '../src/plans-page.mjs';
 
@@ -70,6 +72,7 @@ test('normalizePassCatalog gates buy vs waitlist vs hidden strictly from catalog
 
   const cardsHtml = renderPassSectionCardsHtml(open);
   assert.match(cardsHtml, /Get Malibu Pass/);
+  assert.match(cardsHtml, /plan=pass&(amp;)?go=checkout/);
   assert.match(cardsHtml, /Round 1 · 10 seats/);
   assert.match(cardsHtml, /Join Round 2 waitlist/);
   assert.doesNotMatch(cardsHtml, /Get Malibu Pass Plus/);
@@ -278,7 +281,9 @@ test('a Pass link shows signed-out visitors the Pass, not deposits', async () =>
   const buy = out(cat());
   assert.match(buy, /Sign in to get Malibu Pass Plus/);
   assert.match(buy, /\$9\.99 a month by card\. Renews every month until you cancel/);
-  assert.match(buy, /data-account/);
+  assert.match(buy, /data-pass-github>Continue with GitHub/);
+  assert.match(buy, /data-account>Sign in another way/);
+  assert.match(buy, /href="\/privacy\/"[\s\S]*href="\/terms\/"[\s\S]*operator-readable/);
   assert.match(buy, /Adding credits does not buy a Pass/);
   assert.doesNotMatch(buy, /data-prepaid/);
   assert.match(out(cat({ sold: true, wait: true })), /Join the Malibu Pass Plus waitlist/);
@@ -323,4 +328,20 @@ test('a new Pass shows how to set up an agent until it is first used', async () 
   assert.ok(show(0).includes(PASS_SETUP_PROMPT));
   assert.doesNotMatch(show(1_000), /data-pass-setup/);
   assert.ok((await read('passes/index.html')).includes(`<code id="p">${PASS_SETUP_PROMPT}</code>`), 'same prompt as /passes/');
+});
+
+test('a buy link opens the card page only for a signed-in account that can buy', () => {
+  assert.equal(wantsPassCheckout('pass', '?plan=pass&go=checkout'), true);
+  assert.equal(wantsPassCheckout('pass', '?plan=pass'), false);
+  assert.equal(wantsPassCheckout('', '?plan=unlimited&go=checkout'), false);
+  assert.equal(wantsPassCheckout('pass', '?plan=pass&go=checkout&checkout=cancel'), false, 'never after coming back from Stripe');
+
+  const catalog = (x = {}) => ({ pass: { sales_enabled: true, waitlist_enabled: true, tiers: [{ tier: 'pass', price_cents: 499, ...x }] } });
+  const status = { active: false };
+  assert.equal(passCheckoutDecision('pass', { catalog: catalog(), status }), 'start');
+  assert.equal(passCheckoutDecision('pass', { catalog: catalog({ sold_out: true }), status }), 'skip');
+  assert.equal(passCheckoutDecision('pass_plus', { catalog: catalog(), status }), 'skip');
+  assert.equal(passCheckoutDecision('pass', { catalog: catalog(), status: { active: true } }), 'skip');
+  assert.equal(passCheckoutDecision('pass', { catalog: null, status }), 'unknown');
+  assert.equal(passCheckoutDecision('pass', { catalog: catalog(), status: null }), 'unknown');
 });

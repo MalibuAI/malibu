@@ -29,7 +29,7 @@ test('no buy link shows until sales are on', () => {
 test('each Pass links to its own checkout, or to the waitlist when it is full', () => {
   const raw = data({ plus: { sold_out: true } });
   assert.equal(passPageState(normalizePassCatalog(raw)), 'open');
-  assert.equal(view(PASS, raw).href, '/console/balance/?plan=pass');
+  assert.equal(view(PASS, raw).href, '/console/balance/?plan=pass&go=checkout');
   assert.equal(view(PLUS, raw).href, '/console/balance/?plan=pass_plus&waitlist=1');
   assert.equal(view(PLUS, raw).seatsText, 'Sold out');
   assert.equal(passPageState(normalizePassCatalog(data({ pass: { sold_out: true }, plus: { sold_out: true } }))), 'sold');

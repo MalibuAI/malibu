@@ -60,7 +60,8 @@ export function passTierView(plan, catalog, rawCatalog) {
       : (mode === 'waitlist' ? 'Join the waitlist' : `See the ${plan.shortName}`),
     ctaLabel: mode === 'buy' ? `Get ${plan.shortName}`
       : (mode === 'waitlist' ? 'Join the waitlist' : (soldOut ? 'Sold out' : 'Opens soon')),
-    href: mode === 'buy' ? base : (mode === 'waitlist' ? `${base}&waitlist=1` : ''),
+    // go=checkout: the Console opens the card page right after sign-in.
+    href: mode === 'buy' ? `${base}&go=checkout` : (mode === 'waitlist' ? `${base}&waitlist=1` : ''),
   };
 }
 
