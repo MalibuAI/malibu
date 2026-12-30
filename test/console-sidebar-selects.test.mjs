@@ -58,12 +58,14 @@ test("What's new is an icon button in the rail header with its unread dot", asyn
   assert.match(head, /data-whats-new-dot hidden/);
 });
 
-test('footer holds the Account hub entry and the external resource links', async () => {
+test('balance pill sits right after New chat; footer holds Account hub and resource links', async () => {
   const html = await read('console/index.html');
+  const between = html.match(/<button class="new-chat"[\s\S]*?<\/button>([\s\S]*?)<div class="scroll">/)[1];
+  assert.match(between, /class="rail-balance-pill" data-workspace="balance" data-rail-nav-ignore/);
   const footer = html.match(/<div class="rail-footer">([\s\S]*?)<\/aside>/)[1];
   assert.match(footer, /class="rail-account-btn" data-open-settings/);
   assert.match(footer, /data-workspace="account"/);
-  assert.match(footer, /data-workspace="balance" data-rail-nav-ignore/);
+  assert.doesNotMatch(footer, /class="rail-balance-pill"/);
   assert.match(footer, /href="\/docs"/);
   assert.match(footer, /href="https:\/\/t\.me\//);
   assert.match(footer, /\$MALIBU/);
