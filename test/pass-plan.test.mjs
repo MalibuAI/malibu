@@ -258,6 +258,8 @@ test('terms/index.html Section 07 includes Malibu Pass & Pass Plus clauses with 
   assert.match(section07, /Hard monthly cap and no rollover/);
   assert.match(section07, /Opt-in PAYG overflow/);
   assert.match(section07, /Slow-lane pacing/);
+  assert.match(section07, /up to 20% of your monthly limit in any 24 hours, including the first 24 hours\./);
+  assert.doesNotMatch(section07, /1-hour, 24-hour, and 7-day/);
   assert.doesNotMatch(section07, /Unilateral non-renewal/);
   assert.match(section07, /We may decide not to renew any subscription, for any reason\. We will email you before the renewal date\./);
   assert.match(section07, /we may end your subscription immediately and without a refund, except where the law requires one\./);
