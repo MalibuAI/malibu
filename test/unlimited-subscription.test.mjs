@@ -25,6 +25,7 @@ import {
   closeRefusedTrial,
   refusedTrialClosedMessage,
   renderUnlimitedOfferHtml,
+  renderUnlimitedSignedOutPanelHtml,
   unlimitedPayMethods,
   pickPayMethod,
   initialBillingTab,
@@ -375,6 +376,8 @@ test('offer card shows terms, the right CTA, and the $1 or $29 choice', () => {
   const html = renderUnlimitedOfferHtml({ kind: 'trial', seats: 2, features: ALL_ON, nowMs: Date.parse('2026-12-17T10:00:00Z') });
   assert.match(html, /data-unl-checkout="trial"/);
   assert.match(html, /Start \$1 trial/);
+  assert.match(html, /data-unl-trial-refund>[^<]*\$29 charge after it is not refunded[^<]*<a href="\/terms\/#unlimited-trial-refund"/);
+  assert.match(read('terms/index.html'), /id="unlimited-trial-refund"/, 'the refund link has a target');
   assert.match(html, /Dec 18, 2026, 10:00 UTC/);
   assert.match(html, /data-unl-kind="monthly" aria-pressed="false"><b>\$29<\/b><span>Card or crypto\.</);
   assert.equal(html.match(/data-unl-method/g).length, 1, 'the $1 day is card only');
@@ -387,6 +390,9 @@ test('offer card shows terms, the right CTA, and the $1 or $29 choice', () => {
 
   const monthly = renderUnlimitedOfferHtml({ kind: 'monthly', seats: 2, features: { ...ALL_ON, annualEnabled: false } });
   assert.match(monthly, /Subscribe \(\$58\/mo\)/);
+  assert.doesNotMatch(monthly, /data-unl-trial-refund/, 'the note is for the trial only');
+  assert.match(renderUnlimitedSignedOutPanelHtml({ kind: 'trial' }), /data-unl-trial-refund/, 'signed-out buyers see it too');
+  assert.doesNotMatch(renderUnlimitedSignedOutPanelHtml({ kind: 'monthly' }), /data-unl-trial-refund/);
   assert.doesNotMatch(monthly, /data-unl-seat-step="1"[^>]*disabled/, 'below max seats the + button is enabled');
   assert.doesNotMatch(monthly, /data-unl-kind="annual"/);
 

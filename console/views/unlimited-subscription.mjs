@@ -239,6 +239,14 @@ export function unlimitedTrialUsedNoticeHtml({ params = {}, features = {}, sub =
 export const UNLIMITED_USE_RULES = 'Each seat is for one person\u2019s own use. No reselling, no shared team keys, no listing on Malibu Earn and no production app backends.';
 export const UNLIMITED_RULES_URL = '/terms/#unlimited';
 
+/** Shown before the trial starts, so the refund rule is not only in the Terms. */
+export const UNLIMITED_TRIAL_REFUND_NOTE = `The ${money(PRICING.trialUsd)} day is your chance to test the plan. The ${money(PRICING.monthlyUsd)} charge after it is not refunded just because you changed your mind.`;
+export const UNLIMITED_TRIAL_REFUND_URL = '/terms/#unlimited-trial-refund';
+
+function unlimitedTrialRefundHtml() {
+  return `<p data-unl-trial-refund>${esc(UNLIMITED_TRIAL_REFUND_NOTE)} <a href="${UNLIMITED_TRIAL_REFUND_URL}" target="_blank" rel="noopener">Refund rules</a></p>`;
+}
+
 function unlimitedRulesHtml() {
   return `<p data-unl-rules>${esc(UNLIMITED_USE_RULES)} <a href="${UNLIMITED_RULES_URL}" target="_blank" rel="noopener">Plan rules</a></p>`;
 }
@@ -728,6 +736,7 @@ export function renderUnlimitedOfferHtml(state = {}) {
         <div class="unl-terms" data-unl-terms>
           <p><strong>${esc(d.today)}</strong> ${esc(d.renewal)}</p>
           ${d.cancel ? `<p>${esc(d.cancel)}</p>` : ''}
+          ${kind === 'trial' ? unlimitedTrialRefundHtml() : ''}
           ${state.note ? `<p class="unl-terms-note">${esc(state.note)}</p>` : ''}
         </div>
         ${state.signInRequired ? `<div class="unl-offer-actions">
@@ -1061,6 +1070,7 @@ export function renderUnlimitedSignedOutPanelHtml({ kind = 'monthly', seats = 1,
       <div class="unl-terms">
         <p><strong>${esc(d.today)}</strong> ${esc(d.renewal)}</p>
         <p>${esc(d.cancel)}</p>
+        ${k === 'trial' ? unlimitedTrialRefundHtml() : ''}
         ${unlimitedRulesHtml()}
         ${note ? `<p class="unl-terms-note">${esc(note)}</p>` : ''}
       </div>
