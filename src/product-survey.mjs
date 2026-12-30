@@ -62,6 +62,10 @@ export const SURVEY = Object.freeze({
   ],
 });
 
+// Every survey that may still hold answers. Deleting an account clears all of
+// them, so keep an old id here until its answers have expired.
+export const SURVEY_IDS = [SURVEY.id];
+
 const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const own = (o, k) => (isObject(o) && Object.hasOwn(o, k) ? o[k] : undefined);
 

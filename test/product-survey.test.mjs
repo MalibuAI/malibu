@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import test from 'node:test';
-import { SURVEY, cleanText, readSubmission, togglePick } from '../src/product-survey.mjs';
+import { SURVEY, SURVEY_IDS, cleanText, readSubmission, togglePick } from '../src/product-survey.mjs';
 import { summarize } from '../scripts/survey-results.mjs';
 
 const { createSurveyHandler } = createRequire(import.meta.url)('../api/survey.js');
@@ -25,8 +25,10 @@ function world({ status = 200, balance = { account_id: 'acct_1' }, kvDown = fals
     return {
       ok: true,
       json: async () => JSON.parse(init.body).map(([cmd, key, field, value]) => {
+        if (cmd === 'SET') return { result: counts.has(key) ? null : 'OK' }; // NX: null when the key exists
         if (cmd === 'INCR') counts.set(key, (counts.get(key) || 0) + 1);
         if (cmd === 'INCR') return { result: counts.get(key) };
+        if (cmd === 'HDEL') return { result: store.delete(field) ? 1 : 0 };
         if (cmd === 'HEXISTS') return { result: store.has(field) ? 1 : 0 };
         if (cmd === 'HSETNX') {
           if (store.has(field)) return { result: 0 };
@@ -103,6 +105,19 @@ test('answers are stored once per account, without the API key', async () => {
   assert.deepEqual(w.store.get('acct_1').answers, full);
   const kvCalls = w.calls.filter((c) => c.url.startsWith('https://kv.test'));
   assert.ok(kvCalls.length && kvCalls.every((c) => !JSON.stringify(c.init).includes(KEY)));
+});
+
+test('an account can delete its own answers, and only its own', async () => {
+  const w = world();
+  w.store.set('acct_2', { answers: base });
+  await w.post(full, { email: 'a@example.com' });
+  assert.deepEqual((await w.call('DELETE')).body, { deleted: true });
+  assert.deepEqual([...w.store.keys()], ['acct_2']);
+  assert.deepEqual((await w.call('DELETE')).body, { deleted: false });
+  assert.equal((await w.call('DELETE', undefined, { origin: 'https://evil.test' })).statusCode, 403);
+  assert.equal((await world({ status: 401 }).call('DELETE')).body.error.code, 'sign_in_required');
+  assert.equal((await world({ kvDown: true }).call('DELETE')).statusCode, 503);
+  assert.ok(SURVEY_IDS.includes(SURVEY.id));
 });
 
 test('bad requests are refused and store nothing', async () => {

@@ -192,7 +192,7 @@ export function deletionLosses(p = {}) {
     out.push(`Your subscription${until}. It ends now, not at the end of the paid period.`);
   }
   out.push('All API keys. Apps that use them stop working at once.');
-  out.push('Your sign-in, key names, support messages and saved card.');
+  out.push('Your sign-in, key names, support messages, survey answers and saved card.');
   return out;
 }
 

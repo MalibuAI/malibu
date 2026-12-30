@@ -1,8 +1,9 @@
 // Product survey endpoint (/api/survey), used by the Console survey view.
 //   GET   -> { answered }           whether this account already answered
 //   POST  { survey, answers, email? } -> 201, or 409 when already answered
+//   DELETE -> { deleted }           used when the owner deletes their account
 //
-// Both need the Console's API key. It is only sent on to api.malibu.tech to
+// All need the Console's API key. It is only sent on to api.malibu.tech to
 // learn the account id, and is never stored or logged. Each account answers once:
 //   survey:<id>:answers   hash, account id -> JSON { answers, email?, ts }
 // Read the results with scripts/survey-results.mjs.
@@ -67,9 +68,9 @@ function createSurveyHandler(deps = {}) {
   const now = deps.now || Date.now;
 
   return async function handler(req, res) {
-    if (req.method !== 'GET' && req.method !== 'POST') {
-      res.setHeader('Allow', 'GET, POST');
-      return fail(res, 405, 'method_not_allowed', 'Use GET or POST.');
+    if (!['GET', 'POST', 'DELETE'].includes(req.method)) {
+      res.setHeader('Allow', 'GET, POST, DELETE');
+      return fail(res, 405, 'method_not_allowed', 'Use GET, POST or DELETE.');
     }
     const headers = req.headers || {};
     if (headers.origin !== undefined && !isTrustedOrigin(headers.origin, env)) {
@@ -82,7 +83,7 @@ function createSurveyHandler(deps = {}) {
       return fail(res, 401, 'sign_in_required', 'Sign in to answer the survey.');
     }
 
-    const { SURVEY, readSubmission } = await import('../src/product-survey.mjs');
+    const { SURVEY, SURVEY_IDS, readSubmission } = await import('../src/product-survey.mjs');
     let submission = null;
     let email = '';
     if (req.method === 'POST') {
@@ -116,6 +117,11 @@ function createSurveyHandler(deps = {}) {
     if (account.denied) return fail(res, 401, 'sign_in_required', 'Sign in again to answer the survey.');
     if (!account.id) return fail(res, 503, 'survey_unavailable', 'We could not check your account. Please try again.');
 
+    if (req.method === 'DELETE') {
+      const out = await kvPipeline(fetchImpl, kv, SURVEY_IDS.map((id) => ['HDEL', `survey:${id}:answers`, account.id]));
+      if (!out) return fail(res, 503, 'survey_unavailable', 'We could not delete your answers. Please try again.');
+      return sendJSON(res, 200, { deleted: out.includes(1) });
+    }
     const key = `survey:${SURVEY.id}:answers`;
     if (!submission) {
       const out = await kvPipeline(fetchImpl, kv, [['HEXISTS', key, account.id]]);

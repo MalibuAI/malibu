@@ -38,7 +38,7 @@ const settle = () => new Promise((r) => { setTimeout(r, 5); });
 
 // Mounts the panel with a proven sign-in. It only looks up its own
 // [data-del-…] elements, so a small stand-in for the page is enough.
-async function mount(t, { preview = {}, remove }) {
+async function mount(t, { preview = {}, remove, survey = () => ({ deleted: true }) }) {
   const saved = ['localStorage', 'sessionStorage', 'document', 'location'].map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]);
   t.after(() => {
     for (const [k, d] of saved) {
@@ -50,7 +50,7 @@ async function mount(t, { preview = {}, remove }) {
   set('localStorage', storage());
   set('sessionStorage', storage());
   set('document', { createElement: element });
-  const page = { left: '', sent: [], preview: { unspent_balance: '4.50', blockers: [], sign_in_methods: ['github'], ...preview } };
+  const page = { left: '', sent: [], surveyKeys: [], preview: { unspent_balance: '4.50', blockers: [], sign_in_methods: ['github'], ...preview } };
   set('location', { replace: (url) => { page.left = url; }, assign() {} });
   localStorage.setItem('malibu.mp.key', 'key-a');
   localStorage.setItem('malibu.threads', 'chats');
@@ -71,6 +71,7 @@ async function mount(t, { preview = {}, remove }) {
     WALLET_AUTH_DOMAIN: 'malibu.tech',
     loadKey: () => localStorage.getItem('malibu.mp.key') || '',
     getAccountDeletion: async (...args) => (page.onCheck?.(...args), page.preview) || refuse('account_deleted'),
+    deleteSurveyAnswers: async (key) => { page.surveyKeys.push(key); return survey(page); },
     deleteAccount: async (...args) => { page.sent.push(args); return remove(page); },
     createDeletionWalletChallenge: async (...args) => page.challenge?.(...args) || {},
     verifyDeletionWallet: async (...args) => page.verifyWallet?.(...args) || {},
@@ -99,6 +100,27 @@ test('a finished deletion clears this browser and reloads', async (t) => {
   assert.equal(page.left, helpers.DELETE_RETURN_URL);
   assert.equal(localStorage.length, 0);
   assert.equal(helpers.takeDeletedNotice(), 'deleted');
+});
+
+test('survey answers go first, and the account stays when they cannot be removed', async (t) => {
+  const order = [];
+  const page = await mount(t, { survey: () => order.push('survey'), remove: () => { order.push('account'); return { status: 'deleted' }; } });
+  await page.confirm();
+  assert.deepEqual(order, ['survey', 'account']);
+  assert.deepEqual(page.surveyKeys, ['key-a']);
+
+  const down = await mount(t, { survey: () => { throw Object.assign(new Error('down'), { code: 'survey_unavailable' }); }, remove: () => ({ status: 'deleted' }) });
+  await down.confirm();
+  assert.equal(down.sent.length, 0);
+  assert.equal(down.left, '');
+  assert.equal(localStorage.getItem('malibu.mp.key'), 'key-a');
+  assert.equal(down.$('submit').disabled, false, 'the owner can try again');
+  assert.match(status(down), /your account was not deleted/);
+
+  // The key of an account that is already deleted is refused.
+  const gone = await mount(t, { survey: () => { throw Object.assign(new Error('refused'), { code: 'sign_in_required' }); }, remove: () => refuse('account_deleted') });
+  await gone.confirm();
+  assert.equal(gone.left, helpers.DELETE_RETURN_URL);
 });
 
 test('an account that signed in meanwhile keeps its key and chats', async (t) => {
@@ -256,6 +278,7 @@ test('malformed wallet challenge or ticket fails closed with accurate copy', asy
     WALLET_AUTH_DOMAIN: 'malibu.tech',
     loadKey: () => localStorage.getItem('malibu.mp.key') || '',
     getAccountDeletion: async () => ({ unspent_balance: '0', blockers: [], sign_in_methods: ['evm'] }),
+    deleteSurveyAnswers: async () => ({ deleted: false }),
     deleteAccount: async () => ({ status: 'deleted' }),
     createDeletionWalletChallenge: async () => { challengeCalls += 1; return challengeResp; },
     verifyDeletionWallet: async () => verifyResp,

@@ -25,19 +25,24 @@ export function summarize(rows) {
   return lines.join('\n');
 }
 
-async function main() {
+/** Runs one Redis command and returns its result. */
+export async function redis(command) {
   const url = String(process.env.KV_REST_API_URL || '').trim().replace(/\/+$/, '');
   const token = String(process.env.KV_REST_API_TOKEN || '').trim();
   if (!url.startsWith('https://') || !token) throw new Error('Set KV_REST_API_URL and KV_REST_API_TOKEN.');
   const r = await fetch(`${url}/pipeline`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify([['HGETALL', `survey:${SURVEY.id}:answers`]]),
+    body: JSON.stringify([command]),
     signal: AbortSignal.timeout(15000),
   });
   const [out] = r.ok ? await r.json() : [];
-  if (!out || out.error) throw new Error(`Could not read the answers (${r.status}).`);
-  const flat = out.result || [];
+  if (!out || out.error) throw new Error(`The answer store did not reply as expected (${r.status}).`);
+  return out.result;
+}
+
+async function main() {
+  const flat = (await redis(['HGETALL', `survey:${SURVEY.id}:answers`])) || [];
   const rows = [];
   for (let i = 0; i < flat.length; i += 2) rows.push({ account: flat[i], ...JSON.parse(flat[i + 1]) });
   console.log(process.argv.includes('--json') ? JSON.stringify(rows, null, 2) : summarize(rows));
