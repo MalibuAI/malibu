@@ -316,17 +316,18 @@ test('selectSeoModels, renderModelPageHtml, renderModelMarkdown, and renderLlmsF
   assert.doesNotMatch(llms, /offline-media/);
 });
 
-test('trust and verify pages both omit section-grain for strict img-src CSP and indexnow workflow awaits deploy', async () => {
+test('trust and verify pages both omit section-grain for strict img-src CSP and indexnow workflow runs daily', async () => {
   for (const page of ['trust', 'verify']) {
     const html = readFileSync(join(ROOT, page, 'index.html'), 'utf8');
     assert.doesNotMatch(html, /section-grain/, `${page}/index.html must not embed data-URI grain overlay under img-src 'self'`);
   }
 
   const wf = readFileSync(join(ROOT, '.github', 'workflows', 'indexnow.yml'), 'utf8');
-  assert.match(wf, /deployment_status:/);
+  assert.match(wf, /schedule:/);
+  assert.match(wf, /cron:\s*"0 6 \* \* \*"/);
+  assert.match(wf, /workflow_dispatch:/);
+  assert.doesNotMatch(wf, /deployment_status:/);
   assert.match(wf, /contents:\s*read/);
-  assert.match(wf, /github\.event\.deployment_status\.state == 'success'/);
-  assert.match(wf, /github\.event\.deployment\.environment == 'Production'/);
   assert.match(wf, /node scripts\/submit-indexnow\.mjs --from-sitemap/);
 
   await assert.rejects(

@@ -325,7 +325,17 @@ test('robots.txt, vercel.json, and console stubs match SEO/GEO requirements', ()
   assert.ok(mdHeader.headers.some((x) => x.key === 'X-Robots-Tag' && x.value === 'noindex, follow'));
   assert.ok(vercel.rewrites.some((r) => r.source === '/pricing-index.json'));
   assert.ok(vercel.rewrites.some((r) => r.source === '/model-health.json'));
-  assert.ok(vercel.rewrites.some((r) => r.source === '/models/:slug' && r.destination === '/models/detail/index.html'));
+  const modelSlashRedirect = vercel.redirects.find(
+    (r) => r.source.startsWith('/models/:slug(') && r.destination === '/models/:slug/' && r.permanent === true,
+  );
+  assert.ok(modelSlashRedirect, 'vercel.json must permanently redirect non-slash /models/:slug to /models/:slug/');
+  assert.match(modelSlashRedirect.source, /\.md/);
+  assert.match(modelSlashRedirect.source, /detail/);
+  assert.equal(
+    vercel.rewrites.some((r) => r.source === '/models/:slug'),
+    false,
+    'vercel.json must not rewrite non-slash /models/:slug to the CSR shell',
+  );
   assert.ok(vercel.rewrites.some((r) => r.source === '/models/:slug/' && r.destination === '/models/detail/index.html'));
 
   const viteSrc = readFileSync(join(process.cwd(), 'vite.config.js'), 'utf8');
