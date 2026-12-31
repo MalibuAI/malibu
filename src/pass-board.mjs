@@ -1,3 +1,5 @@
+import { normalizePassCatalog } from './plans-data.mjs';
+
 // The leaderboard of the Malibu Pass waitlist: who brought in the most friends since the last sale began.
 // The API sends made-up names, for example "Swift Dolphin 42".
 
@@ -13,20 +15,27 @@ export function normalizePassBoard(rawPass) {
     .slice(0, 10)
     .map((r) => ({ name: r.name, friends: r.friends }));
   const recent = (Array.isArray(raw?.recent) ? raw.recent : [])
-    .filter((r) => isName(r?.name) && !Number.isNaN(Date.parse(r.at_utc)))
-    .slice(0, 3)
-    .map((r) => ({ name: r.name, at: Date.parse(r.at_utc) }));
+    .map((v) => (typeof v === 'string' ? Date.parse(v) : NaN))
+    .filter((at) => !Number.isNaN(at))
+    .slice(0, 3);
   return top.length || recent.length ? { top, recent } : null;
 }
 
-/** For example "Swift Dolphin 42 brought in a friend 3 hours ago". The API sends full hours. */
-export function passRecentText({ name, at }, now = Date.now()) {
-  const hours = Math.floor((now - at) / 3_600_000);
-  let when = 'in the last hour';
-  if (hours >= 48) when = `${Math.floor(hours / 24)} days ago`;
-  else if (hours >= 24) when = 'yesterday';
-  else if (hours >= 1) when = `${hours} ${hours === 1 ? 'hour' : 'hours'} ago`;
-  return `${name} brought in a friend ${when}`;
+/** The invite rules and the leaderboard show only while inviting friends works. */
+export function passInvitesOpen(catalog) {
+  return catalog.waitlistLine && catalog.tiers.some((t) => t.ctaMode === 'waitlist');
+}
+
+/** Whether /passes/ shows the leaderboard for this plan catalog. */
+export function passBoardShown(rawCatalog) {
+  return Boolean(normalizePassBoard(rawCatalog?.pass)) && passInvitesOpen(normalizePassCatalog(rawCatalog));
+}
+
+/** For example "Someone brought in a friend less than 4 hours ago". The API cuts the time to the full hour. */
+export function passRecentText(at, now = Date.now()) {
+  const hours = Math.max(Math.floor((now - at) / 3_600_000), 0) + 1;
+  const when = hours > 24 ? `${Math.ceil(hours / 24)} days` : `${hours === 1 ? 'an hour' : `${hours} hours`}`;
+  return `Someone brought in a friend less than ${when} ago`;
 }
 
 /** An account's own row, or null. */

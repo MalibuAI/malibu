@@ -9,6 +9,7 @@ import {
   normalizePassCatalog,
 } from '../../src/plans-data.mjs';
 import { passSaleBadge, passSalesText } from '../../src/pass-sale.mjs';
+import { passBoardShown } from '../../src/pass-board.mjs';
 import { catalogWithPassSeat, normalizePassLine, renderPassLineHtml } from './pass-waitlist.mjs';
 
 export function escapePassHtml(value) {
@@ -269,7 +270,7 @@ export function renderPassPanelHtml({
       <a href="/plans/#pass" class="btn ghost sm">Compare plans ↗</a>
     </div>
     ${saleText ? `<p class="hint" style="margin:6px 0 12px;" data-pass-sale><strong>${escapePassHtml(saleText)}</strong></p>` : ''}
-    ${renderPassLineHtml(line, { busy, canJoin: passCatalog.waitlistEnabled, email: waitlistEmail, emailError, sales: Object.fromEntries(tiers.map((t) => [t.id, t.sale])) })}
+    ${renderPassLineHtml(line, { busy, canJoin: passCatalog.waitlistEnabled, email: waitlistEmail, emailError, sales: Object.fromEntries(tiers.map((t) => [t.id, t.sale])), boardShown: passBoardShown(catalog) })}
     <p class="hint" style="margin:6px 0 12px;">
       Daily free model included: ${escapePassHtml(bonusText)}.
       DeepSeek V4.1 Flash 1214 Uncensored Free is included with Malibu Unlimited ($29), Pro, and Max Member Tiers.
