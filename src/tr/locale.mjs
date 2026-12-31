@@ -6,6 +6,7 @@ export default {
   name: 'Türkçe',
   short: 'TR',
   menuLabel: 'Dil',
+  mascot: '/images/brand/sea-lion-hero-tr.webp', // Anatolian embroidered vest
   suggest: 'Bu sayfayı Türkçe görüntüle',
   suggestHome: "Malibu'yu Türkçe görüntüle",
   suggestClose: 'Kapat',

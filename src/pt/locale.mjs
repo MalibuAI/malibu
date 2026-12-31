@@ -6,6 +6,7 @@ export default {
   name: 'Português',
   short: 'PT',
   menuLabel: 'Idioma',
+  mascot: '/images/brand/sea-lion-hero-pt.webp', // Brazil football jersey
   suggest: 'Ver esta página em português',
   suggestHome: 'Ver Malibu em português',
   suggestClose: 'Fechar',
