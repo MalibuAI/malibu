@@ -258,6 +258,8 @@ test('terms/index.html Section 07 includes Malibu Pass & Pass Plus clauses with 
   const section07 = terms.split('<h2 id="plans">')[1]?.split('<h2><span class="n">08</span>')[0] || '';
   assert.match(section07, /id="pass">Malibu Pass and Pass Plus<\/h3>/);
   assert.match(section07, /Fair use \(interactive coding only\)/);
+  assert.match(section07, /Nonstop unattended use means running agents or scripts through most of the day and night, on more than one day, without a person taking part\./);
+  assert.equal(terms.split('started from January 1, 2027 (UTC), and to earlier ones from January 30, 2027').length - 1, 2);
   assert.match(section07, /Hard monthly cap and no rollover/);
   assert.match(section07, /Opt-in PAYG overflow/);
   assert.match(section07, /monthly cap or the 24-hour limit below/);
