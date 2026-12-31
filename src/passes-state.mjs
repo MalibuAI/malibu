@@ -13,12 +13,12 @@ export function seatRows(total) {
 
 /**
  * 'open' when at least one Pass can be bought, 'sold' when every Pass is sold out and a waitlist is open,
- * 'sale' when people on the waitlist can buy, 'full' when every Pass is sold out without a waitlist, else 'soon'.
+ * 'sale' when people on the waitlist can buy and others can join it, 'members' when nobody can join, 'full' when every Pass is sold out without a waitlist, else 'soon'.
  */
 export function passPageState(catalog) {
   const tiers = catalog?.tiers || [];
   if (tiers.some((t) => t.ctaMode === 'buy')) return 'open';
-  if (tiers.some((t) => t.sale?.waitlistOnly)) return 'sale';
+  if (tiers.some((t) => t.sale?.waitlistOnly)) return tiers.some((t) => t.ctaMode === 'waitlist') ? 'sale' : 'members';
   if (tiers.length === PASS_PLANS.length && tiers.every((t) => t.soldOut && (t.salesEnabled || t.waitlistEnabled))) {
     return tiers.some((t) => t.waitlistEnabled) ? 'sold' : 'full';
   }

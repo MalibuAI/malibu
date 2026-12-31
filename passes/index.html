@@ -66,19 +66,22 @@
 
 <main id="main-content" class="psp" data-state="soon">
 <div class="hero wrap"><div class="panel">
-<p class="live"><i></i><span data-when="soon">Round 1 opens soon</span><span data-when="open">On sale now</span><span data-when="sold full sale">$125 of DeepSeek for $4.99 a month</span><span class="sale-only" data-sale-text></span></p>
+<p class="live"><i></i><span data-when="soon">Round 1 opens soon</span><span data-when="open">On sale now</span><span data-when="sold full sale members">$125 of DeepSeek for $4.99 a month</span><span class="sale-only" data-sale-text></span></p>
 <h1 data-when="soon open">$125 of DeepSeek. <span>$4.99 a month.</span></h1>
 <h1 data-when="sold full">This round is sold out. <span>The next one opens soon.</span></h1>
 <h1 data-when="sale">The waitlist sale is on. <span>Join to buy early.</span></h1>
+<h1 data-when="members">This sale is for the waitlist. <span>The open sale comes next.</span></h1>
 <p class="lead" data-when="soon open">Use <b>DeepSeek V4.1 Flash 1214</b> in the coding agent you already have. One fixed price, one key, and seats that open in small rounds.</p>
 <p class="lead" data-when="sold">Every seat is taken. Join the waitlist and we will email you when the next round opens.</p>
 <p class="lead" data-when="sale">People on the waitlist can buy first. Join now, and you can buy any waitlist seats that are left.</p>
+<p class="lead" data-when="members">People on the waitlist can buy now. After that, everyone can buy the seats that are left.</p>
 <p class="lead" data-when="full">Every seat is taken. Unlimited is open now and has no monthly cap.</p>
 <div class="cta">
 <a class="btn go" data-when="open soon" data-hero="pass" href="#plans">Get your Pass for $4.99</a>
 <a class="btn alt" data-when="open soon" data-hero="pass_plus" href="#plans">$260 of usage for $9.99</a>
 <a class="btn go" data-when="sold sale" href="#plans">Join the waitlist</a>
-<a class="btn alt" data-when="sold full sale" href="/unlimited/">Start Unlimited now</a>
+<a class="btn go" data-when="members" href="#plans">On the waitlist? Sign in</a>
+<a class="btn alt" data-when="sold full sale members" href="/unlimited/">Start Unlimited now</a>
 </div>
 <p class="micro">Usage valued at DeepSeek's peak API price. Cancel anytime.</p>
 <div class="board" role="group" aria-label="Seats in this round">
@@ -183,12 +186,12 @@
 </div></div></section>
 
 <section class="end wrap"><div class="panel">
-<h2><span data-when="soon open">Small rounds. Then the seats are gone.</span><span data-when="sold sale">Be first in line.</span><span data-when="full">The next round opens soon.</span></h2>
-<p class="sub" style="margin-inline:auto"><span data-when="soon open">$125 of DeepSeek usage for $4.99, or $260 for $9.99.</span><span data-when="sold sale">Join the waitlist and we will email you when you can buy.</span><span data-when="full">Unlimited is open now and has no monthly cap.</span></p>
-<div class="cta" style="margin-bottom:0"><a class="btn go" data-when="soon open" href="#plans">Take a seat</a><a class="btn go" data-when="sold sale" href="#plans">Join the waitlist</a><a class="btn go" data-when="full" href="/unlimited/">See Unlimited</a></div>
+<h2><span data-when="soon open">Small rounds. Then the seats are gone.</span><span data-when="sold sale">Be first in line.</span><span data-when="members">The waitlist goes first.</span><span data-when="full">The next round opens soon.</span></h2>
+<p class="sub" style="margin-inline:auto"><span data-when="soon open">$125 of DeepSeek usage for $4.99, or $260 for $9.99.</span><span data-when="sold sale">Join the waitlist and we will email you when you can buy.</span><span data-when="members">After that, everyone can buy the seats that are left.</span><span data-when="full">Unlimited is open now and has no monthly cap.</span></p>
+<div class="cta" style="margin-bottom:0"><a class="btn go" data-when="soon open" href="#plans">Take a seat</a><a class="btn go" data-when="sold sale" href="#plans">Join the waitlist</a><a class="btn go" data-when="members" href="#plans">On the waitlist? Sign in</a><a class="btn go" data-when="full" href="/unlimited/">See Unlimited</a></div>
 </div></section>
 
-<div class="stick"><span><b>From $4.99 a month</b><span data-when="soon">Round 1 opens soon</span><span data-when="open">On sale now</span><span data-when="sold full">Next round opens soon</span><span data-when="sale">Waitlist sale now</span></span><a class="btn go sm" data-when="soon open" href="#plans">Get a Pass</a><a class="btn go sm" data-when="sold sale" href="#plans">Waitlist</a><a class="btn go sm" data-when="full" href="/unlimited/">See Unlimited</a></div>
+<div class="stick"><span><b>From $4.99 a month</b><span data-when="soon">Round 1 opens soon</span><span data-when="open">On sale now</span><span data-when="sold full">Next round opens soon</span><span data-when="sale members">Waitlist sale now</span></span><a class="btn go sm" data-when="soon open" href="#plans">Get a Pass</a><a class="btn go sm" data-when="sold sale" href="#plans">Waitlist</a><a class="btn go sm" data-when="members" href="#plans">Sign in</a><a class="btn go sm" data-when="full" href="/unlimited/">See Unlimited</a></div>
 </main>
 
 <footer data-screen-label="Footer" class="site-footer">

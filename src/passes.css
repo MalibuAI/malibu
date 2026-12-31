@@ -130,9 +130,9 @@ html:has(.psp-body){scroll-behavior:smooth;scroll-padding-top:110px}
 @media(prefers-reduced-motion:reduce){html:has(.psp-body){scroll-behavior:auto}.psp .btn,.psp .lot,.psp .seat *{transition:none}.psp .seat svg{animation:none!important}}
 /* States set by src/passes.js from the live plan catalog */
 .psp [data-when]{display:none}
-.psp[data-state=soon] [data-when~=soon],.psp[data-state=open] [data-when~=open],.psp[data-state=sold] [data-when~=sold],.psp[data-state=sale] [data-when~=sale],.psp[data-state=full] [data-when~=full]{display:revert}
+.psp[data-state=soon] [data-when~=soon],.psp[data-state=open] [data-when~=open],.psp[data-state=sold] [data-when~=sold],.psp[data-state=sale] [data-when~=sale],.psp[data-state=members] [data-when~=members],.psp[data-state=full] [data-when~=full]{display:revert}
 .psp .btn[data-when]{display:none}
-.psp[data-state=soon] .btn[data-when~=soon],.psp[data-state=open] .btn[data-when~=open],.psp[data-state=sold] .btn[data-when~=sold],.psp[data-state=sale] .btn[data-when~=sale],.psp[data-state=full] .btn[data-when~=full]{display:inline-flex}
+.psp[data-state=soon] .btn[data-when~=soon],.psp[data-state=open] .btn[data-when~=open],.psp[data-state=sold] .btn[data-when~=sold],.psp[data-state=sale] .btn[data-when~=sale],.psp[data-state=members] .btn[data-when~=members],.psp[data-state=full] .btn[data-when~=full]{display:inline-flex}
 .psp .btn[data-hero][data-off]{display:none}
 .psp .btn[aria-disabled=true]{background:transparent;border-color:var(--line);color:var(--soft);box-shadow:none;cursor:default;transform:none}
 .psp .fine a,.psp details a{color:var(--sea);text-underline-offset:3px}

@@ -195,6 +195,17 @@ test('with the waitlist closed, a running sale still reaches the people on it', 
   assert.equal(panel(null, closed('planned')), '');
 });
 
+test('the Passes page does not ask people to join a closed waitlist', async () => {
+  const cat = saleCatalog('line');
+  assert.equal(passPageState(normalizePassCatalog(cat)), 'sale');
+  cat.pass.waitlist_enabled = false;
+  assert.equal(passPageState(normalizePassCatalog(cat)), 'members');
+  const html = await readFile(new URL('../passes/index.html', import.meta.url), 'utf8');
+  const shown = [...html.matchAll(/<(\w+)[^>]*data-when="[^"]*\bmembers\b[^"]*"[^>]*>(.*?)<\/\1>/g)].map((m) => m[0]);
+  assert.ok(shown.length >= 9, String(shown.length));
+  for (const part of shown) assert.doesNotMatch(part, /\bjoin\b/i);
+});
+
 test('an account without an email is asked for one', () => {
   const html = panel(status({ email_missing: true }));
   assert.match(html, /data-pass-line-email-form="pass"/);
