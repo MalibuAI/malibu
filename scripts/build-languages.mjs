@@ -16,6 +16,7 @@ import { DomUtils, parseDocument } from 'htmlparser2';
 
 import es from '../src/es/locale.mjs';
 import id from '../src/id/locale.mjs';
+import pt from '../src/pt/locale.mjs';
 import { localPath, PAGES, translateText, translateTree } from '../src/i18n/translate.mjs';
 import vi from '../src/vi/locale.mjs';
 import zh from '../src/zh/locale.mjs';
@@ -26,7 +27,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://malibu.tech';
 const META = /^(?:description|og:title|og:description|og:image:alt|twitter:title|twitter:description|twitter:image:alt)$/;
 const withText = (locale) => ({ ...locale, dict: JSON.parse(readFileSync(join(ROOT, 'src', locale.dir, 'text.json'), 'utf8')) });
-export const LANGUAGES = [withText(zh), withText(es), withText(vi), withText(id)];
+export const LANGUAGES = [withText(zh), withText(es), withText(pt), withText(vi), withText(id)];
 
 const ENGLISH = { code: 'en', name: 'English', short: 'EN', menuLabel: 'Language' };
 const GLOBE = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M1.5 8h13M8 1.5c2.2 2 2.8 4.3 2.8 6.5S10.2 12.5 8 14.5C5.8 12.5 5.2 10.2 5.2 8S5.8 3.5 8 1.5Z"/></svg>';

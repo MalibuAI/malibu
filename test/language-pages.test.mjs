@@ -306,6 +306,10 @@ test('each language home page shows its own sea lion, in the holiday season too'
   assert.match(hero(english['/']), /src="\/images\/brand\/sea-lion-hero-neutral\.webp" width="712" height="756"/);
   for (const lang of LANGUAGES) {
     const html = buildPage(english['/'], '/', lang);
+    if (!lang.mascot) {
+      assert.ok(html.includes('sea-lion-hero-neutral.webp') && html.includes('data-holiday-hero'), `${lang.dir}: no custom mascot keeps English hero`);
+      continue;
+    }
     assert.ok(hero(html).includes(`src="${lang.mascot}" width="712" height="756"`), lang.dir);
     assert.match(hero(html), /data-holiday="off"/, 'src/holiday.mjs skips a marked hero');
     assert.doesNotMatch(html, /data-holiday-season|data-holiday-hero|sea-lion-hero-(?:neutral|christmas)/, lang.dir);
