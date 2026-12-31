@@ -81,7 +81,7 @@ export function passPlaceText(tier, line, sale) {
   if (sale.phase !== 'planned') return '';
   const text = `The next sale starts ${formatSaleTime(sale.startsAt)} and has ${sale.waitlistSeats} waitlist ${sale.waitlistSeats === 1 ? 'seat' : 'seats'}.`;
   if (!sale.waitlistSeats) return text;
-  if (tier.position <= sale.waitlistSeats) return `${text} With your number now, one of them is yours.`;
+  if (tier.position <= sale.waitlistSeats) return `${text} Your number is now in the first ${sale.waitlistSeats}.`;
   const need = line.placesPerFriend ? Math.ceil((tier.position - sale.waitlistSeats) / line.placesPerFriend) : Infinity;
   if (!line.code || line.front || need > line.maxFriends - line.friends) return text;
   return `${text} Invite ${need} ${need === 1 ? 'friend' : 'friends'} to move into the first ${sale.waitlistSeats}.`;

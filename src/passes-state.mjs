@@ -63,7 +63,7 @@ export function passTierView(plan, catalog, rawCatalog) {
   const seats = tier?.salesEnabled && Array.isArray(rawTiers)
     ? liveSeats(rawTiers.find((t) => t?.tier === plan.id))
     : null;
-  const total = seats?.total || tier?.batchSeats || plan.batchSeats;
+  const total = (mode === 'buy' && tier?.sale?.seats) || seats?.total || tier?.batchSeats || plan.batchSeats;
   if (tier?.sale?.waitlistOnly && mode === 'waitlist') return waitlistSaleView(plan, tier.sale);
   const chairs = Math.min(total, MAX_CHAIRS);
   const left = soldOut ? 0 : seats?.left;

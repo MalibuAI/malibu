@@ -93,7 +93,7 @@ test('before the sale a person reads what the number means', () => {
   };
   assert.match(text(82), /starts January 21, 15:00 UTC and has 70 waitlist seats\. Invite 2 friends to move into the first 70\./);
   assert.match(text(80), /Invite 1 friend to/);
-  assert.match(text(70), /With your number now, one of them is yours/);
+  assert.match(text(70), /Your number is now in the first 70\./);
   // Four more friends count, so five are too many to ask for.
   for (const html of [text(115), text(82, { friends: 5 }), text(82, { front: true }), text(82, {}, { waitlist_seats: 0, waitlist_seats_left: 0 })]) {
     assert.match(html, /The next sale starts/);
@@ -133,6 +133,7 @@ test('the public pages follow the sale', () => {
   const open = saleCatalog('open');
   assert.equal(state(open), 'open');
   assert.match(view(open).href, /go=checkout$/);
+  assert.equal(view(open).seatsText, '30 of 100 seats left');
   assert.match(renderPassSectionCardsHtml(normalizePassCatalog(open)), /On sale now/);
   // Odd data shows no sale instead of a wrong one.
   for (const bad of [{ phase: 'x' }, { open_starts_at_utc: '' }, { waitlist_seats: '70' }, { waitlist_seats_left: -1 }]) {

@@ -240,7 +240,7 @@ export function renderPassPanelHtml({
   }).join('');
 
   const repNote = errorCode === 'pass_reputation_required'
-    ? `<div class="pass-eligibility-box" role="alert"><strong>Eligibility required for Round 1:</strong> ${escapePassHtml(PASS_ERROR_MESSAGES.pass_reputation_required)}</div>`
+    ? `<div class="pass-eligibility-box" role="alert"><strong>Not eligible yet:</strong> ${escapePassHtml(PASS_ERROR_MESSAGES.pass_reputation_required)}</div>`
     : '';
 
   const waitlistHtml = showWaitlistForm
@@ -277,7 +277,7 @@ export function renderPassPanelHtml({
     <div class="pass-offer-grid">${cardsHtml}</div>
     ${!line?.offers.length && visibleTiers.some((t) => t.ctaMode === 'buy') ? `<div class="pass-invite-row">
       <label class="lbl" for="pass-invite-code">Invite code (optional)</label>
-      <input id="pass-invite-code" type="text" autocomplete="off" placeholder="Enter Round 1 invite code" value="${escapePassHtml(inviteCode)}" data-pass-invite-input />
+      <input id="pass-invite-code" type="text" autocomplete="off" placeholder="Enter invite code" value="${escapePassHtml(inviteCode)}" data-pass-invite-input />
       <span class="hint">Sent in the <code>X-Malibu-Invite-Code</code> header if you do not yet meet the GitHub or PAYG eligibility rule.</span>
     </div>` : ''}
     ${repNote}

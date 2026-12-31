@@ -807,7 +807,7 @@ export const PASS_DISCLOSURES = Object.freeze([
   'Renews every month until you cancel.',
   'Interactive coding only: no unattended 24/7 loops, batch jobs, or shared keys.',
   'Hard monthly cap with no rollover; stops at 100% unless you enable PAYG overflow.',
-  'Card only in Round 1 (no Apple Pay, Google Pay, Link, prepaid cards or crypto).',
+  'Card only (no Apple Pay, Google Pay, Link, prepaid cards or crypto).',
   'Peak-capacity requests may return retryable HTTP 429 or 503 with Retry-After.',
 ]);
 
@@ -815,7 +815,7 @@ export const PASS_ERROR_MESSAGES = Object.freeze({
   pass_reputation_required: 'To buy a Malibu Pass, sign in with a GitHub account at least 180 days old with a verified email, have $5 of past pay-as-you-go use with your first payment at least 14 days ago, or enter a valid invite code.',
   pass_sold_out: 'There is no seat of this Pass to buy right now. Join the waitlist and we will email you when seats open.',
   pass_sales_closed: 'Malibu Pass sales are currently closed.',
-  pass_waitlist_closed: 'The Round 2 waitlist is currently closed.',
+  pass_waitlist_closed: 'The waitlist is closed now.',
   pass_already_active: 'Your account already has an active Malibu Pass subscription.',
   pass_invite_invalid: 'That invite code is invalid, expired, or already used.',
   plan_not_renewed: 'Malibu does not renew this plan for your account, so it cannot be bought again. Pay as you go still works.',
