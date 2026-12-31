@@ -1007,7 +1007,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   }
 
   /** GitHub sign-in replaces the key in this browser, so the buyer can save it first. */
-  function confirmPassAccountSwitch(tier) {
+  function confirmPassAccountSwitch(tier, { checkout = true } = {}) {
     openPassPopup(passSwitchAccountHtml()).addEventListener('click', async (e) => {
       const copy = e.target.closest?.('[data-pass-copy-key]');
       if (copy) {
@@ -1021,7 +1021,9 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         // Keeps a referral code that is still in the address.
         const back = new URLSearchParams(window.location.search);
         back.set('plan', tier);
-        back.set('go', 'checkout');
+        // From the waitlist the buyer comes back to see the number, not to pay.
+        back.set(checkout ? 'go' : 'waitlist', checkout ? 'checkout' : '1');
+        if (!checkout) back.delete('go');
         startGitHubSignIn({ search: passReturnSearch(back) });
       }
     });
@@ -1158,6 +1160,11 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         }
         return;
       }
+      const connect = e.target.closest('[data-pass-connect-github]');
+      if (connect) {
+        confirmPassAccountSwitch(connect.dataset.passConnectGithub, { checkout: false });
+        return;
+      }
       const cancelBtn = e.target.closest('[data-pass-cancel]');
       if (cancelBtn && !passState.busy) {
         passState.busy = true;
@@ -1192,7 +1199,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         passState.waitlistJoinedTier = res?.tier || passState.waitlistTier;
         await refreshPassLine();
       } catch (err) {
-        passState.waitlistError = passErrorMessage(err, 'Could not join the Round 2 waitlist.');
+        passState.waitlistError = passErrorMessage(err, 'Could not join the waitlist.');
       } finally {
         passState.busy = false;
         paintPassPanel();

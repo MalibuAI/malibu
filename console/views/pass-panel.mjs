@@ -8,6 +8,7 @@ import {
   getPassTierById,
   normalizePassCatalog,
 } from '../../src/plans-data.mjs';
+import { passSaleBadge, passSaleText } from '../../src/pass-sale.mjs';
 import { catalogWithPassSeat, normalizePassLine, renderPassLineHtml } from './pass-waitlist.mjs';
 
 export function escapePassHtml(value) {
@@ -212,15 +213,19 @@ export function renderPassPanelHtml({
   if (!visibleTiers.length) return '';
 
   // Tiers that the account already waits for, or has a seat in, need no form.
-  const inLine = new Set([...(line?.waiting || []), ...(line?.offers || [])].map((t) => t.id));
+  const inLine = new Set([...(line?.waiting || []), ...(line?.offers || []), ...(line?.unchecked || [])].map((t) => t.id));
+  const isLine = passCatalog.waitlistLine;
+  const saleText = passSaleText(tiers.find((t) => t.sale)?.sale);
   const formPlans = PASS_PLANS.filter((p) => !inLine.has(p.id));
   const showWaitlistForm = formPlans.length > 0 && (waitlistOpen || visibleTiers.some((t) => t.ctaMode === 'waitlist' && !inLine.has(t.id)));
   const cardsHtml = visibleTiers.map((t) => {
     const actionHtml = t.ctaMode === 'buy'
       ? `<button type="button" class="btn sm" data-pass-checkout="${escapePassHtml(t.id)}" ${busy ? 'disabled' : ''}>Get ${escapePassHtml(t.name)} · ${escapePassHtml(formatPassPriceUsd(t.priceUsd))}/mo</button>`
       : inLine.has(t.id) ? '<span class="badge">You are on the waitlist</span>'
-      : `<button type="button" class="btn ghost sm" data-pass-waitlist-pick="${escapePassHtml(t.id)}" ${busy ? 'disabled' : ''}>Join Round 2 waitlist</button>`;
-    const badgeHtml = t.soldOut
+      : `<button type="button" class="btn ghost sm" data-pass-waitlist-pick="${escapePassHtml(t.id)}" ${busy ? 'disabled' : ''}>${isLine ? 'Join the waitlist' : 'Join Round 2 waitlist'}</button>`;
+    const badgeHtml = isLine
+      ? `<span class="badge${t.ctaMode === 'buy' ? ' pro' : ''}">${escapePassHtml(line?.offers.some((o) => o.id === t.id) ? 'You can buy now' : passSaleBadge(t))}</span>`
+      : t.soldOut
       ? '<span class="badge">Round 1 sold out</span>'
       : `<span class="badge pro">Round 1 · ${t.batchSeats} seats</span>`;
     return `<article class="pass-offer-card" data-pass-tier="${escapePassHtml(t.id)}">
@@ -240,7 +245,7 @@ export function renderPassPanelHtml({
 
   const waitlistHtml = showWaitlistForm
     ? `<form class="pass-waitlist-form" data-pass-waitlist-form>
-        <div class="lbl">Round 2 waitlist</div>
+        <div class="lbl">${isLine ? 'Waitlist' : 'Round 2 waitlist'}</div>
         <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;">
           <select name="tier" aria-label="Pass tier for waitlist" data-pass-waitlist-tier>
             ${formPlans.map((p) => `<option value="${escapePassHtml(p.id)}" ${waitlistTier === p.id ? 'selected' : ''}>${escapePassHtml(p.name)} (${escapePassHtml(formatPassPriceUsd(p.priceUsd))}/mo)</option>`).join('')}
@@ -256,12 +261,13 @@ export function renderPassPanelHtml({
   return `<section class="panel pass-console-panel" id="pass-section" data-pass-panel="offer" aria-labelledby="pass-panel-title">
     <div class="billing-col-head">
       <div>
-        <div class="pass-unlimited-kicker">Hard-capped monthly plans · Round 1</div>
+        <div class="pass-unlimited-kicker">Hard-capped monthly plans${isLine ? '' : ' · Round 1'}</div>
         <h2 id="pass-panel-title" style="margin:2px 0 0;">Malibu Pass &amp; Pass Plus</h2>
       </div>
       <a href="/plans/#pass" class="btn ghost sm">Compare plans ↗</a>
     </div>
-    ${renderPassLineHtml(line, { busy })}
+    ${saleText ? `<p class="hint" style="margin:6px 0 12px;" data-pass-sale><strong>${escapePassHtml(saleText)}</strong></p>` : ''}
+    ${renderPassLineHtml(line, { busy, sales: Object.fromEntries(tiers.map((t) => [t.id, t.sale])) })}
     <p class="hint" style="margin:6px 0 12px;">
       Daily free model included: ${escapePassHtml(bonusText)}.
       DeepSeek V4.1 Flash 1214 Uncensored Free is included with Malibu Unlimited ($29), Pro, and Max Member Tiers.
@@ -305,12 +311,12 @@ export function renderPassSignedOutHtml(passId, { catalog = null, failed = false
   const name = escapePassHtml(spec.name);
   const view = {
     waitlist: seat
-      ? { title: `Your ${name} seat is ready`, lines: ['Sign in with the same account you used for the waitlist to take it.'] }
+      ? { title: `Get your ${name}`, lines: ['Sign in with the same account you used for the waitlist.'] }
       : {
         title: `Join the ${name} waitlist`,
         lines: [
           'Sign in to join the waitlist. Joining is free.',
-          ...(waitlistLine ? ['To buy a Pass you need a GitHub account at least 180 days old, so use GitHub if you can. Inviting friends moves you up the line.'] : []),
+          ...(waitlistLine ? ['With a GitHub account at least 180 days old you get your number at once. Inviting friends moves you up the line.'] : []),
         ],
       },
     hidden: {

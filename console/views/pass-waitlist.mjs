@@ -1,4 +1,5 @@
-// The Malibu Pass waitlist as a line: your place, your friends, and a seat held for you.
+// The Malibu Pass waitlist as a line: your number, your friends, and the seat you can buy in a sale.
+import { formatSaleTime } from '../../src/pass-sale.mjs';
 import { PASS_PLANS, getPassTierById } from '../../src/plans-data.mjs';
 import { normalizeReferralSlug } from '../../src/referral-attribution.mjs';
 import { escapePassHtml, formatPassPriceUsd } from './pass-panel.mjs';
@@ -16,7 +17,8 @@ export function normalizePassLine(raw) {
       state: t.state,
       position: count(t.position),
       waiting: count(t.waiting),
-      offerEnds: t.state === 'offered' && !Number.isNaN(Date.parse(t.offer_expires_at_utc)) ? t.offer_expires_at_utc : '',
+      guaranteed: t.guaranteed === true,
+      buyUntil: t.can_buy === true && !Number.isNaN(Date.parse(t.buy_until_utc)) ? t.buy_until_utc : '',
     }));
   if (!tiers.length) return null;
   return {
@@ -27,12 +29,14 @@ export function normalizePassLine(raw) {
     eligible: typeof raw.eligible === 'boolean' ? raw.eligible : null,
     code: normalizeReferralSlug(raw.referral_code),
     waiting: tiers.filter((t) => t.state === 'waiting' && t.position),
-    offers: tiers.filter((t) => t.offerEnds),
-    missed: tiers.filter((t) => t.state === 'missed'),
+    // Seats that this account can buy now, although the Pass is not on open sale.
+    offers: tiers.filter((t) => t.buyUntil),
+    // On the waitlist, but without a number until the account can buy a Pass.
+    unchecked: raw.eligible === true ? [] : tiers.filter((t) => t.state === 'waiting' && !t.position),
   };
 }
 
-/** A seat held for this account can be bought, although the Pass is sold out for everyone else. */
+/** A seat that this account can buy now, although the Pass is not on sale for everyone else. */
 export function catalogWithPassSeat(catalog, line) {
   if (!line?.offers.length || !Array.isArray(catalog?.pass?.tiers)) return catalog;
   const mine = new Set(line.offers.map((t) => t.id));
@@ -56,17 +60,31 @@ export function passInvitePost(line) {
   return `I'm number ${tier.position} in line for ${plan.name}: $${plan.peakValueUsd} of DeepSeek usage for ${formatPassPriceUsd(plan.priceUsd)} a month.\n\nJoin with my link and I move up:\n${passInviteLink(line.code)}`;
 }
 
-function formatEnds(iso) {
-  return new Date(iso).toLocaleString('en-US', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC' });
-}
-
 function renderOffer(tier, busy) {
   const plan = getPassTierById(tier.id);
+  const name = escapePassHtml(tier.name);
+  const until = `<strong>${escapePassHtml(formatSaleTime(tier.buyUntil))}</strong>`;
+  const [title, text] = tier.guaranteed
+    ? [`Your ${name} seat is ready`, `We keep it for you until ${until}. After that, everyone in line can buy it.`]
+    : [`You can buy a ${name} now`, `Some waitlist seats are left. Until ${until}, only people in line can buy them. First come, first served.`];
   return `<div class="pass-seat" data-pass-seat="${tier.id}">
-    <h3>Your ${escapePassHtml(tier.name)} seat is ready</h3>
-    <p>We hold it for you until <strong>${escapePassHtml(formatEnds(tier.offerEnds))} UTC</strong>. After that it goes to the next person in line.</p>
+    <h3>${title}</h3>
+    <p>${text}</p>
     <button type="button" class="btn" data-pass-checkout="${tier.id}" ${busy ? 'disabled' : ''}>Take your seat · ${escapePassHtml(formatPassPriceUsd(plan.priceUsd))} a month</button>
   </div>`;
+}
+
+/** What the next or current sale means for a number, or ''. `sale` comes from the plan catalog. */
+export function passPlaceText(tier, line, sale) {
+  if (!sale || tier.buyUntil) return '';
+  if (sale.phase === 'guaranteed') return `From ${formatSaleTime(sale.lineStartsAt)} you can buy too, if waitlist seats are left.`;
+  if (sale.phase !== 'planned') return '';
+  const text = `The next sale starts ${formatSaleTime(sale.startsAt)} and has ${sale.waitlistSeats} waitlist ${sale.waitlistSeats === 1 ? 'seat' : 'seats'}.`;
+  if (!sale.waitlistSeats) return text;
+  if (tier.position <= sale.waitlistSeats) return `${text} With your number now, one of them is yours.`;
+  const need = line.placesPerFriend ? Math.ceil((tier.position - sale.waitlistSeats) / line.placesPerFriend) : Infinity;
+  if (!line.code || line.front || need > line.maxFriends - line.friends) return text;
+  return `${text} Invite ${need} ${need === 1 ? 'friend' : 'friends'} to move into the first ${sale.waitlistSeats}.`;
 }
 
 function renderInvite(line) {
@@ -84,21 +102,32 @@ function renderInvite(line) {
       <button type="button" class="btn sm" data-pass-copy-invite>Copy link</button>
       <a class="btn ghost sm" href="${escapePassHtml(post)}" target="_blank" rel="noopener">Post on X</a>
     </div>
-    <p class="hint">A friend counts when they are new to Malibu, join the waitlist with your link, and sign in with a GitHub account that is at least 180 days old and has a verified email. If a friend you invited pays for Malibu Unlimited, you go to the front of the line.</p>`;
+    <p class="hint">A friend counts when they are new to Malibu, join the waitlist with your link, and sign in with a GitHub account that is at least 180 days old and has a verified email. We count up to ${line.maxFriends} friends. If a friend you invited pays for Malibu Unlimited, you go to the front of the line.</p>`;
 }
 
-/** The place in the line, or '' when there is nothing to show. */
-export function renderPassLineHtml(line, { busy = false } = {}) {
+function renderUnchecked(line, busy) {
+  if (!line.unchecked.length) return '';
+  const names = line.unchecked.map((t) => escapePassHtml(t.name)).join(' and ');
+  return `<div class="pass-seat" data-pass-line-unchecked>
+    <h3>Connect GitHub to get your number</h3>
+    <p>You are on the waitlist for ${names}, but you need a number to buy. Your place counts from the day you joined.</p>
+    <p>Your GitHub account must be at least 180 days old, and its primary email must be verified and the same as in this account. Otherwise it opens a separate Malibu account. You also get a number with $5 of past pay-as-you-go use and a first payment at least 14 days ago.</p>
+    <button type="button" class="btn" data-pass-connect-github="${line.unchecked[0].id}" ${busy ? 'disabled' : ''}>Connect GitHub</button>
+  </div>`;
+}
+
+/** The account's part of the waitlist, or '' when there is nothing to show. `sales` maps a tier to its sale. */
+export function renderPassLineHtml(line, { busy = false, sales = {} } = {}) {
   if (!line) return '';
   const offers = line.offers.map((t) => renderOffer(t, busy)).join('');
-  const missed = line.missed.map((t) => `<p>The time for your ${escapePassHtml(t.name)} seat is over, and it goes to the next person. You can join the waitlist again below, at the end. Friends who joined before do not count again.</p>`).join('');
-  const places = line.waiting.map((t) => `<p class="pass-line-place"><strong>${t.position}</strong><span>Your place for ${escapePassHtml(t.name)}<br>${t.waiting} ${t.waiting === 1 ? 'person' : 'people'} waiting</span></p>`).join('');
-  if (!offers && !missed && !places) return '';
-  const eligible = line.eligible === false && (places || offers)
-    ? '<p class="pass-eligibility-box" data-pass-line-not-eligible><strong>You cannot take a seat with this account yet.</strong> You need a GitHub account that is at least 180 days old and has a verified email, or $5 of past pay-as-you-go use with a first payment at least 14 days ago. You keep your place, but free seats go to others until then.</p>'
-    : '';
+  const unchecked = renderUnchecked(line, busy);
+  const places = line.waiting.map((t) => {
+    const text = passPlaceText(t, line, sales[t.id]);
+    return `<div><p class="pass-line-place"><strong>${t.position}</strong><span>Your number for ${escapePassHtml(t.name)}<br>${t.waiting} ${t.waiting === 1 ? 'person' : 'people'} in line</span></p>${text ? `<p data-pass-line-sale>${escapePassHtml(text)}</p>` : ''}</div>`;
+  }).join('');
+  if (!offers && !unchecked && !places) return '';
   const wait = places
-    ? `<div class="pass-line-places">${places}</div>${renderInvite(line)}<p>We email you when a seat is yours. Don't want to wait? <a href="/console/unlimited/">Malibu Unlimited is open now</a>.</p>`
+    ? `<div class="pass-line-places">${places}</div>${renderInvite(line)}<p>We email you when you can buy. Don't want to wait? <a href="/console/unlimited/">Malibu Unlimited is open now</a>.</p>`
     : '';
-  return `<div class="pass-line" data-pass-line>${offers}${missed}${eligible}${wait}</div>`;
+  return `<div class="pass-line" data-pass-line>${offers}${unchecked}${wait}</div>`;
 }

@@ -1,3 +1,5 @@
+import { normalizePassSale } from './pass-sale.mjs';
+
 // Malibu Plans canonical tier, rate card, and token calculator data.
 // Rates and model IDs match the published catalog and rate card.
 
@@ -811,7 +813,7 @@ export const PASS_DISCLOSURES = Object.freeze([
 
 export const PASS_ERROR_MESSAGES = Object.freeze({
   pass_reputation_required: 'To buy a Malibu Pass, sign in with a GitHub account at least 180 days old with a verified email, have $5 of past pay-as-you-go use with your first payment at least 14 days ago, or enter a valid invite code.',
-  pass_sold_out: 'This Pass tier is sold out for Round 1. Join the Round 2 waitlist to be notified when seats open.',
+  pass_sold_out: 'There is no seat of this Pass to buy right now. Join the waitlist and we will email you when seats open.',
   pass_sales_closed: 'Malibu Pass sales are currently closed.',
   pass_waitlist_closed: 'The Round 2 waitlist is currently closed.',
   pass_already_active: 'Your account already has an active Malibu Pass subscription.',
@@ -870,6 +872,7 @@ export function normalizePassCatalog(rawCatalog) {
       waitlistEnabled,
       soldOut,
       ctaMode,
+      sale: waitlistGlobal && p.waitlist_line === true && salesEnabled ? normalizePassSale(match.sale) : null,
     });
   }
   const visible = tiers.some((t) => t.ctaMode !== 'hidden');
