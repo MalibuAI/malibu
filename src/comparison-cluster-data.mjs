@@ -3,7 +3,7 @@
 // Every Malibu plan figure derives from src/plans-data.mjs and
 // src/unlimited-config.mjs; every Malibu token rate comes from the live catalog
 // at build time in scripts/build-coding-plan.mjs. Competitor figures verified
-// December 27, 2026 against public documentation.
+// December 31, 2026 against public documentation.
 
 import {
   FREE_DAILY_TOKENS,
@@ -15,8 +15,8 @@ import {
 import { UNLIMITED_FUNNEL_CONFIG } from './unlimited-config.mjs';
 
 export const CODING_PLAN_SLUG = 'deepseek-coding-plan';
-export const CLUSTER_UPDATED = '2026-12-27';
-export const CLUSTER_VERIFIED_LABEL = 'Checked December 27, 2026';
+export const CLUSTER_UPDATED = '2026-12-31';
+export const CLUSTER_VERIFIED_LABEL = 'Checked December 31, 2026';
 
 const U_PRICE = UNLIMITED_PLAN.priceUsd;
 const U_STREAMS = UNLIMITED_PLAN.maxConcurrentSlots;
@@ -54,7 +54,7 @@ export const HUB_COMPARISON_ROWS = Object.freeze([
   ['Baudwell Standard', '/vs/baudwell/', '$25 / stream / mo ($125 for 5)', 'DeepSeek V4.1 Flash 1017 default', '1 concurrent stream per subscription', 'Monthly subscription', 'No-training policy (hardware TEE not documented in sources checked)', false],
   ['OpenScale Lite', '/vs/openscale/', '$29 / mo', 'DeepSeek V4.1 Flash 1214 (separate key for 19 PAYG IDs)', '2 concurrent agents', 'Monthly subscription', 'Default 30-day body retention unless ZDR toggled on', false],
   ['TrustedRouter', '/vs/trustedrouter/', 'Base provider + 5.5% (12% signed receipts)', 'Multi-provider routed catalog', 'Metered PAYG (flat-rate pass not documented in sources checked)', 'Prepaid credits', 'Confidential Space TEE + JWS receipts', false],
-  ['RouterPlus', '/vs/routerplus-pass/', 'Prepaid marketplace credits (0% BYOK)', 'Multi-provider marketplace + BYOK', 'Metered marketplace or vendor key limits', 'Prepaid credits', 'Standard gateway routing', false],
+  ['RouterPlus Pass', '/vs/routerplus-pass/', '$5 Pass / $10 Plus / $50 Max (new sign-ups waitlisted); 0% BYOK', 'DeepSeek pass tiers + multi-provider marketplace', 'No strict 5h/weekly cap advertised; new pass purchases paused', 'Active passes renew; prepaid marketplace credits', 'Standard gateway routing', false],
 ]);
 
 export const COMPARISON_PAGES = Object.freeze([
@@ -63,8 +63,8 @@ export const COMPARISON_PAGES = Object.freeze([
     competitor: 'RouterPlus',
     breadcrumb: 'RouterPlus Pass',
     title: 'Malibu vs. RouterPlus Pass',
-    description: `Compare Malibu Unlimited ($${U_PRICE}/mo, ${U_STREAMS} streams), Member Tiers, Ed25519 KBF verification, and Intel TDX TEE privacy against RouterPlus prepaid marketplace credits and BYOK routing.`,
-    lede: `RouterPlus focuses on prepaid marketplace credits and zero-fee Bring-Your-Own-Key routing across existing cloud providers. Malibu pairs published live pay-as-you-go rates and a flat-rate $${U_PRICE}/mo Unlimited Plan with uncensored models, Ed25519 weight verification, and hardware-attested Intel TDX TEE routes.`,
+    description: `Compare Malibu Unlimited ($${U_PRICE}/mo, ${U_STREAMS} streams, open now), Member Tiers, Ed25519 KBF verification, and Intel TDX TEE privacy against RouterPlus Pass ($5 / $10 / $50 Max, waitlisted) and BYOK routing.`,
+    lede: `RouterPlus lists $5 Pass, $10 Pass Plus, and $50 Pass Max tiers (currently paused/waitlisted for new sign-ups while active passes renew), alongside prepaid marketplace credits and 0% BYOK routing. Malibu is open now with flat-rate $${U_PRICE}/mo Unlimited, published live PAYG rates, uncensored models, Ed25519 weight verification, and Intel TDX TEE routes.`,
     sources: 'routerplus.com public site and marketplace notes, api.malibu.tech/v1/rate-card, and malibu.tech/verify/',
     sourceLinks: Object.freeze([
       Object.freeze({ label: 'routerplus.com', href: 'https://routerplus.com' }),
@@ -86,7 +86,7 @@ export const COMPARISON_PAGES = Object.freeze([
       Object.freeze({ metric: `${FREE_SHORT} free / day`, desc: 'Start on GLM 5.3 Flash Uncensored with no card. Paid credits never expire.' }),
     ]),
     rows: Object.freeze([
-      ['Core billing model', `Non-expiring PAYG credits, Member Tiers (${TIER_RANGE} for ${MEMBER_TIER_WINDOW_DAYS} days), and $${U_PRICE}/mo Unlimited Plan`, 'Prepaid marketplace credits per model plus zero-fee BYOK routing; community posts mention bundled passes, while core public docs list prepaid credits or BYOK'],
+      ['Core billing model', `Non-expiring PAYG credits, Member Tiers (${TIER_RANGE} for ${MEMBER_TIER_WINDOW_DAYS} days), and $${U_PRICE}/mo Unlimited Plan (open now)`, '$5 RouterPlus Pass, $10 Pass Plus, and $50 Pass Max (new purchases paused/waitlisted as of Dec 31, 2026; active passes renew), plus prepaid marketplace credits and 0% BYOK'],
       ['Free daily tier', `${FREE_TOKENS} free tokens/day on Apple Silicon pool models (no card)`, `No standing ${FREE_SHORT}/day free uncensored API quota documented in the sources checked`],
       ['Bring Your Own Key', 'Unified Malibu key (no external vendor accounts required)', 'Zero platform inference fee when routing existing OpenAI, Anthropic, Bedrock, or Azure keys'],
       ['Model verification', 'Live Ed25519 signed receipts and KBF weight checks at /verify/', 'Not documented in the sources checked'],
@@ -103,7 +103,7 @@ export const COMPARISON_PAGES = Object.freeze([
     fitTitle: 'Where RouterPlus fits',
     fitBody: 'If your organization already holds negotiated credits or enterprise contracts with OpenAI, Anthropic, AWS Bedrock, or Azure and wants zero-fee BYOK routing with failover across those keys, RouterPlus targets that workflow. Malibu fits buyers who want one funded account with published live rates, flat-rate DeepSeek coding loops, uncensored models, and verifiable TEE privacy.',
     faq: Object.freeze([
-      Object.freeze({ q: 'How does RouterPlus pricing compare to Malibu?', a: `RouterPlus uses prepaid marketplace credits billed per model alongside zero-fee BYOK routing. Malibu publishes live PAYG rates with non-expiring credits, Member Tiers (${TIER_RANGE} for ${MEMBER_TIER_WINDOW_DAYS} days), and the $${U_PRICE}/mo Unlimited Plan (${U_STREAMS} concurrent streams on ${U_MODEL}).` }),
+      Object.freeze({ q: 'How does RouterPlus Pass pricing compare to Malibu?', a: `RouterPlus lists $5 Pass, $10 Pass Plus, and $50 Pass Max tiers (waitlisted for new sign-ups as checked Dec 31, 2026, while existing passes renew) alongside prepaid marketplace credits and 0% BYOK routing. Malibu is open now with live PAYG rates, non-expiring credits, Member Tiers (${TIER_RANGE} for ${MEMBER_TIER_WINDOW_DAYS} days), and the $${U_PRICE}/mo Unlimited Plan (${U_STREAMS} concurrent streams on ${U_MODEL}).` }),
       Object.freeze({ q: 'Does Malibu require separate vendor API keys?', a: `No. One Malibu mp_* key reaches uncensored models, frontier models, hardware TEE routes, and the ${FREE_SHORT}/day free Apple Silicon pool without bringing outside vendor accounts.` }),
       Object.freeze({ q: 'How can I verify model weights and privacy on Malibu?', a: 'Every route publishes Ed25519-signed receipts and KBF weight checks at malibu.tech/verify/. Dedicated -tee routes run inside Intel TDX enclaves using RFC 9458 EHBP via npx @malibu-ai/sdk proxy.' }),
     ]),

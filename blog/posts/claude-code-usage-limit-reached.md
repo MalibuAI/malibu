@@ -75,7 +75,7 @@ The last step matters most. Claude checks the finished work, which is usually a 
 
 ## What you get on Malibu
 
-The [Unlimited Plan](https://malibu.tech/unlimited/) is $29 a month for 5 requests at a time. There are no five-hour or weekly lockouts, no monthly token cap and no overage bill. On very heavy days, requests slow down instead of stopping.
+The [Unlimited Plan](https://malibu.tech/unlimited/) is $29 a month for 5 requests at a time. There are no five-hour or weekly lockouts, no monthly token cap and no overage bill. On very heavy days, requests slow down instead of stopping. See how those rules compare with OpenCode Go, Vercel Token Pass, GLM Coding Plan and RouterPlus Pass in [unlimited coding agent API plans in 2027](/blog/unlimited-coding-agent-api-plans-2027/).
 
 A day costs $1 to try, then it renews at $29 a month unless you cancel within the 24 hours.
 

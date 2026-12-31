@@ -82,6 +82,6 @@ A benchmark cannot tell you how a model handles your project. This takes about a
 
 If the easy and medium tasks pass, send that kind of work here and keep your best model for the hard one.
 
-On Malibu, a day of the [Unlimited Plan](https://malibu.tech/unlimited/) costs $1, then it renews at $29 a month unless you cancel within the 24 hours. The [setup guides](https://malibu.tech/docs/integrations) cover Claude Code, Codex, Cursor, OpenCode and more. If you came here because Claude Code stopped you, read [what to do at a usage limit](/blog/claude-code-usage-limit-reached/) first.
+On Malibu, a day of the [Unlimited Plan](https://malibu.tech/unlimited/) costs $1, then it renews at $29 a month unless you cancel within the 24 hours. The [setup guides](https://malibu.tech/docs/integrations) cover Claude Code, Codex, Cursor, OpenCode and more. For a full cap-by-cap look at other flat-rate coding plans heading into 2027, read [unlimited coding agent API plans compared](/blog/unlimited-coding-agent-api-plans-2027/). If you need the abliterated variant, see [best uncensored AI APIs in 2027](/blog/best-uncensored-ai-apis-2027/). If you came here because Claude Code stopped you, read [what to do at a usage limit](/blog/claude-code-usage-limit-reached/) first.
 
 Try it on last week's work. Your own tests will tell you more than any benchmark.

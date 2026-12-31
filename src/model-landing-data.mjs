@@ -5,7 +5,7 @@
 
 import { FREE_DAILY_TOKENS, MEMBER_TIER_WINDOW_DAYS } from './plans-data.mjs';
 
-export const MODEL_LANDING_UPDATED = '2026-12-27';
+export const MODEL_LANDING_UPDATED = '2026-12-31';
 
 const FREE_TOKENS = FREE_DAILY_TOKENS.toLocaleString('en-US');
 
@@ -14,10 +14,10 @@ export const MODEL_LANDING_PAGES = Object.freeze([
     slug: 'uncensored-deepseek',
     aliases: Object.freeze(['abliterated-deepseek']),
     family: 'DeepSeek',
-    title: 'Uncensored DeepSeek V4.1 Flash API',
+    title: 'Uncensored DeepSeek V4.1 Flash 1214 API (2027 Guide)',
     breadcrumb: 'Uncensored DeepSeek',
-    description: 'DeepSeek V4.1 Flash 1214 Uncensored over an OpenAI and Anthropic compatible API: standard, Fast and TEE variants, live per-1M prices, signed verification receipts and copy-paste code.',
-    lede: 'DeepSeek V4.1 Flash 1214 with its refusals removed, served over one OpenAI and Anthropic compatible key. Pick the standard route for price, Fast for throughput, or TEE when the prompt must stay inside a hardware enclave.',
+    description: 'DeepSeek V4.1 Flash 1214 Uncensored API for 2027 over an OpenAI and Anthropic compatible endpoint: standard, Fast and TEE routes, live per-1M rates, signed Ed25519 receipts and copy-paste code.',
+    lede: 'DeepSeek V4.1 Flash 1214 with its refusals removed, served over one OpenAI and Anthropic compatible key. Pick deepseek-v4.1-flash-1214-uncensored for daily cost, Fast for throughput, or TEE when prompts must stay inside an Intel TDX enclave.',
     primaryModel: 'deepseek-v4.1-flash-1214-uncensored',
     models: Object.freeze([
       'deepseek-v4.1-flash-1214-uncensored',
@@ -65,10 +65,10 @@ export const MODEL_LANDING_PAGES = Object.freeze([
     slug: 'uncensored-glm',
     aliases: Object.freeze([]),
     family: 'GLM',
-    title: 'Uncensored GLM API: GLM 5.3 Flash, GLM 5.3 and GLM 5.4',
+    title: 'Uncensored GLM 5.3, 5.3 Flash & 5.4 API (2027)',
     breadcrumb: 'Uncensored GLM',
-    description: 'Uncensored GLM 5.3 Flash, GLM 5.3 and GLM 5.4 over an OpenAI and Anthropic compatible API, with live per-1M prices, free daily tokens on GLM 5.3 Flash and signed verification receipts.',
-    lede: 'Three uncensored GLM models on one key. GLM 5.3 Flash Uncensored runs on Malibu\'s Apple Silicon pool and draws on the free daily allowance; GLM 5.3 and GLM 5.4 Uncensored are the larger models for harder reasoning.',
+    description: 'Uncensored GLM 5.3 Flash, GLM 5.3 and GLM 5.4 API over one OpenAI and Anthropic compatible key, with live per-1M prices, free daily tokens on GLM 5.3 Flash and signed Ed25519 verification receipts.',
+    lede: 'Three uncensored GLM models on one key: GLM 5.3 Flash Uncensored on Malibu\'s Apple Silicon pool (with a free daily token allowance), plus GLM 5.3 Uncensored and GLM 5.4 Uncensored for coding and harder reasoning.',
     primaryModel: 'glm-5.3-flash-uncensored',
     models: Object.freeze([
       'glm-5.3-flash-uncensored',

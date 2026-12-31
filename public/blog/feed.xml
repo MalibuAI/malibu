@@ -5,8 +5,22 @@
     <link>https://malibu.tech/blog/</link>
     <description>Engineering notes and network updates on uncensored AI routing, TEE confidential compute, and the Apple Silicon + NVIDIA fleet behind Malibu.</description>
     <language>en-us</language>
-    <lastBuildDate>Mon, 28 Dec 2026 00:00:00 GMT</lastBuildDate>
+    <lastBuildDate>Thu, 31 Dec 2026 00:00:00 GMT</lastBuildDate>
     <atom:link href="https://malibu.tech/blog/feed.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>Best uncensored AI APIs in 2027: pricing, refusal tests and privacy</title>
+      <link>https://malibu.tech/blog/best-uncensored-ai-apis-2027/</link>
+      <guid isPermaLink="true">https://malibu.tech/blog/best-uncensored-ai-apis-2027/</guid>
+      <pubDate>Thu, 31 Dec 2026 00:00:00 GMT</pubDate>
+      <description>Compare uncensored open-weight AI APIs in 2027 using live token prices, GPU post-abliteration refusal tests, Ed25519 receipts and hardware TEE privacy.</description>
+    </item>
+    <item>
+      <title>Unlimited coding agent API plans in 2027: caps compared</title>
+      <link>https://malibu.tech/blog/unlimited-coding-agent-api-plans-2027/</link>
+      <guid isPermaLink="true">https://malibu.tech/blog/unlimited-coding-agent-api-plans-2027/</guid>
+      <pubDate>Thu, 31 Dec 2026 00:00:00 GMT</pubDate>
+      <description>Compare Malibu Unlimited ($29/mo, 5 streams, no 5h cap) against OpenCode Go, Vercel Token Pass, GLM Coding Plan, Baudwell, OpenScale and RouterPlus Pass.</description>
+    </item>
     <item>
       <title>Claude Code usage limit reached? How to keep coding</title>
       <link>https://malibu.tech/blog/claude-code-usage-limit-reached/</link>
