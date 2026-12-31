@@ -40,6 +40,7 @@ import {
   getUnlimitedBusyBehavior,
   updateUnlimitedBusyBehavior,
   getPassStatus,
+  getPassWaitlist,
   createPassCheckout,
   setPassPaygFallback,
   cancelPassSubscription,
@@ -62,7 +63,7 @@ import {
 import {
   alertBody, alertView, describeAlertResult, featureUnavailable, keysView, parseTopupParam,
 } from '../budget-alerts.mjs';
-import { DEFAULT_MEMBER_TIERS_CATALOG, UNLIMITED_MODEL_CHOICES, UNLIMITED_PLAN, WHOLESALE_TIERS, getPassTierById, normalizeMemberTiersCatalog, resolveMemberCatalog } from '../../src/plans-data.mjs';
+import { DEFAULT_MEMBER_TIERS_CATALOG, UNLIMITED_MODEL_CHOICES, UNLIMITED_PLAN, WHOLESALE_TIERS, getPassTierById, normalizeMemberTiersCatalog, normalizePassCatalog, resolveMemberCatalog } from '../../src/plans-data.mjs';
 import { openPassPopup, passNotEligibleHtml, passReturnSearch, passSwitchAccountHtml } from '../../src/pass-signin.mjs';
 import { renderQRSvg } from '../../src/qr-svg.mjs';
 import {
@@ -387,7 +388,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       if (isUnlimitedMode) {
         root.innerHTML = `${renderSignedOutHtml(UNLIMITED_PLAN.id, undefined, signedOutOpts)}${renderBillingPointerCardHtml()}`;
       } else if (urlPassId) {
-        root.innerHTML = `${renderPassSignedOutHtml(urlPassId, { catalog: passCatalog, failed: passCatalogFailed })}`;
+        root.innerHTML = `${renderPassSignedOutHtml(urlPassId, { catalog: passCatalog, failed: passCatalogFailed, seat: new URLSearchParams(window.location.search).get('seat') === '1' })}`;
         // The sign-in card stands alone; the other states also point to Unlimited.
         if (!root.innerHTML.includes('data-pass-github')) root.innerHTML += renderUnlimitedPointerCardHtml();
       } else {
@@ -968,6 +969,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     waitlistEmail: '',
     waitlistJoinedTier: '',
     waitlistError: '',
+    waitlist: null,
     waitlistOpen: (() => {
       try {
         return new URLSearchParams(window.location.search).get('waitlist') === '1';
@@ -987,6 +989,21 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     if (urlPassId && !passPanelSlot.innerHTML) {
       passPanelSlot.innerHTML = renderPassFallbackHtml(urlPassId, { catalog: lastPlanCatalog, ...passState });
     }
+  }
+
+  /** Loads the account's place in the waitlist. Without it the panel shows the plain form. */
+  async function refreshPassLine() {
+    if (!normalizePassCatalog(lastPlanCatalog).waitlistLine || passState.status?.active === true) {
+      passState.waitlist = null;
+      return;
+    }
+    const key = loadKey();
+    try {
+      const line = await getPassWaitlist();
+      if (closed || key !== loadKey()) return;
+      passState.waitlist = line;
+      paintPassPanel();
+    } catch { /* keep what is shown */ }
   }
 
   /** GitHub sign-in replaces the key in this browser, so the buyer can save it first. */
@@ -1130,6 +1147,17 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         }
         return;
       }
+      if (e.target.closest('[data-pass-copy-invite]')) {
+        const link = passPanelSlot.querySelector('[data-pass-invite-link]');
+        try {
+          await navigator.clipboard.writeText(link.value);
+          toast?.('Invite link copied.');
+        } catch {
+          link.select();
+          toast?.('Could not copy. The link is selected, so you can copy it by hand.', 'error');
+        }
+        return;
+      }
       const cancelBtn = e.target.closest('[data-pass-cancel]');
       if (cancelBtn && !passState.busy) {
         passState.busy = true;
@@ -1160,6 +1188,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       try {
         const res = await joinPassWaitlist({ tier: passState.waitlistTier, email: passState.waitlistEmail });
         passState.waitlistJoinedTier = res?.tier || passState.waitlistTier;
+        await refreshPassLine();
       } catch (err) {
         passState.waitlistError = passErrorMessage(err, 'Could not join the Round 2 waitlist.');
       } finally {
@@ -2864,6 +2893,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         passState.notice = 'Checkout complete.';
       }
       paintPassPanel();
+      refreshPassLine();
       maybeStartPassCheckout();
     }
     if (balRes.status === 'fulfilled') {

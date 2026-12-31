@@ -1537,6 +1537,7 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     export const getUnlimitedBusyBehavior = async () => ({ busy_behavior: 'wait', slow_lane_overflow: false });
     export const updateUnlimitedBusyBehavior = async () => ({ busy_behavior: 'wait', slow_lane_overflow: false });
     export const getPassStatus = async () => globalThis.__pass?.status() ?? ({ active: false });
+    export const getPassWaitlist = async () => ({});
     export const createPassCheckout = async (args) => globalThis.__pass?.checkout(args) ?? ({});
     export const setPassPaygFallback = async () => ({ active: false });
     export const cancelPassSubscription = async () => ({ active: false });

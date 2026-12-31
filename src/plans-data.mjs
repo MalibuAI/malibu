@@ -840,7 +840,7 @@ export function getPassTierById(tierId) {
  * Never exposes buy buttons for sold-out or disabled tiers.
  */
 export function normalizePassCatalog(rawCatalog) {
-  const empty = { visible: false, model: '', durationDays: 30, salesEnabled: false, waitlistEnabled: false, tiers: [] };
+  const empty = { visible: false, model: '', durationDays: 30, salesEnabled: false, waitlistEnabled: false, waitlistLine: false, tiers: [] };
   if (!rawCatalog || rawCatalog.unavailable) return empty;
   const p = rawCatalog.pass;
   if (!p || typeof p !== 'object') return empty;
@@ -879,6 +879,8 @@ export function normalizePassCatalog(rawCatalog) {
     durationDays: Number.isFinite(Number(p.duration_days)) && Number(p.duration_days) > 0 ? Math.floor(Number(p.duration_days)) : 30,
     salesEnabled: salesGlobal,
     waitlistEnabled: waitlistGlobal,
+    // Inviting friends moves people up the waitlist.
+    waitlistLine: waitlistGlobal && p.waitlist_line === true,
     tiers,
   };
 }

@@ -47,6 +47,8 @@ function playFill(lot, taken) {
 function render(data) {
   const catalog = normalizePassCatalog(data);
   root.dataset.state = passPageState(catalog);
+  // The invite rules show only while inviting friends works.
+  root.toggleAttribute('data-line', catalog.waitlistLine && catalog.tiers.some((t) => t.ctaMode === 'waitlist'));
   for (const plan of PASS_PLANS) {
     const view = passTierView(plan, catalog, data);
     const lot = root.querySelector(`[data-lot="${plan.id}"]`);

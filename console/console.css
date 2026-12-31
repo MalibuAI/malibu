@@ -5747,6 +5747,20 @@ dialog.key-once .key-once-foot { margin: 16px 0 0; }
   line-height: 1.5;
   color: var(--color-ink-2);
 }
+.pass-line, .pass-seat { display: grid; gap: 10px; }
+.pass-line { margin: 14px 0; padding: 16px; border: 1px solid var(--color-line); border-radius: 12px; background: var(--color-inset); font-size: 14px; }
+.pass-line p, .pass-line h3 { margin: 0; }
+.pass-line h3 { font-size: 16px; font-weight: 600; }
+.pass-seat { justify-items: start; padding-bottom: 4px; }
+.pass-line-places { display: flex; flex-wrap: wrap; gap: 12px 36px; }
+.pass-line-place { display: flex; align-items: center; gap: 12px; line-height: 1.4; }
+.pass-line-place strong { font-size: 44px; line-height: 1; font-weight: 600; letter-spacing: -0.03em; color: var(--color-accent); font-variant-numeric: tabular-nums; }
+.pass-line-friends { display: flex; align-items: center; gap: 10px; }
+.pass-line-friends i { display: inline-block; width: 12px; height: 12px; margin-right: 5px; border-radius: 50%; border: 1px solid var(--color-accent); }
+.pass-line-friends i.on { background: var(--color-accent); }
+.pass-line-link { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pass-line-link input { box-sizing: border-box; flex: 1 1 260px; min-width: 0; min-height: 36px; padding: 6px 10px; border: 1px solid var(--color-line); border-radius: var(--radius-control); background: var(--color-chip); color: var(--color-ink); font: inherit; }
+.pass-line p a { text-decoration: underline; text-underline-offset: 3px; }
 .pass-waitlist-form {
   margin-top: 14px;
   padding-top: 12px;
