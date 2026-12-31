@@ -3,6 +3,7 @@
 import { PASS_PLANS, UNLIMITED_SEAT_PRICE_USD, normalizePassCatalog } from './plans-data.mjs';
 import { passSalesText } from './pass-sale.mjs';
 import { appendAttributionParams } from './referral-attribution.mjs';
+import { normalizePassBoard, renderPassBoard } from './pass-board.mjs';
 import { fitMonth, passPageState, passTierView, seatRows, tokenLabel } from './passes-state.mjs';
 import { wirePassSignIn } from './pass-signin.mjs';
 import { loadRateCard } from './rate-card-source.mjs';
@@ -50,6 +51,7 @@ function render(data) {
   root.dataset.state = passPageState(catalog);
   // The invite rules show only while inviting friends works.
   root.toggleAttribute('data-line', catalog.waitlistLine && catalog.tiers.some((t) => t.ctaMode === 'waitlist'));
+  renderPassBoard(root.querySelector('[data-board]'), normalizePassBoard(data?.pass));
   const saleText = passSalesText(catalog.tiers);
   root.toggleAttribute('data-sale', Boolean(saleText));
   for (const el of root.querySelectorAll('[data-sale-text]')) el.textContent = saleText;
