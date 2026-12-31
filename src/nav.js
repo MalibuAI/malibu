@@ -16,6 +16,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     'zh-CN': () => import('./zh/runtime.mjs'),
     es: () => import('./es/runtime.mjs'),
     'pt-BR': () => import('./pt/runtime.mjs'),
+    tr: () => import('./tr/runtime.mjs'),
     vi: () => import('./vi/runtime.mjs'),
     id: () => import('./id/runtime.mjs'),
   };

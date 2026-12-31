@@ -50,8 +50,11 @@ for (const lang of LANGUAGES) {
     });
 
     test(`${path} shows the same prices and limits as ${page}`, () => {
-      // Words such as "Dec" become digits in Chinese and Vietnamese dates.
-      const html = buildPage(english[page], page, lang).replace(/ 年 12 月 /g, ' 年 月 ').replace(/tháng 12 năm/g, 'tháng năm');
+      // Words such as "Dec" become digits in Chinese and Vietnamese dates; Turkish puts "%" before the number.
+      const html = buildPage(english[page], page, lang)
+        .replace(/ 年 12 月 /g, ' 年 月 ')
+        .replace(/tháng 12 năm/g, 'tháng năm')
+        .replace(/%(\d+(?:[.,:]\d+)*)/g, '$1%');
       assert.deepEqual(amounts(html), amounts(english[page]));
     });
 

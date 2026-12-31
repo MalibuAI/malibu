@@ -90,7 +90,7 @@ test('Earn is gone from the Console and its old address redirects', async () => 
     assert.equal(rule.permanent, false, source);
   }
   assert.doesNotMatch(await read('terms/index.html'), /Malibu Earn|legacy Earn|console\/earn|selling-api-keys/);
-  for (const path of ['unlimited/index.html', 'console/views/unlimited-subscription.mjs', 'src/es/text.json', 'src/id/text.json', 'src/pt/text.json', 'src/vi/text.json', 'src/zh/text.json']) {
+  for (const path of ['unlimited/index.html', 'console/views/unlimited-subscription.mjs', 'src/es/text.json', 'src/id/text.json', 'src/pt/text.json', 'src/tr/text.json', 'src/vi/text.json', 'src/zh/text.json']) {
     assert.doesNotMatch(await read(path), /Malibu Earn/, path);
   }
 });
