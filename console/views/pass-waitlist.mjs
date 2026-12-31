@@ -117,7 +117,8 @@ function renderInvite(line) {
 function renderBoardPlace(line, boardShown) {
   if (!line.board) return '';
   const link = boardShown ? ' <a href="/passes/#leaderboard">See the leaderboard</a>' : '';
-  const place = line.code ? line.board : { ...line.board, friendsToTop: 0 }; // nobody can join now
+  // Friends count only while this person waits in line and others can join.
+  const place = line.code && line.waiting.length ? line.board : { ...line.board, friendsToTop: 0 };
   return `<p data-pass-line-board>${escapePassHtml(passBoardPlaceText(place))}${link}</p>`;
 }
 

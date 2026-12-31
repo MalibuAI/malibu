@@ -65,6 +65,11 @@ test('people at the front and with a kept seat see their name too', () => {
   assert.doesNotMatch(html({ front: true, leaderboard: undefined }), /data-pass-invite-link/);
   const seat = html({ tiers: [{ tier: 'pass', state: 'offered', position: 0, waiting: 9, can_buy: true, guaranteed: true, buy_until_utc: '2027-01-03T09:00:00Z' }] });
   assert.match(seat, /Swift Dolphin 42/);
+  assert.match(html(), /Bring in \d+ more friends/);
+  assert.doesNotMatch(seat, /Bring in/); // friends do not count now
+  const unchecked = html({ eligible: false, tiers: [{ tier: 'pass', state: 'waiting', position: 0, waiting: 9 }] });
+  assert.match(unchecked, /Swift Dolphin 42/);
+  assert.doesNotMatch(unchecked, /Bring in/);
 });
 
 test('the ready post promises a move only while there is one', () => {
