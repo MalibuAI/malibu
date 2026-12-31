@@ -54,7 +54,7 @@ export const HUB_COMPARISON_ROWS = Object.freeze([
   ['Baudwell Standard', '/vs/baudwell/', '$25 / stream / mo ($125 for 5)', 'DeepSeek V4.1 Flash 1017 default', '1 concurrent stream per subscription', 'Monthly subscription', 'No-training policy (hardware TEE not documented in sources checked)', false],
   ['OpenScale Lite', '/vs/openscale/', '$29 / mo', 'DeepSeek V4.1 Flash 1214 (separate key for 19 PAYG IDs)', '2 concurrent agents', 'Monthly subscription', 'Default 30-day body retention unless ZDR toggled on', false],
   ['TrustedRouter', '/vs/trustedrouter/', 'Base provider + 5.5% (12% signed receipts)', 'Multi-provider routed catalog', 'Metered PAYG (flat-rate pass not documented in sources checked)', 'Prepaid credits', 'Confidential Space TEE + JWS receipts', false],
-  ['RouterPlus Pass', '/vs/routerplus-pass/', '$5 Pass / $10 Plus / $50 Max (new sign-ups waitlisted); 0% BYOK', 'DeepSeek pass tiers + multi-provider marketplace', 'No strict 5h/weekly cap advertised; new pass purchases paused', 'Active passes renew; prepaid marketplace credits', 'Standard gateway routing', false],
+  ['RouterPlus Pass', '/vs/routerplus-pass/', '$5 Pass / $10 Pass Plus / $50 Pass Max (new sign-ups waitlisted); 0% BYOK', 'DeepSeek pass tiers + multi-provider marketplace', 'No strict 5h/weekly cap advertised; new pass purchases paused', 'Active passes renew; prepaid marketplace credits', 'Standard gateway routing', false],
 ]);
 
 export const COMPARISON_PAGES = Object.freeze([
@@ -63,7 +63,7 @@ export const COMPARISON_PAGES = Object.freeze([
     competitor: 'RouterPlus',
     breadcrumb: 'RouterPlus Pass',
     title: 'Malibu vs. RouterPlus Pass',
-    description: `Compare Malibu Unlimited ($${U_PRICE}/mo, ${U_STREAMS} streams, open now), Member Tiers, Ed25519 KBF verification, and Intel TDX TEE privacy against RouterPlus Pass ($5 / $10 / $50 Max, waitlisted) and BYOK routing.`,
+    description: `Compare Malibu Unlimited ($${U_PRICE}/mo, ${U_STREAMS} streams, open now), Member Tiers, Ed25519 KBF verification, and Intel TDX TEE privacy against RouterPlus Pass ($5 Pass, $10 Pass Plus, $50 Pass Max, waitlisted) and BYOK routing.`,
     lede: `RouterPlus lists $5 Pass, $10 Pass Plus, and $50 Pass Max tiers (currently paused/waitlisted for new sign-ups while active passes renew), alongside prepaid marketplace credits and 0% BYOK routing. Malibu is open now with flat-rate $${U_PRICE}/mo Unlimited, published live PAYG rates, uncensored models, Ed25519 weight verification, and Intel TDX TEE routes.`,
     sources: 'routerplus.com public site and marketplace notes, api.malibu.tech/v1/rate-card, and malibu.tech/verify/',
     sourceLinks: Object.freeze([

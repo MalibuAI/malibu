@@ -469,7 +469,7 @@ test('Phase 2 comparison cluster and /deepseek-coding-plan/ hub compile with liv
     assert.deepEqual(warnings, [], `${page.slug}: unexpected missing/mismatched model warnings: ${warnings.join('; ')}`);
     assert.ok(pHtml.includes(`href="https://malibu.tech/vs/${page.slug}/"`), `${page.slug} missing canonical`);
     assert.ok(pHtml.includes(page.competitor), `${page.slug} missing competitor name`);
-    assert.ok(pHtml.includes('Checked December 27, 2026'), `${page.slug} missing checked date`);
+    assert.ok(pHtml.includes('Checked December 31, 2026'), `${page.slug} missing checked date`);
     assert.ok(pHtml.includes('"@type":"FAQPage"'), `${page.slug} missing FAQPage JSON-LD`);
     assert.ok(vsIndexHtml.includes(`href="/vs/${page.slug}/"`), `vs/index.html missing card for ${page.slug}`);
     assert.ok(llmsTxt.includes(`https://malibu.tech/vs/${page.slug}/`), `llms.txt missing ${page.slug}`);
