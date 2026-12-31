@@ -27,6 +27,7 @@ export function normalizePassLine(raw) {
     friends: count(raw.friends),
     front: raw.front === true,
     eligible: typeof raw.eligible === 'boolean' ? raw.eligible : null,
+    emailMissing: raw.email_missing === true,
     code: normalizeReferralSlug(raw.referral_code),
     waiting: tiers.filter((t) => t.state === 'waiting' && t.position),
     // Seats that this account can buy now, although the Pass is not on open sale.
@@ -116,9 +117,25 @@ function renderUnchecked(line, busy) {
   </div>`;
 }
 
-/** The account's part of the waitlist, or '' when there is nothing to show. `sales` maps a tier to its sale. */
-export function renderPassLineHtml(line, { busy = false, sales = {} } = {}) {
-  if (!line) return '';
+/** Without an email we cannot say when a seat is ready. */
+function renderEmailMissing(line, email, error, busy) {
+  const tier = line.offers[0] || line.waiting[0] || line.unchecked[0];
+  if (!line.emailMissing || !tier) return '';
+  return `<form class="pass-seat" data-pass-line-email-form="${tier.id}">
+    <h3>Add your email</h3>
+    <p>We have no email for this account, so we cannot tell you when you can buy. A guaranteed seat is kept only for a limited time.</p>
+    <div class="pass-line-link">
+      <input type="email" required placeholder="you@example.com" aria-label="Your email" value="${escapePassHtml(email)}" data-pass-line-email />
+      <button type="submit" class="btn sm" ${busy ? 'disabled' : ''}>Save email</button>
+    </div>
+    ${error ? `<p class="hint pass-error-msg" role="alert">${escapePassHtml(error)}</p>` : ''}
+  </form>`;
+}
+
+/** The account's part of the waitlist, or '' when there is nothing to show. `sales` maps a tier to its sale; invites need a waitlist that friends can join. */
+export function renderPassLineHtml(account, { busy = false, canJoin = true, email = '', emailError = '', sales = {} } = {}) {
+  if (!account) return '';
+  const line = canJoin ? account : { ...account, code: '' };
   const offers = line.offers.map((t) => renderOffer(t, busy)).join('');
   const unchecked = renderUnchecked(line, busy);
   const places = line.waiting.map((t) => {
@@ -127,7 +144,7 @@ export function renderPassLineHtml(line, { busy = false, sales = {} } = {}) {
   }).join('');
   if (!offers && !unchecked && !places) return '';
   const wait = places
-    ? `<div class="pass-line-places">${places}</div>${renderInvite(line)}<p>We email you when you can buy. Don't want to wait? <a href="/console/unlimited/">Malibu Unlimited is open now</a>.</p>`
+    ? `<div class="pass-line-places">${places}</div>${renderInvite(line)}<p>${line.emailMissing ? '' : 'We email you when you can buy. '}Don't want to wait? <a href="/console/unlimited/">Malibu Unlimited is open now</a>.</p>`
     : '';
-  return `<div class="pass-line" data-pass-line>${offers}${unchecked}${wait}</div>`;
+  return `<div class="pass-line" data-pass-line>${offers}${renderEmailMissing(line, email, emailError, busy)}${unchecked}${wait}</div>`;
 }

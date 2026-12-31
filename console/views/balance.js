@@ -969,6 +969,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     waitlistEmail: '',
     waitlistJoinedTier: '',
     waitlistError: '',
+    emailError: '',
     waitlist: null,
     waitlistOpen: (() => {
       try {
@@ -1100,7 +1101,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   if (passPanelSlot && !isUnlimitedMode) {
     passPanelSlot.addEventListener('input', (e) => {
       if (e.target.matches('[data-pass-invite-input]')) passState.inviteCode = e.target.value;
-      else if (e.target.matches('[data-pass-waitlist-email]')) passState.waitlistEmail = e.target.value;
+      else if (e.target.matches('[data-pass-waitlist-email], [data-pass-line-email]')) passState.waitlistEmail = e.target.value;
     });
     passPanelSlot.addEventListener('change', async (e) => {
       if (e.target.matches('[data-pass-waitlist-tier]')) {
@@ -1185,6 +1186,26 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       }
     });
     passPanelSlot.addEventListener('submit', async (e) => {
+      const emailForm = e.target.closest('[data-pass-line-email-form]');
+      if (emailForm) {
+        e.preventDefault();
+        if (passState.busy) return;
+        passState.busy = true;
+        passState.emailError = '';
+        paintPassPanel();
+        try {
+          // Joining again keeps the place and stores the email.
+          await joinPassWaitlist({ tier: emailForm.dataset.passLineEmailForm, email: passState.waitlistEmail });
+          await refreshPassLine();
+          toast?.('Email saved.');
+        } catch (err) {
+          passState.emailError = passErrorMessage(err, 'Could not save the email.');
+        } finally {
+          passState.busy = false;
+          paintPassPanel();
+        }
+        return;
+      }
       const form = e.target.closest('[data-pass-waitlist-form]');
       if (!form || passState.busy) return;
       e.preventDefault();

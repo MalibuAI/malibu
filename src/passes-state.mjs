@@ -34,7 +34,7 @@ function liveSeats(rawTier) {
 }
 
 /** Only the waitlist can buy: the seats kept for it are shown, and the way in is to join. */
-function waitlistSaleView(plan, sale) {
+function waitlistSaleView(plan, sale, canJoin) {
   const { waitlistSeats: total, waitlistSeatsLeft: left } = sale;
   const chairs = Math.min(total, MAX_CHAIRS);
   return {
@@ -42,13 +42,13 @@ function waitlistSaleView(plan, sale) {
     chairs,
     soldOut: false,
     waitlistOnly: true,
-    taken: Math.floor(((total - left) / total) * chairs),
+    taken: total ? Math.floor(((total - left) / total) * chairs) : 0,
     countNumber: String(left),
     countLabel: 'waitlist seats left',
     seatsText: `${left} of ${total} waitlist seats left`,
-    lotLabel: 'Join the waitlist',
-    ctaLabel: 'Join the waitlist',
-    href: `/console/balance/?plan=${plan.id}&waitlist=1`,
+    lotLabel: canJoin ? 'Join the waitlist' : 'For the waitlist',
+    ctaLabel: canJoin ? 'Join the waitlist' : 'On the waitlist? Sign in',
+    href: `/console/balance/?plan=${plan.id}&${canJoin ? 'waitlist' : 'seat'}=1`,
   };
 }
 
@@ -64,7 +64,7 @@ export function passTierView(plan, catalog, rawCatalog) {
     ? liveSeats(rawTiers.find((t) => t?.tier === plan.id))
     : null;
   const total = (mode === 'buy' && tier?.sale?.seats) || seats?.total || tier?.batchSeats || plan.batchSeats;
-  if (tier?.sale?.waitlistOnly && mode === 'waitlist') return waitlistSaleView(plan, tier.sale);
+  if (tier?.sale?.waitlistOnly && mode !== 'buy') return waitlistSaleView(plan, tier.sale, mode === 'waitlist');
   const chairs = Math.min(total, MAX_CHAIRS);
   const left = soldOut ? 0 : seats?.left;
   const counted = Number.isInteger(left) && left > 0;

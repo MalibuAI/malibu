@@ -35,6 +35,13 @@ export function passSaleText(sale) {
   return sale ? 'Open sale now. Everyone who can buy a Pass can take a seat.' : '';
 }
 
+/** The same for all Passes. It names the Pass when they are not in the same step. */
+export function passSalesText(tiers) {
+  const texts = tiers.map((t) => ({ name: t.name, text: passSaleText(t.sale) }));
+  if (texts.every((t) => t.text === texts[0].text)) return texts[0]?.text || '';
+  return texts.filter((t) => t.text).map((t) => `${t.name}: ${t.text}`).join(' ');
+}
+
 /** The badge on a Pass card while the waitlist is a line. */
 export function passSaleBadge(tier) {
   if (tier.sale?.waitlistOnly) return 'Waitlist sale now';

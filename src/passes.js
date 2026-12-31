@@ -1,7 +1,7 @@
 // /passes/: shows whether Malibu Pass and Pass Plus can be bought right now.
 // The page never guesses: until the live plan catalog says otherwise it stays on "opens soon".
 import { PASS_PLANS, UNLIMITED_SEAT_PRICE_USD, normalizePassCatalog } from './plans-data.mjs';
-import { passSaleText } from './pass-sale.mjs';
+import { passSalesText } from './pass-sale.mjs';
 import { appendAttributionParams } from './referral-attribution.mjs';
 import { fitMonth, passPageState, passTierView, seatRows, tokenLabel } from './passes-state.mjs';
 import { wirePassSignIn } from './pass-signin.mjs';
@@ -50,7 +50,7 @@ function render(data) {
   root.dataset.state = passPageState(catalog);
   // The invite rules show only while inviting friends works.
   root.toggleAttribute('data-line', catalog.waitlistLine && catalog.tiers.some((t) => t.ctaMode === 'waitlist'));
-  const saleText = passSaleText(catalog.tiers.find((t) => t.sale)?.sale);
+  const saleText = passSalesText(catalog.tiers);
   root.toggleAttribute('data-sale', Boolean(saleText));
   for (const el of root.querySelectorAll('[data-sale-text]')) el.textContent = saleText;
   for (const plan of PASS_PLANS) {

@@ -4,7 +4,7 @@ import test from 'node:test';
 
 import { renderPassPanelHtml, renderPassSignedOutHtml } from '../console/views/pass-panel.mjs';
 import { normalizePassLine, passInvitePost, renderPassLineHtml } from '../console/views/pass-waitlist.mjs';
-import { formatSaleTime, passSaleText } from '../src/pass-sale.mjs';
+import { formatSaleTime, passSaleText, passSalesText } from '../src/pass-sale.mjs';
 import { passPageState, passTierView } from '../src/passes-state.mjs';
 import { PASS_PLANS, normalizePassCatalog } from '../src/plans-data.mjs';
 import { renderPassSectionCardsHtml } from '../src/plans-page.mjs';
@@ -151,7 +151,10 @@ test('signed out: GitHub first for the line, and the held seat for its link', ()
 
 test('the public page shows the invite rules only while the line is on', async () => {
   assert.equal(normalizePassCatalog(catalog()).waitlistLine, true);
-  assert.equal(normalizePassCatalog(catalog({ waitlist_enabled: false })).waitlistLine, false);
+  assert.equal(normalizePassCatalog(catalog({ waitlist_line: false })).waitlistLine, false);
+  // Closing the waitlist ends the invites, not the line.
+  const closed = normalizePassCatalog(catalog({ waitlist_enabled: false }));
+  assert.equal(closed.waitlistLine && !closed.tiers.some((t) => t.ctaMode === 'waitlist'), true);
   const [html, css] = await Promise.all(['passes/index.html', 'src/passes.css'].map((p) => readFile(new URL(`../${p}`, import.meta.url), 'utf8')));
   assert.match(html, /<section id="line" class="wrap line-only">/);
   assert.match(css, /\.psp:not\(\[data-line\]\) \.line-only\{display:none\}/);
@@ -159,8 +162,60 @@ test('the public page shows the invite rules only while the line is on', async (
 
 test('the form joins the Pass that it shows', async () => {
   const src = await readFile(new URL('../console/views/balance.js', import.meta.url), 'utf8');
-  const submit = src.slice(src.indexOf("closest('[data-pass-waitlist-form]')"), src.indexOf('await joinPassWaitlist('));
+  const at = src.indexOf("closest('[data-pass-waitlist-form]')");
+  const submit = src.slice(at, src.indexOf('await joinPassWaitlist(', at));
   // Read before the panel is painted again, which would replace the form.
   assert.ok(submit.indexOf("passState.waitlistTier = form.querySelector('[data-pass-waitlist-tier]')") > 0);
   assert.ok(submit.indexOf('waitlistTier = form') < submit.indexOf('paintPassPanel()'));
+});
+
+test('with the waitlist closed, a running sale still reaches the people on it', () => {
+  const closed = (phase, extra) => {
+    const cat = saleCatalog(phase, extra);
+    cat.pass.waitlist_enabled = false;
+    return cat;
+  };
+  const cat = closed('guaranteed');
+  const seat = { tier: 'pass', state: 'offered', position: 0, waiting: 93, can_buy: true, guaranteed: true, buy_until_utc: '2027-01-22T15:00:00Z' };
+  assert.match(panel(status({}, seat), cat), /data-pass-checkout="pass"/);
+  // Friends cannot join any more, so there is nothing to invite them to.
+  const waits = panel(status({}, { tier: 'pass', state: 'waiting', position: 82, waiting: 93 }), cat);
+  assert.match(waits, /<strong>82<\/strong>/);
+  assert.doesNotMatch(waits, /data-pass-invite-link|data-pass-waitlist-form/);
+  // Everyone else sees the sale, but no way to join.
+  const other = panel(null, cat);
+  assert.match(other, /Only for the waitlist now/);
+  assert.doesNotMatch(other, /data-pass-waitlist-form|data-pass-waitlist-pick|data-pass-checkout/);
+  assert.match(renderPassSignedOutHtml('pass', { catalog: cat, seat: true }), /Sign in with the same account you used for the waitlist/);
+  assert.match(renderPassSectionCardsHtml(normalizePassCatalog(cat)), /plan=pass&amp;seat=1/);
+  const view = passTierView(PASS_PLANS[0], normalizePassCatalog(cat), cat);
+  assert.equal(view.href, '/console/balance/?plan=pass&seat=1');
+  // The number stays visible between two sales.
+  assert.match(panel(status(), closed('planned')), /<strong>54<\/strong>/);
+  assert.equal(panel(null, closed('planned')), '');
+});
+
+test('an account without an email is asked for one', () => {
+  const html = panel(status({ email_missing: true }));
+  assert.match(html, /data-pass-line-email-form="pass"/);
+  assert.doesNotMatch(html, /We email you when you can buy/);
+  assert.doesNotMatch(panel(status()), /data-pass-line-email-form/);
+  const again = renderPassLineHtml(normalizePassLine(status({ email_missing: true })), { email: '"><img>', emailError: 'No <b>' });
+  assert.match(again, /value="&quot;&gt;&lt;img&gt;"/);
+  assert.match(again, /No &lt;b&gt;/);
+});
+
+test('the sale text names the Pass when the two are not in the same step', () => {
+  const [a, b] = PASS_PLANS;
+  const at = (plan, phase) => ({ name: plan.name, sale: phase ? normalizePassCatalog(saleCatalog(phase)).tiers[0].sale : null });
+  assert.equal(passSalesText([at(a, 'open'), at(b, 'open')]), 'Open sale now. Everyone who can buy a Pass can take a seat.');
+  assert.match(passSalesText([at(a, 'open'), at(b, 'line')]), /^Malibu Pass: Open sale now\..* Malibu Pass Plus: Waitlist sale now\./);
+  assert.match(passSalesText([at(a, ''), at(b, 'line')]), /^Malibu Pass Plus: Waitlist sale now\./);
+  assert.equal(passSalesText([at(a, ''), at(b, '')]), '');
+  assert.equal(passSalesText([]), '');
+});
+
+test('a sale without waitlist seats draws no broken seats', () => {
+  const cat = saleCatalog('line', { waitlist_seats: 0, waitlist_seats_left: 0 });
+  assert.equal(passTierView(PASS_PLANS[0], normalizePassCatalog(cat), cat).taken, 0);
 });
