@@ -83,3 +83,11 @@ test('the public page shows the invite rules only while the line is on', async (
   assert.match(html, /<section id="line" class="wrap line-only">/);
   assert.match(css, /\.psp:not\(\[data-line\]\) \.line-only\{display:none\}/);
 });
+
+test('the form joins the Pass that it shows', async () => {
+  const src = await readFile(new URL('../console/views/balance.js', import.meta.url), 'utf8');
+  const submit = src.slice(src.indexOf("closest('[data-pass-waitlist-form]')"), src.indexOf('await joinPassWaitlist('));
+  // Read before the panel is painted again, which would replace the form.
+  assert.ok(submit.indexOf("passState.waitlistTier = form.querySelector('[data-pass-waitlist-tier]')") > 0);
+  assert.ok(submit.indexOf('waitlistTier = form') < submit.indexOf('paintPassPanel()'));
+});

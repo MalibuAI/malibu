@@ -1181,6 +1181,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       const form = e.target.closest('[data-pass-waitlist-form]');
       if (!form || passState.busy) return;
       e.preventDefault();
+      // The form leaves out tiers the account already waits for, so the select decides.
+      passState.waitlistTier = form.querySelector('[data-pass-waitlist-tier]')?.value || passState.waitlistTier;
       passState.busy = true;
       passState.waitlistError = '';
       passState.waitlistJoinedTier = '';

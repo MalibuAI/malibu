@@ -91,7 +91,7 @@ function renderInvite(line) {
 export function renderPassLineHtml(line, { busy = false } = {}) {
   if (!line) return '';
   const offers = line.offers.map((t) => renderOffer(t, busy)).join('');
-  const missed = line.missed.map((t) => `<p>The time for your ${escapePassHtml(t.name)} seat is over, and it goes to the next person. You can join the waitlist again below.</p>`).join('');
+  const missed = line.missed.map((t) => `<p>The time for your ${escapePassHtml(t.name)} seat is over, and it goes to the next person. You can join the waitlist again below, at the end. Friends who joined before do not count again.</p>`).join('');
   const places = line.waiting.map((t) => `<p class="pass-line-place"><strong>${t.position}</strong><span>Your place for ${escapePassHtml(t.name)}<br>${t.waiting} ${t.waiting === 1 ? 'person' : 'people'} waiting</span></p>`).join('');
   if (!offers && !missed && !places) return '';
   const eligible = line.eligible === false && (places || offers)
