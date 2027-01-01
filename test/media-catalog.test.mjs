@@ -54,11 +54,12 @@ const LIVE = {
   ],
 };
 
-test('MEDIA_MODEL_CATALOG names the fifteen media studio models', () => {
+test('MEDIA_MODEL_CATALOG names the sixteen media studio models', () => {
   assert.deepEqual(MEDIA_MODEL_CATALOG.map((m) => m.id), [
     'gpt-image-2',
     'gpt-image-2-edit',
     'kling-3',
+    'kling-4.5-preview',
     'wan-3',
     'seedance-2.5',
     'seedance-2.0',
@@ -75,6 +76,7 @@ test('MEDIA_MODEL_CATALOG names the fifteen media studio models', () => {
   assert.deepEqual(MEDIA_MODEL_CATALOG.map((m) => m.modality), [
     'image',
     'image',
+    'video',
     'video',
     'video',
     'video',
