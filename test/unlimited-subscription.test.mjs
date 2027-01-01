@@ -1306,7 +1306,7 @@ test('dedicated Unlimited route, Pricing & Billing hierarchy, and balance/?plan=
   assert.doesNotMatch(bal, /class="billing-tabs"/);
   assert.match(bal, /root\.innerHTML = `\$\{trialUsedSlotHtml\}\$\{sharedConfirmHtml\}\$\{unlimitedSectionHtml\}\$\{renderBillingPointerCardHtml\(\)\}`;/);
   assert.ok(bal.indexOf('data-unlimited-savings') < bal.indexOf('data-unlimited-shell'), 'savings card sits above the Unlimited plan block');
-  assert.match(bal, /\$\{memberTiersHtml\}\$\{addBalanceSectionHtml\}\$\{includedRatesStripHtml\}<div data-unlimited-pointer-slot>\$\{renderUnlimitedPointerCardHtml\(\)\}<\/div>\$\{billingExtrasHtml\}/);
+  assert.match(bal, /\$\{addBalanceSectionHtml\}.*\$\{memberTiersHtml\}\$\{includedRatesStripHtml\}<div data-unlimited-pointer-slot>\$\{renderUnlimitedPointerCardHtml\(\)\}<\/div>\$\{billingExtrasHtml\}/);
   assert.match(bal, /const urlPlanId = !isUnlimitedMode && rawUrlPlanId === UNLIMITED_PLAN\.id \? '' : rawUrlPlanId;/);
 });
 

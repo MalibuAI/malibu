@@ -882,7 +882,7 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
 .billing-tabs button:focus-visible,
 .unl-start-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 .billing-tiers-panel { margin-top: 16px; }
-.billing-tiers-panel + #billing-panel-add { margin-top: 16px; }
+#billing-panel-add { margin-top: 16px; }
 .billing-pointer {
   display: flex;
   align-items: center;

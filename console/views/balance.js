@@ -644,7 +644,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         </div>
         <div class="row" style="margin:0;">
           <a href="/plans/" class="btn ghost sm">Compare rates</a>
-          <button type="button" class="btn ghost sm" data-pass-scroll-add-funds>Custom amount ↓</button>
+          <button type="button" class="btn ghost sm" data-pass-scroll-add-funds>Custom amount ↑</button>
           <button type="button" class="btn ghost sm" data-pass-cancel hidden>Turn off auto-renew</button>
         </div>
       </div>
@@ -836,7 +836,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     root.innerHTML = `${trialUsedSlotHtml}${sharedConfirmHtml}${unlimitedSectionHtml}${renderBillingPointerCardHtml()}`;
   } else {
     const passSlotHtml = '<div data-pass-panel-slot></div>';
-    root.innerHTML = `${urlPassId ? passSlotHtml : ''}${trialUsedSlotHtml}${billingStatsHtml}<p class="hint billing-payout-error" data-payout-load-error role="status"></p><div data-billing-upgrade-slot></div>${sharedConfirmHtml}${memberTiersHtml}${addBalanceSectionHtml}${includedRatesStripHtml}<div data-unlimited-pointer-slot>${renderUnlimitedPointerCardHtml()}</div>${billingExtrasHtml}${urlPassId ? '' : passSlotHtml}`;
+    // Add balance comes before everything that loads later, so nothing pushes it down.
+    root.innerHTML = `${urlPassId ? passSlotHtml : ''}${trialUsedSlotHtml}${billingStatsHtml}${sharedConfirmHtml}${addBalanceSectionHtml}<p class="hint billing-payout-error" data-payout-load-error role="status"></p><div data-billing-upgrade-slot></div>${memberTiersHtml}${includedRatesStripHtml}<div data-unlimited-pointer-slot>${renderUnlimitedPointerCardHtml()}</div>${billingExtrasHtml}${urlPassId ? '' : passSlotHtml}`;
   }
 
   const el = (name) => root.querySelector(`[data-${name}]`);
@@ -2893,12 +2894,49 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     const reqKey = loadKey();
     balanceAsked += 1;
     const balanceSeq = balanceAsked;
-    const [balRes, sumRes, stakeRes, planRes, usageRes, catRes, passRes] = await Promise.allSettled([
-      getBalance(),
+    const takeBalance = (balRes) => {
+      if (closed) return;
+      if (balRes.status === 'fulfilled') {
+        const account = balRes.value?.account_id;
+        if (resumedDeposit?.account && account && resumedDeposit.account !== account) {
+          // Another account signed in on this tab: its purchase is not this one's.
+          requestedPlanId = urlPlanId;
+          unlState.balanceIntent = false;
+          dropUnlimitedConfirm();
+          clearPendingPlan();
+          clearUnlimitedDeposit();
+          showBillingTab('unlimited');
+        }
+        resumedDeposit = null;
+        if (balanceSeq >= balancePainted) {
+          balancePainted = balanceSeq;
+          if (lastBalance?.account_id && lastBalance.account_id !== account) forgetDeposits();
+          paintBalance(balRes.value);
+        }
+      } else {
+        const retryBtn = el('retry-balance');
+        if (retryBtn) retryBtn.hidden = false;
+        if (el('pay-load')) el('pay-load').hidden = false;
+        sayPayLoad(balRes.reason?.message || 'Could not load your balance.', true);
+        paintConfirmBar();
+      }
+    };
+    // Ways to pay show as soon as the balance is here. An order in progress
+    // fills in the amount from the plan, so its balance is painted with it.
+    const balanceFirst = !isUnlimitedMode && !requestedPlanId;
+    const balance = getBalance();
+    // Slow answers that nobody needs in order to pay.
+    const extras = Promise.allSettled([
       isUnlimitedMode ? Promise.resolve(null) : getPayoutSummary(),
       getStake(),
-      getMyPlan(),
       getUsage('today'),
+    ]);
+    const [balRes, planRes, catRes, passRes] = await Promise.allSettled([
+      balanceFirst ? balance.then(
+        (value) => takeBalance({ status: 'fulfilled', value }),
+        (reason) => takeBalance({ status: 'rejected', reason }),
+      ) : balance,
+      getMyPlan(),
       getPlansCatalog(),
       isUnlimitedMode ? Promise.resolve(null) : getPassStatus(),
     ]);
@@ -2923,59 +2961,9 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       refreshPassLine();
       maybeStartPassCheckout();
     }
-    if (balRes.status === 'fulfilled') {
-      const account = balRes.value?.account_id;
-      if (resumedDeposit?.account && account && resumedDeposit.account !== account) {
-        // Another account signed in on this tab: its purchase is not this one's.
-        requestedPlanId = urlPlanId;
-        unlState.balanceIntent = false;
-        dropUnlimitedConfirm();
-        clearPendingPlan();
-        clearUnlimitedDeposit();
-        showBillingTab('unlimited');
-      }
-      resumedDeposit = null;
-      if (balanceSeq >= balancePainted) {
-        balancePainted = balanceSeq;
-        if (lastBalance?.account_id && lastBalance.account_id !== account) forgetDeposits();
-        paintBalance(balRes.value);
-      }
-    } else {
-      const retryBtn = el('retry-balance');
-      if (retryBtn) retryBtn.hidden = false;
-      if (el('pay-load')) el('pay-load').hidden = false;
-      sayPayLoad(balRes.reason?.message || 'Could not load your balance.', true);
-      paintConfirmBar();
-    }
+    if (!balanceFirst) takeBalance(balRes);
+    else if (balRes.status === 'rejected') throw balRes.reason;
 
-    if (usageRes.status === 'fulfilled') lastUsage = usageRes.value;
-
-    if (!isUnlimitedMode) {
-      if (sumRes.status === 'fulfilled' && sumRes.value) paintSummary(sumRes.value);
-      else {
-        lastSummaryError = sumRes.reason || new Error('Reload to try again.');
-        syncWithdrawPanel();
-        if (el('payout-load-error')) {
-          el('payout-load-error').textContent = shouldShowPayoutLoadError({
-            withdrawShown,
-            hasSummaryActivity: Boolean(lastSummary && hasWithdrawActivity(lastSummary)),
-          })
-            ? formatPayoutSummaryError(lastSummaryError)
-            : '';
-        }
-      }
-    }
-
-    if (stakeRes.status === 'fulfilled') {
-      const stake = stakeRes.value;
-      const val = stake?.daily_tokens_limit ?? stake?.allowance ?? stake?.staked_amount;
-      if (val != null && el('allowance-hint')) {
-        const creditVal = Number(lastBalance?.credit_balance ?? 0);
-        el('allowance-hint').textContent = creditVal > 0
-          ? `${formatTokenCount(val)} daily tokens. ${STUDIO_BONUS_CLARITY_NOTE}`
-          : `${formatTokenCount(val)} daily allowance tokens + promo credits spent before USDC.`;
-      }
-    }
     if (!isUnlimitedMode) refreshActivePromos();
 
     if (planRes.status === 'fulfilled') {
@@ -3159,6 +3147,37 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       }
     } else if (!lastPlan) {
       paintPlan({ unavailable: true });
+    }
+
+    const [sumRes, stakeRes, usageRes] = await extras;
+    if (closed) return;
+    if (usageRes.status === 'fulfilled') lastUsage = usageRes.value;
+
+    if (!isUnlimitedMode) {
+      if (sumRes.status === 'fulfilled' && sumRes.value) paintSummary(sumRes.value);
+      else {
+        lastSummaryError = sumRes.reason || new Error('Reload to try again.');
+        syncWithdrawPanel();
+        if (el('payout-load-error')) {
+          el('payout-load-error').textContent = shouldShowPayoutLoadError({
+            withdrawShown,
+            hasSummaryActivity: Boolean(lastSummary && hasWithdrawActivity(lastSummary)),
+          })
+            ? formatPayoutSummaryError(lastSummaryError)
+            : '';
+        }
+      }
+    }
+
+    if (stakeRes.status === 'fulfilled') {
+      const stake = stakeRes.value;
+      const val = stake?.daily_tokens_limit ?? stake?.allowance ?? stake?.staked_amount;
+      if (val != null && el('allowance-hint')) {
+        const creditVal = Number(lastBalance?.credit_balance ?? 0);
+        el('allowance-hint').textContent = creditVal > 0
+          ? `${formatTokenCount(val)} daily tokens. ${STUDIO_BONUS_CLARITY_NOTE}`
+          : `${formatTokenCount(val)} daily allowance tokens + promo credits spent before USDC.`;
+      }
     }
     paintBillingUpgradePrompt();
   }
