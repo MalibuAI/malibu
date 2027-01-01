@@ -114,6 +114,7 @@ test('buildTopModelsLeaderboard deduplicates aliases, sorts by metric, filters b
   assert.equal(classifyModelFamily('gpt-image-2').id, 'openai');
   assert.equal(classifyModelFamily('seedance-2.5').id, 'studio-media');
   assert.equal(classifyModelFamily('kling-3').id, 'studio-media');
+  assert.equal(classifyModelFamily('kling-4.5-preview').id, 'studio-media');
   assert.equal(classifyModelFamily('xiaomi/mimo-v2.6-pro').id, 'xiaomi');
   assert.equal(classifyModelFamily('qwen-4-35b-uncensored').id, 'qwen');
   assert.equal(classifyRouteClass({ id: 'x-tee', tee: true, modality: 'text' }).id, 'tee');
