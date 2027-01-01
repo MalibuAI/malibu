@@ -248,7 +248,7 @@ function buildMediaFaqs(item) {
     },
     {
       q: `How do I pay for ${item.name} or test it in the browser?`,
-      a: `Fund prepaid USD credits with Base USDC (zero gas via EIP-3009), Stripe, or x402 pay-per-request, or run prompts interactively at ${SITE}${consoleTryHref(item)}.`,
+      a: `Fund prepaid USD credits with Base USDC, Stripe, or x402 pay-per-request, or run prompts interactively at ${SITE}${consoleTryHref(item)}.`,
     },
   ];
 }
@@ -276,7 +276,7 @@ export function buildModelFaqs(item) {
 
   const quotaAnswer = item.source === 'apple_silicon'
     ? `New accounts receive 1,000,000 free tokens per day (UTC reset, no card required) on available Apple Silicon pool models, plus prepaid Pay-As-You-Go balances funded with Base USDC or x402 pay-per-request.`
-    : `Call ${item.name} immediately with prepaid USD credits funded via Base USDC (zero gas via EIP-3009) or pay-per-request over x402 at ${API_BASE_URL}.`;
+    : `Call ${item.name} immediately with prepaid USD credits funded via Base USDC or pay-per-request over x402 at ${API_BASE_URL}.`;
 
   const uncensoredAnswer = item.kind === 'uncensored'
     ? `${item.name} is an uncensored open-weight build (${item.id}) listed for coding, security research, creative writing, and direct instruction-following without unnecessary corporate assistant refusals.`

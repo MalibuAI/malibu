@@ -66,7 +66,7 @@ No key yet? Type a prompt below and sign in with Google, GitHub, or email (no ca
 ## Pricing Structure: Free Allowance, Non-Expiring Credits & Member Tiers
 
 - **Free Daily Allowance:** Eligible Google, GitHub, and Phantom or EVM wallet accounts receive 1,000,000 free tokens per UTC day (combined input + output) on available standard Apple Silicon pool models without adding a card.
-- **Pay-As-You-Go Universal Credits:** Fund your account by card, USDT on Tron (TRC-20, $5 minimum), or USDC on Base (0 gas via EIP-3009), or pay per individual request in Base USDC over x402 at `https://x402.malibu.tech/v1/chat/completions`. Account credits never expire.
+- **Pay-As-You-Go Universal Credits:** Fund your account by card, USDT on Tron (TRC-20, $5 minimum), or USDC on Base ($1 minimum), or pay per individual request in Base USDC over x402 at `https://x402.malibu.tech/v1/chat/completions`. Account credits never expire.
 - **Member Tiers (Starter, Builder, Pro, Max):** Paid deposits of $9, $19, $49, or $149 in the last 30 days (Base USDC, Tron USDT, or card) take 5%, 8%, 10%, or 12% off live pay-as-you-go rates on 11 covered models, including `deepseek-v4.1-flash-1214-uncensored`, `glm-5.3-uncensored`, and `qwen-4-35b-uncensored`, with nothing to subscribe to. Every cent of your deposit stays 100% spendable as non-expiring universal credits across every model in the catalog, including TEE routes and frontier models. See [Member Tiers](/plans/) for exact tier math.
 
 ## Policy & Responsible Use

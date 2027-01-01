@@ -200,7 +200,8 @@ test('Billing view is 100% Base USDC native (no Stripe/Card checkout) and /affil
   const root = resolve(import.meta.dirname, '..');
   const balanceJs = readFileSync(resolve(root, 'console/views/balance.js'), 'utf8');
   assert.ok(!/Stripe coming soon|Credit \/ Debit Card/i.test(balanceJs), 'balance.js must not include Stripe/Card UI');
-  assert.ok(balanceJs.includes('I understand. I will only send USDC on the Base network.'));
+  const depositJs = readFileSync(resolve(root, 'console/views/deposit-panel.mjs'), 'utf8');
+  assert.ok(depositJs.includes('Send only on Base. USDC sent on Ethereum, Solana or any other network'));
 
   const affHtml = readFileSync(resolve(root, 'affiliate/index.html'), 'utf8');
   assert.ok(affHtml.includes('/images/brand/hero-malibu-bay.png'), 'affiliate/index.html must use local /images/brand assets');
