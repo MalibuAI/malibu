@@ -584,7 +584,7 @@
   "Member Tiers are live: ${0} Starter & ${1} Builder (${2} effective fee, {3}% stays as non-expiring credits across all Malibu models)": "Ya están aquí los niveles de miembro: Starter por ${0} y Builder por ${1} (costo efectivo de ${2}; el {3}% queda como créditos que no caducan para todos los modelos de Malibu)",
   "{0}M free tokens/day on GLM-{1}-Flash Uncensored (no card required)": "{0}M de tokens gratis al día en GLM-{1}-Flash Uncensored (sin tarjeta)",
   "DeepSeek V{0} Flash Uncensored & Qwen{1}-{2}B Uncensored on Intel TDX & NVIDIA TEEs": "DeepSeek V{0} Flash Uncensored y Qwen{1}-{2}B Uncensored en TEE de Intel TDX y NVIDIA",
-  "Earn up to {0}% lifetime commission in USD (+{1}% first-deposit bonus for referrals)": "Gana hasta un {0}% de comisión de por vida en USD (+{1}% de bono por el primer depósito de tus referidos)",
+  "Earn {0}% of each Unlimited payment for {1} months. People you refer get ${2} off their first month and a first top-up bonus": "Gana el {0}% de cada pago de Unlimited durante {1} meses. Tus referidos reciben ${2} de descuento en su primer mes y un bono en su primera recarga",
   "Compare uncensored and abliterated AI models on Malibu. Get {0}M free API tokens/day, hardware Intel TDX privacy routes, and transparent pricing.": "Compara modelos de IA sin censura y abliterados en Malibu. Obtén {0}M de tokens de API gratis al día, rutas privadas con hardware Intel TDX y precios transparentes.",
   "Uncensored AI Models & Developer API · Malibu": "Modelos de IA sin censura y API para desarrolladores · Malibu",
   "Uncensored models · {0}M free tokens/day · from ${1}/M": "Modelos sin censura · {0}M de tokens gratis al día · desde ${1}/M",

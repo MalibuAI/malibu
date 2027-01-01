@@ -584,7 +584,7 @@
   "Member Tiers are live: ${0} Starter & ${1} Builder (${2} effective fee, {3}% stays as non-expiring credits across all Malibu models)": "Tier Member sudah hadir: Starter ${0} & Builder ${1} (biaya efektif ${2}, {3}% tetap jadi kredit yang tidak pernah kedaluwarsa di semua model Malibu)",
   "{0}M free tokens/day on GLM-{1}-Flash Uncensored (no card required)": "{0} juta token gratis/hari di GLM-{1}-Flash Uncensored (tanpa kartu)",
   "DeepSeek V{0} Flash Uncensored & Qwen{1}-{2}B Uncensored on Intel TDX & NVIDIA TEEs": "DeepSeek V{0} Flash Uncensored & Qwen{1}-{2}B Uncensored di TEE Intel TDX & NVIDIA",
-  "Earn up to {0}% lifetime commission in USD (+{1}% first-deposit bonus for referrals)": "Dapatkan komisi seumur hidup hingga {0}% dalam USD (+{1}% bonus deposit pertama untuk referral)",
+  "Earn {0}% of each Unlimited payment for {1} months. People you refer get ${2} off their first month and a first top-up bonus": "Dapatkan {0}% dari setiap pembayaran Unlimited selama {1} bulan. Orang yang Anda ajak mendapat potongan ${2} untuk bulan pertama dan bonus isi ulang pertama",
   "Compare uncensored and abliterated AI models on Malibu. Get {0}M free API tokens/day, hardware Intel TDX privacy routes, and transparent pricing.": "Bandingkan model AI tanpa sensor dan abliterated di Malibu. Dapatkan {0} juta token API gratis/hari, rute privasi hardware Intel TDX, dan harga transparan.",
   "Uncensored AI Models & Developer API · Malibu": "Model AI Tanpa Sensor & API untuk Developer · Malibu",
   "Uncensored models · {0}M free tokens/day · from ${1}/M": "Model tanpa sensor · {0} juta token gratis/hari · mulai ${1}/juta token",

@@ -11,6 +11,8 @@ import {
 } from './unlimited-config.mjs';
 import { CTA_LABELS, flagCopy, standardSummary } from './unlimited-copy.mjs';
 import { captureAdAttribution } from './ad-attribution.mjs';
+import { FIRST_MONTH_USD, SHARED_CODE, creatorHint, offerStarted } from './affiliate-share.mjs';
+import { extractRefFromSearch } from './referral-attribution.mjs';
 
 const FEATURES = currentUnlimitedFeatures();
 
@@ -292,6 +294,19 @@ function initBillingToggle(visitSrc) {
     }
   })();
 
+  // The shared code changes the first month only, so its price is known here.
+  const firstMonthDeal = () => offerStarted() && activePromo === SHARED_CODE;
+  const ctaLabels = (mode) => (mode === 'monthly' && firstMonthDeal()
+    ? { full: `Get the first month for $${FIRST_MONTH_USD}`, short: `First month $${FIRST_MONTH_USD}` }
+    : CTA_LABELS[mode]);
+
+  const hintEl = document.querySelector('[data-unl-creator-hint]');
+  const hint = creatorHint(extractRefFromSearch(window.location.search) ? { referred: true } : {});
+  if (hintEl && hint) {
+    hintEl.textContent = hint;
+    hintEl.hidden = false;
+  }
+
   const syncPromoUi = () => {
     if (promoInput && activePromo && !promoInput.value) promoInput.value = activePromo;
     if (promoClear) promoClear.hidden = !activePromo;
@@ -341,7 +356,7 @@ function initBillingToggle(visitSrc) {
       link.href = resolveCheckoutHref(mode, hrefOpts());
       if (CTA_LABELS[mode]) {
         const label = link.querySelector('[data-cta-label]') || link;
-        label.textContent = CTA_LABELS[mode][link.classList.contains('unl-btn--small') ? 'short' : 'full'];
+        label.textContent = ctaLabels(mode)[link.classList.contains('unl-btn--small') ? 'short' : 'full'];
       }
     });
   };
@@ -353,8 +368,9 @@ function initBillingToggle(visitSrc) {
       btn.setAttribute('aria-pressed', btn.dataset.billingCycle === cycle ? 'true' : 'false');
     });
 
-    if (priceEl) priceEl.textContent = annual ? `$${pricing.annualUsd}` : `$${pricing.monthlyUsd}`;
-    if (unitEl) unitEl.textContent = annual ? `/year (${pricing.annualMonthsFree} months free)` : '/month';
+    const deal = !annual && firstMonthDeal();
+    if (priceEl) priceEl.textContent = annual ? `$${pricing.annualUsd}` : `$${deal ? FIRST_MONTH_USD : pricing.monthlyUsd}`;
+    if (unitEl) unitEl.textContent = annual ? `/year (${pricing.annualMonthsFree} months free)` : deal ? '/first month' : '/month';
     if (summaryEl) {
       summaryEl.innerHTML = standardSummary(annual ? 'annual' : 'monthly', FEATURES);
       if (activePromo) {
@@ -363,17 +379,18 @@ function initBillingToggle(visitSrc) {
         const codeStrong = document.createElement('strong');
         codeStrong.textContent = activePromo;
         summaryEl.replaceChildren(
+          ...(deal ? [`$${FIRST_MONTH_USD} for the first month, then `] : []),
           priceStrong,
           document.createTextNode(' with promo '),
           codeStrong,
-          document.createTextNode(' (checked at checkout). Cancel in 1 click anytime.'),
+          document.createTextNode(` (${deal ? 'card only, ' : ''}checked at checkout). Cancel in 1 click anytime.`),
         );
       }
     }
     if (ctaEl) {
       const desired = annual ? 'annual' : (activePromo ? 'monthly' : 'trial');
       const mode = effectiveCheckoutMode(desired, FEATURES);
-      ctaEl.textContent = CTA_LABELS[mode].full;
+      ctaEl.textContent = ctaLabels(mode).full;
       ctaEl.href = resolveCheckoutHref(mode, hrefOpts());
     }
     if (skipEl) {

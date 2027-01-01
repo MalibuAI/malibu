@@ -23,7 +23,14 @@ import {
   formatUsd,
   usdcToUnits,
 } from '../console/views/balance-helpers.mjs';
-import { computeAffiliateProjection } from '../src/affiliate-page.mjs';
+import {
+  OFFER_SINCE_UTC, SHARED_CODE, SHARE_POSTS, creatorHint, estimateUnlimitedEarnings, offerStarted,
+  readWantedName, rememberWantedName, shareUrl,
+} from '../src/affiliate-share.mjs';
+import { resolveCheckoutHref } from '../src/unlimited-config.mjs';
+import { resolveInitialPromoCode } from '../console/views/promo-helpers.mjs';
+import { earningRows, payoutNote, yearlyTermsStarted } from '../console/views/affiliates-yearly-helpers.mjs';
+import { renderBuyerGiftsHtml } from '../console/views/buyer-gifts.mjs';
 
 function makeMemoryStorage() {
   const map = new Map();
@@ -184,16 +191,111 @@ test('Affiliate payout banner shows only with a ready or pending commission', ()
   assert.match(affiliatesJs, /payoutBanner\.hidden = !hasAffiliatePayoutBalance\(d\)/);
 });
 
-test('Affiliate projection math computes Starter vs Partner rates and +10% credit bonus', () => {
-  const starter = computeAffiliateProjection({ users: 4, spend: 100, routedPct: 0, tier: 'starter' });
-  assert.equal(starter.effectiveRatePct, 10);
-  assert.equal(Math.round(starter.monthlyUsdc), 40);
-  assert.equal(Math.round(starter.monthlyCredit), 44);
+test('Unlimited earnings example is 22% of $24 once, then of $29', () => {
+  assert.deepEqual(estimateUnlimitedEarnings(1), { first: 5.28, monthly: 6.38, yearly: 75.46 });
+  assert.deepEqual(estimateUnlimitedEarnings(10), { first: 52.8, monthly: 63.8, yearly: 754.6 });
+  assert.deepEqual(estimateUnlimitedEarnings('x'), { first: 0, monthly: 0, yearly: 0 });
+  const html = readFileSync(resolve(import.meta.dirname, '..', 'affiliate/index.html'), 'utf8');
+  for (const text of ['$5.28 for the first month and $6.38 every month after', 'id="aff-first">$52.80<', 'id="aff-monthly" class="aff-calc-big">$63.80<', 'id="aff-yearly">$754.60<']) {
+    assert.ok(html.includes(text), text);
+  }
+  assert.doesNotMatch(html, /lifetime|20%|coordinator/i);
+});
 
-  const partner = computeAffiliateProjection({ users: 10, spend: 100, routedPct: 50, tier: 'partner' });
-  assert.equal(partner.effectiveRatePct, 15);
-  assert.equal(Math.round(partner.monthlyUsdc), 150);
-  assert.equal(Math.round(partner.yearlyUsdc), 1800);
+test('Every ready-made post has a link that works', () => {
+  assert.equal(shareUrl('Alex_99', true), `https://malibu.tech/unlimited/?ref=alex_99&promo=${SHARED_CODE}`);
+  assert.equal(shareUrl('console', true), `https://malibu.tech/unlimited/?ref=yourname&promo=${SHARED_CODE}`);
+  for (const [name, post] of Object.entries(SHARE_POSTS)) {
+    const text = post(shareUrl('alex', true));
+    assert.ok(text.includes(`https://malibu.tech/unlimited/?ref=alex&promo=${SHARED_CODE}`), name);
+    assert.match(text, /\$29 a month/, name);
+    assert.match(text, /first month is \$24 by card/, name);
+    assert.doesNotMatch(text, /\$1 |API credit/, name);
+  }
+});
+
+test('The shared code stays off every page until the offer starts', () => {
+  const now = Date.UTC(2027, 0, 15);
+  assert.equal(offerStarted('', now), false);
+  assert.equal(offerStarted('2027-02-01T00:00:00Z', now), false);
+  assert.equal(offerStarted('2027-01-15T00:00:00Z', now), true);
+  assert.equal(shareUrl('alex', false), 'https://malibu.tech/?ref=alex');
+  assert.equal(creatorHint({ referred: false, started: false }), '');
+  assert.equal(creatorHint({ referred: true, started: true }), '');
+  assert.match(creatorHint({ referred: false, started: true }), /^Came from a creator\? Open their link/);
+  const root = resolve(import.meta.dirname, '..');
+  for (const f of ['affiliate/index.html', 'unlimited/index.html', 'terms/index.html', 'public/news.json', 'public/llms.txt']) {
+    assert.ok(!readFileSync(resolve(root, f), 'utf8').includes(SHARED_CODE), f);
+  }
+});
+
+test('An affiliate link keeps the name and the code through sign-in to checkout', async () => {
+  const { search } = new URL(shareUrl('alex', true));
+  const storage = makeMemoryStorage();
+  captureFirstTouchReferral({ search, pathname: '/unlimited/', storage, doc: { cookie: '' }, fetchFn: null });
+  assert.equal(readStoredReferral({ storage, cookieStr: '' }).code, 'alex');
+  const href = resolveCheckoutHref('monthly', { search });
+  const console1 = new URL(href, 'https://malibu.tech');
+  const authSrc = readFileSync(resolve(import.meta.dirname, '..', 'console/auth.js'), 'utf8');
+  const { extractPreservedReturnQuery } = await import(`data:text/javascript;charset=utf-8,${encodeURIComponent(authSrc)}`);
+  // After sign-in the Console reopens with the query kept here.
+  for (const url of [console1, new URL(`/console/?${extractPreservedReturnQuery(console1.search)}`, 'https://malibu.tech')]) {
+    assert.equal(url.searchParams.get('ref'), 'alex', url.href);
+    assert.equal(resolveInitialPromoCode({ search: url.search, storage: makeMemoryStorage() }), SHARED_CODE, url.href);
+  }
+});
+
+test('The name typed before sign-in is kept for the Console', () => {
+  const storage = makeMemoryStorage();
+  rememberWantedName('Alex', storage);
+  assert.equal(readWantedName(storage), 'alex');
+  rememberWantedName('', storage);
+  assert.equal(readWantedName(storage), '');
+});
+
+test('Console shows the 12-month view only once those terms started', () => {
+  const now = Date.UTC(2027, 0, 15);
+  assert.equal(yearlyTermsStarted({}, now), false);
+  assert.equal(yearlyTermsStarted({ new_terms_since_utc: '' }, now), false);
+  assert.equal(yearlyTermsStarted({ new_terms_since_utc: '2027-02-01T00:00:00Z' }, now), false);
+  assert.equal(yearlyTermsStarted({ new_terms_since_utc: '2027-01-15T00:00:00Z' }, now), true);
+});
+
+test('Console earnings list joins both ledgers, newest first', () => {
+  const rows = earningRows({
+    ledger: [{ accrued_at_utc: '2027-01-02T00:00:00Z', paid_spend_credits: 10, rate_bps: 1000, commission_credits: 1, status: 'available' }],
+    commission_ledger: [
+      { kind: 'unlimited', accrued_at_utc: '2027-01-03T00:00:00Z', status: 'pending', mature_at_utc: '2027-02-02T00:00:00Z' },
+      { kind: 'card_usage', accrued_at_utc: '2027-01-01T00:00:00Z', status: 'void' },
+    ],
+  });
+  assert.deepEqual(rows.map((r) => [r.what, r.status]), [
+    ['Unlimited', 'Ready February 2, 2027'],
+    ['Pay-as-you-go, crypto', 'Ready'],
+    ['Pay-as-you-go, card', 'Cancelled'],
+  ]);
+  assert.deepEqual(earningRows({}), []);
+});
+
+test('Payout note says what is missing before USDC is sent', () => {
+  const dash = { min_withdrawal_usdc: '50.000000', available_usdc: '20.000000' };
+  assert.match(payoutNote(dash, true), /You need \$30\.00 more/);
+  assert.match(payoutNote({ ...dash, available_usdc: '50.000000' }, true), /next monthly payout/);
+  assert.match(payoutNote({ ...dash, available_usdc: '50.000000' }, false), /Add your Base wallet/);
+  assert.match(payoutNote({ ...dash, prepared_payout_usdc: '60.000000' }, true), /\$60\.00 in USDC is being sent/);
+});
+
+test('Top-up bonus notice shows what the next top-up brings', () => {
+  const offer = { max_credits: 15_000_000, crypto_bps: 1000, card_bps: 500 };
+  assert.equal(renderBuyerGiftsHtml(null), '');
+  assert.equal(renderBuyerGiftsHtml({ gift: { credits: 1 }, offer: null }), '');
+  assert.equal(renderBuyerGiftsHtml({ gift: null, offer: { max_credits: 15_000_000 } }), '');
+  assert.match(renderBuyerGiftsHtml({ gift: null, offer }), /up to \$15\.00 in API credit on your first top-up: 10% with crypto or 5% by card\./);
+  assert.match(renderBuyerGiftsHtml({ gift: null, offer: { ...offer, card_bps: 0 } }), /first top-up: 10% with crypto\./);
+  const locked = (why, card = 500) => renderBuyerGiftsHtml({ gift: null, offer: { max_credits: 15_000_000, card_bps: card, crypto_locked: why, crypto_locked_bps: 1000 } });
+  assert.match(locked('github_missing'), /first top-up: 5% by card\. To get 10% with crypto, open the same link again and sign in with a GitHub account that is at least 90 days old/);
+  assert.match(locked('github_age_unknown'), /sign in with GitHub again/);
+  assert.match(locked('github_too_new', 0), /on your first top-up\. The 10% bonus for crypto needs a GitHub account/);
 });
 
 test('Billing view is 100% Base USDC native (no Stripe/Card checkout) and /affiliate page uses local assets', () => {
@@ -214,4 +316,14 @@ test('Billing view is 100% Base USDC native (no Stripe/Card checkout) and /affil
   assert.ok(!affHtml.includes('href="/ehbp/"'), 'affiliate/index.html must not link to removed /ehbp/ route');
   assert.ok(!affHtml.includes('Base USDC on Base'), 'affiliate/index.html must not repeat redundant Base USDC on Base copy');
   assert.ok(!affHtml.includes('#ef8170'), 'affiliate/index.html must not use eye-burn #ef8170 text on teal');
+});
+
+test('Terms state the affiliate offer, and its launch date is filled in', () => {
+  const terms = readFileSync(resolve(import.meta.dirname, '..', 'terms/index.html'), 'utf8');
+  assert.match(terms, /id="affiliate-program"/);
+  assert.match(terms, /id="affiliate-gifts"/);
+  assert.doesNotMatch(terms, /20% lifetime/);
+  // Fails on purpose until launch day, so the page cannot go live without a date.
+  assert.doesNotMatch(terms, /\[launch date\]/, 'replace [launch date] in terms/index.html on launch day');
+  assert.ok(Number.isFinite(Date.parse(OFFER_SINCE_UTC)), 'set OFFER_SINCE_UTC in src/affiliate-share.mjs on launch day');
 });

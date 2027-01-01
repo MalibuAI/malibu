@@ -1508,6 +1508,7 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     export const formatTokenCount = (n) => String(n || 0);
     export const getAutoRecharge = async () => ({});
     export const getBalance = async () => ({ account_id: 'acct_123', credit_balance: 0, usdc_available: '0', held: '0', deposit_rails: ['base_usdc', 'stripe_card'], stripe_card: { enabled: true, min_topup_usd: 10, max_topup_usd: 500 } });
+    export const getBuyerGifts = async () => null;
     export const getMyPlan = async () => globalThis.__pass?.plan || globalThis.__testPlan || ({ active: false, unlimited: { active: true, subscription_status: 'active', subscription_mode: 'monthly', subscription_seats: 1, agents: 1, max_concurrent_slots: 5, fair_use_units_per_day: 8000000, fair_use_units_24h: 120000, renewal_date_utc: '2027-02-01T00:00:00Z' } });
     export const getPayoutSummary = async () => { throw new Error('should not fetch payout summary in unlimited mode'); };
     export const getPlansCatalog = async () => globalThis.__pass?.catalog ?? ({ unlimited: { sales_enabled: true, sold_out: false, trial_enabled: true } });
@@ -1557,6 +1558,7 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     .replace("'../no-login-key.mjs'", abs('console/no-login-key.mjs'))
     .replace("'./promo-helpers.mjs'", abs('console/views/promo-helpers.mjs'))
     .replace("'../budget-alerts.mjs'", abs('console/budget-alerts.mjs'))
+    .replace("'./buyer-gifts.mjs'", abs('console/views/buyer-gifts.mjs'))
     .replace("'../../src/plans-data.mjs'", abs('src/plans-data.mjs'))
     .replace("'../../src/qr-svg.mjs'", abs('src/qr-svg.mjs'))
     .replace("'../../src/pass-signin.mjs'", abs('src/pass-signin.mjs'))

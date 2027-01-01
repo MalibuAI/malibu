@@ -59,9 +59,9 @@
 
 ## Affiliate Program
 
-- [Affiliate Program](https://malibu.tech/affiliate/): Earn up to 20% lifetime commission in USD (convert to API credit for a +10% bonus; USDC withdrawals are paused) on settled paid usage from referred accounts.
-- Referred users receive +10% bonus inference credit (up to $20) on their first deposit.
-- 90-day first-touch attribution, 7-day clearing hold, automatic upgrade from Starter (10% Fleet / 5% Routed) to Tier 2 (20% Fleet / 10% Routed) at 5 active paying referrals.
+- [Affiliate Program](https://malibu.tech/affiliate/): Earn 22% of each Malibu Unlimited payment for 12 months, and up to 10% of pay-as-you-go usage funded by crypto or up to 5% funded by card, also for 12 months. Trials, Malibu Pass, and Malibu Pass Plus earn no commission.
+- Referred users get $5 off their first month of Unlimited by card, and a first top-up bonus up to $15: 10% by crypto (needs a sign-in with a GitHub account at least 90 days old) or 5% by card.
+- 90-day first-touch attribution. Commission clears after 7 days (crypto) or 30 days (card and Unlimited), then converts to API credit at +10% or is paid in USDC on Base once a month from $50.
 
 ## Partners
 

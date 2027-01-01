@@ -181,10 +181,10 @@ test('verify/index.html and trust/index.html contain zero inline style attribute
   }
 });
 
-test('affiliate hero grid constrains column width on narrow viewports', () => {
+test('affiliate link form and grids stay within narrow viewports', () => {
   const affCss = readFileSync(resolve(ROOT, 'src/affiliate.css'), 'utf8');
-  assert.match(affCss, /\.aff-hero-grid\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\);/);
-  assert.match(affCss, /\.aff-hero-grid\s*>\s*\*\s*\{[^}]*min-width:\s*0;/);
+  assert.match(affCss, /\.aff-claim label \{[^}]*min-width:\s*0;/);
+  assert.match(affCss, /@media \(max-width: 820px\) \{\s*\.aff-post-grid,[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\);/);
 });
 
 test('docs/docs.json aligns dark default, nav links w/ Plans+Network, Get API key, and X social', () => {

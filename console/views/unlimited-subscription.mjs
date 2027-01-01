@@ -8,6 +8,7 @@
 
 import { UNLIMITED_FUNNEL_CONFIG, unlimitedStandardModel } from '../../src/unlimited-config.mjs';
 import { UNLIMITED_PLAN } from '../../src/plans-data.mjs';
+import { creatorHint } from '../../src/affiliate-share.mjs';
 import { OFFICIAL_MODEL_BENCHMARKS, formatBenchmarkUsd } from '../../src/pricing-benchmarks.mjs';
 import {
   formatCentsUsd,
@@ -718,6 +719,7 @@ export function renderUnlimitedOfferHtml(state = {}) {
           : promoResult
             ? formatUnlimitedPromoSummary(promoResult, { mode: kind })
             : '';
+      const hint = creatorHint(state.referred ? { referred: true } : {});
       promoHtml = `<div class="unl-promo-box" data-unl-promo-box>
         <div class="unl-promo-row">
           <input type="text" class="unl-promo-input" data-unl-promo-input maxlength="32" autocomplete="off" spellcheck="false" value="${esc(promo.code || '')}" placeholder="PROMO CODE" aria-label="Unlimited promo code" ${state.busy ? 'disabled' : ''} />
@@ -725,6 +727,7 @@ export function renderUnlimitedOfferHtml(state = {}) {
           ${(promo.code || promoResult || promo.error) ? `<button type="button" class="btn ghost sm" data-unl-promo-clear ${state.busy ? 'disabled' : ''}>Clear</button>` : ''}
         </div>
         ${statusText ? `<p class="hint unl-promo-status${promo.error ? ' err' : promoResult ? ' ok' : ''}" role="status">${esc(statusText)}</p>` : ''}
+        ${hint ? `<p class="hint">${hint}</p>` : ''}
       </div>`;
     }
   }

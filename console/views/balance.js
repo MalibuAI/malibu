@@ -9,6 +9,7 @@ import {
   formatTokenCount,
   getAutoRecharge,
   getBalance,
+  getBuyerGifts,
   getMyPlan,
   getPayoutSummary,
   getPlansCatalog,
@@ -45,6 +46,7 @@ import {
   cancelPassSubscription,
   joinPassWaitlist,
 } from '../api.js';
+import { renderBuyerGiftsHtml } from './buyer-gifts.mjs';
 import { CREATE_KEY_LABEL, createNoLoginKey } from '../no-login-key.mjs';
 import {
   STUDIO_BONUS_CLARITY_NOTE,
@@ -527,7 +529,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     </div>
     <p class="hint" data-pass-status role="status" style="min-height:1.4em;margin-top:8px;"></p>`;
 
-  const trialUsedSlotHtml = `<div data-trial-used-slot role="status"></div>`;
+  const trialUsedSlotHtml = `<div data-trial-used-slot role="status"></div><div data-buyer-gifts role="status"></div>`;
 
   const billingStatsHtml = `
     <div class="billing-stats">
@@ -936,6 +938,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   const withdrawInput = root.querySelector('#withdraw-amount');
 
   const initialStoredPromo = resolveInitialPromoCode({ search: window.location.search });
+  let referred = false; // the account joined through an affiliate link
   const unlPromo = {
     code: initialStoredPromo,
     open: Boolean(initialStoredPromo),
@@ -2189,6 +2192,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       signInRequired: unlimitedOfferNeedsSignIn(lastBalance),
       inAppBrowser,
       promo: unlPromo,
+      referred,
     });
     if (specsOpen) wrap.querySelector('.unl-specs').open = true;
     // The notice is at the top of the page, so do not scroll past it.
@@ -2720,7 +2724,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
 
     const pendingParts = [];
     if (nodePending > 0) pendingParts.push(`${formatUsd(nodePending)} node pending`);
-    if (affPending > 0) pendingParts.push(`${formatUsd(affPending)} affiliate in 7-day hold`);
+    if (affPending > 0) pendingParts.push(`${formatUsd(affPending)} affiliate on hold`);
     const unverified = Number(sum.unverified_node_count || 0);
     if (unverified > 0) {
       const held = Number(sum.unverified_node_ready_usdc || 0) + Number(sum.unverified_node_pending_usdc || 0);
@@ -2748,7 +2752,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       badge.textContent = 'Affiliate USDC';
       badge.className = 'badge pro';
     } else if (affPending > 0) {
-      badge.textContent = '7-day hold active';
+      badge.textContent = 'Affiliate on hold';
       badge.className = 'badge';
     } else {
       badge.textContent = 'Node / Affiliate only';
@@ -2759,6 +2763,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     root.querySelectorAll('[data-payouts-only]').forEach((node) => { node.hidden = !payoutsEnabled; });
     if (!hasActivity) {
       desc.textContent = 'We could not find a node or affiliate earnings on this account. If you host a node or expect a payout, contact Support.';
+    } else if (sum.affiliate_monthly_payouts && !sum.node_provider_eligible && !unverified) {
+      desc.textContent = 'We send affiliate earnings in USDC on Base once a month, from $50. Bind the wallet that should get them.';
     } else if (!payoutsEnabled) {
       desc.textContent = 'Base USDC withdrawal payouts are temporarily paused while automated settlement is offline. Your earned balance remains intact.';
     } else if (!eligible && affPending === 0) {
@@ -2834,7 +2840,18 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     })
     .catch(() => {});
 
+  // Shown on Billing and after checkout, so a buyer sees the bonus that is still open.
+  function refreshBuyerGifts() {
+    const key = loadKey();
+    getBuyerGifts().then((gifts) => {
+      if (closed || key !== loadKey()) return;
+      referred = Boolean(gifts?.gift || gifts?.offer);
+      el('buyer-gifts').innerHTML = renderBuyerGiftsHtml(gifts);
+    }).catch(() => {});
+  }
+
   async function refreshAll() {
+    refreshBuyerGifts();
     const reqGen = planRequestGen;
     const reqKey = loadKey();
     const [balRes, sumRes, stakeRes, planRes, usageRes, catRes, passRes] = await Promise.allSettled([

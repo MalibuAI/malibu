@@ -4,15 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#143A45" />
-  <meta name="description" content="Earn up to 20% lifetime commission by referring users to Malibu's uncensored AI inference router. Referred buyers get +10% bonus credit up to $20." />
+  <meta name="description" content="Earn 22% of every Unlimited payment for 12 months for each customer you bring to Malibu. Your followers get $5 off their first month and a first top-up bonus." />
 
   <link rel="canonical" href="https://malibu.tech/affiliate/" />
 
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Malibu" />
   <meta property="og:url" content="https://malibu.tech/affiliate/" />
-  <meta property="og:title" content="Malibu Affiliate Program · Up to 20% lifetime commission" />
-  <meta property="og:description" content="Refer anyone to Malibu and earn up to 20% lifetime commission on settled paid usage. Referred accounts get +10% bonus credit up to $20." />
+  <meta property="og:title" content="Malibu Affiliate Program · Earn 22% for a year" />
+  <meta property="og:description" content="Earn 22% of every Unlimited payment for 12 months for each customer you bring to Malibu. Your followers get $5 off their first month and a first top-up bonus." />
   <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg?v=4" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
@@ -22,12 +22,12 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:site" content="@malibuonbase" />
   <meta name="twitter:creator" content="@malibuonbase" />
-  <meta name="twitter:title" content="Malibu Affiliate Program · Up to 20% lifetime commission" />
-  <meta name="twitter:description" content="Earn up to 20% lifetime commission on settled paid AI usage. Referred buyers get +10% bonus inference credit up to $20." />
+  <meta name="twitter:title" content="Malibu Affiliate Program · Earn 22% for a year" />
+  <meta name="twitter:description" content="Earn 22% of every Unlimited payment for 12 months for each customer you bring to Malibu. Your followers get $5 off their first month and a first top-up bonus." />
   <meta name="twitter:image" content="https://malibu.tech/images/brand/og-card.jpg?v=4" />
   <meta name="twitter:image:alt" content="Malibu: Unlimited tokens. $29 a month." />
 
-  <title>Malibu Affiliate Program · Up to 20% lifetime commission</title>
+  <title>Malibu Affiliate Program · Earn 22% for a year</title>
 
   <script type="application/ld+json">
   {
@@ -35,7 +35,7 @@
     "@type": "WebPage",
     "name": "Malibu Affiliate Program",
     "url": "https://malibu.tech/affiliate/",
-    "description": "Earn up to 20% lifetime commission in USD by referring developers to Malibu's OpenAI-compatible TEE inference router.",
+    "description": "Earn 22% of every Unlimited payment for 12 months for each customer you bring to Malibu. Your followers get $5 off their first month and a first top-up bonus.",
     "isPartOf": {
       "@type": "WebSite",
       "name": "Malibu",
@@ -112,414 +112,131 @@
       </picture>
     </div>
     <div class="aff-hero-scrim" aria-hidden="true"></div>
-    <div class="section-grain" aria-hidden="true"></div>
 
     <div class="aff-container">
-      <div class="aff-hero-grid">
+      <h1 class="aff-hero-h1">Share Malibu.<br />Earn 22% for a year.</h1>
+      <p class="aff-hero-sub">Get $5.28 for the first month and $6.38 every month after, for each person who pays for Unlimited through your link. They get $5 off their first month. No application.</p>
+
+      <form id="aff-claim" class="aff-claim">
+        <label for="aff-name"><span>malibu.tech/?ref=</span><input id="aff-name" type="text" placeholder="yourname" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="aff-claim-msg" /></label>
+        <button id="aff-claim-btn" type="submit" class="aff-btn-primary">Get my link</button>
+      </form>
+      <p id="aff-claim-msg" class="aff-claim-msg" role="status">Type your name and watch your posts and images update.</p>
+
+      <div id="aff-signin" class="aff-signin" hidden>
+        <h2>Sign in once to turn your link on</h2>
+        <div id="aff-wallet-buttons" class="aff-wallet-grid"></div>
+        <p id="aff-wallet-status" class="aff-wallet-status" role="status" hidden></p>
+        <a href="/console/?view=affiliates" class="aff-btn-ghost">Use GitHub or Google instead</a>
+      </div>
+
+      <div id="aff-account" class="aff-account" hidden>
+        <span id="ref-wallet-badge" class="aff-wallet-session-pill" hidden></span>
+        <a href="/console/?view=affiliates">See your earnings</a>
+        <button id="aff-wallet-signout" type="button" class="aff-link-signout">Sign out</button>
+      </div>
+
+      <div class="aff-fan" role="group" aria-label="Ready-made share images">
+        <button type="button" class="aff-card aff-card--coral" data-card="coral" aria-label="Save image: Unlimited AI for your coding agent.">
+          <img src="/brand/logo/malibu-wordmark-dark.svg" width="71" height="17" alt="" />
+          <b>Unlimited AI for your coding agent.</b>
+          <span data-share-link>malibu.tech/?ref=yourname</span>
+        </button>
+        <button type="button" class="aff-card aff-card--photo" data-card="photo" aria-label="Save image: DeepSeek V4.1 Flash. One flat price.">
+          <img src="/brand/logo/malibu-wordmark-light.svg" width="71" height="17" alt="" />
+          <b>DeepSeek V4.1 Flash. One flat price.</b>
+          <span data-share-link>malibu.tech/?ref=yourname</span>
+        </button>
+        <button type="button" class="aff-card aff-card--gold" data-card="gold" aria-label="Save image: $29 a month. No token bill.">
+          <img src="/brand/logo/malibu-wordmark-dark.svg" width="71" height="17" alt="" />
+          <b>$29 a month. No token bill.</b>
+          <span data-share-link>malibu.tech/?ref=yourname</span>
+        </button>
+        <button type="button" class="aff-card aff-card--deep" data-card="deep" aria-label="Save image: First month $24. Then $29 a month.">
+          <img src="/brand/logo/malibu-wordmark-light.svg" width="71" height="17" alt="" />
+          <b>First month $24. Then $29 a month.</b>
+          <span data-share-link>malibu.tech/?ref=yourname</span>
+        </button>
+      </div>
+      <p id="aff-card-msg" class="aff-fan-note" role="status">Choose an image to save it with your link on it.</p>
+    </div>
+  </section>
+
+  <!-- READY-MADE POST -->
+  <section id="kit" class="aff-section aff-post-section" aria-labelledby="kit-heading">
+    <div class="aff-container">
+      <div class="aff-section-head">
+        <h2 id="kit-heading" class="aff-h2">Your post is already written</h2>
+        <p class="aff-lead">Pick where you share. The words and your link are ready to go.</p>
+      </div>
+      <div class="aff-post-grid">
         <div>
-          <div class="aff-kicker">Affiliate Program</div>
-          <h1 class="aff-hero-h1">Earn up to 20% lifetime commission.</h1>
-          <p class="aff-hero-sub">
-            Refer anyone to Malibu and earn recurring payouts on their settled PAYG paid usage for as long as their account stays active (discounted Member Tier calls on the 11 covered models are excluded).
-          </p>
-          <div class="aff-perk-callout">
-            <span class="aff-perk-dot" aria-hidden="true"></span>
-            <span>Referred accounts receive <strong>+10% bonus inference credit (up to $20)</strong> on their first deposit.</span>
+          <div id="aff-tabs" class="aff-tabs" role="group" aria-label="Where you share">
+            <button type="button" data-post="X" aria-pressed="true">X</button>
+            <button type="button" data-post="Telegram" aria-pressed="false">Telegram</button>
+            <button type="button" data-post="YouTube" aria-pressed="false">YouTube</button>
+            <button type="button" data-post="Discord" aria-pressed="false">Discord</button>
           </div>
-          <div class="aff-hero-actions">
-            <a id="hero-primary-cta" href="/console/?view=affiliates" class="aff-btn-primary">
-              Get your referral link →
-            </a>
-            <a href="#calculator" class="aff-btn-ghost">
-              Estimate monthly payout ↓
-            </a>
+          <div id="aff-post" class="aff-post"></div>
+          <div class="aff-post-actions">
+            <button id="aff-copy-post" type="button" class="aff-btn-primary">Copy post</button>
+            <button id="aff-copy-link" type="button" class="aff-btn-ghost">Copy link only</button>
           </div>
+          <p id="aff-copy-msg" class="aff-caption" role="status">Copy a post, then change it any way you like.</p>
         </div>
-
-        <!-- STATE-AWARE REFERRAL LINK CONSOLE -->
-        <aside id="aff-link-console" class="aff-link-console" data-auth-state="signed-out" aria-label="Referral link console">
-          <div class="aff-link-console-head">
-            <span class="aff-console-label">Your Referral Link</span>
-            <span class="aff-status-pill" data-state-signed-out>Sign in required</span>
-            <span id="ref-tier-badge" class="aff-status-pill aff-status-pill--active" data-state-signed-in>Starter · 10%</span>
-          </div>
-
-          <div data-state-signed-out>
-            <div class="aff-url-box aff-url-box--preview" aria-label="Referral link preview">
-              <span class="aff-url-prefix">malibu.tech/?ref=</span><span class="aff-url-placeholder">your-handle</span>
-            </div>
-            <div class="aff-wallet-panel" data-aff-wallet-signin>
-              <div class="aff-wallet-head">1-click instant link with your wallet</div>
-              <div id="aff-wallet-buttons" class="aff-wallet-grid"></div>
-              <p id="aff-wallet-status" class="aff-wallet-status" role="status" hidden></p>
-            </div>
-            <a href="/console/?view=affiliates" class="aff-btn-ghost aff-link-console-cta">
-              Or sign in with GitHub →
-            </a>
-            <p class="aff-link-console-meta">
-              Activated immediately on sign-in with zero application process. Unlock a custom vanity slug automatically at 5 paying referrals.
-            </p>
-          </div>
-
-          <div data-state-signed-in>
-            <div id="ref-wallet-badge" class="aff-wallet-session-pill" hidden></div>
-            <div class="aff-url-box">
-              <span class="aff-url-prefix">malibu.tech/?ref=</span>
-              <input id="ref-code-input" class="aff-url-live-input" type="text" readonly aria-label="Your active referral slug" value="" />
-            </div>
-            <button id="ref-copy-btn" type="button" class="aff-btn-primary aff-link-console-cta" aria-live="polite">
-              Copy referral link
-            </button>
-            <div class="aff-link-console-foot">
-              <p class="aff-link-console-meta">
-                Track live clicks, attribution, and cleared earnings in the <a href="/console/?view=affiliates">Affiliate Console →</a>
-              </p>
-              <button id="aff-wallet-signout" type="button" class="aff-link-signout" hidden>Disconnect</button>
-            </div>
-          </div>
-        </aside>
-      </div>
-    </div>
-  </section>
-
-  <!-- 4-COLUMN PROOF STRIP -->
-  <section class="aff-proof-band" aria-label="Program rules">
-    <div class="aff-container">
-      <div class="aff-proof-grid">
-        <div class="aff-proof-cell">
-          <div class="aff-proof-metric">90-day attribution</div>
-          <p class="aff-proof-desc">First-touch cookie holds your credit for 90 days before signup and binds the account for life.</p>
-        </div>
-        <div class="aff-proof-cell">
-          <div class="aff-proof-metric">Paid usage only</div>
-          <p class="aff-proof-desc">Commissions accrue strictly on settled deposits. Free 1M daily tokens and bonus credits pay $0.</p>
-        </div>
-        <div class="aff-proof-cell">
-          <div class="aff-proof-metric">+10% as API credit</div>
-          <p class="aff-proof-desc">Convert cleared earnings to API credit anytime for a +10% bonus. USDC withdrawals are paused; your balance stays yours.</p>
-        </div>
-        <div class="aff-proof-cell">
-          <div class="aff-proof-metric">7-day clearing hold</div>
-          <p class="aff-proof-desc">Accrued earnings clear after 7 days to verify settled usage and block self-referrals.</p>
+        <div>
+          <img class="aff-preview" src="/images/brand/og-card.jpg?v=4" width="1200" height="630" loading="lazy" alt="Malibu: Unlimited tokens. $29 a month." />
+          <p class="aff-caption">Followers see this image when you paste your link.</p>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- WHY MALIBU (What to tell your audience) -->
-  <section id="why-malibu" class="aff-section" style="padding-bottom: 0;" aria-labelledby="why-heading">
-    <div class="aff-container">
-      <div class="aff-section-head">
-        <div class="aff-kicker">Why Malibu Converts</div>
-        <h2 id="why-heading" class="aff-h2">Give your audience an easy reason to switch</h2>
-        <p class="aff-lead">Referrals only pay when people actually stay and spend. Here is why users move their AI workloads to Malibu and keep calling the API.</p>
-      </div>
-
-      <div class="aff-why-grid">
-        <article class="aff-why-card">
-          <div class="aff-why-tag">Lowest Market Pricing</div>
-          <h3 class="aff-why-title">Best pricing on DeepSeek V4.1 Flash &amp; Uncensored</h3>
-          <p class="aff-why-body">Pay-as-you-go pricing up to 10x cheaper than mainstream cloud routers, with zero monthly subscription lock-in and cached prompt discounts built in.</p>
-          <div class="aff-why-stat">DeepSeek V4.1 Flash: $0.042 in / $0.175 out per 1M tokens</div>
-        </article>
-
-        <article class="aff-why-card">
-          <div class="aff-why-tag">Uncensored + Frontier</div>
-          <h3 class="aff-why-title">Uncensored and frontier models in one API</h3>
-          <p class="aff-why-body">DeepSeek V4.1 Flash Uncensored, GLM 5.3 Flash Uncensored, Claude, GPT, and Kimi behind one OpenAI and Anthropic-compatible endpoint for Claude Code, Codex, Cline, and Cursor.</p>
-          <div class="aff-why-stat">DeepSeek V4.1 Flash Uncensored: $0.150 in / $0.560 out (TEE route: $0.58 / $1.79)</div>
-        </article>
-
-        <article class="aff-why-card">
-          <div class="aff-why-tag">Hardware-Attested Privacy</div>
-          <h3 class="aff-why-title">Intel TDX &amp; NVIDIA TEE private routing</h3>
-          <p class="aff-why-body">Private router routes run inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing, merged RFC 9458 EHBP + Confined ZDR Tier 1/2 proofs (<a href="/verify/">malibu.tech/verify</a>), alongside an optional community Apple Silicon pool clearly labeled per route.</p>
-          <div class="aff-why-stat">Intel TDX + NVIDIA TEE enclaves · ZDR routing</div>
-        </article>
-
-        <article class="aff-why-card">
-          <div class="aff-why-tag">Frictionless First Click</div>
-          <h3 class="aff-why-title">Free daily quota plus +10% bonus on your link</h3>
-          <p class="aff-why-body">Anyone clicking your link can test models immediately with 1M free tokens per day, then get +10% extra inference credit (up to $20) on their first deposit.</p>
-          <div class="aff-why-stat">1M free tokens/day + up to $20 bonus credit</div>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <!-- INTERACTIVE PAYOUT CALCULATOR -->
+  <!-- EARNINGS EXAMPLE -->
   <section id="calculator" class="aff-section" aria-labelledby="calc-heading">
+    <div class="aff-container aff-calc">
+      <div>
+        <h2 id="calc-heading" class="aff-h2">What could you earn?</h2>
+        <label for="aff-people" class="aff-lead"><strong id="aff-people-val">10 people</strong> on Unlimited at $29 a month</label>
+        <input id="aff-people" class="aff-range" type="range" min="1" max="100" value="10" />
+        <p class="aff-lead">You earn while they stay subscribed, for up to 12 months each. This is an example, not a promise.</p>
+      </div>
+      <div>
+        <div id="aff-monthly" class="aff-calc-big">$63.80</div>
+        <p class="aff-lead">a month (<strong id="aff-first">$52.80</strong> in the first month), or <strong id="aff-yearly">$754.60</strong> if they all stay for 12 months</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- STEPS -->
+  <section class="aff-section aff-band" aria-labelledby="steps-heading">
     <div class="aff-container">
       <div class="aff-section-head">
-        <div class="aff-kicker">Payout Calculator</div>
-        <h2 id="calc-heading" class="aff-h2">Estimate your monthly payouts</h2>
-        <p class="aff-lead">Model recurring revenue across active paying referrals, average monthly spend, and Fleet vs. Routed model mix.</p>
+        <h2 id="steps-heading" class="aff-h2">Three steps, about a minute</h2>
       </div>
-
-      <div class="aff-calc-shell">
-        <div class="aff-calc-controls">
-          <div>
-            <div class="aff-slider-row" style="margin-bottom: 10px;">
-              <span class="aff-slider-label">Commission tier</span>
-              <span class="aff-slider-label" style="color: var(--ice-white-50);">Auto-upgrades at 5+ users</span>
-            </div>
-            <div class="aff-tier-toggle" role="group" aria-label="Commission tier">
-              <button id="tier-btn-starter" type="button" class="aff-tier-btn" aria-pressed="false">Starter (10% / 5%)</button>
-              <button id="tier-btn-pro" type="button" class="aff-tier-btn" aria-pressed="true">Tier 2 (20% / 10%)</button>
-            </div>
-          </div>
-
-          <div class="aff-slider-group">
-            <div class="aff-slider-row">
-              <label for="calc-users" class="aff-slider-label">Active paying referrals</label>
-              <output id="calc-users-val" for="calc-users" class="aff-slider-value">25 users</output>
-            </div>
-            <input id="calc-users" class="aff-range" type="range" min="1" max="250" step="1" value="25" />
-          </div>
-
-          <div class="aff-slider-group">
-            <div class="aff-slider-row">
-              <label for="calc-spend" class="aff-slider-label">Average monthly spend per user</label>
-              <output id="calc-spend-val" for="calc-spend" class="aff-slider-value">$150 / mo</output>
-            </div>
-            <input id="calc-spend" class="aff-range" type="range" min="10" max="2000" step="10" value="150" />
-          </div>
-
-          <div class="aff-slider-group">
-            <div class="aff-slider-row">
-              <label for="calc-mix" class="aff-slider-label">Model mix (Fleet vs. Routed)</label>
-              <output id="calc-mix-val" for="calc-mix" class="aff-slider-value">70% Fleet / 30% Routed</output>
-            </div>
-            <input id="calc-mix" class="aff-range" type="range" min="0" max="100" step="10" value="30" />
-          </div>
+      <div class="aff-steps">
+        <div>
+          <h3>Pick your name</h3>
+          <p>Sign in once with GitHub, Google or a wallet. Your link works right away.</p>
         </div>
-
-        <div class="aff-calc-ledger" aria-live="polite">
-          <div>
-            <div class="aff-ledger-hero-label">Estimated Monthly Payout</div>
-            <div class="aff-ledger-hero-val">
-              <span id="calc-monthly-val">$638</span><span class="aff-ledger-hero-unit">/ mo</span>
-            </div>
-          </div>
-
-          <div class="aff-ledger-rows">
-            <div class="aff-ledger-row">
-              <span class="aff-ledger-row-label">Annualized run-rate</span>
-              <span id="calc-yearly-val" class="aff-ledger-row-val">$7,650 / yr</span>
-            </div>
-            <div class="aff-ledger-row">
-              <span class="aff-ledger-row-label">Effective commission rate</span>
-              <span id="calc-rate-val" class="aff-ledger-row-val">17.0%</span>
-            </div>
-            <div class="aff-ledger-row">
-              <span class="aff-ledger-row-label">Converted to API credit (+10%)</span>
-              <span id="calc-credit-val" class="aff-ledger-row-val aff-ledger-row-val--gold">$701 / mo</span>
-            </div>
-          </div>
-
-          <p class="aff-calc-note">
-            Illustrative estimate on settled PAYG paid API usage. Routed commissions are capped at 50% of net margin; free daily quota, bonus credits, and discounted Member Tier calls on the 11 covered models pay $0.
-          </p>
+        <div>
+          <h3>Post it</h3>
+          <p>Use a ready-made post or your own words. Add the link to a bio, video or group.</p>
+        </div>
+        <div>
+          <h3>Get paid</h3>
+          <p>See what you earned in the Console. Get USDC every month from $50, or take credit worth 10% more.</p>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- COMMISSION TIERS -->
-  <section id="tiers" class="aff-section" style="padding-top: 0;" aria-labelledby="tiers-heading">
-    <div class="aff-container">
-      <div class="aff-section-head">
-        <div class="aff-kicker">Commission Schedule</div>
-        <h2 id="tiers-heading" class="aff-h2">Two commission tiers with automatic upgrades</h2>
-        <p class="aff-lead">Every authenticated account starts on Starter right away and moves to Tier 2 automatically at five active paying referrals.</p>
-      </div>
-
-      <div class="aff-tiers-grid">
-        <article class="aff-tier-card aff-tier-card--starter">
-          <div class="aff-tier-top">
-            <h3 class="aff-tier-name">Starter</h3>
-            <span class="aff-tier-badge">Default</span>
-          </div>
-          <p class="aff-tier-qual">Active on every Malibu account</p>
-
-          <div class="aff-tier-rate-block">
-            <span class="aff-tier-rate-num">10%</span>
-            <span class="aff-tier-rate-caption">Fleet models · 5% Routed models</span>
-          </div>
-
-          <ul class="aff-tier-list">
-            <li class="aff-tier-row">
-              <span class="aff-tier-row-label">Fleet models commission</span>
-              <span class="aff-tier-row-val aff-tier-row-val--mono">10% lifetime</span>
-            </li>
-            <li class="aff-tier-row">
-              <span class="aff-tier-row-label">Routed models commission</span>
-              <span class="aff-tier-row-val aff-tier-row-val--mono">5% lifetime</span>
-            </li>
-            <li class="aff-tier-row">
-              <span class="aff-tier-row-label">Referral link</span>
-              <span class="aff-tier-row-val">Auto-generated on sign-in</span>
-            </li>
-            <li class="aff-tier-row">
-              <span class="aff-tier-row-label">Payout rail</span>
-              <span class="aff-tier-row-val">API credit (+10%) · USDC paused</span>
-            </li>
-            <li class="aff-tier-row">
-              <span class="aff-tier-row-label">Minimum USDC payout</span>
-              <span class="aff-tier-row-val aff-tier-row-val--mono">$10 USDC</span>
-            </li>
-            <li class="aff-tier-row">
-              <span class="aff-tier-row-label">Credit conversion</span>
-              <span class="aff-tier-row-val">+10% API credit bonus</span>
-            </li>
-          </ul>
-        </article>
-
-        <article class="aff-tier-card aff-tier-card--boosted">
-          <div class="aff-tier-top">
-            <h3 class="aff-tier-name">Tier 2</h3>
-            <span class="aff-tier-badge aff-tier-badge--boosted">5+ Paying Referrals</span>
-          </div>
-          <p class="aff-tier-qual">Unlocked automatically at 5 active paying referrals</p>
-
-          <div class="aff-tier-rate-block">
-            <span class="aff-tier-rate-num">20%</span>
-            <span class="aff-tier-rate-caption">Fleet models · 10% Routed models</span>
-          </div>
-
-          <ul class="aff-tier-list">
-            <li class="aff-tier-row">
-              <span class="aff-tier-row-label">Fleet models commission</span>
-              <span class="aff-tier-row-val aff-tier-row-val--mono">20% lifetime</span>
-            </li>
-            <li class="aff-tier-row">
-              <span class="aff-tier-row-label">Routed models commission</span>
-              <span class="aff-tier-row-val aff-tier-row-val--mono">10% (≤ 50% net margin)</span>
-            </li>
-            <li class="aff-tier-row">
-              <span class="aff-tier-row-label">Referral link</span>
-              <span class="aff-tier-row-val">Custom vanity slug</span>
-            </li>
-            <li class="aff-tier-row">
-              <span class="aff-tier-row-label">Payout rail</span>
-              <span class="aff-tier-row-val">API credit (+10%) · USDC paused</span>
-            </li>
-            <li class="aff-tier-row">
-              <span class="aff-tier-row-label">Minimum USDC payout</span>
-              <span class="aff-tier-row-val aff-tier-row-val--mono">$10 USDC</span>
-            </li>
-            <li class="aff-tier-row">
-              <span class="aff-tier-row-label">Credit conversion</span>
-              <span class="aff-tier-row-val">+10% API credit bonus</span>
-            </li>
-          </ul>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <!-- UNIFIED COMPARISON MATRIX -->
-  <section id="comparison" class="aff-section" style="padding-top: 0;" aria-labelledby="comp-heading">
-    <div class="aff-container">
-      <div class="aff-section-head">
-        <div class="aff-kicker">Benchmark</div>
-        <h2 id="comp-heading" class="aff-h2">How Malibu compares to other AI inference platforms</h2>
-        <p class="aff-lead">Most AI routers pay nothing or exclude private TEE models from commissions.</p>
-      </div>
-
-      <div class="aff-comp-wrap">
-        <table class="aff-comp-table">
-          <thead>
-            <tr>
-              <th scope="col">Platform</th>
-              <th scope="col">Commission</th>
-              <th scope="col">Duration</th>
-              <th scope="col">Payout Rail</th>
-              <th scope="col">Limits &amp; Gates</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr class="aff-comp-row--malibu">
-              <td>
-                <span class="aff-comp-platform">
-                  <span>Malibu</span>
-                  <span class="aff-lifetime-pill">Lifetime</span>
-                </span>
-              </td>
-              <td>10%–20% Fleet · 5%–10% Routed</td>
-              <td>Lifetime of account</td>
-              <td>API credit (+10%); USDC withdrawals paused</td>
-              <td>None (Starter instant; Tier 2 at 5)</td>
-            </tr>
-            <tr>
-              <td>Lyber.ai</td>
-              <td>Bonus credits only</td>
-              <td>Per paid month</td>
-              <td>Platform credit only (no cash withdrawal)</td>
-              <td>Account required</td>
-            </tr>
-            <tr>
-              <td>NanoGPT</td>
-              <td>10% usage · 5% subscriptions</td>
-              <td>Recurring</td>
-              <td>USD / crypto</td>
-              <td>TEE &amp; private models excluded</td>
-            </tr>
-            <tr>
-              <td>RunPod</td>
-              <td>Tiered revshare</td>
-              <td>6-month cap</td>
-              <td>Credit / payout</td>
-              <td>25-user minimum gate</td>
-            </tr>
-            <tr>
-              <td>Major AI Routers &amp; Frontier APIs</td>
-              <td>0% (no public program)</td>
-              <td>—</td>
-              <td>—</td>
-              <td>No public affiliate program</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </section>
-
-  <!-- 3-STEP LAUNCH RAIL -->
-  <section class="aff-section aff-steps-band" aria-labelledby="steps-heading">
-    <div class="aff-container">
-      <div class="aff-section-head">
-        <div class="aff-kicker">How It Works</div>
-        <h2 id="steps-heading" class="aff-h2">Start earning in under a minute</h2>
-      </div>
-
-      <div class="aff-steps-grid">
-        <div class="aff-step-card">
-          <div class="aff-step-num">01</div>
-          <h3 class="aff-step-title">Sign in to Console</h3>
-          <p class="aff-step-body">Open your Malibu account to unlock your referral link immediately.</p>
-        </div>
-        <div class="aff-step-card">
-          <div class="aff-step-num">02</div>
-          <h3 class="aff-step-title">Copy your link</h3>
-          <p class="aff-step-body">Share your malibu.tech/?ref= link, or claim a custom slug at 5 paying referrals.</p>
-        </div>
-        <div class="aff-step-card">
-          <div class="aff-step-num">03</div>
-          <h3 class="aff-step-title">Convert your earnings</h3>
-          <p class="aff-step-body">Convert cleared earnings to API credit for a +10% bonus. USDC withdrawals on Base are paused.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- AFFILIATE SEO KIT -->
+  <!-- WEBSITE LINKS -->
   <section id="seo-kit" class="aff-section" aria-labelledby="seo-kit-heading">
     <div class="aff-container">
       <div class="aff-section-head">
-        <div class="aff-kicker">Creator &amp; Affiliate SEO Kit</div>
-        <h2 id="seo-kit-heading" class="aff-h2">Share Malibu Uncensored AI on your own site</h2>
-        <p class="aff-sub">Route search and newsletter traffic directly to Malibu with 90-day first-touch <code>?ref=</code> attribution, <code>rel=&quot;sponsored noopener noreferrer&quot;</code> links, and live <a href="/pricing-index.json">pricing-index.json</a> feeds.</p>
+        <h2 id="seo-kit-heading" class="aff-h2">Have a website or newsletter?</h2>
+        <p class="aff-lead">Paste one of these. The links use <code>rel=&quot;sponsored noopener noreferrer&quot;</code>, and live prices are in <a href="/pricing-index.json">pricing-index.json</a>.</p>
       </div>
 
       <div class="aff-kit-card">
@@ -559,52 +276,83 @@
   </section>
 
   <!-- FAQ -->
-  <section id="faq" class="aff-section" aria-labelledby="faq-heading">
+  <section id="faq" class="aff-section aff-band" aria-labelledby="faq-heading">
     <div class="aff-container aff-container--narrow">
       <div class="aff-section-head">
-        <div class="aff-kicker">FAQ</div>
-        <h2 id="faq-heading" class="aff-h2">Program rules and settlement details</h2>
+        <h2 id="faq-heading" class="aff-h2">Good to know</h2>
       </div>
 
       <div class="aff-faq-list">
         <details class="aff-faq-item" open>
           <summary>
-            <span>What counts as paid API spend?</span>
+            <span>What do I earn on?</span>
             <svg class="aff-faq-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6 L8 10 L12 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </summary>
-          <p class="aff-faq-answer">Commissions accrue only on settled API requests funded by real Base USDC deposits. Free 1M daily token quota, promotional grants, and +10% bonus credits pay $0 commission.</p>
+          <p class="aff-faq-answer">You earn 22% of each Unlimited payment for 12 months from the customer's first payment after any trial. That is $5.28 for a first month at $24, then $6.38 a month. You also earn on pay-as-you-go for 12 months: up to 10% of what the customer spends from crypto top-ups, and up to 5% from card top-ups.</p>
         </details>
 
         <details class="aff-faq-item">
           <summary>
-            <span>How does 90-day first-touch attribution work?</span>
+            <span>What do my followers get?</span>
             <svg class="aff-faq-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6 L8 10 L12 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </summary>
-          <p class="aff-faq-answer">When someone visits any malibu.tech URL with your ?ref= code, a first-touch cookie stores your attribution for 90 days. Later referral links cannot overwrite your credit, and once they sign up their account stays bound to you for life.</p>
+          <p class="aff-faq-answer">Your link fills in a code for $5 off their first month of Unlimited: $24, then $29 a month. It works for card payments only, and not on the $1 trial. They also get a bonus on their first top-up: 10% by crypto or 5% by card, up to $15. The crypto bonus needs a sign-in with a GitHub account that is at least 90 days old. A top-up with a promo code gets no bonus.</p>
         </details>
 
         <details class="aff-faq-item">
           <summary>
-            <span>How are self-referrals prevented?</span>
+            <span>When do I get paid?</span>
             <svg class="aff-faq-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6 L8 10 L12 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </summary>
-          <p class="aff-faq-answer">Self-referrals are blocked automatically by matching account IDs, verified emails, GitHub identities, and funding/payout wallet addresses, backed by the 7-day settlement hold before commissions clear.</p>
+          <p class="aff-faq-answer">Your commission is ready after 7 days for pay-as-you-go paid by crypto, and after 30 days for Unlimited and anything paid by card. Once you have $50 ready, we send USDC to your Base wallet once a month. You can also turn any ready amount into API credit worth 10% more.</p>
         </details>
 
         <details class="aff-faq-item">
           <summary>
-            <span>What is the difference between Fleet and Routed models?</span>
+            <span>What does not count?</span>
             <svg class="aff-faq-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6 L8 10 L12 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </summary>
-          <p class="aff-faq-answer">Fleet models execute directly on Malibu's Apple Silicon and NVIDIA node network and pay 10% on Starter or 20% on Tier 2. Routed models forward across external model endpoints with thinner margins and pay 5% on Starter or 10% on Tier 2 (capped at 50% of net margin).</p>
+          <p class="aff-faq-answer">The $1 trial, Malibu Pass, Pass Plus, free tokens and bonus credit do not pay commission. If someone starts with a trial or a Pass and later pays for Unlimited, you earn from that payment on.</p>
         </details>
 
         <details class="aff-faq-item">
           <summary>
-            <span>How do withdrawals and +10% API credit conversions work?</span>
+            <span>Why is pay-as-you-go up to 10%?</span>
             <svg class="aff-faq-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6 L8 10 L12 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </summary>
-          <p class="aff-faq-answer">You can convert any cleared amount into Malibu API credit at a +10% bonus in the Affiliate Console. USDC withdrawals to a Base wallet are paused for now, and your cleared balance stays in your account until they reopen. The minimum withdrawal will be $10 USDC.</p>
+          <p class="aff-faq-answer">Pay-as-you-go commission is never more than half of what we keep after costs, so some models pay less than the full rate. A customer with a member discount pays us less, so your commission on their use is lower too.</p>
+        </details>
+
+        <details class="aff-faq-item">
+          <summary>
+            <span>How long does my link count?</span>
+            <svg class="aff-faq-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6 L8 10 L12 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </summary>
+          <p class="aff-faq-answer">For 90 days after the first click. The first affiliate link a person opens is the one that counts, and a later link does not replace it.</p>
+        </details>
+
+        <details class="aff-faq-item">
+          <summary>
+            <span>What happens after a refund?</span>
+            <svg class="aff-faq-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6 L8 10 L12 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </summary>
+          <p class="aff-faq-answer">Commission on a refunded payment is cancelled. If the customer's first top-up is refunded, the unused part of their bonus is removed, and the part they used is taken off the refund.</p>
+        </details>
+
+        <details class="aff-faq-item">
+          <summary>
+            <span>Can I use my own link?</span>
+            <svg class="aff-faq-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6 L8 10 L12 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </summary>
+          <p class="aff-faq-answer">No. Your link is for new customers, not for your own accounts. We check payouts before we send them.</p>
+        </details>
+
+        <details class="aff-faq-item">
+          <summary>
+            <span>I already brought customers. What changes?</span>
+            <svg class="aff-faq-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6 L8 10 L12 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </summary>
+          <p class="aff-faq-answer">Nothing for them. Customers who joined through your link before these terms started keep paying you on the terms they joined with. The new terms apply to people who join from now on.</p>
         </details>
       </div>
     </div>
@@ -615,62 +363,79 @@
       "mainEntity": [
         {
           "@type": "Question",
-          "name": "What counts as paid API spend?",
+          "name": "What do I earn on?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Commissions accrue only on settled API requests funded by real Base USDC deposits. Free 1M daily token quota, promotional grants, and +10% bonus credits pay $0 commission."
+            "text": "You earn 22% of each Unlimited payment for 12 months from the customer's first payment after any trial. That is $5.28 for a first month at $24, then $6.38 a month. You also earn on pay-as-you-go for 12 months: up to 10% of what the customer spends from crypto top-ups, and up to 5% from card top-ups."
           }
         },
         {
           "@type": "Question",
-          "name": "How does 90-day first-touch attribution work?",
+          "name": "What do my followers get?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "When someone visits any malibu.tech URL with your ?ref= code, a first-touch cookie stores your attribution for 90 days. Later referral links cannot overwrite your credit, and once they sign up their account stays bound to you for life."
+            "text": "Your link fills in a code for $5 off their first month of Unlimited: $24, then $29 a month. It works for card payments only, and not on the $1 trial. They also get a bonus on their first top-up: 10% by crypto or 5% by card, up to $15. The crypto bonus needs a sign-in with a GitHub account that is at least 90 days old. A top-up with a promo code gets no bonus."
           }
         },
         {
           "@type": "Question",
-          "name": "How are self-referrals prevented?",
+          "name": "When do I get paid?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Self-referrals are blocked automatically by matching account IDs, verified emails, GitHub identities, and funding/payout wallet addresses, backed by the 7-day settlement hold before commissions clear."
+            "text": "Your commission is ready after 7 days for pay-as-you-go paid by crypto, and after 30 days for Unlimited and anything paid by card. Once you have $50 ready, we send USDC to your Base wallet once a month. You can also turn any ready amount into API credit worth 10% more."
           }
         },
         {
           "@type": "Question",
-          "name": "What is the difference between Fleet and Routed models?",
+          "name": "What does not count?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Fleet models execute directly on Malibu's Apple Silicon and NVIDIA node network and pay 10% on Starter or 20% on Tier 2. Routed models forward across external model endpoints with thinner margins and pay 5% on Starter or 10% on Tier 2 (capped at 50% of net margin)."
+            "text": "The $1 trial, Malibu Pass, Pass Plus, free tokens and bonus credit do not pay commission. If someone starts with a trial or a Pass and later pays for Unlimited, you earn from that payment on."
           }
         },
         {
           "@type": "Question",
-          "name": "How do withdrawals and +10% API credit conversions work?",
+          "name": "Why is pay-as-you-go up to 10%?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "You can convert any cleared amount into Malibu API credit at a +10% bonus in the Affiliate Console. USDC withdrawals to a Base wallet are paused for now, and your cleared balance stays in your account until they reopen. The minimum withdrawal will be $10 USDC."
+            "text": "Pay-as-you-go commission is never more than half of what we keep after costs, so some models pay less than the full rate. A customer with a member discount pays us less, so your commission on their use is lower too."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How long does my link count?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "For 90 days after the first click. The first affiliate link a person opens is the one that counts, and a later link does not replace it."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What happens after a refund?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Commission on a refunded payment is cancelled. If the customer's first top-up is refunded, the unused part of their bonus is removed, and the part they used is taken off the refund."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I use my own link?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. Your link is for new customers, not for your own accounts. We check payouts before we send them."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "I already brought customers. What changes?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Nothing for them. Customers who joined through your link before these terms started keep paying you on the terms they joined with. The new terms apply to people who join from now on."
           }
         }
       ]
     }
     </script>
-  </section>
-
-  <!-- CLOSING CTA -->
-  <section class="aff-section" style="padding-top: 0;">
-    <div class="aff-container">
-      <div class="aff-cta-box">
-        <div class="aff-cta-copy">
-          <h2>Start earning on every paid referral</h2>
-          <p>Sign in to copy your referral link right away, with zero application process.</p>
-        </div>
-        <a href="/console/?view=affiliates" class="aff-btn-primary">
-          Open Affiliate Console →
-        </a>
-      </div>
-    </div>
   </section>
 
   <!-- CANONICAL PACIFIC-NIGHT FOOTER -->

@@ -891,6 +891,17 @@ export async function getAffiliateDashboard() {
   return j;
 }
 
+/** Gifts for buyers who joined through an affiliate link. Null where the API has none. */
+export async function getBuyerGifts() {
+  const r = await fetch(`${BASE}/v1/affiliate/gifts`, {
+    headers: { Accept: 'application/json', ...authHeaders() },
+  });
+  if (r.status === 404) return null;
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not load your gifts.');
+  return j;
+}
+
 export async function claimAffiliateVanityCode(code) {
   const r = await fetch(`${BASE}/v1/affiliate/claim-code`, {
     method: 'POST',

@@ -584,7 +584,7 @@
   "Member Tiers are live: ${0} Starter & ${1} Builder (${2} effective fee, {3}% stays as non-expiring credits across all Malibu models)": "会员等级已上线：${0} Starter 和 ${1} Builder（实际会员费 ${2}，{3}% 保留为永不过期的额度，适用于全部 Malibu 模型）",
   "{0}M free tokens/day on GLM-{1}-Flash Uncensored (no card required)": "GLM-{1}-Flash Uncensored 每天免费 {0}M Token（无需银行卡）",
   "DeepSeek V{0} Flash Uncensored & Qwen{1}-{2}B Uncensored on Intel TDX & NVIDIA TEEs": "DeepSeek V{0} Flash Uncensored 与 Qwen{1}-{2}B Uncensored 已在 Intel TDX 和 NVIDIA TEE 上运行",
-  "Earn up to {0}% lifetime commission in USD (+{1}% first-deposit bonus for referrals)": "最高可获 {0}% 终身佣金，以美元计算（被推荐人首次充值另享 {1}% 奖励）",
+  "Earn {0}% of each Unlimited payment for {1} months. People you refer get ${2} off their first month and a first top-up bonus": "每笔 Unlimited 付款可获 {0}% 佣金，为期 {1} 个月。被推荐人首月立减 ${2}，首次充值另有奖励",
   "Compare uncensored and abliterated AI models on Malibu. Get {0}M free API tokens/day, hardware Intel TDX privacy routes, and transparent pricing.": "在 Malibu 对比无审查与 abliterated（去拒答）AI 模型。每天 {0}M 免费 API Token，提供 Intel TDX 硬件隐私路由，价格透明。",
   "Uncensored AI Models & Developer API · Malibu": "无审查 AI 模型与开发者 API · Malibu",
   "Uncensored models · {0}M free tokens/day · from ${1}/M": "无审查模型 · 每天 {0}M 免费 Token · 低至 ${1}/M",
