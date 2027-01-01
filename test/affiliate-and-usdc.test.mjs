@@ -369,3 +369,11 @@ test('The affiliate page shows both follower benefits above the FAQ', () => {
     assert.match(text, /[Uu]p to \$15 extra credit/);
   }
 });
+
+test('The pay-as-you-go commission limit reads the same on the page, in the Terms and in the docs', () => {
+  for (const file of ['affiliate/index.html', 'terms/index.html', 'docs/guides/economics.mdx', 'docs/guides/payments.mdx', 'docs/network/metering-and-billing.mdx', 'public/llms.txt', 'console/views/affiliates-yearly.js', 'content/uncensored/crypto-usdc-x402-ai-api.md']) {
+    const text = readFileSync(resolve(import.meta.dirname, '..', file), 'utf8');
+    assert.match(text, /\$50 (in total )?(per|for each) customer/, file);
+    assert.doesNotMatch(text, /half of what we keep|up to 10% of (what|pay)/, file);
+  }
+});
