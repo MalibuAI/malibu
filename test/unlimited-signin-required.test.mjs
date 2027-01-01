@@ -115,7 +115,7 @@ test('balance.js gates the offer on the account and keeps the plan through sign-
   assert.match(bal, /signInRequired: unlimitedOfferNeedsSignIn\(lastBalance\),/);
   // The same top-level field the Base deposit flow already signs.
   assert.match(bal, /const accountId = lastBalance\?\.account_id;/);
-  assert.match(bal, /function paintBalance\(b\) \{\n\s+lastBalance = b;/);
+  assert.match(bal, /function paintBalance\(b\) \{\n\s+const addedUsd = depositAddedUsd\(lastBalance, b\);\n\s+lastBalance = b;/);
   const handler = bal.slice(bal.indexOf('function handleUnlimitedClick'), bal.indexOf('const onRootClick'));
   assert.match(handler, /closest\('\[data-unl-signin\]'\)\) \{\n\s+\/\/[^\n]*\n\s+savePendingPlan\('unlimited'\);\n\s+\(openSignIn \|\| openAccount\)\?\.\(\);/);
   assert.match(bal, /sayPass\(.*UNLIMITED_CHECKOUT_SUCCESS_MESSAGE\)/);

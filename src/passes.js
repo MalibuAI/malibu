@@ -3,6 +3,7 @@
 import { PASS_PLANS, UNLIMITED_SEAT_PRICE_USD, normalizePassCatalog } from './plans-data.mjs';
 import { passSalesText } from './pass-sale.mjs';
 import { appendAttributionParams } from './referral-attribution.mjs';
+import { normalizePassBoard, passInvitesOpen, renderPassBoard } from './pass-board.mjs';
 import { fitMonth, passPageState, passTierView, seatRows, tokenLabel } from './passes-state.mjs';
 import { wirePassSignIn } from './pass-signin.mjs';
 import { loadRateCard } from './rate-card-source.mjs';
@@ -49,7 +50,8 @@ function render(data) {
   const catalog = normalizePassCatalog(data);
   root.dataset.state = passPageState(catalog);
   // The invite rules show only while inviting friends works.
-  root.toggleAttribute('data-line', catalog.waitlistLine && catalog.tiers.some((t) => t.ctaMode === 'waitlist'));
+  root.toggleAttribute('data-line', passInvitesOpen(catalog));
+  renderPassBoard(root.querySelector('[data-board]'), normalizePassBoard(data?.pass));
   const saleText = passSalesText(catalog.tiers);
   root.toggleAttribute('data-sale', Boolean(saleText));
   for (const el of root.querySelectorAll('[data-sale-text]')) el.textContent = saleText;
@@ -142,5 +144,10 @@ wirePassSignIn();
 render(null);
 fetch('/api/mp/v1/plans/catalog', { headers: { Accept: 'application/json' } })
   .then((res) => (res.ok ? res.json() : null))
-  .then((data) => { if (data) render(data); })
+  .then((data) => {
+    if (!data) return;
+    render(data);
+    // The section was hidden when the page opened.
+    if (window.location.hash === '#leaderboard') document.getElementById('leaderboard').scrollIntoView();
+  })
   .catch(() => {});

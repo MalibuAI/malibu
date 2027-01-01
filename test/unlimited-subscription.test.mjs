@@ -1518,7 +1518,6 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     export const requestUSDCWithdrawal = async () => ({});
     export const submitDepositTx = async () => ({});
     export const subscribePlan = async () => ({});
-    export const topUpBalance = async () => ({});
     export const updateAutoRecharge = async () => ({});
     export const getBalanceAlert = async () => { throw new Error('should not fetch alerts in unlimited mode'); };
     export const saveBalanceAlert = async () => ({});
@@ -1566,6 +1565,7 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     .replace("'../../src/datalayer.mjs'", abs('src/datalayer.mjs'))
     .replace("'./unlimited-subscription.mjs'", abs('console/views/unlimited-subscription.mjs'))
     .replace("'./balance-helpers.mjs'", abs('console/views/balance-helpers.mjs'))
+    .replace("'./deposit-panel.mjs'", abs('console/views/deposit-panel.mjs'))
     .replace("'./upgrade-prompt.mjs'", abs('console/views/upgrade-prompt.mjs'))
     .replace("'./unlimited-busy-behavior.mjs'", abs('console/views/unlimited-busy-behavior.mjs'))
     .replace("'./pass-panel.mjs'", abs('console/views/pass-panel.mjs'))

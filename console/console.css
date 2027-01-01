@@ -1048,13 +1048,107 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   cursor: pointer;
 }
 .ack-check input { margin-top: 3px; accent-color: var(--color-warning); }
-.deposit-address-box {
-  margin-top: 12px;
-  padding: 14px;
-  border-radius: 10px;
-  background: var(--color-inset);
-  border: 1px solid var(--color-positive-line);
+/* Add balance: pick a way to pay, send, see it arrive. */
+.dep-line { margin: 0; font-size: 14px; color: var(--color-ink-2); }
+.dep-load { display: flex; align-items: center; gap: 12px; }
+.dep-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--color-line);
 }
+.dep-head strong { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; }
+.dep-head strong:focus, .dep-done-top strong:focus, #add-funds-title:focus { outline: none; }
+.dep-link {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink-2);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.dep-link:hover { color: var(--color-ink); }
+.dep-link.inline { min-height: 0; font-size: inherit; }
+[data-pay-promos] .payg-promo-bar { margin: 0 0 18px; }
+.dep-panel { display: flex; flex-direction: column; gap: 18px; }
+.dep-send { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.dep-qr { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 0 auto; font-size: 14px; }
+.dep-qr strong { font-weight: 600; }
+.dep-addr { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.dep-addr .btn, .dep-find-row .btn, .dep-done .btn { justify-content: center; min-height: 44px; padding: 0 18px; font-size: 15px; }
+.dep-code {
+  display: block;
+  padding: 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background: var(--color-inset);
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.dep-warn { margin: 0; font-size: 14px; line-height: 1.5; color: var(--color-warning); }
+.dep-say { margin: 0; }
+.dep-say:empty { display: none; }
+.dep-status {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-info-line);
+  border-radius: 10px;
+  background: var(--color-info-tint);
+  color: var(--color-info);
+}
+.dep-status.found { border-color: var(--color-positive-line); background: var(--color-positive-tint); color: var(--color-positive); }
+.dep-status strong { display: block; font-size: 15px; font-weight: 600; color: var(--color-ink); }
+.dep-status span { display: block; margin-top: 3px; font-size: 14px; line-height: 1.45; color: var(--color-ink-2); }
+.dep-spin { flex: none; animation: dep-spin 1.4s linear infinite; }
+@keyframes dep-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .dep-spin { animation: none; } }
+.dep-links { display: flex; flex-wrap: wrap; gap: 0 22px; margin: -8px 0; }
+.dep-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-surface-subtle);
+}
+.dep-box > label { font-size: 14px; font-weight: 600; }
+.dep-box .field { margin: 0; }
+#billing-panel-add .field input { box-sizing: border-box; }
+.dep-box .hint { margin: 0; font-size: 14px; line-height: 1.5; color: var(--color-ink-2); }
+.dep-find-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.dep-find-row input {
+  box-sizing: border-box;
+  flex: 1 1 220px;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 8px;
+  background: var(--color-inset);
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: 14px;
+}
+.dep-done { display: flex; flex-direction: column; gap: 18px; }
+.dep-done-top { display: flex; align-items: center; gap: 16px; }
+.dep-done-top svg { flex: none; }
+.dep-done-top strong { display: block; font-size: 24px; font-weight: 600; }
+.dep-done-top span { display: block; margin-top: 4px; font-size: 15px; color: var(--color-ink-2); }
+.dep-done-actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .stripe-coming-soon {
   padding: 16px;
   border-radius: 10px;
@@ -1129,12 +1223,6 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
     grid-template-columns: 1fr;
   }
 }
-.qr-row {
-  display: flex;
-  gap: 14px;
-  align-items: center;
-  flex-wrap: wrap;
-}
 .qr-frame {
   flex: 0 0 auto;
   padding: 8px;
@@ -1144,7 +1232,6 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   align-items: center;
   justify-content: center;
 }
-.deposit-addr-meta { flex: 1; min-width: 190px; }
 .address-readout {
   display: flex;
   align-items: center;
@@ -1153,40 +1240,6 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   margin-top: 4px;
   background: var(--color-canvas);
 }
-.verify-tx-row {
-  display: flex;
-  gap: 8px;
-  margin-top: 12px;
-}
-.verify-tx-row input {
-  flex: 1;
-  min-width: 0;
-  padding: 8px 10px;
-  background: var(--color-canvas);
-  border: 1px solid var(--color-line);
-  border-radius: 8px;
-  color: var(--color-ink);
-  font-family: var(--font-mono);
-  font-size: 12px;
-}
-.need-usdc-details {
-  margin-top: 12px;
-  border-top: 1px solid var(--color-line);
-  padding-top: 10px;
-}
-.need-usdc-details summary {
-  cursor: pointer;
-  font-size: 13px;
-  color: var(--color-warning);
-  font-weight: 500;
-}
-.need-usdc-body {
-  margin-top: 8px;
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: var(--color-ink-2);
-}
-.need-usdc-body p { margin: 0 0 6px; }
 .withdraw-breakdown {
   background: var(--color-inset);
   border: 1px solid var(--color-line);

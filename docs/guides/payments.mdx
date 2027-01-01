@@ -11,7 +11,7 @@ icon: wallet
 Malibu supports three ways to pay for API inference:
 
 * **Free daily quota:** every API account gets **1,000,000 free tokens/day** on eligible standard models.
-* **Prepaid balance:** add funds by card, Base USDC, or Tron USDT in the [console](https://malibu.tech/console). For Base USDC, use a 1-click browser wallet or your Base USDC deposit address (when your account shows a dedicated Base deposit address, any USDC amount at or above the displayed minimum from an exchange or personal wallet credits after on-chain confirmation; otherwise follow the exact deposit hint shown in Console). Unused balances do not expire but cannot be withdrawn; see the [Terms](https://malibu.tech/terms/#earlier-deposits) for deposits made under the earlier Terms. Check your balance at `GET https://api.malibu.tech/v1/balance`.
+* **Prepaid balance:** add funds by card, Base USDC, or Tron USDT in the [console](https://malibu.tech/console). For Base USDC, pay from a browser wallet or send to your Base USDC deposit address (when your account shows a dedicated Base deposit address, any USDC amount at or above the displayed minimum from an exchange or personal wallet credits after on-chain confirmation; otherwise follow the exact deposit hint shown in Console). Unused balances do not expire but cannot be withdrawn; see the [Terms](https://malibu.tech/terms/#earlier-deposits) for deposits made under the earlier Terms. Check your balance at `GET https://api.malibu.tech/v1/balance`.
 * **x402 pay-per-request:** send requests to `https://x402.malibu.tech` and pay per request in Base USDC using the x402 HTTP payment protocol, with no account balance or API key required.
 
 ## Company invoices
@@ -28,7 +28,7 @@ An agent can add Base USDC to its own balance without a browser. `POST https://a
 2. Sign an EIP-3009 `TransferWithAuthorization` for exactly those terms with the paying wallet: EIP-712 domain `{name: extra.name, version: extra.version, chainId: 8453, verifyingContract: asset}`, message `{from, to: payTo, value: amount, validAfter: 0, validBefore, nonce}` with a random 32-byte `nonce` and `validBefore` at most `maxTimeoutSeconds` from now. Signing costs no gas.
 3. Send the same request again with a `PAYMENT-SIGNATURE` header: the base64 of `{"x402Version": 2, "resource": <resource from step 1>, "accepted": <the accepts entry>, "payload": {"signature": "0x…", "authorization": {…}}}`. The answer is the balance. If its `payment` field is not yet `credited`, the transfer is still settling on Base; check `GET https://api.malibu.tech/v1/balance` a few seconds later.
 
-Each authorization moves USDC once; sign a new one, with a new nonce, for each top-up. To send a person to fund the account instead, link to `https://malibu.tech/console/balance/?topup=<usdc>`: the console opens Add balance with that USDC amount filled in, and nothing moves until they confirm in their wallet.
+Each authorization moves USDC once; sign a new one, with a new nonce, for each top-up. To send a person to fund the account instead, link to `https://malibu.tech/console/balance/?topup=<usdc>`: the console opens Add balance and carries that amount into the payment method they pick. Nothing moves until they pay.
 
 ## Affiliate program
 

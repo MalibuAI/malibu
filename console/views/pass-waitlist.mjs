@@ -1,4 +1,5 @@
 // The Malibu Pass waitlist as a line: your number, your friends, and the seat you can buy in a sale.
+import { normalizePassBoardPlace, passBoardPlaceText } from '../../src/pass-board.mjs';
 import { formatSaleTime } from '../../src/pass-sale.mjs';
 import { PASS_PLANS, getPassTierById } from '../../src/plans-data.mjs';
 import { normalizeReferralSlug } from '../../src/referral-attribution.mjs';
@@ -29,6 +30,7 @@ export function normalizePassLine(raw) {
     eligible: typeof raw.eligible === 'boolean' ? raw.eligible : null,
     emailMissing: raw.email_missing === true,
     code: normalizeReferralSlug(raw.referral_code),
+    board: normalizePassBoardPlace(raw.leaderboard),
     waiting: tiers.filter((t) => t.state === 'waiting' && t.position),
     // Seats that this account can buy now, although the Pass is not on open sale.
     offers: tiers.filter((t) => t.buyUntil),
@@ -54,11 +56,14 @@ export function passInviteLink(code) {
   return `https://malibu.tech/passes/?ref=${encodeURIComponent(code)}`;
 }
 
-/** The ready post. It says that the link helps the person who shares it. */
+/** Friends still move this person up in the line. */
+const canMoveUp = (line) => !line.front && line.friends < line.maxFriends;
+
+/** The ready post. It says that the link helps the person who shares it, while it does. */
 export function passInvitePost(line) {
   const tier = line.waiting[0];
   const plan = getPassTierById(tier.id);
-  return `I'm number ${tier.position} in line for ${plan.name}: $${plan.peakValueUsd} of DeepSeek usage for ${formatPassPriceUsd(plan.priceUsd)} a month.\n\nJoin with my link and I move up:\n${passInviteLink(line.code)}`;
+  return `I'm number ${tier.position} in line for ${plan.name}: $${plan.peakValueUsd} of DeepSeek usage for ${formatPassPriceUsd(plan.priceUsd)} a month.\n\n${canMoveUp(line) ? 'Join with my link and I move up' : 'Join with my link'}:\n${passInviteLink(line.code)}`;
 }
 
 function renderOffer(tier, busy) {
@@ -89,21 +94,32 @@ export function passPlaceText(tier, line, sale) {
 }
 
 function renderInvite(line) {
-  if (line.front) return '<p>A friend you invited pays for Malibu Unlimited, so you are at the front of the line.</p>';
-  if (!line.code || !line.placesPerFriend || !line.maxFriends) return '';
+  const atFront = line.front ? '<p>A friend you invited pays for Malibu Unlimited, so you are at the front of the line.</p>' : '';
+  if (!line.code || !line.placesPerFriend || !line.maxFriends) return atFront;
   const joined = Math.min(line.friends, line.maxFriends);
   const dots = Array.from({ length: line.maxFriends }, (_, i) => `<i${i < joined ? ' class="on"' : ''}></i>`).join('');
-  const progress = `<p class="pass-line-friends"><span aria-hidden="true">${dots}</span>${joined} of ${line.maxFriends} friends joined</p>`;
-  if (joined >= line.maxFriends) return `${progress}<p>You have moved up as far as invites can take you. If a friend you invited pays for Malibu Unlimited, you go to the front of the line.</p>`;
+  const progress = atFront || `<p class="pass-line-friends"><span aria-hidden="true">${dots}</span>${joined} of ${line.maxFriends} friends joined</p>`;
+  const more = canMoveUp(line);
+  if (atFront && !line.board) return atFront;
+  if (!more && !line.board) return `${progress}<p>You have moved up as far as invites can take you. If a friend you invited pays for Malibu Unlimited, you go to the front of the line.</p>`;
   const post = `https://x.com/intent/post?text=${encodeURIComponent(passInvitePost(line))}`;
-  return `<h3>Invite a friend and move up ${line.placesPerFriend} places</h3>
+  return `<h3>${more ? `Invite a friend and move up ${line.placesPerFriend} places` : 'Invite more friends and climb the leaderboard'}</h3>
     ${progress}
+    ${more || atFront ? '' : '<p>You have moved up in line as far as invites can take you. More friends still count for the leaderboard.</p>'}
     <div class="pass-line-link">
       <input type="text" readonly value="${escapePassHtml(passInviteLink(line.code))}" aria-label="Your invite link" data-pass-invite-link />
       <button type="button" class="btn sm" data-pass-copy-invite>Copy link</button>
       <a class="btn ghost sm" href="${escapePassHtml(post)}" target="_blank" rel="noopener">Post on X</a>
     </div>
-    <p class="hint">A friend counts when they are new to Malibu, join the waitlist with your link, and sign in with a GitHub account that is at least 180 days old and has a verified email. We count up to ${line.maxFriends} friends. If a friend you invited pays for Malibu Unlimited, you go to the front of the line.</p>`;
+    <p class="hint">A friend counts when they are new to Malibu, join the waitlist with your link, and sign in with a GitHub account that is at least 180 days old and has a verified email. ${atFront ? '' : `Up to ${line.maxFriends} friends move you up. If a friend you invited pays for Malibu Unlimited, you go to the front of the line.`}</p>`;
+}
+
+function renderBoardPlace(line, boardShown) {
+  if (!line.board) return '';
+  const link = boardShown ? ' <a href="/passes/#leaderboard">See the leaderboard</a>' : '';
+  // Friends count only while this person waits in line and others can join.
+  const place = line.code && line.waiting.length ? line.board : { ...line.board, friendsToTop: 0 };
+  return `<p data-pass-line-board>${escapePassHtml(passBoardPlaceText(place))}${link}</p>`;
 }
 
 function renderUnchecked(line, busy) {
@@ -133,7 +149,7 @@ function renderEmailMissing(line, email, error, busy) {
 }
 
 /** The account's part of the waitlist, or '' when there is nothing to show. `sales` maps a tier to its sale; invites need a waitlist that friends can join. */
-export function renderPassLineHtml(account, { busy = false, canJoin = true, email = '', emailError = '', sales = {} } = {}) {
+export function renderPassLineHtml(account, { busy = false, canJoin = true, email = '', emailError = '', sales = {}, boardShown = false } = {}) {
   if (!account) return '';
   const line = canJoin ? account : { ...account, code: '' };
   const offers = line.offers.map((t) => renderOffer(t, busy)).join('');
@@ -146,5 +162,5 @@ export function renderPassLineHtml(account, { busy = false, canJoin = true, emai
   const wait = places
     ? `<div class="pass-line-places">${places}</div>${renderInvite(line)}<p>${line.emailMissing ? '' : 'We email you when you can buy. '}Don't want to wait? <a href="/console/unlimited/">Malibu Unlimited is open now</a>.</p>`
     : '';
-  return `<div class="pass-line" data-pass-line>${offers}${renderEmailMissing(line, email, emailError, busy)}${unchecked}${wait}</div>`;
+  return `<div class="pass-line" data-pass-line>${offers}${renderEmailMissing(line, email, emailError, busy)}${unchecked}${wait}${renderBoardPlace(line, boardShown)}</div>`;
 }
