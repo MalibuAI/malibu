@@ -21,6 +21,20 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
 
+test('external quotes stay in the collapsed Base help and carry no deposit data', () => {
+  const source = fs.readFileSync(path.join(rootDir, 'console/views/balance.js'), 'utf8');
+  const basePanel = source.split('data-rail-panel="base_usdc"')[1].split('data-rail-panel="tron_trc20"')[0];
+  const help = basePanel.match(/<details class="need-usdc-details">([\s\S]*?)<\/details>/)[1];
+  const links = [...help.matchAll(/<a href="([^"]+)" target="_blank" rel="noopener noreferrer">/g)];
+  assert.deepEqual(links.map(([, href]) => href), [
+    'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace',
+    'https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket',
+    'https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket',
+  ]);
+  assert.doesNotMatch(source.replace(help, ''), /www\.bitpont\.com/);
+  assert.match(help, /your own Base wallet first/);
+});
+
 test('isBaseHDRailEnabled and getBaseHDMeta read backend metadata with safe defaults', () => {
   assert.equal(isBaseHDRailEnabled(null), false);
   assert.equal(isBaseHDRailEnabled({}), false);

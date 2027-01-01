@@ -648,7 +648,13 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
           <summary>Need USDC?</summary>
           <div class="need-usdc-body">
             <p><strong>1. From Coinbase:</strong> Choose <em>Send → USDC</em> and select <strong>Base</strong> as the network (zero Coinbase withdrawal fee).</p>
-            <p><strong>2. From another wallet / exchange:</strong> Bridge USDC to Base, or keep API keys funded via your 1-click browser wallet above.</p>
+            <p><strong>2. From another wallet or exchange</strong> Withdraw USDC on Base if available. Otherwise, you can preview a swap or bridge on Bitpont, a third party that may charge fees.</p>
+            <p>
+              <a href="https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace" target="_blank" rel="noopener noreferrer">Swap ETH on Base</a> ·
+              <a href="https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket" target="_blank" rel="noopener noreferrer">Bridge USDC from Ethereum</a> ·
+              <a href="https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket" target="_blank" rel="noopener noreferrer">Bridge USDC from Solana</a>
+            </p>
+            <p>Receive USDC in your own Base wallet first. Once it arrives, return here and choose <em>Send from your wallet</em> to fund your account.</p>
             <p><strong>3. Isolated agent key:</strong> <button type="button" class="linkish" data-prepaid>${CREATE_KEY_LABEL}</button>. It starts a separate, empty account.</p>
           </div>
         </details>
