@@ -100,7 +100,7 @@ export function formatPromoError(err, fallback = 'Could not apply promo code.') 
     case 'promo_expired':
       return 'This promo code has expired.';
     case 'promo_used_up':
-      return 'This promo code has reached its redemption limit.';
+      return 'This code is used up, or a checkout with it is still open. If you just left the checkout, go back to it, or try the code again in about 35 minutes.';
     case 'promo_trial_unsupported':
       return 'Promo codes apply to monthly or annual billing, not the $1 trial.';
     case 'promo_first_purchase_only':

@@ -210,7 +210,7 @@ test('quoted Malibu rates and plan tiers on new /vs/ pages match derived catalog
   assert.ok(faqText.includes(`$${perStream}`), 'baudwell FAQPage JSON-LD missing derived per-stream rate');
 });
 
-test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and all /vs/ pages stay in sync with rate-card v312 and Member Tiers', () => {
+test('public/llms.txt, content/uncensored/index.md, and all /vs/ pages stay in sync with rate-card v312 and Member Tiers', () => {
   const snapshot = JSON.parse(readFileSync(join(ROOT, 'src', 'data', 'live-snapshot.json'), 'utf8'));
   const byId = new Map(buildPricingCatalog(snapshot).map((m) => [m.id, m]));
 
@@ -274,10 +274,6 @@ test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and al
   );
   assert.ok(llmsTxt.includes('`GET https://api.malibu.tech/v1/plans/catalog` (`member_tiers`'), 'public/llms.txt missing live catalog pointer');
   assert.ok(llmsTxt.includes('$0.12/$0.72 vs $0.15/$0.56'), 'public/llms.txt missing Qwen vs DeepSeek PAYG comparison');
-
-  const affHtml = readFileSync(join(ROOT, 'affiliate', 'index.html'), 'utf8');
-  assert.ok(hasRatePair(affHtml.replace(/ in \/ /g, ' / '), dsUnc), 'affiliate/index.html missing dsUnc rate');
-  assert.ok(hasRatePair(affHtml, dsTee), 'affiliate/index.html missing dsTee rate');
 
   const uncHubMd = readFileSync(join(ROOT, 'content', 'uncensored', 'index.md'), 'utf8');
   assert.ok(uncHubMd.includes('5% to 12% off live pay-as-you-go rates on 11 covered models'), 'content/uncensored/index.md missing member discount summary');

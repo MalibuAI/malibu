@@ -584,7 +584,7 @@
   "Member Tiers are live: ${0} Starter & ${1} Builder (${2} effective fee, {3}% stays as non-expiring credits across all Malibu models)": "Đã có hạng thành viên: Starter ${0} và Builder ${1} (phí thực tế ${2}, giữ lại {3}% dưới dạng credit không hết hạn cho mọi mô hình trên Malibu)",
   "{0}M free tokens/day on GLM-{1}-Flash Uncensored (no card required)": "{0} triệu token miễn phí/ngày trên GLM-{1}-Flash Uncensored (không cần thẻ)",
   "DeepSeek V{0} Flash Uncensored & Qwen{1}-{2}B Uncensored on Intel TDX & NVIDIA TEEs": "DeepSeek V{0} Flash Uncensored và Qwen{1}-{2}B Uncensored trên TEE Intel TDX và NVIDIA",
-  "Earn up to {0}% lifetime commission in USD (+{1}% first-deposit bonus for referrals)": "Nhận hoa hồng trọn đời đến {0}% bằng USD (+{1}% thưởng cho lần nạp đầu tiên của người được giới thiệu)",
+  "Earn {0}% of each Unlimited payment for {1} months. People you refer get ${2} off their first month by card and a first top-up bonus": "Nhận {0}% mỗi khoản thanh toán Unlimited trong {1} tháng. Người bạn giới thiệu được giảm ${2} cho tháng đầu khi trả bằng thẻ và nhận thưởng cho lần nạp đầu tiên",
   "Compare uncensored and abliterated AI models on Malibu. Get {0}M free API tokens/day, hardware Intel TDX privacy routes, and transparent pricing.": "So sánh các mô hình AI không kiểm duyệt và abliterated trên Malibu. Nhận {0} triệu token API miễn phí/ngày, các tuyến riêng tư trên phần cứng Intel TDX và giá minh bạch.",
   "Uncensored AI Models & Developer API · Malibu": "Mô hình AI không kiểm duyệt và API cho lập trình viên · Malibu",
   "Uncensored models · {0}M free tokens/day · from ${1}/M": "Mô hình không kiểm duyệt · {0} triệu token miễn phí/ngày · từ ${1}/M",
@@ -842,5 +842,10 @@
   "Hard-capped monthly plans": "Gói tháng có trần cứng",
   "A fixed amount of DeepSeek usage every month. Stops at {0}% unless you enable PAYG overflow. [0]": "Một lượng sử dụng DeepSeek cố định mỗi tháng. Tự dừng ở {0}% trừ khi bạn bật trả theo mức dùng khi vượt trần. [0]",
   "See Malibu Pass": "Xem Malibu Pass",
-  "{0} free reqs/day on GPT-{1} Luna for verified accounts, {2}/day on funded, Starter, and Builder tiers, {3}/day on Pro, Max, and Unlimited Plan": "{0} yêu cầu miễn phí/ngày với GPT-{1} Luna cho tài khoản đã xác minh, {2}/ngày với tài khoản đã nạp tiền và hạng Starter, Builder, {3}/ngày với Pro, Max và gói Unlimited"
+  "{0} free reqs/day on GPT-{1} Luna for verified accounts, {2}/day on funded, Starter, and Builder tiers, {3}/day on Pro, Max, and Unlimited Plan": "{0} yêu cầu miễn phí/ngày với GPT-{1} Luna cho tài khoản đã xác minh, {2}/ngày với tài khoản đã nạp tiền và hạng Starter, Builder, {3}/ngày với Pro, Max và gói Unlimited",
+  "Get the first month for ${0}": "Nhận tháng đầu với giá ${0}",
+  "First month ${0}": "Tháng đầu ${0}",
+  "/first month": "/tháng đầu",
+  "New here from a creator? Open their link first to also get a bonus on your first top-up.": "Bạn đến từ một nhà sáng tạo nội dung? Hãy mở liên kết của họ trước để nhận thêm thưởng cho lần nạp đầu tiên.",
+  "${0} for the first month, then [0] with promo [1] (card only, checked at checkout). Cancel in {1} click anytime.": "${0} cho tháng đầu, sau đó [0] với mã [1] (chỉ áp dụng cho thẻ, kiểm tra khi thanh toán). Hủy với {1} cú nhấp bất cứ lúc nào."
 }

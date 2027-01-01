@@ -1,5 +1,6 @@
 import { captureFirstTouchReferral, normalizeReferralSlug } from './referral-attribution.mjs';
 import { buildAffiliateSeoSnippets, normalizeRefCode } from './affiliate-seo-kit.mjs';
+import { LINK_NAMES_ON, SHARE_POSTS, estimateUnlimitedEarnings, rememberWantedName, shareUrl } from './affiliate-share.mjs';
 import {
   API_KEY_STORAGE_KEY,
   clearWalletAuthSession,
@@ -8,242 +9,276 @@ import {
   readWalletAuthSession,
 } from './wallet-auth.mjs';
 
-export function computeAffiliateProjection({ users = 25, spend = 150, routedPct = 30, tier = 'pro' } = {}) {
-  const cleanUsers = Math.max(1, Number(users) || 0);
-  const cleanSpend = Math.max(0, Number(spend) || 0);
-  const cleanRouted = Math.min(100, Math.max(0, Number(routedPct) || 0));
-  const cleanFleet = 100 - cleanRouted;
+const NAME_RULE = 'That name is not available. Use 3 to 32 letters, numbers, - or _.';
+const $ = (id) => document.getElementById(id);
 
-  const boostedTier = String(tier || '').toLowerCase() !== 'starter';
-  const fleetBps = boostedTier ? 2000 : 1000;
-  const routedBps = boostedTier ? 1000 : 500;
-  const effectiveBps = (cleanFleet * fleetBps + cleanRouted * routedBps) / 100;
-  const effectiveRate = effectiveBps / 10000;
-  const effectiveRatePct = effectiveBps / 100;
-
-  const monthlyUsdc = cleanUsers * cleanSpend * effectiveRate;
-  const yearlyUsdc = monthlyUsdc * 12;
-  const creditBonusUsdc = monthlyUsdc * 0.10;
-  const monthlyCredit = monthlyUsdc + creditBonusUsdc;
-
-  return {
-    effectiveRatePct,
-    monthlyUsdc,
-    yearlyUsdc,
-    creditBonusUsdc,
-    monthlyCredit,
-  };
+function readKey() {
+  try {
+    return localStorage.getItem(API_KEY_STORAGE_KEY) || '';
+  } catch {
+    return '';
+  }
 }
 
-function formatWholeUsd(amount) {
-  return '$' + Math.round(amount).toLocaleString('en-US');
+function formatUsd(v) {
+  return v.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 }
 
 function initCalculator() {
-  const usersInput = document.getElementById('calc-users');
-  const spendInput = document.getElementById('calc-spend');
-  const mixInput = document.getElementById('calc-mix');
-  if (!usersInput || !spendInput || !mixInput) return;
-
-  const usersOut = document.getElementById('calc-users-val');
-  const spendOut = document.getElementById('calc-spend-val');
-  const mixOut = document.getElementById('calc-mix-val');
-  const monthlyOut = document.getElementById('calc-monthly-val');
-  const yearlyOut = document.getElementById('calc-yearly-val');
-  const rateOut = document.getElementById('calc-rate-val');
-  const creditOut = document.getElementById('calc-credit-val');
-  const starterBtn = document.getElementById('tier-btn-starter');
-  const proBtn = document.getElementById('tier-btn-pro');
-
-  let selectedTier = 'pro';
-  let userOverrodeTier = false;
-
-  const syncTierButtons = () => {
-    const isBoosted = selectedTier !== 'starter';
-    if (starterBtn) starterBtn.setAttribute('aria-pressed', String(!isBoosted));
-    if (proBtn) proBtn.setAttribute('aria-pressed', String(isBoosted));
-  };
-
+  const input = $('aff-people');
+  if (!input) return;
   const render = () => {
-    const users = Number(usersInput.value) || 1;
-    const spend = Number(spendInput.value) || 10;
-    const routedPct = Number(mixInput.value) || 0;
-    const fleetPct = 100 - routedPct;
-
-    if (!userOverrodeTier) {
-      selectedTier = users >= 5 ? 'pro' : 'starter';
-      syncTierButtons();
-    }
-
-    const res = computeAffiliateProjection({ users, spend, routedPct, tier: selectedTier });
-
-    if (usersOut) usersOut.textContent = `${users} ${users === 1 ? 'user' : 'users'}`;
-    if (spendOut) spendOut.textContent = `${formatWholeUsd(spend)} / mo`;
-    if (mixOut) mixOut.textContent = `${fleetPct}% Fleet / ${routedPct}% Routed`;
-    if (monthlyOut) monthlyOut.textContent = formatWholeUsd(res.monthlyUsdc);
-    if (yearlyOut) yearlyOut.textContent = `${formatWholeUsd(res.yearlyUsdc)} / yr`;
-    if (rateOut) rateOut.textContent = `${res.effectiveRatePct.toFixed(1)}%`;
-    if (creditOut) creditOut.textContent = `${formatWholeUsd(res.monthlyCredit)} / mo`;
+    const n = Number(input.value);
+    const { first, monthly, yearly } = estimateUnlimitedEarnings(n);
+    $('aff-people-val').textContent = n === 1 ? '1 person' : `${n} people`;
+    $('aff-monthly').textContent = formatUsd(monthly);
+    $('aff-first').textContent = formatUsd(first);
+    $('aff-yearly').textContent = formatUsd(yearly);
   };
-
-  starterBtn?.addEventListener('click', () => {
-    selectedTier = 'starter';
-    userOverrodeTier = true;
-    syncTierButtons();
-    render();
-  });
-
-  proBtn?.addEventListener('click', () => {
-    selectedTier = 'pro';
-    userOverrodeTier = true;
-    syncTierButtons();
-    render();
-  });
-
-  usersInput.addEventListener('input', render);
-  spendInput.addEventListener('input', render);
-  mixInput.addEventListener('input', render);
-
-  syncTierButtons();
+  input.addEventListener('input', render);
   render();
 }
 
-function initReferralConsole() {
-  const consoleEl = document.getElementById('aff-link-console');
-  const codeInput = document.getElementById('ref-code-input');
-  const copyBtn = document.getElementById('ref-copy-btn');
-  const tierBadge = document.getElementById('ref-tier-badge');
-  const heroPrimaryCta = document.getElementById('hero-primary-cta');
-  const walletBtnsEl = document.getElementById('aff-wallet-buttons');
-  const walletStatusEl = document.getElementById('aff-wallet-status');
-  const walletBadgeEl = document.getElementById('ref-wallet-badge');
-  const signoutBtn = document.getElementById('aff-wallet-signout');
-  if (!consoleEl) return;
-
-  const setWalletStatus = (msg, isErr = false) => {
-    if (!walletStatusEl) return;
-    walletStatusEl.textContent = msg || '';
-    walletStatusEl.hidden = !msg;
-    walletStatusEl.classList.toggle('is-err', Boolean(isErr));
-  };
-
-  const syncWalletBadge = () => {
-    const wSession = readWalletAuthSession();
-    if (walletBadgeEl) {
-      if (wSession) {
-        walletBadgeEl.textContent = `${wSession.walletName || (wSession.chain === 'solana' ? 'Solana' : 'EVM')} · ${formatShortAddress(wSession.address)}`;
-        walletBadgeEl.hidden = false;
-      } else {
-        walletBadgeEl.hidden = true;
-      }
-    }
-    if (signoutBtn) {
-      let hasKey = false;
-      try {
-        hasKey = Boolean(localStorage.getItem(API_KEY_STORAGE_KEY));
-      } catch {
-        hasKey = false;
-      }
-      signoutBtn.hidden = !hasKey;
-    }
-  };
-
-  const setSignedIn = (slug, tierLabel) => {
-    if (codeInput) codeInput.value = slug;
-    if (tierBadge && tierLabel) tierBadge.textContent = tierLabel;
-    consoleEl.dataset.authState = 'signed-in';
-    syncWalletBadge();
-    if (heroPrimaryCta) {
-      heroPrimaryCta.setAttribute('href', '#aff-link-console');
-      heroPrimaryCta.textContent = 'Copy your referral link →';
-    }
-    window.dispatchEvent(new CustomEvent('malibu:ref-change', { detail: { slug } }));
-  };
-
-  const setSignedOut = () => {
-    if (codeInput) codeInput.value = '';
-    consoleEl.dataset.authState = 'signed-out';
-    if (walletBadgeEl) walletBadgeEl.hidden = true;
-    if (signoutBtn) signoutBtn.hidden = true;
-    setWalletStatus('');
-    if (heroPrimaryCta) {
-      heroPrimaryCta.setAttribute('href', '/console/?view=affiliates');
-      heroPrimaryCta.textContent = 'Get your referral link →';
-    }
-    window.dispatchEvent(new CustomEvent('malibu:ref-change', { detail: { slug: '' } }));
-  };
-
-  const loadAffiliateForKey = async (key) => {
-    if (!key) return false;
-    try {
-      const r = await fetch('/api/mp/v1/affiliate/me', {
-        headers: { Accept: 'application/json', Authorization: `Bearer ${key}` },
-      });
-      if (!r.ok) return false;
-      const data = await r.json();
-      const clean = normalizeReferralSlug(data?.code || '');
-      if (!clean) return false;
-      const activePaying = Number(data?.active_paying_referrals ?? data?.active_referrals ?? 0);
-      const isBoosted = (data?.tier && String(data.tier).toLowerCase() !== 'starter') || activePaying >= 5;
-      setSignedIn(clean, isBoosted ? 'TIER 2 · 20%' : 'STARTER · 10%');
-      return true;
-    } catch {
-      return false;
-    }
-  };
-
-  if (copyBtn && codeInput) {
-    copyBtn.addEventListener('click', () => {
-      const slug = normalizeReferralSlug(codeInput.value);
-      if (!slug) return;
-      void copyTextWithFeedback(`https://malibu.tech/?ref=${slug}`, copyBtn, 'Copy referral link');
-    });
-  }
-
-  signoutBtn?.addEventListener('click', () => {
-    try {
-      localStorage.removeItem(API_KEY_STORAGE_KEY);
-    } catch {
-      // non-fatal
-    }
-    clearWalletAuthSession();
-    setSignedOut();
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
   });
-
-  if (walletBtnsEl) {
-    void mountWalletSignInButtons({
-      container: walletBtnsEl,
-      buttonClass: 'aff-wallet-btn',
-      detectedClass: 'is-detected',
-      badgeClass: 'aff-wallet-chain',
-      notDetectedMessage: (w) => `${w.name} not detected. Install or unlock the browser extension, or use GitHub below.`,
-      onStatus: (m, isErr) => setWalletStatus(m, isErr),
-      onSignedIn: async (verified) => {
-        const immediateSlug = normalizeReferralSlug(verified?.referral_code || '');
-        if (immediateSlug) {
-          setSignedIn(immediateSlug, 'STARTER · 10%');
-        }
-        const loaded = await loadAffiliateForKey(verified.api_key);
-        if (!loaded && !immediateSlug) {
-          syncWalletBadge();
-          setWalletStatus('Signed in, but could not load your referral link yet. Refresh or open Console.', true);
-        }
-      },
-    }).catch(() => {});
-  }
-
-  try {
-    const key = localStorage.getItem(API_KEY_STORAGE_KEY);
-    if (key) void loadAffiliateForKey(key);
-  } catch {
-    // non-fatal on restricted storage
-  }
 }
 
-async function copyTextWithFeedback(text, btn, fallbackLabel) {
-  if (!text) return;
+const CARD_COLORS = { coral: '#F76B57', gold: '#FFC629', deep: '#0C3A45', photo: '#0C3A45' };
+
+// Draws the card at 1080 x 1350 so it can be posted as it is.
+async function saveCard(card, link) {
+  const W = 1080;
+  const H = 1350;
+  const pad = 84;
+  const kind = card.dataset.card;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const c = canvas.getContext('2d');
+  c.fillStyle = CARD_COLORS[kind];
+  c.fillRect(0, 0, W, H);
+  if (kind === 'photo') {
+    const bg = await loadImage('/images/ambassadors/pier.webp');
+    const k = Math.max(W / bg.width, H / bg.height);
+    c.drawImage(bg, (W - bg.width * k) / 2, (H - bg.height * k) / 2, bg.width * k, bg.height * k);
+    const shade = c.createLinearGradient(0, 0, 0, H);
+    shade.addColorStop(0, 'rgba(12,58,69,.3)');
+    shade.addColorStop(1, 'rgba(12,58,69,.85)');
+    c.fillStyle = shade;
+    c.fillRect(0, 0, W, H);
+  }
+  c.drawImage(await loadImage(card.querySelector('img').getAttribute('src')), pad, pad, 330, 79);
+  c.fillStyle = getComputedStyle(card).color;
+  await document.fonts?.load("600 126px 'Hanken Grotesk'");
+  c.font = "600 126px 'Hanken Grotesk', sans-serif";
+  const lines = [];
+  for (const word of card.querySelector('b').textContent.split(' ')) {
+    const next = lines.length ? `${lines[lines.length - 1]} ${word}` : word;
+    if (lines.length && c.measureText(next).width <= W - pad * 2) lines[lines.length - 1] = next;
+    else lines.push(word);
+  }
+  const top = kind === 'photo'
+    ? H - pad - 110 - (lines.length - 1) * 134
+    : (H - (lines.length - 1) * 134) / 2 + 40;
+  lines.forEach((line, i) => c.fillText(line, pad, top + i * 134));
+  let size = 54;
+  do {
+    c.font = `600 ${size}px 'Hanken Grotesk', sans-serif`;
+    size -= 2;
+  } while (size > 20 && c.measureText(link).width > W - pad * 2);
+  c.fillText(link, pad, H - pad);
+
+  const blob = await new Promise((resolve) => { canvas.toBlob(resolve, 'image/png'); });
+  if (!blob) throw new Error('no image');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `malibu-${kind}.png`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
+function initLinkAndPosts() {
+  const form = $('aff-claim');
+  const input = $('aff-name');
+  if (!form || !input) return;
+  const btn = $('aff-claim-btn');
+  const msg = $('aff-claim-msg');
+  input.readOnly = !LINK_NAMES_ON;
+  let code = ''; // the signed-in account's active name
+  let post = 'X';
+
+  const say = (text, isErr = false) => {
+    msg.textContent = text;
+    msg.classList.toggle('is-err', isErr);
+  };
+  const typed = () => normalizeReferralSlug(input.value);
+  // Copied links must work, so a name that is not the visitor's own is never copied.
+  const isLive = () => Boolean(code) && (!input.value.trim() || typed() === code);
+
+  const draw = () => {
+    const url = shareUrl(input.value || code);
+    document.querySelectorAll('[data-share-link]').forEach((n) => { n.textContent = url.replace('https://', ''); });
+    $('aff-post').textContent = SHARE_POSTS[post](url);
+    if (isLive()) btn.textContent = 'Copy my link';
+    else btn.textContent = code ? 'Use this name' : 'Get my link';
+  };
+
+  const syncAccount = () => {
+    const signedIn = Boolean(readKey());
+    const wallet = readWalletAuthSession();
+    $('aff-account').hidden = !signedIn;
+    $('ref-wallet-badge').hidden = !wallet;
+    if (wallet) $('ref-wallet-badge').textContent = `${wallet.walletName || 'Wallet'} · ${formatShortAddress(wallet.address)}`;
+    if (signedIn) $('aff-signin').hidden = true;
+  };
+
+  const setCode = (raw, { keepTyped = false } = {}) => {
+    code = normalizeReferralSlug(raw);
+    if (!keepTyped) input.value = code;
+    syncAccount();
+    draw();
+    window.dispatchEvent(new CustomEvent('malibu:ref-change', { detail: { slug: code } }));
+  };
+
+  const api = async (path, body) => {
+    const headers = { Accept: 'application/json', Authorization: `Bearer ${readKey()}` };
+    if (body) headers['Content-Type'] = 'application/json';
+    const r = await fetch(`/api/mp/v1/affiliate/${path}`, {
+      method: body ? 'POST' : 'GET',
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await r.json().catch(() => null);
+    if (!r.ok) throw new Error(data?.error?.message || 'That did not work. Try again in a moment.');
+    return data;
+  };
+
+  const claim = async (name) => {
+    btn.disabled = true;
+    try {
+      const res = await api('claim-code', { code: name });
+      setCode(res.code);
+      rememberWantedName('');
+      say('Your link is on. Copy it, or use a post below.');
+    } catch (err) {
+      say(err.message, true);
+    } finally {
+      btn.disabled = false;
+    }
+  };
+
+  const askSignIn = (name) => {
+    rememberWantedName(name);
+    $('aff-signin').hidden = false;
+    say('Sign in to turn your link on.');
+    $('aff-signin').scrollIntoView({ block: 'center' });
+  };
+
+  const load = async (wanted = '') => {
+    if (!readKey()) return;
+    syncAccount();
+    try {
+      const me = await api('me');
+      setCode(me.code, { keepTyped: Boolean(wanted || input.value.trim()) });
+      if (wanted && wanted !== code) await claim(wanted);
+      else say('Your link is on. Copy it, or use a post below.');
+    } catch {
+      say('We could not load your link. Refresh the page or open the Console.', true);
+    }
+  };
+
+  // Runs fn when the shown link works; otherwise starts the missing step.
+  const withLiveLink = async (fn) => {
+    if (isLive()) {
+      await fn();
+      return;
+    }
+    if (input.value.trim() && !typed()) {
+      say(NAME_RULE, true);
+      input.focus();
+    } else if (!readKey()) {
+      askSignIn(typed());
+    } else if (code) {
+      say('Choose "Use this name" first, so the link works.', true);
+      input.focus();
+    } else {
+      await load(typed());
+    }
+  };
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (code && typed() && !isLive()) {
+      void claim(typed());
+      return;
+    }
+    void withLiveLink(async () => {
+      say((await copyText(shareUrl(code))) ? 'Link copied.' : 'Copy was blocked. Select the link to copy it.');
+    });
+  });
+  input.addEventListener('input', draw);
+
+  $('aff-tabs').addEventListener('click', (e) => {
+    const tab = e.target.closest('[data-post]');
+    if (!tab) return;
+    post = tab.dataset.post;
+    $('aff-tabs').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === tab)));
+    draw();
+  });
+  const copyFromKit = (text, done) => withLiveLink(async () => {
+    $('aff-copy-msg').textContent = (await copyText(text())) ? done : 'Copy was blocked. Select the text to copy it.';
+  });
+  $('aff-copy-post').addEventListener('click', () => { void copyFromKit(() => SHARE_POSTS[post](shareUrl(code)), 'Post copied.'); });
+  $('aff-copy-link').addEventListener('click', () => { void copyFromKit(() => shareUrl(code), 'Link copied.'); });
+
+  document.querySelectorAll('[data-card]').forEach((card) => card.addEventListener('click', () => {
+    void withLiveLink(async () => {
+      try {
+        await saveCard(card, shareUrl(code).replace('https://', ''));
+        $('aff-card-msg').textContent = 'Image saved.';
+      } catch {
+        $('aff-card-msg').textContent = 'We could not make the image here. Take a screenshot instead.';
+      }
+    });
+  }));
+
+  $('aff-wallet-signout').addEventListener('click', () => {
+    try {
+      localStorage.removeItem(API_KEY_STORAGE_KEY);
+    } catch { /* storage blocked */ }
+    clearWalletAuthSession();
+    setCode('');
+    say('Signed out.');
+  });
+
+  const walletStatus = $('aff-wallet-status');
+  mountWalletSignInButtons({
+    container: $('aff-wallet-buttons'),
+    buttonClass: 'aff-wallet-btn',
+    detectedClass: 'is-detected',
+    badgeClass: 'aff-wallet-chain',
+    notDetectedMessage: (w) => `${w.name} was not found. Unlock or install it, or use GitHub or Google below.`,
+    onStatus: (text, isErr) => {
+      walletStatus.textContent = text || '';
+      walletStatus.hidden = !text;
+      walletStatus.classList.toggle('is-err', Boolean(isErr));
+    },
+    onSignedIn: () => load(typed()),
+  }).catch(() => {});
+
+  draw();
+  void load();
+}
+
+async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
+    return true;
   } catch {
     const tmp = document.createElement('textarea');
     tmp.value = text;
@@ -252,10 +287,14 @@ async function copyTextWithFeedback(text, btn, fallbackLabel) {
     tmp.style.opacity = '0';
     document.body.appendChild(tmp);
     tmp.select();
-    document.execCommand('copy');
+    const ok = document.execCommand('copy');
     tmp.remove();
+    return ok;
   }
-  if (!btn) return;
+}
+
+async function copyTextWithFeedback(text, btn, fallbackLabel) {
+  if (!text || !(await copyText(text)) || !btn) return;
   const prev = btn.textContent;
   btn.textContent = 'Copied ✓';
   setTimeout(() => {
@@ -272,9 +311,6 @@ export function initSeoKit({ doc = document, win = window } = {}) {
   const copyHtmlBtn = doc.getElementById('seo-kit-copy-html');
   const copyMdBtn = doc.getElementById('seo-kit-copy-md');
   if (!refInput || !htmlOut || !mdOut) return null;
-
-  const initialCode = normalizeRefCode(doc.getElementById('aff-code-input')?.value || '');
-  if (!refInput.value && initialCode) refInput.value = initialCode;
 
   let current = buildAffiliateSeoSnippets(refInput.value);
   const render = (raw) => {
@@ -303,6 +339,6 @@ export function initSeoKit({ doc = document, win = window } = {}) {
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   captureFirstTouchReferral();
   initCalculator();
-  initReferralConsole();
   initSeoKit();
+  initLinkAndPosts();
 }

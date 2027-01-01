@@ -42,9 +42,9 @@ test('canonical public/news.json validates, includes Dec 19 updates, and stays s
   const result = validateNewsFeed(feed);
   assert.equal(result.ok, true, result.errors.join('\n'));
   assert.equal(feed.schema_version, NEWS_SCHEMA_VERSION);
-  assert.equal(feed.updated_at, '2026-12-30');
+  assert.equal(feed.updated_at, '2027-01-01');
   assert.equal(feed.items.length, 19);
-  assert.equal(feed.items[0].date, '2026-12-30');
+  assert.equal(feed.items[0].date, '2027-01-01');
 
   const pinned = feed.items.filter((i) => i.pinned_banner);
   assert.equal(pinned.length, 1);
@@ -227,7 +227,7 @@ test('surface selectors and runtime normalizers respect surfaces and pinned_bann
 test('Console drawer normalizer and unread tracking react to new /news.json items', () => {
   const feed = JSON.parse(readFileSync(join(ROOT, 'public', 'news.json'), 'utf8'));
   const normalized = normalizeChangelog(feed, Date.parse('2026-12-21T12:00:00Z'));
-  assert.equal(normalized.length, 14);
+  assert.equal(normalized.length, 13);
   assert.equal(normalized[0].feedBadge, 'PRICING');
   assert.equal(normalized[0].pill, 'Up to 12% off');
 

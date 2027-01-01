@@ -7,6 +7,8 @@ import {
 } from '../api.js';
 import { formatUsd, hasAffiliatePayoutBalance, requestOpenWithdraw } from './balance-helpers.mjs';
 import { readWalletAuthSession, formatShortAddress } from '../../src/wallet-auth.mjs';
+import { mountYearly } from './affiliates-yearly.js';
+import { yearlyTermsStarted } from './affiliates-yearly-helpers.mjs';
 
 export const title = 'Referrals & Affiliates';
 
@@ -19,9 +21,9 @@ export function mount(root, { openAccount, toast, navigate }) {
     root.innerHTML = `
       <div class="panel" style="margin-top:0;">
         <h2>Earn on every referral</h2>
-        <p class="hint">Sign in with Phantom, MetaMask, Rabby, Coinbase Wallet, or GitHub to generate your instant referral link (<code>malibu.tech/?ref=…</code>). Earn 10% Fleet / 5% Routed on Starter, or unlock 20% Fleet / 10% Routed + custom vanity links at 5 active paying referrals.</p>
+        <p class="hint">Sign in to get your link (<code>malibu.tech/?ref=…</code>) and see what you earned. There is no application.</p>
         <div class="row">
-          <button class="btn" type="button" data-account>Sign in with Wallet or GitHub</button>
+          <button class="btn" type="button" data-account>Sign in</button>
           <a class="btn ghost" href="/affiliate/">View full program</a>
         </div>
       </div>`;
@@ -34,6 +36,36 @@ export function mount(root, { openAccount, toast, navigate }) {
     };
   }
 
+  // The account's terms decide the view, so nothing is shown before they are known.
+  let closed = false;
+  let close = null;
+  const load = async () => {
+    root.innerHTML = '<p class="hint" role="status">Loading your affiliate account…</p>';
+    const first = await Promise.allSettled([getAffiliateDashboard(), getAffiliateProgramMe()]);
+    if (closed) return;
+    const [dashRes, meRes] = first;
+    if (dashRes.status === 'rejected' && !meRes.value) {
+      root.innerHTML = '<div class="panel" style="margin-top:0;"><p role="alert">We could not load your affiliate account.</p><button class="btn" type="button">Try again</button></div>';
+      root.querySelector('button').addEventListener('click', load);
+      return;
+    }
+    // Accounts with a partner record keep their own terms.
+    if (dashRes.status === 'fulfilled' && yearlyTermsStarted(dashRes.value) && !meRes.value) {
+      const view = mountYearly(root, { toast, navigate }, dashRes.value);
+      if (meRes.status === 'rejected') view.showPartnerLink();
+      close = view.close;
+    } else {
+      close = mountLifetime(root, { toast, navigate }, first);
+    }
+  };
+  void load();
+  return () => {
+    closed = true;
+    close?.();
+  };
+}
+
+function mountLifetime(root, { toast, navigate }, first) {
   root.innerHTML = `
     <p class="sub">Share your link. Referred developers get <strong>+10% bonus inference credit</strong> (up to $20) on their first Base USDC deposit; you earn a lifetime share of their paid API spend.</p>
 
@@ -199,9 +231,9 @@ export function mount(root, { openAccount, toast, navigate }) {
     }
   }
 
-  async function refresh() {
+  async function refresh(loaded = null) {
     const seq = ++refreshSeq;
-    const [dashRes, meRes] = await Promise.allSettled([
+    const [dashRes, meRes] = loaded || await Promise.allSettled([
       getAffiliateDashboard(),
       getAffiliateProgramMe(),
     ]);
@@ -268,6 +300,6 @@ export function mount(root, { openAccount, toast, navigate }) {
     btn.disabled = false;
   });
 
-  refresh();
+  refresh(first);
   return () => { closed = true; };
 }

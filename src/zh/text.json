@@ -584,7 +584,7 @@
   "Member Tiers are live: ${0} Starter & ${1} Builder (${2} effective fee, {3}% stays as non-expiring credits across all Malibu models)": "会员等级已上线：${0} Starter 和 ${1} Builder（实际会员费 ${2}，{3}% 保留为永不过期的额度，适用于全部 Malibu 模型）",
   "{0}M free tokens/day on GLM-{1}-Flash Uncensored (no card required)": "GLM-{1}-Flash Uncensored 每天免费 {0}M Token（无需银行卡）",
   "DeepSeek V{0} Flash Uncensored & Qwen{1}-{2}B Uncensored on Intel TDX & NVIDIA TEEs": "DeepSeek V{0} Flash Uncensored 与 Qwen{1}-{2}B Uncensored 已在 Intel TDX 和 NVIDIA TEE 上运行",
-  "Earn up to {0}% lifetime commission in USD (+{1}% first-deposit bonus for referrals)": "最高可获 {0}% 终身佣金，以美元计算（被推荐人首次充值另享 {1}% 奖励）",
+  "Earn {0}% of each Unlimited payment for {1} months. People you refer get ${2} off their first month by card and a first top-up bonus": "每笔 Unlimited 付款可获 {0}% 佣金，为期 {1} 个月。被推荐人首月用银行卡支付立减 ${2}，首次充值另有奖励",
   "Compare uncensored and abliterated AI models on Malibu. Get {0}M free API tokens/day, hardware Intel TDX privacy routes, and transparent pricing.": "在 Malibu 对比无审查与 abliterated（去拒答）AI 模型。每天 {0}M 免费 API Token，提供 Intel TDX 硬件隐私路由，价格透明。",
   "Uncensored AI Models & Developer API · Malibu": "无审查 AI 模型与开发者 API · Malibu",
   "Uncensored models · {0}M free tokens/day · from ${1}/M": "无审查模型 · 每天 {0}M 免费 Token · 低至 ${1}/M",
@@ -842,5 +842,10 @@
   "Hard-capped monthly plans": "硬上限月度方案",
   "A fixed amount of DeepSeek usage every month. Stops at {0}% unless you enable PAYG overflow. [0]": "每月固定额度的 DeepSeek 用量。达到 {0}% 后自动停止，除非开启按量付费超额续用。[0]",
   "See Malibu Pass": "查看 Malibu Pass",
-  "{0} free reqs/day on GPT-{1} Luna for verified accounts, {2}/day on funded, Starter, and Builder tiers, {3}/day on Pro, Max, and Unlimited Plan": "已验证账户每天 {0} 次免费 GPT-{1} Luna 请求；已充值账户、Starter 和 Builder 等级每天 {2} 次；Pro、Max 和 Unlimited 套餐每天 {3} 次"
+  "{0} free reqs/day on GPT-{1} Luna for verified accounts, {2}/day on funded, Starter, and Builder tiers, {3}/day on Pro, Max, and Unlimited Plan": "已验证账户每天 {0} 次免费 GPT-{1} Luna 请求；已充值账户、Starter 和 Builder 等级每天 {2} 次；Pro、Max 和 Unlimited 套餐每天 {3} 次",
+  "Get the first month for ${0}": "首月仅需 ${0}",
+  "First month ${0}": "首月 ${0}",
+  "/first month": "/首月",
+  "New here from a creator? Open their link first to also get a bonus on your first top-up.": "是通过创作者了解到我们的吗？请先打开对方的链接，首次充值还可获得奖励。",
+  "${0} for the first month, then [0] with promo [1] (card only, checked at checkout). Cancel in {1} click anytime.": "首月 ${0}，之后 [0]，使用优惠码 [1]（仅限银行卡，结账时验证）。随时可点击 {1} 次取消。"
 }
