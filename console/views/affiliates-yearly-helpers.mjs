@@ -20,8 +20,8 @@ export function earningRows(dash) {
       what: COMMISSION_KINDS[r.kind] || 'Other',
       spend: r.spend_credits,
       rate: r.rate_bps,
-      earned: r.commission_credits,
-      status: r.status,
+      earned: r.commission_credits - (r.reversed_credits || 0),
+      status: r.reversed_credits > 0 && r.reversed_credits >= r.commission_credits ? 'void' : r.status,
       readyAt: r.mature_at_utc,
     })),
     ...(dash?.ledger || []).map((r) => ({

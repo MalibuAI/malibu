@@ -2,6 +2,17 @@
   "schema_version": 1,
   "items": [
     {
+      "id": "affiliate-22-percent-2027-01-01",
+      "kind": "feature",
+      "date": "2027-01-01",
+      "title": "Earn 22% of each Unlimited payment for 12 months",
+      "summary": "Share your affiliate link to earn 22% of each Unlimited payment for 12 months. People you refer get $5 off their first month by card and a first top-up bonus.",
+      "badge": "NEW",
+      "pill": "22% commission",
+      "cta": "Start Earning",
+      "href": "/affiliate/"
+    },
+    {
       "id": "daily-free-models-gpt6-luna-2026-12-30",
       "kind": "feature",
       "date": "2026-12-30",
@@ -197,17 +208,6 @@
       "badge": "MODEL",
       "cta": "Browse Models",
       "href": "/models/"
-    },
-    {
-      "id": "affiliate-base-usdc-2026-12-09",
-      "kind": "feature",
-      "date": "2026-12-09",
-      "title": "Earn 22% of each Unlimited payment for 12 months",
-      "summary": "Share your affiliate link to earn 22% of each Unlimited payment for 12 months. People you refer get $5 off their first month and a first top-up bonus.",
-      "badge": "UPGRADE",
-      "pill": "22% commission",
-      "cta": "Start Earning",
-      "href": "/affiliate/"
     }
   ]
 }

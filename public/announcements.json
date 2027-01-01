@@ -1,11 +1,17 @@
 {
-  "updated_at": "2026-12-30",
+  "updated_at": "2027-01-01",
   "items": [
     {
       "id": "daily-free-models-gpt6-luna-2026-12-30",
       "badge": "NEW",
       "text": "25 free reqs/day on GPT-6 Luna for verified accounts, 100/day on funded, Starter, and Builder tiers, 250/day on Pro, Max, and Unlimited Plan",
       "href": "/console/?view=limits"
+    },
+    {
+      "id": "affiliate-22-percent-2027-01-01",
+      "badge": "NEW",
+      "text": "Earn 22% of each Unlimited payment for 12 months. People you refer get $5 off their first month by card and a first top-up bonus",
+      "href": "/affiliate/"
     },
     {
       "id": "unlimited-smooth-slow-lane-2026-12-30",
@@ -108,12 +114,6 @@
       "badge": "MODEL",
       "text": "DeepSeek V4.1 Flash Uncensored & Qwen4-35B Uncensored on Intel TDX & NVIDIA TEEs",
       "href": "/models/"
-    },
-    {
-      "id": "affiliate-base-usdc-2026-12-09",
-      "badge": "UPGRADE",
-      "text": "Earn 22% of each Unlimited payment for 12 months. People you refer get $5 off their first month and a first top-up bonus",
-      "href": "/affiliate/"
     }
   ]
 }

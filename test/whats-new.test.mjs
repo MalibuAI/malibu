@@ -37,7 +37,7 @@ test('published news feed matches the default Console feed and stays public', ()
   const defaults = normalizeChangelog(DEFAULT_WHATS_NEW, NOW);
   assert.deepEqual(published, defaults);
   assert.deepEqual(fromNews, defaults);
-  assert.equal(published.length, 14);
+  assert.equal(published.length, 13);
   assert.equal(published[0].date, '2026-12-21');
 
   const blob = JSON.stringify(raw);
@@ -57,7 +57,8 @@ test('published news feed matches the default Console feed and stays public', ()
   assert.ok(published.some((item) => item.cta === 'See Pricing' && item.href === '/plans/'));
   assert.ok(published.some((item) => item.cta === 'Try in Console' && item.href === '/console/'));
   assert.ok(published.some((item) => item.cta === 'Browse Models' && item.href === '/models/'));
-  assert.ok(published.some((item) => item.cta === 'Start Earning' && item.href === '/affiliate/'));
+  const onLaunchDay = normalizeChangelog(raw, Date.parse('2027-01-01T15:00:00Z'));
+  assert.ok(onLaunchDay.some((item) => item.cta === 'Start Earning' && item.href === '/affiliate/'));
 });
 
 test('changelog drops unsafe hrefs, forbidden copy, and duplicate ids', () => {

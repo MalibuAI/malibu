@@ -9,7 +9,7 @@ import {
   unlimitedStandardModel,
   unlimitedOverageRateText,
 } from './unlimited-config.mjs';
-import { CTA_LABELS, flagCopy, standardSummary } from './unlimited-copy.mjs';
+import { CTA_LABELS, FIRST_MONTH_LABEL, flagCopy, standardSummary } from './unlimited-copy.mjs';
 import { captureAdAttribution } from './ad-attribution.mjs';
 import { FIRST_MONTH_USD, SHARED_CODE, creatorHint, offerStarted } from './affiliate-share.mjs';
 import { extractRefFromSearch } from './referral-attribution.mjs';
@@ -297,7 +297,7 @@ function initBillingToggle(visitSrc) {
   // The shared code changes the first month only, so its price is known here.
   const firstMonthDeal = () => offerStarted() && activePromo === SHARED_CODE;
   const ctaLabels = (mode) => (mode === 'monthly' && firstMonthDeal()
-    ? { full: `Get the first month for $${FIRST_MONTH_USD}`, short: `First month $${FIRST_MONTH_USD}` }
+    ? FIRST_MONTH_LABEL
     : CTA_LABELS[mode]);
 
   const hintEl = document.querySelector('[data-unl-creator-hint]');
@@ -370,7 +370,7 @@ function initBillingToggle(visitSrc) {
 
     const deal = !annual && firstMonthDeal();
     if (priceEl) priceEl.textContent = annual ? `$${pricing.annualUsd}` : `$${deal ? FIRST_MONTH_USD : pricing.monthlyUsd}`;
-    if (unitEl) unitEl.textContent = annual ? `/year (${pricing.annualMonthsFree} months free)` : deal ? '/first month' : '/month';
+    if (unitEl) unitEl.textContent = annual ? `/year (${pricing.annualMonthsFree} months free)` : deal ? FIRST_MONTH_LABEL.unit : '/month';
     if (summaryEl) {
       summaryEl.innerHTML = standardSummary(annual ? 'annual' : 'monthly', FEATURES);
       if (activePromo) {

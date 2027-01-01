@@ -6,6 +6,7 @@
  * data into these strings.
  */
 
+import { FIRST_MONTH_USD } from './affiliate-share.mjs';
 import { UNLIMITED_FUNNEL_CONFIG } from './unlimited-config.mjs';
 
 const { pricing: PRICE } = UNLIMITED_FUNNEL_CONFIG;
@@ -19,6 +20,11 @@ export const CTA_LABELS = Object.freeze({
   annual: { full: `Start annual ($${PRICE.annualUsd}/yr)`, short: `$${PRICE.annualUsd}/yr` },
   balance: { full: `Get 30 days for $${PRICE.monthlyUsd}`, short: `Get it · $${PRICE.monthlyUsd}` },
   crypto: { full: `Pay with Base USDC / Tron USDT ($${PRICE.monthlyUsd} / 30d)`, short: `$${PRICE.monthlyUsd} / 30d` },
+});
+
+// The monthly button and price unit while the affiliate links' code is filled in.
+export const FIRST_MONTH_LABEL = Object.freeze({
+  full: `Get the first month for $${FIRST_MONTH_USD}`, short: `First month $${FIRST_MONTH_USD}`, unit: '/first month',
 });
 
 // Copy for spots that describe how to buy, keyed by what is live. The static

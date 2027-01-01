@@ -37,12 +37,18 @@ export function mount(root, { openAccount, toast, navigate }) {
   }
 
   // The account's terms decide the view, so nothing is shown before they are known.
-  root.innerHTML = '<p class="hint" role="status">Loading your affiliate account…</p>';
   let closed = false;
   let close = null;
-  Promise.allSettled([getAffiliateDashboard(), getAffiliateProgramMe()]).then((first) => {
+  const load = async () => {
+    root.innerHTML = '<p class="hint" role="status">Loading your affiliate account…</p>';
+    const first = await Promise.allSettled([getAffiliateDashboard(), getAffiliateProgramMe()]);
     if (closed) return;
     const [dashRes, meRes] = first;
+    if (dashRes.status === 'rejected' && !meRes.value) {
+      root.innerHTML = '<div class="panel" style="margin-top:0;"><p role="alert">We could not load your affiliate account.</p><button class="btn" type="button">Try again</button></div>';
+      root.querySelector('button').addEventListener('click', load);
+      return;
+    }
     // Accounts with a partner record keep their own terms.
     if (dashRes.status === 'fulfilled' && yearlyTermsStarted(dashRes.value) && !meRes.value) {
       const view = mountYearly(root, { toast, navigate }, dashRes.value);
@@ -51,7 +57,8 @@ export function mount(root, { openAccount, toast, navigate }) {
     } else {
       close = mountLifetime(root, { toast, navigate }, first);
     }
-  });
+  };
+  void load();
   return () => {
     closed = true;
     close?.();

@@ -2,8 +2,25 @@
 // Do not edit by hand; run `npm run news:sync` after modifying public/news.json.
 export const DEFAULT_NEWS_FEED = Object.freeze({
   "schema_version": 1,
-  "updated_at": "2026-12-30",
+  "updated_at": "2027-01-01",
   "items": [
+    {
+      "id": "affiliate-22-percent-2027-01-01",
+      "date": "2027-01-01",
+      "title": "Earn 22% of each Unlimited payment for 12 months",
+      "summary": "Share your affiliate link to earn 22% of each Unlimited payment for 12 months. People you refer get $5 off their first month by card and a first top-up bonus.",
+      "badge": "NEW",
+      "cta_label": "Start Earning",
+      "cta_url": "/affiliate/",
+      "banner_text": "Earn 22% of each Unlimited payment for 12 months. People you refer get $5 off their first month by card and a first top-up bonus",
+      "pinned_banner": false,
+      "surfaces": [
+        "web_banner",
+        "console",
+        "macos_app"
+      ],
+      "price_pill": "22% commission"
+    },
     {
       "id": "daily-free-models-gpt6-luna-2026-12-30",
       "date": "2026-12-30",
@@ -306,23 +323,6 @@ export const DEFAULT_NEWS_FEED = Object.freeze({
         "console",
         "macos_app"
       ]
-    },
-    {
-      "id": "affiliate-base-usdc-2026-12-09",
-      "date": "2026-12-09",
-      "title": "Earn 22% of each Unlimited payment for 12 months",
-      "summary": "Share your affiliate link to earn 22% of each Unlimited payment for 12 months. People you refer get $5 off their first month and a first top-up bonus.",
-      "badge": "UPGRADE",
-      "cta_label": "Start Earning",
-      "cta_url": "/affiliate/",
-      "banner_text": "Earn 22% of each Unlimited payment for 12 months. People you refer get $5 off their first month and a first top-up bonus",
-      "pinned_banner": false,
-      "surfaces": [
-        "web_banner",
-        "console",
-        "macos_app"
-      ],
-      "price_pill": "22% commission"
     }
   ]
 });

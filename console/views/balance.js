@@ -64,6 +64,7 @@ import {
 import {
   alertBody, alertView, describeAlertResult, featureUnavailable, keysView, parseTopupParam,
 } from '../budget-alerts.mjs';
+import { SHARED_CODE } from '../../src/affiliate-share.mjs';
 import { DEFAULT_MEMBER_TIERS_CATALOG, UNLIMITED_MODEL_CHOICES, UNLIMITED_PLAN, WHOLESALE_TIERS, getPassTierById, normalizeMemberTiersCatalog, normalizePassCatalog, resolveMemberCatalog } from '../../src/plans-data.mjs';
 import { openPassPopup, passNotEligibleHtml, passReturnSearch, passSwitchAccountHtml } from '../../src/pass-signin.mjs';
 import { renderQRSvg } from '../../src/qr-svg.mjs';
@@ -856,9 +857,11 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     error: '',
     gen: 0,
   };
+  // The affiliate links' code is for Unlimited only, so it never fills the top-up field.
+  const topUpPromo = (code) => (code === SHARED_CODE ? '' : code);
   const paygPromo = {
-    code: initialStoredPromo,
-    open: Boolean(initialStoredPromo),
+    code: topUpPromo(initialStoredPromo),
+    open: Boolean(topUpPromo(initialStoredPromo)),
     checking: false,
     result: null,
     error: '',
@@ -1239,7 +1242,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     if (clean) saveStoredPromoCode(clean);
     else clearStoredPromoCode();
     unlPromo.code = clean;
-    paygPromo.code = clean;
+    paygPromo.code = topUpPromo(clean);
     if (!clean || clean !== prevUnl) {
       unlPromo.gen += 1;
       unlPromo.checking = false;
@@ -2817,11 +2820,11 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     const payoutsEnabled = sum.payouts_enabled !== false;
     root.querySelectorAll('[data-payouts-only]').forEach((node) => { node.hidden = !payoutsEnabled; });
     if (!hasActivity) {
-      desc.textContent = 'We could not find a node or affiliate earnings on this account. If you host a node or expect a payout, contact Support.';
+      desc.textContent = 'There are no node or affiliate earnings on this account yet. You can already add the Base wallet that should get them. If you expected a payout, contact Support.';
     } else if (sum.affiliate_monthly_payouts && !sum.node_provider_eligible && !unverified) {
       desc.textContent = 'We send affiliate earnings in USDC on Base once a month, from $50. Bind the wallet that should get them.';
     } else if (!payoutsEnabled) {
-      desc.textContent = 'Base USDC withdrawal payouts are temporarily paused while automated settlement is offline. Your earned balance remains intact.';
+      desc.textContent = 'You cannot withdraw USDC here yet. Your earnings stay in your account, and you can already add the Base wallet that should get them.';
     } else if (!eligible && affPending === 0) {
       desc.innerHTML = 'Deposited inference USDC is non-withdrawable. Run an <a href="/host/">Apple Silicon node</a> or <button type="button" class="linkish" data-open-affiliates>earn Affiliate USDC</button> to withdraw here.';
     } else {

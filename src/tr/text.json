@@ -584,7 +584,7 @@
   "Member Tiers are live: ${0} Starter & ${1} Builder (${2} effective fee, {3}% stays as non-expiring credits across all Malibu models)": "Üyelik Seviyeleri yayında: ${0} Starter ve ${1} Builder (${2} efektif ücret, %{3}'i tüm Malibu modellerinde süresi dolmayan kredi kalır)",
   "{0}M free tokens/day on GLM-{1}-Flash Uncensored (no card required)": "GLM-{1}-Flash Uncensored'da günde {0}M ücretsiz token (kart gerekmez)",
   "DeepSeek V{0} Flash Uncensored & Qwen{1}-{2}B Uncensored on Intel TDX & NVIDIA TEEs": "Intel TDX ve NVIDIA TEE üzerinde DeepSeek V{0} Flash Uncensored ve Qwen{1}-{2}B Uncensored",
-  "Earn {0}% of each Unlimited payment for {1} months. People you refer get ${2} off their first month and a first top-up bonus": "{1} ay boyunca her Unlimited ödemesinden %{0} kazanın. Davet ettikleriniz ilk ayda ${2} indirim ve ilk bakiye yüklemesinde bonus alır",
+  "Earn {0}% of each Unlimited payment for {1} months. People you refer get ${2} off their first month by card and a first top-up bonus": "{1} ay boyunca her Unlimited ödemesinden %{0} kazanın. Davet ettikleriniz ilk ayda kartla ödemede ${2} indirim ve ilk bakiye yüklemesinde bonus alır",
   "Compare uncensored and abliterated AI models on Malibu. Get {0}M free API tokens/day, hardware Intel TDX privacy routes, and transparent pricing.": "Malibu'da sansürsüz ve abliterated yapay zeka modellerini karşılaştırın. Günde {0}M ücretsiz API tokenı, donanım Intel TDX gizlilik rotaları ve şeffaf fiyatlandırma.",
   "Uncensored AI Models & Developer API · Malibu": "Sansürsüz Yapay Zeka Modelleri ve Geliştirici API · Malibu",
   "Uncensored models · {0}M free tokens/day · from ${1}/M": "Sansürsüz modeller · günde {0}M ücretsiz token · ${1}/M'den başlayan",
@@ -842,5 +842,10 @@
   "Hard-capped monthly plans": "Sabit limitli aylık planlar",
   "A fixed amount of DeepSeek usage every month. Stops at {0}% unless you enable PAYG overflow. [0]": "Her ay sabit miktarda DeepSeek kullanımı. PAYG taşmasını açmadığınız sürece %{0}'de durur. [0]",
   "See Malibu Pass": "Malibu Pass'i gör",
-  "{0} free reqs/day on GPT-{1} Luna for verified accounts, {2}/day on funded, Starter, and Builder tiers, {3}/day on Pro, Max, and Unlimited Plan": "Doğrulanmış hesaplar için GPT-{1} Luna'da günde {0} ücretsiz istek; bakiyeli, Starter ve Builder seviyelerinde günde {2}; Pro, Max ve Unlimited Planında günde {3}"
+  "{0} free reqs/day on GPT-{1} Luna for verified accounts, {2}/day on funded, Starter, and Builder tiers, {3}/day on Pro, Max, and Unlimited Plan": "Doğrulanmış hesaplar için GPT-{1} Luna'da günde {0} ücretsiz istek; bakiyeli, Starter ve Builder seviyelerinde günde {2}; Pro, Max ve Unlimited Planında günde {3}",
+  "Get the first month for ${0}": "İlk ayı ${0} ile alın",
+  "First month ${0}": "İlk ay ${0}",
+  "/first month": "/ilk ay",
+  "New here from a creator? Open their link first to also get a bonus on your first top-up.": "Bir içerik üreticisi aracılığıyla mı geldiniz? İlk bakiye yüklemenizde bonus da almak için önce onun bağlantısını açın.",
+  "${0} for the first month, then [0] with promo [1] (card only, checked at checkout). Cancel in {1} click anytime.": "İlk ay ${0}, sonra [1] koduyla [0] (yalnızca kartla, ödeme sırasında kontrol edilir). İstediğiniz zaman {1} tıkla iptal edin."
 }

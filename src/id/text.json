@@ -584,7 +584,7 @@
   "Member Tiers are live: ${0} Starter & ${1} Builder (${2} effective fee, {3}% stays as non-expiring credits across all Malibu models)": "Tier Member sudah hadir: Starter ${0} & Builder ${1} (biaya efektif ${2}, {3}% tetap jadi kredit yang tidak pernah kedaluwarsa di semua model Malibu)",
   "{0}M free tokens/day on GLM-{1}-Flash Uncensored (no card required)": "{0} juta token gratis/hari di GLM-{1}-Flash Uncensored (tanpa kartu)",
   "DeepSeek V{0} Flash Uncensored & Qwen{1}-{2}B Uncensored on Intel TDX & NVIDIA TEEs": "DeepSeek V{0} Flash Uncensored & Qwen{1}-{2}B Uncensored di TEE Intel TDX & NVIDIA",
-  "Earn {0}% of each Unlimited payment for {1} months. People you refer get ${2} off their first month and a first top-up bonus": "Dapatkan {0}% dari setiap pembayaran Unlimited selama {1} bulan. Orang yang Anda ajak mendapat potongan ${2} untuk bulan pertama dan bonus isi ulang pertama",
+  "Earn {0}% of each Unlimited payment for {1} months. People you refer get ${2} off their first month by card and a first top-up bonus": "Dapatkan {0}% dari setiap pembayaran Unlimited selama {1} bulan. Orang yang Anda ajak mendapat potongan ${2} untuk bulan pertama dengan kartu dan bonus isi ulang pertama",
   "Compare uncensored and abliterated AI models on Malibu. Get {0}M free API tokens/day, hardware Intel TDX privacy routes, and transparent pricing.": "Bandingkan model AI tanpa sensor dan abliterated di Malibu. Dapatkan {0} juta token API gratis/hari, rute privasi hardware Intel TDX, dan harga transparan.",
   "Uncensored AI Models & Developer API · Malibu": "Model AI Tanpa Sensor & API untuk Developer · Malibu",
   "Uncensored models · {0}M free tokens/day · from ${1}/M": "Model tanpa sensor · {0} juta token gratis/hari · mulai ${1}/juta token",
@@ -842,5 +842,10 @@
   "Hard-capped monthly plans": "Paket bulanan berbatas keras",
   "A fixed amount of DeepSeek usage every month. Stops at {0}% unless you enable PAYG overflow. [0]": "Jumlah pemakaian DeepSeek yang tetap setiap bulan. Berhenti di {0}% kecuali Anda mengaktifkan luapan bayar sesuai pemakaian. [0]",
   "See Malibu Pass": "Lihat Malibu Pass",
-  "{0} free reqs/day on GPT-{1} Luna for verified accounts, {2}/day on funded, Starter, and Builder tiers, {3}/day on Pro, Max, and Unlimited Plan": "{0} permintaan gratis/hari di GPT-{1} Luna untuk akun terverifikasi, {2}/hari untuk akun bersaldo dan tingkat Starter serta Builder, {3}/hari untuk Pro, Max, dan paket Unlimited"
+  "{0} free reqs/day on GPT-{1} Luna for verified accounts, {2}/day on funded, Starter, and Builder tiers, {3}/day on Pro, Max, and Unlimited Plan": "{0} permintaan gratis/hari di GPT-{1} Luna untuk akun terverifikasi, {2}/hari untuk akun bersaldo dan tingkat Starter serta Builder, {3}/hari untuk Pro, Max, dan paket Unlimited",
+  "Get the first month for ${0}": "Dapatkan bulan pertama seharga ${0}",
+  "First month ${0}": "Bulan pertama ${0}",
+  "/first month": "/bulan pertama",
+  "New here from a creator? Open their link first to also get a bonus on your first top-up.": "Datang dari seorang kreator? Buka tautannya dulu untuk mendapat bonus juga pada isi ulang pertamamu.",
+  "${0} for the first month, then [0] with promo [1] (card only, checked at checkout). Cancel in {1} click anytime.": "${0} untuk bulan pertama, lalu [0] dengan kode [1] (khusus kartu, dicek saat checkout). Batalkan dengan {1} klik kapan saja."
 }

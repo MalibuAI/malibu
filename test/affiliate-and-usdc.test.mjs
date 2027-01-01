@@ -222,7 +222,7 @@ test('The shared code stays off every page until the offer starts', () => {
   assert.equal(shareUrl('alex', false), 'https://malibu.tech/?ref=alex');
   assert.equal(creatorHint({ referred: false, started: false }), '');
   assert.equal(creatorHint({ referred: true, started: true }), '');
-  assert.match(creatorHint({ referred: false, started: true }), /^Came from a creator\? Open their link/);
+  assert.match(creatorHint({ referred: false, started: true }), /^New here from a creator\? Open their link/);
   const root = resolve(import.meta.dirname, '..');
   for (const f of ['affiliate/index.html', 'unlimited/index.html', 'terms/index.html', 'public/news.json', 'public/llms.txt']) {
     assert.ok(!readFileSync(resolve(root, f), 'utf8').includes(SHARED_CODE), f);
@@ -337,4 +337,25 @@ test('link names stay hidden until every affiliate can claim one', () => {
   assert.equal(page.includes('Pick your name'), LINK_NAMES_ON);
   assert.match(view, /data-name-form hidden/);
   assert.match(view, /names = d\.custom_names_left !== undefined/);
+});
+
+test('The shared code never fills the top-up field, and its $24 summary is translated', () => {
+  const read = (p) => readFileSync(resolve(import.meta.dirname, '..', p), 'utf8');
+  const balance = read('console/views/balance.js');
+  assert.match(balance, /topUpPromo = \(code\) => \(code === SHARED_CODE \? '' : code\)/);
+  assert.match(balance, /paygPromo = \{\n\s+code: topUpPromo\(initialStoredPromo\)/);
+  assert.match(balance, /paygPromo\.code = topUpPromo\(clean\)/);
+  const key = '${0} for the first month, then [0] with promo [1] (card only, checked at checkout). Cancel in {1} click anytime.';
+  for (const lang of ['es', 'zh', 'pt', 'tr', 'vi', 'id']) {
+    const text = JSON.parse(read(`src/${lang}/text.json`))[key];
+    for (const slot of ['${0}', '[0]', '[1]', '{1}']) assert.ok(text?.includes(slot), `${lang}: ${slot}`);
+  }
+});
+
+test('Commission on a returned payment is not shown as earned', () => {
+  const row = { kind: 'unlimited', accrued_at_utc: '2027-01-02T00:00:00Z', rate_bps: 2200, commission_credits: 100, status: 'converted' };
+  const [all] = earningRows({ commission_ledger: [{ ...row, reversed_credits: 100 }] });
+  assert.deepEqual([all.earned, all.status], [0, 'Cancelled']);
+  const [part] = earningRows({ commission_ledger: [{ ...row, reversed_credits: 40 }] });
+  assert.deepEqual([part.earned, part.status], [60, 'Paid out']);
 });

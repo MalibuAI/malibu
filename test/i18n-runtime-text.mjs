@@ -2,7 +2,8 @@
 import { readFileSync } from 'node:fs';
 
 import { classifyTryError, formatTryMetrics } from '../src/uncensored-try-helpers.mjs';
-import { CTA_LABELS, flagCopy, standardSummary } from '../src/unlimited-copy.mjs';
+import { CREATOR_HINT } from '../src/affiliate-share.mjs';
+import { CTA_LABELS, FIRST_MONTH_LABEL, flagCopy, standardSummary } from '../src/unlimited-copy.mjs';
 
 const flags = [];
 for (const cardSubscriptionEnabled of [true, false]) {
@@ -46,6 +47,8 @@ export const RUNTIME_TEXT = [
   'Live PAYG',
   ...['M', 'B', 'T'].flatMap((unit) => [`~4.5${unit}/mo pace · 900,000 req`, `~4.5${unit}/mo pace · 1.5M req`]),
   ...Object.values(CTA_LABELS).flatMap((label) => [label.full, label.short]),
+  ...Object.values(FIRST_MONTH_LABEL),
+  CREATOR_HINT,
   ...flags.flatMap((f) => [
     ...['hero-micro', 'pay-ways', 'pricing-intro', 'closing', 'sticky', 'std-summary'].map((key) => flagCopy(key, f)),
     standardSummary('annual', f),

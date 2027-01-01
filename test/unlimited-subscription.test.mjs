@@ -1559,6 +1559,7 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     .replace("'./promo-helpers.mjs'", abs('console/views/promo-helpers.mjs'))
     .replace("'../budget-alerts.mjs'", abs('console/budget-alerts.mjs'))
     .replace("'./buyer-gifts.mjs'", abs('console/views/buyer-gifts.mjs'))
+    .replace("'../../src/affiliate-share.mjs'", abs('src/affiliate-share.mjs'))
     .replace("'../../src/plans-data.mjs'", abs('src/plans-data.mjs'))
     .replace("'../../src/qr-svg.mjs'", abs('src/qr-svg.mjs'))
     .replace("'../../src/pass-signin.mjs'", abs('src/pass-signin.mjs'))

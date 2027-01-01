@@ -14,7 +14,7 @@ export const FIRST_MONTH_USD = UNLIMITED_PLAN.priceUsd - SHARED_CODE_OFF_USD;
 
 // Launch switch for pages that cannot ask the API: the time in
 // affiliate.new_terms_since_utc. Before it, no link, post or plan page shows the code.
-export const OFFER_SINCE_UTC = '2027-01-02T00:00:00Z';
+export const OFFER_SINCE_UTC = '2027-01-01T15:00:00Z';
 
 // Choosing a link name on /affiliate/. Turn it on once every affiliate can claim one.
 export const LINK_NAMES_ON = false;
@@ -24,11 +24,19 @@ export function offerStarted(since = OFFER_SINCE_UTC, nowMs = Date.now()) {
   return Number.isFinite(start) && start <= nowMs;
 }
 
+export const CREATOR_HINT = 'New here from a creator? Open their link first to also get a bonus on your first top-up.';
+
+function hasStoredReferral() {
+  try {
+    return Boolean(readStoredReferral());
+  } catch {
+    return false; // storage blocked
+  }
+}
+
 /** The line by the code box for a visitor who did not come through a link, or ''. */
-export function creatorHint({ referred = Boolean(readStoredReferral()), started = offerStarted() } = {}) {
-  return started && !referred
-    ? 'Came from a creator? Open their link to also get a bonus on your first top-up.'
-    : '';
+export function creatorHint({ referred = hasStoredReferral(), started = offerStarted() } = {}) {
+  return started && !referred ? CREATOR_HINT : '';
 }
 
 /** The affiliate's link. Once the offer started it opens the plan with the code filled in. */
