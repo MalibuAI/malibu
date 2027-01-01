@@ -36,7 +36,9 @@ export function depositRailNote(rail, minUsd) {
   return `From ${wholeUsd(minUsd || c.minUsd)}, ${c.speed}`;
 }
 
-export function depositAmountLine(rail, { minUsd, wantedUsd = 0 } = {}) {
+export function depositAmountLine(rail, { minUsd, wantedUsd = 0, exactUsdc = '' } = {}) {
+  // A shared address finds the account by the exact amount.
+  if (exactUsdc) return `Send exactly ${exactUsdc} USDC, so we can match it to your account`;
   const min = Number(minUsd) || DEPOSIT_COINS[rail].minUsd;
   return Number(wantedUsd) >= min
     ? `Send ${formatUsd(wantedUsd)}, or any amount from ${wholeUsd(min)}, to your address`

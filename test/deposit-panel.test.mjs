@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
   depositAddedUsd,
@@ -17,6 +18,7 @@ test('amounts and minimums follow the payment service', () => {
   assert.equal(depositRailNote('tron_trc20', 7.5), 'From $7.50, usually added in about 2 minutes');
   assert.equal(depositAmountLine('base_usdc'), 'Send any amount from $1 to your address');
   assert.equal(depositAmountLine('tron_trc20', { minUsd: 5, wantedUsd: 29 }), 'Send $29.00, or any amount from $5, to your address');
+  assert.equal(depositAmountLine('base_usdc', { wantedUsd: 29, exactUsdc: '25.000123' }), 'Send exactly 25.000123 USDC, so we can match it to your account');
   assert.equal(depositAmountLine('tron_trc20', { minUsd: 5, wantedUsd: 3 }), 'Send any amount from $5 to your address');
 });
 
@@ -71,4 +73,13 @@ test('deposit steps carry only the step and the coin', () => {
   assert.equal(trackDepositStep('0xabc', 'base_usdc', { win }), false);
   assert.equal(trackDepositStep('copied', 'stripe_card', { win }), false);
   assert.equal(win.dataLayer.length, 1);
+});
+
+test('an address never outlives the account or the exact amount it belongs to', () => {
+  const src = readFileSync(new URL('../console/views/balance.js', import.meta.url), 'utf8');
+  assert.match(src, /lastBalance\.account_id !== account\) forgetDeposits\(\);\s+paintBalance\(/);
+  assert.match(src, /window\.addEventListener\('storage', onKeyChange\)/);
+  assert.match(src, /window\.removeEventListener\('storage', onKeyChange\)/);
+  assert.equal(src.match(/const stale = \(\) => closed \|\| epoch !== depositEpoch;/g).length, 2);
+  assert.match(src, /address: view\.ready && \(view\.dedicated \|\| exactUsdc\) \? view\.address : ''/);
 });

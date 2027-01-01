@@ -2,7 +2,7 @@
 title: Uncensored AI API with USDT, USDC & x402 (No Credit Card)
 description: Pay for uncensored AI models with USDT on Tron (TRC-20) or USDC on Base, or per request over x402. Credits never expire and no card is needed.
 directAnswer: Malibu accepts USDT on Tron (TRC-20, $5 minimum) and USDC on Base ($1 minimum) as deposits into account credits that never expire. AI agents can also pay per request in Base USDC over x402 at x402.malibu.tech/v1/chat/completions, with no account, card, or monthly plan.
-updated: 2026-12-25
+updated: 2027-01-01
 verifiedAt: 2026-12-25
 breadcrumb: USDT, USDC & x402 API
 ctaLabel: Add funds with crypto

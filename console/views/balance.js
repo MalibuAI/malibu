@@ -1425,6 +1425,14 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   // Add balance: 'choose' a way to pay, 'pay' with it, or 'done'.
   let payStage = 'choose';
   let wantedDepositUsd = 0;
+  // Set once a deposit address was opened: from then on, look for the payment.
+  let depositOpened = false;
+  // Goes up when another account signs in, so late address answers are dropped.
+  let depositEpoch = 0;
+  let balanceKey = loadKey();
+  // Balance answers can arrive out of order: an older one never replaces a newer one.
+  let balanceAsked = 0;
+  let balancePainted = 0;
   const depositStepsSent = new Set();
   let promoPrechecked = false;
   const onPhone = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '');
@@ -2501,11 +2509,12 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     trackDepositStep(step, rail);
   }
 
-  function paintDepositPanel(rail, { address = '', label = '', loading = false, error = '', hint = '' }) {
+  function paintDepositPanel(rail, { address = '', label = '', loading = false, error = '', exactUsdc = '' }) {
     const panel = railPanel(rail);
     if (!panel) return;
     const part = (name) => panel.querySelector(`[data-dep-${name}]`);
-    part('amount').textContent = depositAmountLine(rail, { minUsd: depositMinUsd(rail), wantedUsd: wantedDepositUsd });
+    part('amount').textContent = depositAmountLine(rail, { minUsd: depositMinUsd(rail), wantedUsd: wantedDepositUsd, exactUsdc });
+    part('amount').hidden = !address;
     const addrEl = part('address');
     if (!address || addrEl.dataset.shown !== address) {
       addrEl.dataset.shown = address;
@@ -2517,7 +2526,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     else if (copyBtn.textContent !== 'Copied') copyBtn.textContent = 'Copy address';
     copyBtn.disabled = !address && (loading || !error);
     for (const name of ['qr-wrap', 'warning', 'status']) part(name).hidden = !address;
-    if (hint || (!address && error)) sayDepositHint(rail, hint || error, !address);
+    if (!address && error) sayDepositHint(rail, error, true);
     else if (part('hint').classList.contains('err')) sayDepositHint(rail, '');
     const view = depositStatusView(rail, lastBalance);
     part('status').classList.toggle('found', view.found);
@@ -2545,15 +2554,14 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   function paintBaseDepositAddressBox(balance = lastBalance, intent = activeAddressIntent) {
     if (isUnlimitedMode) return;
     const view = resolveBaseDepositAddressDisplay(balance, intent);
+    // A shared address is no use, and not shown, without its exact amount.
+    const exactUsdc = view.dedicated ? '' : String(intent?.unique_usdc || '');
     paintDepositPanel(DEPOSIT_RAIL_BASE, {
-      address: view.ready ? view.address : '',
+      address: view.ready && (view.dedicated || exactUsdc) ? view.address : '',
       label: 'Base USDC deposit address',
       loading: baseIntentLoading,
       error: baseIntentError,
-      // A shared address finds the account by the exact amount.
-      hint: view.ready && !view.dedicated && intent?.unique_usdc
-        ? `Send exactly ${intent.unique_usdc} USDC so we can match it to your account.`
-        : '',
+      exactUsdc,
     });
   }
 
@@ -2574,12 +2582,19 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   }
 
   function showDepositAdded(addedUsd, balanceUsd) {
-    if (isUnlimitedMode || payStage !== 'pay' || !DEPOSIT_COINS[activeDepositRail]) return;
-    const hadFocus = railPanel(activeDepositRail).contains(document.activeElement);
+    if (isUnlimitedMode || !depositOpened) return;
+    const title = `${formatUsd(addedUsd)} added`;
+    // Elsewhere on the page, or with this payment still confirming, only say so.
+    if (payStage === 'choose' || !DEPOSIT_COINS[activeDepositRail]
+      || (payStage === 'pay' && depositStatusView(activeDepositRail, lastBalance).found)) {
+      toast?.(title);
+      return;
+    }
+    const hadFocus = [el('pay-head'), railPanel(activeDepositRail)].some((part) => part.contains(document.activeElement));
     depositStep('added');
     payStage = 'done';
     wantedDepositUsd = 0;
-    const title = `${formatUsd(addedUsd)} added`;
+    clearDepositNotes();
     el('dep-done-title').textContent = title;
     const forPlan = Boolean(unlState.depositRail) && pendingConfirmTierId === UNLIMITED_PLAN.id;
     el('dep-done-text').textContent = `Your balance is now ${formatUsd(balanceUsd)}.${forPlan ? ' Your Unlimited order is at the top of this page.' : ''}`;
@@ -2589,8 +2604,38 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     if (hadFocus) el('dep-done-title').focus({ preventScroll: true });
   }
 
+  // Closes the boxes under the address and clears what they said.
+  function clearDepositNotes() {
+    for (const rail of Object.keys(DEPOSIT_COINS)) {
+      const panel = railPanel(rail);
+      panel.querySelectorAll('[data-dep-help], [data-dep-wallet]').forEach((link) => link.setAttribute('aria-expanded', 'false'));
+      panel.querySelectorAll('.dep-box').forEach((box) => { box.hidden = true; });
+      panel.querySelector('[data-dep-tx]').value = '';
+      panel.querySelectorAll('.dep-say').forEach((note) => { note.textContent = ''; });
+      sayDepositHint(rail, '');
+    }
+  }
+
+  // Another account signed in: the addresses on screen are not its own.
+  function forgetDeposits() {
+    if (isUnlimitedMode) return;
+    depositEpoch += 1;
+    activeAddressIntent = null;
+    baseIntentLoading = false;
+    baseIntentError = '';
+    baseIntentAutoAttempts = 0;
+    tronIntent = null;
+    tronIntentLoading = false;
+    tronIntentError = '';
+    depositOpened = false;
+    wantedDepositUsd = 0;
+    payStage = 'choose';
+    clearDepositNotes();
+  }
+
   function choosePayment() {
     payStage = 'choose';
+    clearDepositNotes();
     paintPayStage();
     root.querySelector(`[data-rail-tab="${activeDepositRail}"]`)?.focus({ preventScroll: true });
   }
@@ -2614,6 +2659,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     if (baseIntentLoading) return activeAddressIntent;
     baseIntentLoading = true;
     baseIntentError = '';
+    const epoch = depositEpoch;
+    const stale = () => closed || epoch !== depositEpoch;
     try {
       const useDedicated = isBaseHDRailEnabled(lastBalance);
       paintBaseDepositAddressBox(lastBalance, activeAddressIntent);
@@ -2622,19 +2669,21 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
           ? { rail: DEPOSIT_RAIL_BASE, mode: 'address', omitAmount: true }
           : { mode: 'address', amount: amountInput.value || '25' },
       );
-      if (closed) return intent;
+      if (stale()) return null;
       activeAddressIntent = intent;
       paintBaseDepositAddressBox(lastBalance, intent);
       return intent;
     } catch (err) {
-      if (!closed) {
+      if (!stale()) {
         baseIntentError = err?.message || 'Could not load your Base address.';
         paintBaseDepositAddressBox(lastBalance, activeAddressIntent);
       }
       return null;
     } finally {
-      baseIntentLoading = false;
-      if (!closed) paintBaseDepositAddressBox();
+      if (!stale()) {
+        baseIntentLoading = false;
+        paintBaseDepositAddressBox();
+      }
     }
   }
 
@@ -2643,16 +2692,21 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     if (tronIntent?.deposit_address || tronIntentLoading) return;
     tronIntentLoading = true;
     tronIntentError = '';
+    const epoch = depositEpoch;
+    const stale = () => closed || epoch !== depositEpoch;
     paintDepositPanels();
     try {
       const intent = await createDepositIntent({ rail: DEPOSIT_RAIL_TRON });
+      if (stale()) return;
       if (!(intent.deposit_address || intent.pay_to)) throw new Error('Tron deposit address is unavailable right now.');
       tronIntent = intent;
     } catch (err) {
-      tronIntentError = err?.message || 'Could not load your Tron address.';
+      if (!stale()) tronIntentError = err?.message || 'Could not load your Tron address.';
     } finally {
-      tronIntentLoading = false;
-      if (!closed) paintDepositPanels();
+      if (!stale()) {
+        tronIntentLoading = false;
+        paintDepositPanels();
+      }
     }
   }
 
@@ -2670,6 +2724,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       railPicked = true;
       payStage = 'pay';
       if (DEPOSIT_COINS[next]) {
+        depositOpened = true;
         depositStep('opened', next);
         railPanel(next).querySelector('[data-dep-warning]').textContent = DEPOSIT_COINS[next].warning;
       }
@@ -2837,6 +2892,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   async function refreshAll() {
     const reqGen = planRequestGen;
     const reqKey = loadKey();
+    balanceAsked += 1;
+    const balanceSeq = balanceAsked;
     const [balRes, sumRes, stakeRes, planRes, usageRes, catRes, passRes] = await Promise.allSettled([
       getBalance(),
       isUnlimitedMode ? Promise.resolve(null) : getPayoutSummary(),
@@ -2879,7 +2936,11 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         showBillingTab('unlimited');
       }
       resumedDeposit = null;
-      paintBalance(balRes.value);
+      if (balanceSeq >= balancePainted) {
+        balancePainted = balanceSeq;
+        if (lastBalance?.account_id && lastBalance.account_id !== account) forgetDeposits();
+        paintBalance(balRes.value);
+      }
     } else {
       const retryBtn = el('retry-balance');
       if (retryBtn) retryBtn.hidden = false;
@@ -3208,7 +3269,6 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
           ? ` (+${formatUsd(res.referral_bonus_usdc)} first-deposit referral bonus!)`
           : '';
         sayDeposit(`Credited ${formatUsd(res.credited_usdc)} Base USDC${bonusNote}`);
-        toast?.(`Added ${formatUsd(res.credited_usdc)} Base USDC`);
         await refreshAll();
         return;
       }
@@ -3932,6 +3992,11 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       clearRequestedPlan();
       paintConfirmBar();
       sayPass('');
+      if (!isUnlimitedMode) {
+        wantedDepositUsd = 0;
+        sayTron('');
+        paintDepositPanels();
+      }
       return;
     }
     const confirmSubmitBtn = e.target.closest('[data-pass-confirm-submit]');
@@ -4872,19 +4937,23 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   const depositTimer = setInterval(checkForDeposit, 20_000);
   document.addEventListener('visibilitychange', checkForDeposit);
 
-  // While a deposit address is open, look for the payment every 10 seconds.
+  // After a deposit address was opened, look for the payment every 10 seconds.
   let depositWatchBusy = false;
   const watchOpenDeposit = async () => {
     if (isUnlimitedMode || closed || document.hidden || depositWatchBusy || planInFlight) return;
-    if (payStage !== 'pay' || !DEPOSIT_COINS[activeDepositRail] || !lastBalance) return;
+    if (!depositOpened || !lastBalance) return;
     depositWatchBusy = true;
     try {
+      balanceAsked += 1;
+      const seq = balanceAsked;
       const b = await getBalance();
-      if (closed) return;
-      if (depositAddedUsd(lastBalance, b) > 0) {
+      if (closed || !lastBalance || seq < balancePainted) return;
+      const paidChanged = b.paid != null && Number(b.paid) !== Number(lastBalance.paid);
+      if (b.account_id !== lastBalance.account_id || paidChanged || el('retry-balance')?.hidden === false) {
         await refreshAll();
-      } else if (b.account_id === lastBalance.account_id) {
+      } else {
         // Only the status box changes: a full repaint drops half-typed input.
+        balancePainted = seq;
         lastBalance = { ...lastBalance, tron_trc20: b.tron_trc20 };
         paintDepositPanels();
       }
@@ -4894,6 +4963,19 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   };
   const depositWatchTimer = setInterval(watchOpenDeposit, 10_000);
   document.addEventListener('visibilitychange', watchOpenDeposit);
+
+  // Another tab signed in, switched or signed out: never leave the old
+  // account's deposit address on screen.
+  const onKeyChange = () => {
+    if (isUnlimitedMode || closed || loadKey() === balanceKey) return;
+    balanceKey = loadKey();
+    forgetDeposits();
+    lastBalance = null;
+    paintPayStage();
+    paintDepositPanels();
+    refreshAll();
+  };
+  window.addEventListener('storage', onKeyChange);
 
   if (!isUnlimitedMode) syncPaygPromoUi();
   refreshAll();
@@ -4907,6 +4989,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     document.removeEventListener('visibilitychange', checkForDeposit);
     clearInterval(depositWatchTimer);
     document.removeEventListener('visibilitychange', watchOpenDeposit);
+    window.removeEventListener('storage', onKeyChange);
     busyPanel?.destroy();
     autoCheckoutOverlay?.removeEventListener('click', onAutoCheckoutPromoClick);
     root.removeEventListener('click', onRootClick);
