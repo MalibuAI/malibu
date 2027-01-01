@@ -14,7 +14,7 @@ export const FIRST_MONTH_USD = UNLIMITED_PLAN.priceUsd - SHARED_CODE_OFF_USD;
 
 // Launch switch for pages that cannot ask the API: the time in
 // affiliate.new_terms_since_utc. Before it, no link, post or plan page shows the code.
-export const OFFER_SINCE_UTC = '2027-01-01T15:00:00Z';
+export const OFFER_SINCE_UTC = '2027-01-01T16:00:00Z';
 
 // Choosing a link name on /affiliate/. Turn it on once every affiliate can claim one.
 export const LINK_NAMES_ON = false;
