@@ -95,7 +95,7 @@ export function mountYearly(root, { toast, navigate }, first) {
   function paint() {
     const d = dash;
     const months = Number(d.new_terms_months || 12);
-    el('terms').textContent = `You earn ${pct(d.unlimited_bps)} of each Unlimited payment for ${months} months per customer, and ${pct(d.payg_crypto_bps)} on pay-as-you-go paid by crypto or ${pct(d.payg_card_bps)} by card, up to $50 per customer. Customers you brought before these terms keep the terms they joined with.`;
+    el('terms').textContent = `You earn ${pct(d.unlimited_bps)} of each Unlimited payment for ${months} months per customer, and ${pct(d.payg_crypto_bps)} on pay-as-you-go paid by crypto or ${pct(d.payg_card_bps)} by card. Pay-as-you-go commission stops at $50 per customer. Customers you brought before these terms keep the terms they joined with.`;
     el('share-url').textContent = link();
     // Servers that let every affiliate choose a name say how many are left.
     const names = d.custom_names_left !== undefined;
