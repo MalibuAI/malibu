@@ -2627,7 +2627,6 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     tronIntent = null;
     tronIntentLoading = false;
     tronIntentError = '';
-    depositOpened = false;
     wantedDepositUsd = 0;
     payStage = 'choose';
     clearDepositNotes();
@@ -4953,7 +4952,6 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         await refreshAll();
       } else {
         // Only the status box changes: a full repaint drops half-typed input.
-        balancePainted = seq;
         lastBalance = { ...lastBalance, tron_trc20: b.tron_trc20 };
         paintDepositPanels();
       }
@@ -4969,6 +4967,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   const onKeyChange = () => {
     if (isUnlimitedMode || closed || loadKey() === balanceKey) return;
     balanceKey = loadKey();
+    // Answers still on their way belong to the old key.
+    balancePainted = balanceAsked + 1;
     forgetDeposits();
     lastBalance = null;
     paintPayStage();

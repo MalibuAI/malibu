@@ -80,6 +80,9 @@ test('an address never outlives the account or the exact amount it belongs to', 
   assert.match(src, /lastBalance\.account_id !== account\) forgetDeposits\(\);\s+paintBalance\(/);
   assert.match(src, /window\.addEventListener\('storage', onKeyChange\)/);
   assert.match(src, /window\.removeEventListener\('storage', onKeyChange\)/);
+  assert.match(src, /balancePainted = balanceAsked \+ 1;\s+forgetDeposits\(\);/);
+  // The 10-second check paints no balance, so it must not outrank a refresh.
+  assert.equal(src.match(/balancePainted = /g).length, 3);
   assert.equal(src.match(/const stale = \(\) => closed \|\| epoch !== depositEpoch;/g).length, 2);
   assert.match(src, /address: view\.ready && \(view\.dedicated \|\| exactUsdc\) \? view\.address : ''/);
 });
