@@ -359,3 +359,13 @@ test('Commission on a returned payment is not shown as earned', () => {
   const [part] = earningRows({ commission_ledger: [{ ...row, reversed_credits: 40 }] });
   assert.deepEqual([part.earned, part.status], [60, 'Paid out']);
 });
+
+test('The affiliate page shows both follower benefits above the FAQ', () => {
+  const html = readFileSync(resolve(import.meta.dirname, '..', 'affiliate/index.html'), 'utf8');
+  const top = html.slice(html.indexOf('<h1'), html.indexOf('id="faq-heading"'));
+  const sub = top.match(/class="aff-hero-sub">([^<]*)</)[1];
+  for (const text of [sub, top.slice(top.indexOf('id="followers"'))]) {
+    assert.match(text, /\$5 off/);
+    assert.match(text, /[Uu]p to \$15 extra credit/);
+  }
+});
