@@ -21,7 +21,6 @@ import {
   saveKey,
   submitDepositTx,
   subscribePlan,
-  topUpBalance,
   updateAutoRecharge,
   getBalanceAlert,
   saveBalanceAlert,
@@ -41,6 +40,7 @@ import {
   getUnlimitedBusyBehavior,
   updateUnlimitedBusyBehavior,
   getPassStatus,
+  getPassWaitlist,
   createPassCheckout,
   setPassPaygFallback,
   cancelPassSubscription,
@@ -64,7 +64,7 @@ import {
 import {
   alertBody, alertView, describeAlertResult, featureUnavailable, keysView, parseTopupParam,
 } from '../budget-alerts.mjs';
-import { DEFAULT_MEMBER_TIERS_CATALOG, UNLIMITED_MODEL_CHOICES, UNLIMITED_PLAN, WHOLESALE_TIERS, getPassTierById, normalizeMemberTiersCatalog, resolveMemberCatalog } from '../../src/plans-data.mjs';
+import { DEFAULT_MEMBER_TIERS_CATALOG, UNLIMITED_MODEL_CHOICES, UNLIMITED_PLAN, WHOLESALE_TIERS, getPassTierById, normalizeMemberTiersCatalog, normalizePassCatalog, resolveMemberCatalog } from '../../src/plans-data.mjs';
 import { openPassPopup, passNotEligibleHtml, passReturnSearch, passSwitchAccountHtml } from '../../src/pass-signin.mjs';
 import { renderQRSvg } from '../../src/qr-svg.mjs';
 import {
@@ -86,6 +86,7 @@ import {
   consumePendingPurchaseAndTrack,
   savePendingPurchase,
   trackBeginCheckout,
+  trackDepositStep,
   trackDirectPurchase,
   trackPlanActivated,
   unlimitedItemForMode,
@@ -131,10 +132,19 @@ import {
   renderBillingPointerCardHtml,
 } from './unlimited-subscription.mjs';
 import {
+  DEPOSIT_COINS,
+  depositAddedUsd,
+  depositAmountLine,
+  depositRailNote,
+  depositStatusView,
+  parseDepositTxId,
+  renderDepositAddedHtml,
+  renderDepositPanelHtml,
+} from './deposit-panel.mjs';
+import {
   BASE_CHAIN_HEX,
   BASE_CHAIN_ID,
   BASE_USDC_CONTRACT,
-  BASE_USDC_PRESET_AMOUNTS,
   DEPOSIT_RAIL_BASE,
   DEPOSIT_RAIL_STRIPE,
   DEPOSIT_RAIL_TRON,
@@ -150,7 +160,6 @@ import {
   computeMemberTierDepositUsd,
   describeAcceptedDepositRails,
   encodeErc20TransferCalldata,
-  formatBaseDepositHint,
   formatFlashTierSummary,
   formatTierTokensLine,
   formatPlanPrice,
@@ -172,7 +181,6 @@ import {
   renderSignedOutHtml,
   renderUnlimitedSpecsGridHtml,
   getStripeCardMeta,
-  stripeRailBadge,
   cardPaymentsDisabledCopy,
   autoRechargePanelVisible,
   autoRechargeCardsOffNotice,
@@ -185,7 +193,6 @@ import {
   isTronRailEnabled,
   takeOpenWithdraw,
   normalizeAutoRechargeView,
-  normalizeTronTxId,
   normalizeWalletError,
   parsePlanParam,
   parseStripeReturnParam,
@@ -265,35 +272,6 @@ async function selectEvmAccount(wallet, wSession = null, { requireSessionMatch =
     }
   }
   return list[0];
-}
-
-async function signX402Payment(wallet, { accepts: [terms], resource }, wSession = null) {
-  const from = await selectEvmAccount(wallet, wSession);
-  await ensureBaseChain(wallet);
-  const random = crypto.getRandomValues(new Uint8Array(32));
-  const authorization = {
-    from,
-    to: terms.payTo,
-    value: terms.amount,
-    validAfter: '0',
-    validBefore: String(Math.floor(Date.now() / 1000) + terms.maxTimeoutSeconds),
-    nonce: `0x${[...random].map((b) => b.toString(16).padStart(2, '0')).join('')}`,
-  };
-  const field = (name, type) => ({ name, type });
-  const signature = await wallet.request({
-    method: 'eth_signTypedData_v4',
-    params: [from, JSON.stringify({
-      types: {
-        EIP712Domain: [field('name', 'string'), field('version', 'string'), field('chainId', 'uint256'), field('verifyingContract', 'address')],
-        TransferWithAuthorization: [field('from', 'address'), field('to', 'address'), field('value', 'uint256'),
-          field('validAfter', 'uint256'), field('validBefore', 'uint256'), field('nonce', 'bytes32')],
-      },
-      primaryType: 'TransferWithAuthorization',
-      domain: { name: terms.extra.name, version: terms.extra.version, chainId: BASE_CHAIN_ID, verifyingContract: terms.asset },
-      message: authorization,
-    })],
-  });
-  return btoa(JSON.stringify({ x402Version: 2, resource, accepted: terms, payload: { signature, authorization } }));
 }
 
 // In-app browsers (Telegram, Instagram, ...) can drop the Console sign-in.
@@ -389,7 +367,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       if (isUnlimitedMode) {
         root.innerHTML = `${renderSignedOutHtml(UNLIMITED_PLAN.id, undefined, signedOutOpts)}${renderBillingPointerCardHtml()}`;
       } else if (urlPassId) {
-        root.innerHTML = `${renderPassSignedOutHtml(urlPassId, { catalog: passCatalog, failed: passCatalogFailed })}`;
+        root.innerHTML = `${renderPassSignedOutHtml(urlPassId, { catalog: passCatalog, failed: passCatalogFailed, seat: new URLSearchParams(window.location.search).get('seat') === '1' })}`;
         // The sign-in card stands alone; the other states also point to Unlimited.
         if (!root.innerHTML.includes('data-pass-github')) root.innerHTML += renderUnlimitedPointerCardHtml();
       } else {
@@ -562,24 +540,36 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       <section class="panel billing-col" aria-labelledby="add-funds-title">
         <div class="billing-col-head">
           <h2 id="add-funds-title" tabindex="-1">Add balance</h2>
-          <span class="badge pro" data-add-funds-badge>USDC · Base</span>
         </div>
 
-        <div class="deposit-rail-tabs pay-list" data-rail-tabs role="tablist" aria-label="Pay with" hidden>
-          <button type="button" role="tab" aria-selected="false" class="pay-row deposit-rail-tab" data-rail-tab="stripe_card">
+        <div class="dep-load" data-pay-load>
+          <p class="hint dep-say" data-pay-load-status role="status">Loading ways to pay…</p>
+          <button type="button" class="btn ghost sm" data-retry-balance hidden>Retry</button>
+        </div>
+
+        <div class="deposit-rail-tabs pay-list" data-rail-tabs role="group" aria-labelledby="pay-choose-title" hidden>
+          <p class="dep-line" id="pay-choose-title">How do you want to pay?</p>
+          <button type="button" class="pay-row deposit-rail-tab" data-rail-tab="stripe_card">
             <span class="pay-ico">${PAY_ICONS.card}</span>
-            <span class="pay-text"><strong>Card, Alipay or WeChat Pay</strong> <span class="rail-soon-pill" data-stripe-soon-pill hidden>Coming soon</span><small>Stripe shows what works in your region</small></span>
+            <span class="pay-text"><strong>Card, Alipay or WeChat Pay</strong> <span class="rail-soon-pill" data-stripe-soon-pill hidden>Coming soon</span><small data-rail-note="stripe_card">Stripe shows what works in your region</small></span>
           </button>
-          <button type="button" role="tab" aria-selected="true" class="pay-row deposit-rail-tab active" data-rail-tab="base_usdc">
+          <button type="button" class="pay-row deposit-rail-tab" data-rail-tab="base_usdc">
             <span class="pay-ico">${PAY_ICONS.base_usdc}</span>
-            <span class="pay-text"><strong>USDC (Base)</strong><small>From your wallet or an exchange</small></span>
+            <span class="pay-text"><strong>USDC on Base</strong><small data-rail-note="base_usdc">${depositRailNote(DEPOSIT_RAIL_BASE)}</small></span>
           </button>
-          <button type="button" role="tab" aria-selected="false" class="pay-row deposit-rail-tab" data-rail-tab="tron_trc20">
+          <button type="button" class="pay-row deposit-rail-tab" data-rail-tab="tron_trc20">
             <span class="pay-ico">${PAY_ICONS.tron_trc20}</span>
-            <span class="pay-text"><strong>USDT (Tron)</strong><small>Send to your own deposit address</small></span>
+            <span class="pay-text"><strong>USDT on Tron</strong><small data-rail-note="tron_trc20">${depositRailNote(DEPOSIT_RAIL_TRON)}</small></span>
           </button>
         </div>
 
+        <div class="dep-head" data-pay-head hidden>
+          <span class="pay-ico" data-pay-head-icon></span>
+          <strong data-pay-head-title tabindex="-1"></strong>
+          <button type="button" class="dep-link" data-pay-change>Change</button>
+        </div>
+
+        <div data-pay-promos hidden>
         <div class="payg-promo-bar" data-payg-promo-bar>
           <button type="button" class="unl-link-btn payg-promo-toggle" data-payg-promo-toggle>Have a promo code?</button>
           <div data-payg-promo-controls hidden>
@@ -593,94 +583,11 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         </div>
         <div data-promo-claim-slot></div>
         <div data-promo-pending-grants-slot></div>
-
-        <div data-rail-panel="base_usdc">
-        <form data-deposit-form>
-          <div class="preset-chips" role="group" aria-label="Quick deposit amounts">
-            ${BASE_USDC_PRESET_AMOUNTS.map((amt) => `<button type="button" class="preset-chip ${amt === 25 ? 'active' : ''}" data-preset="${amt}">$${amt}</button>`).join('')}
-          </div>
-
-          <div class="field" style="margin-top:12px;">
-            <label for="deposit-amount">Amount in USDC (Base)</label>
-            <input id="deposit-amount" type="number" inputmode="decimal" min="1" max="10000" step="0.01" value="25" required />
-          </div>
-
-          <div class="row" style="margin-top:10px;">
-            <button class="btn" type="submit" data-wallet-send>Send from your wallet</button>
-            <button class="btn ghost" type="button" data-x402-pay hidden>Gasless sign (x402)</button>
-          </div>
-          <div class="row" style="margin-top:8px;align-items:center;">
-            <p class="hint" data-deposit-status role="status" style="min-height:1.4em;margin:0;flex:1;"></p>
-            <button type="button" class="btn ghost sm" data-retry-balance hidden>Retry</button>
-          </div>
-        </form>
-
-        <div class="billing-divider"><span>Or send to your deposit address</span></div>
-
-        <div class="base-warning-box" role="note">
-          <div class="base-warning-title">Base network USDC only</div>
-          <p data-base-warning-copy>Only send <strong>USDC on the Base network</strong> (Chain ID 8453). Sending Ethereum L1, Arbitrum, Optimism, Solana, or other tokens will result in permanent loss.</p>
-          <label class="ack-check">
-            <input type="checkbox" data-ack-base />
-            <span>I understand. I will only send USDC on the Base network.</span>
-          </label>
         </div>
 
-        <div class="deposit-address-box" data-deposit-box hidden>
-          <div class="qr-row">
-            <div class="qr-frame" data-qr-frame aria-label="Base USDC deposit address QR"></div>
-            <div class="deposit-addr-meta">
-              <div class="lbl" data-deposit-addr-label>Your deposit address · Base</div>
-              <div class="key-box address-readout">
-                <code data-deposit-address>Loading…</code>
-                <button class="btn ghost sm" type="button" data-copy-deposit>Copy</button>
-              </div>
-              <div class="hint" data-quote-hint style="font-size:12px;">Credits automatically after 2 Base confirmations (~5s).</div>
-            </div>
-          </div>
-
-          <div class="verify-tx-row">
-            <input type="text" data-tx-hash placeholder="Already sent? Paste Base tx hash (0x…)" aria-label="Base transaction hash" />
-            <button class="btn ghost sm" type="button" data-verify-tx>Verify tx</button>
-          </div>
-        </div>
-
-        <details class="need-usdc-details">
-          <summary>Need USDC?</summary>
-          <div class="need-usdc-body">
-            <p><strong>1. From Coinbase:</strong> Choose <em>Send → USDC</em> and select <strong>Base</strong> as the network (zero Coinbase withdrawal fee).</p>
-            <p><strong>2. From another wallet / exchange:</strong> Bridge USDC to Base, or keep API keys funded via your 1-click browser wallet above.</p>
-            <p><strong>3. Isolated agent key:</strong> <button type="button" class="linkish" data-prepaid>${CREATE_KEY_LABEL}</button>. It starts a separate, empty account.</p>
-          </div>
-        </details>
-        </div>
-
-        <div data-rail-panel="tron_trc20" hidden>
-          <div class="base-warning-box" role="note">
-            <div class="base-warning-title">Tron (TRC-20) USDT only</div>
-            <p data-tron-warning-copy>Send USDT on Tron (TRC-20) only. Minimum $5. Exact net USDT received is credited after 19 confirmations.</p>
-          </div>
-
-          <div class="deposit-address-box" data-tron-deposit-box style="margin-top:12px;">
-            <div class="qr-row">
-              <div class="qr-frame" data-tron-qr-frame aria-label="Tron TRC-20 USDT deposit address QR"></div>
-              <div class="deposit-addr-meta">
-                <div class="lbl">Your deposit address · Tron (TRC-20)</div>
-                <div class="key-box address-readout">
-                  <code data-tron-address>Loading…</code>
-                  <button class="btn ghost sm" type="button" data-copy-tron disabled>Copy</button>
-                </div>
-                <div class="hint" data-tron-hint style="font-size:12px;">Dedicated to your account. Exact net USDT received is credited automatically after 19 confirmations.</div>
-              </div>
-            </div>
-
-            <div class="verify-tx-row">
-              <input type="text" data-tron-tx-hash placeholder="Already sent? Paste Tron TxID (64 hex chars)" aria-label="Tron transaction ID" />
-              <button class="btn ghost sm" type="button" data-verify-tron-tx>Verify TxID</button>
-            </div>
-          </div>
-          <p class="hint" data-tron-status role="status" style="min-height:1.4em;margin-top:8px;"></p>
-        </div>
+        ${renderDepositPanelHtml(DEPOSIT_RAIL_BASE)}
+        ${renderDepositPanelHtml(DEPOSIT_RAIL_TRON)}
+        ${renderDepositAddedHtml()}
 
         <div data-rail-panel="stripe_card" hidden>
           <div class="stripe-coming-soon" data-stripe-coming-soon>
@@ -690,8 +597,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
             </div>
             <p data-stripe-soon-copy>Credit and debit card top-ups via Stripe Checkout, plus optional off-session auto-recharge, are rolling out soon. In the meantime, top up with USDC on Base or USDT on Tron (TRC-20).</p>
             <div class="row" style="margin:0;">
-              <button type="button" class="btn ghost sm" data-switch-rail="base_usdc">Use USDC (Base)</button>
-              <button type="button" class="btn ghost sm" data-switch-rail="tron_trc20" data-switch-tron-btn hidden>Use USDT (Tron TRC-20)</button>
+              <button type="button" class="btn ghost sm" data-switch-rail="base_usdc">Use USDC on Base</button>
+              <button type="button" class="btn ghost sm" data-switch-rail="tron_trc20" data-switch-tron-btn hidden>Use USDT on Tron</button>
             </div>
           </div>
 
@@ -739,7 +646,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         </div>
         <div class="row" style="margin:0;">
           <a href="/plans/" class="btn ghost sm">Compare rates</a>
-          <button type="button" class="btn ghost sm" data-pass-scroll-add-funds>Custom amount ↓</button>
+          <button type="button" class="btn ghost sm" data-pass-scroll-add-funds>Custom amount ↑</button>
           <button type="button" class="btn ghost sm" data-pass-cancel hidden>Turn off auto-renew</button>
         </div>
       </div>
@@ -910,6 +817,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         </div>
       </details>
     </div>
+      <p class="hint">Need a separate account for an agent? <button type="button" class="linkish" data-prepaid>${CREATE_KEY_LABEL}</button>. It starts empty, without this balance.</p>
     <p class="hint billing-host-links" data-show-withdraw-row hidden>Host a node or earn commissions? <button type="button" class="linkish" data-show-withdraw>Show withdrawals</button></p>
 
 
@@ -930,7 +838,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     root.innerHTML = `${trialUsedSlotHtml}${sharedConfirmHtml}${unlimitedSectionHtml}${renderBillingPointerCardHtml()}`;
   } else {
     const passSlotHtml = '<div data-pass-panel-slot></div>';
-    root.innerHTML = `${urlPassId ? passSlotHtml : ''}${trialUsedSlotHtml}${billingStatsHtml}<p class="hint billing-payout-error" data-payout-load-error role="status"></p><div data-billing-upgrade-slot></div>${sharedConfirmHtml}${memberTiersHtml}${addBalanceSectionHtml}${includedRatesStripHtml}<div data-unlimited-pointer-slot>${renderUnlimitedPointerCardHtml()}</div>${billingExtrasHtml}${urlPassId ? '' : passSlotHtml}`;
+    // Add balance comes before everything that loads later, so nothing pushes it down.
+    root.innerHTML = `${urlPassId ? passSlotHtml : ''}${trialUsedSlotHtml}${billingStatsHtml}${sharedConfirmHtml}${addBalanceSectionHtml}<p class="hint billing-payout-error" data-payout-load-error role="status"></p><div data-billing-upgrade-slot></div>${memberTiersHtml}${includedRatesStripHtml}<div data-unlimited-pointer-slot>${renderUnlimitedPointerCardHtml()}</div>${billingExtrasHtml}${urlPassId ? '' : passSlotHtml}`;
   }
 
   const el = (name) => root.querySelector(`[data-${name}]`);
@@ -971,6 +880,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     waitlistEmail: '',
     waitlistJoinedTier: '',
     waitlistError: '',
+    emailError: '',
+    waitlist: null,
     waitlistOpen: (() => {
       try {
         return new URLSearchParams(window.location.search).get('waitlist') === '1';
@@ -992,8 +903,23 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     }
   }
 
+  /** Loads the account's place in the waitlist. Without it the panel shows the plain form. */
+  async function refreshPassLine() {
+    if (!normalizePassCatalog(lastPlanCatalog).waitlistLine || passState.status?.active === true) {
+      passState.waitlist = null;
+      return;
+    }
+    const key = loadKey();
+    try {
+      const line = await getPassWaitlist();
+      if (closed || key !== loadKey()) return;
+      passState.waitlist = line;
+      paintPassPanel();
+    } catch { /* keep what is shown */ }
+  }
+
   /** GitHub sign-in replaces the key in this browser, so the buyer can save it first. */
-  function confirmPassAccountSwitch(tier) {
+  function confirmPassAccountSwitch(tier, { checkout = true } = {}) {
     openPassPopup(passSwitchAccountHtml()).addEventListener('click', async (e) => {
       const copy = e.target.closest?.('[data-pass-copy-key]');
       if (copy) {
@@ -1007,7 +933,9 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         // Keeps a referral code that is still in the address.
         const back = new URLSearchParams(window.location.search);
         back.set('plan', tier);
-        back.set('go', 'checkout');
+        // From the waitlist the buyer comes back to see the number, not to pay.
+        back.set(checkout ? 'go' : 'waitlist', checkout ? 'checkout' : '1');
+        if (!checkout) back.delete('go');
         startGitHubSignIn({ search: passReturnSearch(back) });
       }
     });
@@ -1084,7 +1012,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   if (passPanelSlot && !isUnlimitedMode) {
     passPanelSlot.addEventListener('input', (e) => {
       if (e.target.matches('[data-pass-invite-input]')) passState.inviteCode = e.target.value;
-      else if (e.target.matches('[data-pass-waitlist-email]')) passState.waitlistEmail = e.target.value;
+      else if (e.target.matches('[data-pass-waitlist-email], [data-pass-line-email]')) passState.waitlistEmail = e.target.value;
     });
     passPanelSlot.addEventListener('change', async (e) => {
       if (e.target.matches('[data-pass-waitlist-tier]')) {
@@ -1133,6 +1061,22 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         }
         return;
       }
+      if (e.target.closest('[data-pass-copy-invite]')) {
+        const link = passPanelSlot.querySelector('[data-pass-invite-link]');
+        try {
+          await navigator.clipboard.writeText(link.value);
+          toast?.('Invite link copied.');
+        } catch {
+          link.select();
+          toast?.('Could not copy. The link is selected, so you can copy it by hand.', 'error');
+        }
+        return;
+      }
+      const connect = e.target.closest('[data-pass-connect-github]');
+      if (connect) {
+        confirmPassAccountSwitch(connect.dataset.passConnectGithub, { checkout: false });
+        return;
+      }
       const cancelBtn = e.target.closest('[data-pass-cancel]');
       if (cancelBtn && !passState.busy) {
         passState.busy = true;
@@ -1153,9 +1097,31 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       }
     });
     passPanelSlot.addEventListener('submit', async (e) => {
+      const emailForm = e.target.closest('[data-pass-line-email-form]');
+      if (emailForm) {
+        e.preventDefault();
+        if (passState.busy) return;
+        passState.busy = true;
+        passState.emailError = '';
+        paintPassPanel();
+        try {
+          // Joining again keeps the place and stores the email.
+          await joinPassWaitlist({ tier: emailForm.dataset.passLineEmailForm, email: passState.waitlistEmail });
+          await refreshPassLine();
+          toast?.('Email saved.');
+        } catch (err) {
+          passState.emailError = passErrorMessage(err, 'Could not save the email.');
+        } finally {
+          passState.busy = false;
+          paintPassPanel();
+        }
+        return;
+      }
       const form = e.target.closest('[data-pass-waitlist-form]');
       if (!form || passState.busy) return;
       e.preventDefault();
+      // The form leaves out tiers the account already waits for, so the select decides.
+      passState.waitlistTier = form.querySelector('[data-pass-waitlist-tier]')?.value || passState.waitlistTier;
       passState.busy = true;
       passState.waitlistError = '';
       passState.waitlistJoinedTier = '';
@@ -1163,8 +1129,9 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       try {
         const res = await joinPassWaitlist({ tier: passState.waitlistTier, email: passState.waitlistEmail });
         passState.waitlistJoinedTier = res?.tier || passState.waitlistTier;
+        await refreshPassLine();
       } catch (err) {
-        passState.waitlistError = passErrorMessage(err, 'Could not join the Round 2 waitlist.');
+        passState.waitlistError = passErrorMessage(err, 'Could not join the waitlist.');
       } finally {
         passState.busy = false;
         paintPassPanel();
@@ -1459,10 +1426,23 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   let baseIntentAutoAttempts = 0;
   let activeDepositRail = DEPOSIT_RAIL_BASE;
   let railPicked = false;
+  // Add balance: 'choose' a way to pay, 'pay' with it, or 'done'.
+  let payStage = 'choose';
+  let wantedDepositUsd = 0;
+  // Set once a deposit address was opened: from then on, look for the payment.
+  let depositOpened = false;
+  // Goes up when another account signs in, so late address answers are dropped.
+  let depositEpoch = 0;
+  let balanceKey = loadKey();
+  // Balance answers can arrive out of order: an older one never replaces a newer one.
+  let balanceAsked = 0;
+  let balancePainted = 0;
+  const depositStepsSent = new Set();
   let promoPrechecked = false;
   const onPhone = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '');
   let tronIntent = null;
   let tronIntentLoading = false;
+  let tronIntentError = '';
   let stripeMeta = getStripeCardMeta(null);
   let stripeSoonText = '';
   let stripeCheckoutBusy = false;
@@ -1567,6 +1547,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     const prefill = resolvePlanDepositPrefill({ shortfallUsd: usdAmount, stripeMeta });
     if (!prefill.depositAmount || !amountInput) return prefill;
     amountInput.value = prefill.depositAmount;
+    wantedDepositUsd = Number(prefill.depositAmount) || 0;
+    paintDepositPanels();
     const depNum = Number(prefill.depositAmount);
     root.querySelectorAll('[data-preset]').forEach((c) => {
       c.classList.toggle('active', Number(c.dataset.preset) === depNum);
@@ -1591,10 +1573,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   function showTopup(usdAmount) {
     applyDepositPrefill(usdAmount);
     showAddBalance();
-    const field = activeDepositRail === DEPOSIT_RAIL_STRIPE
-      ? root.querySelector('#stripe-amount')
-      : (activeDepositRail === DEPOSIT_RAIL_TRON ? (el('verify-tron-tx') || el('copy-tron')) : amountInput);
-    field?.focus({ preventScroll: true });
+    focusDepositField();
   }
 
   function parsePlanSummary(planData) {
@@ -1613,12 +1592,21 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     target.textContent = msg || '';
     target.classList.toggle('err', isErr);
   };
-  const sayTron = (msg, isErr = false) => {
-    const target = el('tron-status');
+  const sayPayLoad = (msg, isErr = false) => {
+    const target = el('pay-load-status');
     if (!target) return;
     target.textContent = msg || '';
     target.classList.toggle('err', isErr);
   };
+  const railPanel = (rail) => root.querySelector(`[data-rail-panel="${rail}"]`);
+  const sayDepositHint = (rail, msg, isErr = false) => {
+    const target = railPanel(rail)?.querySelector('[data-dep-hint]');
+    if (!target) return;
+    target.textContent = msg || '';
+    target.hidden = !msg;
+    target.classList.toggle('err', isErr);
+  };
+  const sayTron = (msg, isErr = false) => sayDepositHint(DEPOSIT_RAIL_TRON, msg, isErr);
   const sayWithdraw = (msg, isErr = false) => {
     const target = el('withdraw-status');
     if (!target) return;
@@ -2344,6 +2332,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   }
 
   function paintBalance(b) {
+    const addedUsd = depositAddedUsd(lastBalance, b);
     lastBalance = b;
     const creditVal = Number(b.credit_balance ?? 0);
     const usdcVal = Number(b.usdc_available ?? b.available ?? 0);
@@ -2372,13 +2361,13 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     }
     const retryBtn = el('retry-balance');
     if (retryBtn) retryBtn.hidden = true;
+    if (el('pay-load')) el('pay-load').hidden = true;
 
     paintUsdcHint();
 
-    if (el('x402-pay')) el('x402-pay').hidden = !b.payments_open;
-    paintBaseDepositAddressBox(b, activeAddressIntent);
+    paintDepositPanels();
     if (!isUnlimitedMode && shouldAutoFetchBaseHDIntent({
-      acked: el('ack-base')?.checked,
+      acked: payStage === 'pay' && activeDepositRail === DEPOSIT_RAIL_BASE,
       balance: b,
       intent: activeAddressIntent,
       loading: baseIntentLoading,
@@ -2401,27 +2390,32 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       return;
     }
     if (!railPicked && unlState.depositRail) selectDepositRail(unlState.depositRail);
-    // Cards first, except for a ?topup= link (its amount is in USDC and may be
-    // outside the card limits) and for keys that cannot use cards.
+    // Cards are the default for promo codes and top-up amounts, except for a
+    // ?topup= link (its amount may be outside the card limits) and for keys
+    // that cannot use cards. The buyer still picks how to pay.
     else if (!railPicked && stripeMeta.enabled && !urlTopup && !currentKeyLocked) {
-      selectDepositRail(DEPOSIT_RAIL_STRIPE);
-      railPicked = false;
+      selectDepositRail(DEPOSIT_RAIL_STRIPE, { open: false });
     }
-    const railTabs = el('rail-tabs');
-    if (railTabs) railTabs.hidden = false;
     const tronTab = root.querySelector('[data-rail-tab="tron_trc20"]');
     if (tronTab) tronTab.hidden = !tronEnabled;
+    const railNote = (rail, text) => {
+      const note = root.querySelector(`[data-rail-note="${rail}"]`);
+      if (note) note.textContent = text;
+    };
+    railNote(DEPOSIT_RAIL_STRIPE, stripeMeta.accountDisabled ? 'Not available for this account' : 'Stripe shows what works in your region');
+    railNote(DEPOSIT_RAIL_BASE, depositRailNote(DEPOSIT_RAIL_BASE, depositMinUsd(DEPOSIT_RAIL_BASE)));
+    railNote(DEPOSIT_RAIL_TRON, depositRailNote(DEPOSIT_RAIL_TRON, depositMinUsd(DEPOSIT_RAIL_TRON)));
     const switchTronBtn = el('switch-tron-btn');
     if (switchTronBtn) switchTronBtn.hidden = !tronEnabled;
     const stripeSoonPill = el('stripe-soon-pill');
     if (stripeSoonPill) stripeSoonPill.hidden = stripeMeta.enabled || stripeMeta.accountDisabled;
 
     if (!tronEnabled && activeDepositRail === DEPOSIT_RAIL_TRON) {
-      selectDepositRail(DEPOSIT_RAIL_BASE);
+      payStage = 'choose';
+      selectDepositRail(DEPOSIT_RAIL_BASE, { open: false });
     }
-    if (tronEnabled) {
-      updateTronCopy(b, tronIntent);
-    }
+    if (addedUsd > 0) showDepositAdded(addedUsd, usdcVal);
+    paintPayStage();
     paintStripeCardState();
     showAutoRechargePanel();
     if ((stripeMeta.enabled || stripeMeta.accountDisabled) && stripeMeta.autoRechargeSupported && !arUnavailable) {
@@ -2430,10 +2424,6 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       } else {
         syncAutoRechargeControls();
       }
-    }
-    if (activeDepositRail === DEPOSIT_RAIL_STRIPE) {
-      const badge = el('add-funds-badge');
-      if (badge) badge.textContent = stripeRailBadge(stripeMeta);
     }
     paintConfirmBar();
   }
@@ -2513,64 +2503,153 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     }
   }
 
+  const depositMinUsd = (rail) => (rail === DEPOSIT_RAIL_TRON
+    ? getTronDepositMeta(lastBalance, tronIntent)
+    : getBaseHDMeta(lastBalance, activeAddressIntent)).minDepositUsd;
+
+  function depositStep(step, rail = activeDepositRail) {
+    const key = `${step}:${rail}`;
+    if (depositStepsSent.has(key)) return;
+    depositStepsSent.add(key);
+    trackDepositStep(step, rail);
+  }
+
+  function paintDepositPanel(rail, { address = '', label = '', loading = false, error = '', exactUsdc = '' }) {
+    const panel = railPanel(rail);
+    if (!panel) return;
+    const part = (name) => panel.querySelector(`[data-dep-${name}]`);
+    part('amount').textContent = depositAmountLine(rail, { minUsd: depositMinUsd(rail), wantedUsd: wantedDepositUsd, exactUsdc });
+    part('amount').hidden = !address;
+    const addrEl = part('address');
+    if (!address || addrEl.dataset.shown !== address) {
+      addrEl.dataset.shown = address;
+      addrEl.textContent = address || (error ? 'Your address did not load' : 'Loading your address…');
+      part('qr').innerHTML = address ? renderQRSvg(address, { size: 176, label: `${label} ${address}` }) : '';
+    }
+    const copyBtn = part('copy');
+    if (!address) copyBtn.textContent = error ? 'Try again' : 'Copy address';
+    else if (copyBtn.textContent !== 'Copied') copyBtn.textContent = 'Copy address';
+    copyBtn.disabled = !address && (loading || !error);
+    for (const name of ['qr-wrap', 'warning', 'status']) part(name).hidden = !address;
+    if (!address && error) sayDepositHint(rail, error, true);
+    else if (part('hint').classList.contains('err')) sayDepositHint(rail, '');
+    const view = depositStatusView(rail, lastBalance);
+    part('status').classList.toggle('found', view.found);
+    // Unchanged text is left alone, so screen readers do not repeat it.
+    for (const [name, text] of [['status-title', view.title], ['status-text', view.text]]) {
+      if (part(name).textContent !== text) part(name).textContent = text;
+    }
+    if (payStage !== 'pay' || activeDepositRail !== rail) return;
+    if (address) depositStep('address_shown', rail);
+    else if (error) depositStep('address_failed', rail);
+    if (view.found) depositStep('found', rail);
+  }
+
+  function paintDepositPanels() {
+    if (isUnlimitedMode) return;
+    paintBaseDepositAddressBox();
+    paintDepositPanel(DEPOSIT_RAIL_TRON, {
+      address: tronIntent?.deposit_address || tronIntent?.pay_to || '',
+      label: 'Tron TRC-20 USDT deposit address',
+      loading: tronIntentLoading,
+      error: tronIntentError,
+    });
+  }
+
   function paintBaseDepositAddressBox(balance = lastBalance, intent = activeAddressIntent) {
     if (isUnlimitedMode) return;
     const view = resolveBaseDepositAddressDisplay(balance, intent);
-    const addrEl = el('deposit-address');
-    const copyBtn = el('copy-deposit');
-    const qrFrame = el('qr-frame');
-    const hintEl = el('quote-hint');
-    const warnCopyEl = el('base-warning-copy');
-    const lblEl = el('deposit-addr-label');
-    const acked = Boolean(el('ack-base')?.checked);
+    // A shared address is no use, and not shown, without its exact amount.
+    const exactUsdc = view.dedicated ? '' : String(intent?.unique_usdc || '');
+    paintDepositPanel(DEPOSIT_RAIL_BASE, {
+      address: view.ready && (view.dedicated || exactUsdc) ? view.address : '',
+      label: 'Base USDC deposit address',
+      loading: baseIntentLoading,
+      error: baseIntentError,
+      exactUsdc,
+    });
+  }
 
-    if (lblEl) {
-      lblEl.textContent = view.dedicated ? 'Your dedicated deposit address · Base' : 'Your deposit address · Base';
-    }
-    if (warnCopyEl) {
-      if (view.dedicated) {
-        const minLabel = formatUsd(view.meta.minDepositUsd, { minDecimals: 0, maxDecimals: 2 });
-        warnCopyEl.innerHTML = `Only send <strong>USDC on the Base network</strong> (Chain ID 8453). Minimum ${esc(minLabel)}. Sending Ethereum L1, Arbitrum, Optimism, Solana, or other tokens will result in permanent loss.`;
-      } else {
-        warnCopyEl.innerHTML = 'Only send <strong>USDC on the Base network</strong> (Chain ID 8453). Sending Ethereum L1, Arbitrum, Optimism, Solana, or other tokens will result in permanent loss.';
-      }
-    }
+  // Shows the step the buyer is on, and nothing else.
+  function paintPayStage() {
+    if (isUnlimitedMode) return;
+    const paying = payStage === 'pay';
+    const coin = DEPOSIT_COINS[activeDepositRail];
+    el('rail-tabs').hidden = payStage !== 'choose' || !lastBalance;
+    el('pay-head').hidden = !paying;
+    el('pay-head-icon').innerHTML = coin ? PAY_ICONS[activeDepositRail] : PAY_ICONS.card;
+    el('pay-head-title').textContent = coin ? `${coin.coin} on ${coin.net}` : 'Card, Alipay or WeChat Pay';
+    el('pay-promos').hidden = !paying;
+    el('dep-done').hidden = payStage !== 'done';
+    root.querySelectorAll('[data-rail-panel]').forEach((panel) => {
+      panel.hidden = !paying || panel.dataset.railPanel !== activeDepositRail;
+    });
+  }
 
-    if (addrEl) {
-      if (view.ready) {
-        addrEl.textContent = view.address;
-      } else if (view.dedicated) {
-        if (baseIntentLoading) {
-          addrEl.textContent = 'Preparing your dedicated deposit address…';
-        } else if (!acked) {
-          addrEl.textContent = 'Check the box above to reveal your dedicated deposit address';
-        } else if (baseIntentError) {
-          addrEl.textContent = 'Address unavailable right now; re-check above to retry';
-        } else {
-          addrEl.textContent = 'Preparing your dedicated deposit address…';
-        }
-      } else {
-        addrEl.textContent = 'Unavailable: check RPC or deposit config';
-      }
+  function showDepositAdded(addedUsd, balanceUsd) {
+    if (isUnlimitedMode || !depositOpened) return;
+    const title = `${formatUsd(addedUsd)} added`;
+    // Elsewhere on the page, or with this payment still confirming, only say so.
+    if (payStage === 'choose' || !DEPOSIT_COINS[activeDepositRail]
+      || (payStage === 'pay' && depositStatusView(activeDepositRail, lastBalance).found)) {
+      toast?.(title);
+      return;
     }
-    if (copyBtn) copyBtn.disabled = !view.ready;
-    if (qrFrame) {
-      qrFrame.innerHTML = view.ready
-        ? renderQRSvg(view.address, { size: 164, label: `Base USDC deposit address ${view.address}` })
-        : '';
+    const hadFocus = [el('pay-head'), railPanel(activeDepositRail)].some((part) => part.contains(document.activeElement));
+    depositStep('added');
+    payStage = 'done';
+    wantedDepositUsd = 0;
+    clearDepositNotes();
+    el('dep-done-title').textContent = title;
+    const forPlan = Boolean(unlState.depositRail) && pendingConfirmTierId === UNLIMITED_PLAN.id;
+    el('dep-done-text').textContent = `Your balance is now ${formatUsd(balanceUsd)}.${forPlan ? ' Your Unlimited order is at the top of this page.' : ''}`;
+    el('dep-start').hidden = forPlan;
+    paintPayStage();
+    toast?.(title);
+    if (hadFocus) el('dep-done-title').focus({ preventScroll: true });
+  }
+
+  // Closes the boxes under the address and clears what they said.
+  function clearDepositNotes() {
+    for (const rail of Object.keys(DEPOSIT_COINS)) {
+      const panel = railPanel(rail);
+      panel.querySelectorAll('[data-dep-help], [data-dep-wallet]').forEach((link) => link.setAttribute('aria-expanded', 'false'));
+      panel.querySelectorAll('.dep-box').forEach((box) => { box.hidden = true; });
+      panel.querySelector('[data-dep-tx]').value = '';
+      panel.querySelectorAll('.dep-say').forEach((note) => { note.textContent = ''; });
+      sayDepositHint(rail, '');
     }
-    if (hintEl) {
-      if (!view.ready && view.dedicated && baseIntentError) {
-        hintEl.textContent = baseIntentError;
-      } else {
-        const hint = formatBaseDepositHint(balance, intent, esc);
-        if (hint.isHtml) {
-          hintEl.innerHTML = hint.content;
-        } else {
-          hintEl.textContent = hint.content;
-        }
-      }
-    }
+  }
+
+  // Another account signed in: the addresses on screen are not its own.
+  function forgetDeposits() {
+    if (isUnlimitedMode) return;
+    depositEpoch += 1;
+    activeAddressIntent = null;
+    baseIntentLoading = false;
+    baseIntentError = '';
+    baseIntentAutoAttempts = 0;
+    tronIntent = null;
+    tronIntentLoading = false;
+    tronIntentError = '';
+    wantedDepositUsd = 0;
+    payStage = 'choose';
+    clearDepositNotes();
+  }
+
+  function choosePayment() {
+    payStage = 'choose';
+    clearDepositNotes();
+    paintPayStage();
+    root.querySelector(`[data-rail-tab="${activeDepositRail}"]`)?.focus({ preventScroll: true });
+  }
+
+  function focusDepositField() {
+    if (isUnlimitedMode) return;
+    let field = el('pay-head-title');
+    if (payStage !== 'pay') field = root.querySelector('#add-funds-title');
+    else if (activeDepositRail === DEPOSIT_RAIL_STRIPE) field = root.querySelector('#stripe-amount');
+    field?.focus({ preventScroll: true });
   }
 
   async function ensureBaseAddressIntent() {
@@ -2584,6 +2663,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     if (baseIntentLoading) return activeAddressIntent;
     baseIntentLoading = true;
     baseIntentError = '';
+    const epoch = depositEpoch;
+    const stale = () => closed || epoch !== depositEpoch;
     try {
       const useDedicated = isBaseHDRailEnabled(lastBalance);
       paintBaseDepositAddressBox(lastBalance, activeAddressIntent);
@@ -2592,31 +2673,21 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
           ? { rail: DEPOSIT_RAIL_BASE, mode: 'address', omitAmount: true }
           : { mode: 'address', amount: amountInput.value || '25' },
       );
-      if (closed) return intent;
+      if (stale()) return null;
       activeAddressIntent = intent;
       paintBaseDepositAddressBox(lastBalance, intent);
       return intent;
     } catch (err) {
-      if (!closed) {
-        baseIntentError = err?.message || 'Could not load Base deposit address.';
+      if (!stale()) {
+        baseIntentError = err?.message || 'Could not load your Base address.';
         paintBaseDepositAddressBox(lastBalance, activeAddressIntent);
       }
       return null;
     } finally {
-      baseIntentLoading = false;
-    }
-  }
-
-  function updateTronCopy(balance, intent = null) {
-    const meta = getTronDepositMeta(balance, intent);
-    const minLabel = formatUsd(meta.minDepositUsd, { minDecimals: 0, maxDecimals: 2 });
-    const warn = el('tron-warning-copy');
-    if (warn) {
-      warn.textContent = `Send USDT on Tron (TRC-20) only. Minimum ${minLabel}. Exact net USDT received is credited after ${meta.minConfirmations} confirmations.`;
-    }
-    const hint = el('tron-hint');
-    if (hint) {
-      hint.textContent = `Dedicated to your account. Exact net USDT received is credited automatically after ${meta.minConfirmations} confirmations.`;
+      if (!stale()) {
+        baseIntentLoading = false;
+        paintBaseDepositAddressBox();
+      }
     }
   }
 
@@ -2624,33 +2695,27 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     if (isUnlimitedMode) return;
     if (tronIntent?.deposit_address || tronIntentLoading) return;
     tronIntentLoading = true;
-    el('tron-address').textContent = 'Loading…';
-    el('copy-tron').disabled = true;
-    sayTron('');
+    tronIntentError = '';
+    const epoch = depositEpoch;
+    const stale = () => closed || epoch !== depositEpoch;
+    paintDepositPanels();
     try {
       const intent = await createDepositIntent({ rail: DEPOSIT_RAIL_TRON });
-      if (closed) return;
+      if (stale()) return;
+      if (!(intent.deposit_address || intent.pay_to)) throw new Error('Tron deposit address is unavailable right now.');
       tronIntent = intent;
-      const addr = intent.deposit_address || intent.pay_to || '';
-      if (!addr) throw new Error('Tron deposit address is unavailable right now.');
-      el('tron-address').textContent = addr;
-      el('copy-tron').disabled = false;
-      el('tron-qr-frame').innerHTML = renderQRSvg(addr, {
-        size: 164,
-        label: `Tron TRC-20 USDT deposit address ${addr}`,
-      });
-      updateTronCopy(lastBalance, intent);
     } catch (err) {
-      if (closed) return;
-      el('tron-address').textContent = 'Unavailable';
-      el('copy-tron').disabled = true;
-      sayTron(err?.message || 'Could not load Tron deposit address.', true);
+      if (!stale()) tronIntentError = err?.message || 'Could not load your Tron address.';
     } finally {
-      tronIntentLoading = false;
+      if (!stale()) {
+        tronIntentLoading = false;
+        paintDepositPanels();
+      }
     }
   }
 
-  function selectDepositRail(rail) {
+  // open: false only sets the default and leaves the buyer on the list.
+  function selectDepositRail(rail, { open = true } = {}) {
     if (isUnlimitedMode) return;
     let next = DEPOSIT_RAIL_BASE;
     if (rail === DEPOSIT_RAIL_TRON && isTronRailEnabled(lastBalance)) {
@@ -2659,29 +2724,19 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       next = DEPOSIT_RAIL_STRIPE;
     }
     activeDepositRail = next;
-    railPicked = true;
-    root.querySelectorAll('[data-rail-tab]').forEach((tab) => {
-      const active = tab.dataset.railTab === next;
-      tab.classList.toggle('active', active);
-      tab.setAttribute('aria-selected', active ? 'true' : 'false');
-      tab.tabIndex = active ? 0 : -1;
-    });
-    root.querySelectorAll('[data-rail-panel]').forEach((panel) => {
-      panel.hidden = panel.dataset.railPanel !== next;
-    });
-    const badge = el('add-funds-badge');
-    if (badge) {
-      if (next === DEPOSIT_RAIL_TRON) {
-        badge.textContent = 'USDT · Tron TRC-20';
-      } else if (next === DEPOSIT_RAIL_STRIPE) {
-        badge.textContent = stripeRailBadge(stripeMeta);
-      } else {
-        badge.textContent = 'USDC · Base';
+    if (open) {
+      railPicked = true;
+      payStage = 'pay';
+      if (DEPOSIT_COINS[next]) {
+        depositOpened = true;
+        depositStep('opened', next);
+        railPanel(next).querySelector('[data-dep-warning]').textContent = DEPOSIT_COINS[next].warning;
       }
+      if (next === DEPOSIT_RAIL_TRON) ensureTronDepositAddress();
+      if (next === DEPOSIT_RAIL_BASE && lastBalance) ensureBaseAddressIntent();
     }
-    if (next === DEPOSIT_RAIL_TRON) {
-      ensureTronDepositAddress();
-    }
+    paintPayStage();
+    paintDepositPanels();
     syncPaygPromoUi();
     paintActivePromos();
   }
@@ -2854,12 +2909,51 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     refreshBuyerGifts();
     const reqGen = planRequestGen;
     const reqKey = loadKey();
-    const [balRes, sumRes, stakeRes, planRes, usageRes, catRes, passRes] = await Promise.allSettled([
-      getBalance(),
+    balanceAsked += 1;
+    const balanceSeq = balanceAsked;
+    const takeBalance = (balRes) => {
+      if (closed) return;
+      if (balRes.status === 'fulfilled') {
+        const account = balRes.value?.account_id;
+        if (resumedDeposit?.account && account && resumedDeposit.account !== account) {
+          // Another account signed in on this tab: its purchase is not this one's.
+          requestedPlanId = urlPlanId;
+          unlState.balanceIntent = false;
+          dropUnlimitedConfirm();
+          clearPendingPlan();
+          clearUnlimitedDeposit();
+          showBillingTab('unlimited');
+        }
+        resumedDeposit = null;
+        if (balanceSeq >= balancePainted) {
+          balancePainted = balanceSeq;
+          if (lastBalance?.account_id && lastBalance.account_id !== account) forgetDeposits();
+          paintBalance(balRes.value);
+        }
+      } else {
+        const retryBtn = el('retry-balance');
+        if (retryBtn) retryBtn.hidden = false;
+        if (el('pay-load')) el('pay-load').hidden = false;
+        sayPayLoad(balRes.reason?.message || 'Could not load your balance.', true);
+        paintConfirmBar();
+      }
+    };
+    // Ways to pay show as soon as the balance is here. An order in progress
+    // fills in the amount from the plan, so its balance is painted with it.
+    const balanceFirst = !isUnlimitedMode && !requestedPlanId;
+    const balance = getBalance();
+    // Slow answers that nobody needs in order to pay.
+    const extras = Promise.allSettled([
       isUnlimitedMode ? Promise.resolve(null) : getPayoutSummary(),
       getStake(),
-      getMyPlan(),
       getUsage('today'),
+    ]);
+    const [balRes, planRes, catRes, passRes] = await Promise.allSettled([
+      balanceFirst ? balance.then(
+        (value) => takeBalance({ status: 'fulfilled', value }),
+        (reason) => takeBalance({ status: 'rejected', reason }),
+      ) : balance,
+      getMyPlan(),
       getPlansCatalog(),
       isUnlimitedMode ? Promise.resolve(null) : getPassStatus(),
     ]);
@@ -2881,56 +2975,12 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         passState.notice = 'Checkout complete.';
       }
       paintPassPanel();
+      refreshPassLine();
       maybeStartPassCheckout();
     }
-    if (balRes.status === 'fulfilled') {
-      const account = balRes.value?.account_id;
-      if (resumedDeposit?.account && account && resumedDeposit.account !== account) {
-        // Another account signed in on this tab: its purchase is not this one's.
-        requestedPlanId = urlPlanId;
-        unlState.balanceIntent = false;
-        dropUnlimitedConfirm();
-        clearPendingPlan();
-        clearUnlimitedDeposit();
-        showBillingTab('unlimited');
-      }
-      resumedDeposit = null;
-      paintBalance(balRes.value);
-    } else {
-      const retryBtn = el('retry-balance');
-      if (retryBtn) retryBtn.hidden = false;
-      sayDeposit(balRes.reason?.message || 'Could not load paid balance.', true);
-      paintConfirmBar();
-    }
+    if (!balanceFirst) takeBalance(balRes);
+    else if (balRes.status === 'rejected') throw balRes.reason;
 
-    if (usageRes.status === 'fulfilled') lastUsage = usageRes.value;
-
-    if (!isUnlimitedMode) {
-      if (sumRes.status === 'fulfilled' && sumRes.value) paintSummary(sumRes.value);
-      else {
-        lastSummaryError = sumRes.reason || new Error('Reload to try again.');
-        syncWithdrawPanel();
-        if (el('payout-load-error')) {
-          el('payout-load-error').textContent = shouldShowPayoutLoadError({
-            withdrawShown,
-            hasSummaryActivity: Boolean(lastSummary && hasWithdrawActivity(lastSummary)),
-          })
-            ? formatPayoutSummaryError(lastSummaryError)
-            : '';
-        }
-      }
-    }
-
-    if (stakeRes.status === 'fulfilled') {
-      const stake = stakeRes.value;
-      const val = stake?.daily_tokens_limit ?? stake?.allowance ?? stake?.staked_amount;
-      if (val != null && el('allowance-hint')) {
-        const creditVal = Number(lastBalance?.credit_balance ?? 0);
-        el('allowance-hint').textContent = creditVal > 0
-          ? `${formatTokenCount(val)} daily tokens. ${STUDIO_BONUS_CLARITY_NOTE}`
-          : `${formatTokenCount(val)} daily allowance tokens + promo credits spent before USDC.`;
-      }
-    }
     if (!isUnlimitedMode) refreshActivePromos();
 
     if (planRes.status === 'fulfilled') {
@@ -3115,6 +3165,37 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     } else if (!lastPlan) {
       paintPlan({ unavailable: true });
     }
+
+    const [sumRes, stakeRes, usageRes] = await extras;
+    if (closed) return;
+    if (usageRes.status === 'fulfilled') lastUsage = usageRes.value;
+
+    if (!isUnlimitedMode) {
+      if (sumRes.status === 'fulfilled' && sumRes.value) paintSummary(sumRes.value);
+      else {
+        lastSummaryError = sumRes.reason || new Error('Reload to try again.');
+        syncWithdrawPanel();
+        if (el('payout-load-error')) {
+          el('payout-load-error').textContent = shouldShowPayoutLoadError({
+            withdrawShown,
+            hasSummaryActivity: Boolean(lastSummary && hasWithdrawActivity(lastSummary)),
+          })
+            ? formatPayoutSummaryError(lastSummaryError)
+            : '';
+        }
+      }
+    }
+
+    if (stakeRes.status === 'fulfilled') {
+      const stake = stakeRes.value;
+      const val = stake?.daily_tokens_limit ?? stake?.allowance ?? stake?.staked_amount;
+      if (val != null && el('allowance-hint')) {
+        const creditVal = Number(lastBalance?.credit_balance ?? 0);
+        el('allowance-hint').textContent = creditVal > 0
+          ? `${formatTokenCount(val)} daily tokens. ${STUDIO_BONUS_CLARITY_NOTE}`
+          : `${formatTokenCount(val)} daily allowance tokens + promo credits spent before USDC.`;
+      }
+    }
     paintBillingUpgradePrompt();
   }
 
@@ -3124,8 +3205,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     if (!wallet) {
       sayDeposit(
         wSession?.chain === 'evm'
-          ? `Signed-in wallet (${wSession.walletName || wSession.walletId}) was not detected. Unlock that extension or use your Base deposit address below.`
-          : 'No EVM browser wallet found. Open in MetaMask, Phantom EVM, Coinbase Wallet, or Rabby, or use your Base deposit address below.',
+          ? `Signed-in wallet (${wSession.walletName || wSession.walletId}) was not detected. Unlock that extension or send to your Base address above.`
+          : 'No EVM browser wallet found. Open in MetaMask, Phantom EVM, Coinbase Wallet, or Rabby, or send to your Base address above.',
         true,
       );
       return;
@@ -3223,34 +3304,11 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
           ? ` (+${formatUsd(res.referral_bonus_usdc)} first-deposit referral bonus!)`
           : '';
         sayDeposit(`Credited ${formatUsd(res.credited_usdc)} Base USDC${bonusNote}`);
-        toast?.(`Added ${formatUsd(res.credited_usdc)} Base USDC`);
         await refreshAll();
         return;
       }
     }
     sayDeposit('Transfer submitted on Base. Balance will credit automatically after confirmation.');
-  }
-
-  async function payWithX402() {
-    const wSession = readWalletAuthSession();
-    const wallet = await findEvmProviderForWallet(wSession);
-    if (!wallet) {
-      sayDeposit(
-        wSession?.chain === 'evm'
-          ? `Signed-in wallet (${wSession.walletName || wSession.walletId}) was not detected for x402 signing.`
-          : 'No EVM browser wallet found for gasless x402 signing.',
-        true,
-      );
-      return;
-    }
-    const amt = amountInput.value.trim();
-    sayDeposit('Preparing x402 payment authorization…');
-    const payment = await signX402Payment(wallet, await topUpBalance(amt), wSession);
-    sayDeposit('Settling x402 authorization on Base…');
-    const res = await topUpBalance(amt, payment);
-    paintBalance(res);
-    sayDeposit(res.payment === 'credited' ? `Credited ${formatUsd(amt)} Base USDC.` : 'Settling on Base. Updates automatically.');
-    await refreshAll();
   }
 
   async function bindBaseWallet() {
@@ -3299,15 +3357,6 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   }
 
   // Event wiring
-  el('ack-base')?.addEventListener('change', async (e) => {
-    const checked = e.target.checked;
-    el('deposit-box').hidden = !checked;
-    if (!checked) return;
-    baseIntentError = '';
-    baseIntentAutoAttempts = 0;
-    await ensureBaseAddressIntent();
-  });
-
   function repaintUnlimited() {
     if (lastPlan) paintUnlimitedCard(lastPlan);
   }
@@ -3663,7 +3712,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     if (retryBal) {
       if (retryBal.hasAttribute('data-retry-balance')) {
         retryBal.hidden = true;
-        sayDeposit('Refreshing balance…');
+        sayPayLoad('Refreshing balance…');
       } else {
         retryBal.disabled = true;
         prefilledPlanShortfallKey = '';
@@ -3680,7 +3729,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     const scrollAddFunds = e.target.closest('[data-pass-scroll-add-funds]');
     if (scrollAddFunds) {
       showAddBalance();
-      amountInput?.focus?.({ preventScroll: true });
+      focusDepositField();
       return;
     }
     const payRailBtn = e.target.closest('[data-pass-pay-rail]');
@@ -3724,16 +3773,10 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         return;
       }
       showAddBalance();
-      if (targetRail === DEPOSIT_RAIL_STRIPE) {
-        (root.querySelector('#stripe-amount') || el('stripe-checkout-btn'))?.focus?.({ preventScroll: true });
-      } else if (targetRail === DEPOSIT_RAIL_TRON) {
-        if (chosen) {
-          sayTron(`Send at least ${formatUsd(chosen.amountUsd)} USDT (Tron TRC-20) to cover ${tierObj.name}${chosen.note ? ` (${chosen.note})` : ''}.`);
-        }
-        (el('verify-tron-tx') || el('copy-tron'))?.focus?.({ preventScroll: true });
-      } else {
-        amountInput?.focus?.({ preventScroll: true });
+      if (targetRail === DEPOSIT_RAIL_TRON && chosen) {
+        sayTron(`Send at least ${formatUsd(chosen.amountUsd)} USDT to cover ${tierObj.name}${chosen.note ? ` (${chosen.note})` : ''}.`);
       }
+      focusDepositField();
       return;
     }
     if (e.target.closest('[data-payg-promo-toggle]')) {
@@ -3785,12 +3828,14 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     if (railTab) {
       selectDepositRail(railTab.dataset.railTab);
       followDepositRail();
+      el('pay-head-title').focus({ preventScroll: true });
       return;
     }
     const switchRail = e.target.closest('[data-switch-rail]');
     if (switchRail) {
       selectDepositRail(switchRail.dataset.switchRail);
       followDepositRail();
+      el('pay-head-title').focus({ preventScroll: true });
       return;
     }
     const stripePreset = e.target.closest('[data-stripe-preset]');
@@ -3849,13 +3894,27 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       navigate?.('affiliates');
       return;
     }
-    if (e.target.closest('[data-copy-deposit]')) {
-      copyText(el('deposit-address').textContent.trim(), el('copy-deposit'));
+    if (e.target.closest('[data-pay-change], [data-dep-more]')) {
+      choosePayment();
       return;
     }
-    if (e.target.closest('[data-copy-tron]')) {
-      const addr = tronIntent?.deposit_address || tronIntent?.pay_to || '';
-      if (addr) copyText(addr, el('copy-tron'));
+    if (e.target.closest('[data-dep-start]')) {
+      navigate?.('chat');
+      return;
+    }
+    if (e.target.closest('[data-dep-support]')) {
+      depositStep('other_network');
+      navigate?.('support');
+      return;
+    }
+    const depCopy = e.target.closest('[data-dep-copy]');
+    if (depCopy) {
+      copyDepositAddress(depCopy);
+      return;
+    }
+    const depToggle = e.target.closest('[data-dep-help], [data-dep-wallet]');
+    if (depToggle) {
+      toggleDepositBox(depToggle);
       return;
     }
     if (e.target.closest('[data-copy-bound]')) {
@@ -3890,13 +3949,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
             : `Prefilled ${formatUsd(usd)} (${railsLabel}) below. Member tiers unlock automatically once the deposit credits.${clampNote}`,
         );
         showAddBalance();
-        if (activeDepositRail === DEPOSIT_RAIL_STRIPE) {
-          (root.querySelector('#stripe-amount') || el('stripe-checkout-btn'))?.focus?.({ preventScroll: true });
-        } else if (activeDepositRail === DEPOSIT_RAIL_TRON) {
-          (el('verify-tron-tx') || el('copy-tron'))?.focus?.({ preventScroll: true });
-        } else {
-          amountInput?.focus?.({ preventScroll: true });
-        }
+        focusDepositField();
       }
       return;
     }
@@ -3974,6 +4027,11 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       clearRequestedPlan();
       paintConfirmBar();
       sayPass('');
+      if (!isUnlimitedMode) {
+        wantedDepositUsd = 0;
+        sayTron('');
+        paintDepositPanels();
+      }
       return;
     }
     const confirmSubmitBtn = e.target.closest('[data-pass-confirm-submit]');
@@ -4090,99 +4148,110 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     btn.disabled = false;
   });
 
-  el('x402-pay')?.addEventListener('click', async () => {
-    const btn = el('x402-pay');
-    btn.disabled = true;
-    try {
-      await payWithX402();
-    } catch (err) {
-      sayDeposit(normalizeWalletError(err), true);
+  // Opens one of the two boxes under the address and closes the other.
+  function toggleDepositBox(link) {
+    const panel = link.closest('[data-rail-panel]');
+    const opening = link.getAttribute('aria-expanded') !== 'true';
+    const isHelp = link.hasAttribute('data-dep-help');
+    for (const [name, box] of [['help', '[data-dep-find]'], ['wallet', '[data-deposit-form]']]) {
+      const on = opening && link.hasAttribute(`data-dep-${name}`);
+      panel.querySelector(`[data-dep-${name}]`)?.setAttribute('aria-expanded', String(on));
+      const boxEl = panel.querySelector(box);
+      if (boxEl) boxEl.hidden = !on;
     }
-    btn.disabled = false;
-  });
+    if (!opening) return;
+    depositStep(isHelp ? 'help_opened' : 'wallet_opened');
+    panel.querySelector(isHelp ? '[data-dep-tx]' : '#deposit-amount').focus({ preventScroll: true });
+  }
 
-  el('verify-tx')?.addEventListener('click', async () => {
-    const txHash = el('tx-hash').value.trim();
-    if (!/^0x[0-9a-fA-F]{64}$/.test(txHash)) {
-      sayDeposit('Paste a valid 0x-prefixed Base transaction hash.', true);
+  async function copyDepositAddress(btn) {
+    const panel = btn.closest('[data-rail-panel]');
+    const rail = panel.dataset.railPanel;
+    const addrEl = panel.querySelector('[data-dep-address]');
+    const address = addrEl.dataset.shown;
+    if (!address) {
+      if (rail === DEPOSIT_RAIL_TRON) ensureTronDepositAddress();
+      else ensureBaseAddressIntent();
       return;
     }
-    const btn = el('verify-tx');
+    const warning = panel.querySelector('[data-dep-warning]');
+    const { net } = DEPOSIT_COINS[rail];
+    try {
+      await navigator.clipboard.writeText(address);
+    } catch {
+      window.getSelection()?.selectAllChildren(addrEl);
+      warning.textContent = `Your browser blocked copying. The address is selected: copy it, then choose ${net} as the network.`;
+      return;
+    }
+    btn.textContent = 'Copied';
+    setTimeout(() => { btn.textContent = 'Copy address'; }, 2000);
+    warning.textContent = `Now choose ${net} as the network in your wallet or exchange.`;
+    depositStep('copied', rail);
+  }
+
+  async function findDeposit(form) {
+    const rail = form.closest('[data-rail-panel]').dataset.railPanel;
+    const isTron = rail === DEPOSIT_RAIL_TRON;
+    const statusEl = form.querySelector('[data-dep-find-status]');
+    const say = (msg, isErr = false) => {
+      statusEl.textContent = msg;
+      statusEl.classList.toggle('err', isErr);
+    };
+    const input = form.querySelector('[data-dep-tx]');
+    const txHash = parseDepositTxId(rail, input.value);
+    if (!txHash) {
+      depositStep('not_found', rail);
+      say(DEPOSIT_COINS[rail].badTxId, true);
+      return;
+    }
+    const btn = form.querySelector('[data-dep-find-btn]');
     btn.disabled = true;
     try {
-      sayDeposit('Verifying transaction on Base…');
+      say('Looking for your payment…');
       const useDedicated = isBaseHDRailEnabled(lastBalance, activeAddressIntent);
-      const res = await submitDepositTx({
-        intentId: useDedicated ? '' : (activeAddressIntent?.id || ''),
-        txHash,
-      });
+      const res = isTron
+        ? await submitDepositTx({ rail: DEPOSIT_RAIL_TRON, txHash })
+        : await submitDepositTx({
+          intentId: useDedicated ? '' : (activeAddressIntent?.id || ''),
+          txHash,
+        });
+      if (closed) return;
       if (res.pending) {
-        const confNote = Number.isFinite(Number(res.confirmations)) && Number.isFinite(Number(res.min_confirmations))
-          ? ` (${res.confirmations}/${res.min_confirmations} confirmations)`
+        const conf = Number.isFinite(Number(res.confirmations)) && Number.isFinite(Number(res.min_confirmations))
+          ? ` ${res.confirmations} of ${res.min_confirmations} confirmations.`
           : '';
-        sayDeposit(`${res.message || 'Transaction is awaiting Base confirmations (~5s).'}${confNote}`);
-      } else {
-        const bonusNote = Number(res.referral_bonus_usdc || 0) > 0
-          ? ` (+${formatUsd(res.referral_bonus_usdc)} first-deposit referral bonus)`
-          : '';
-        sayDeposit(`Credited ${formatUsd(res.credited_usdc)} Base USDC${bonusNote}.`);
-        const basePurchaseId = (!useDedicated && activeAddressIntent?.id) || res.intent_id || '';
-        if (basePurchaseId) {
-          trackDirectPurchase({
-            transactionId: basePurchaseId,
-            value: Number(res.credited_usdc),
-            paymentType: 'base_usdc',
-          });
-        }
-        toast?.(`Added ${formatUsd(res.credited_usdc)} Base USDC`);
-        el('tx-hash').value = '';
-        await refreshAll();
+        say(`It is not confirmed yet.${conf} We add it as soon as it is.`);
+        return;
       }
+      const credited = Number(res.credited_usdt || res.credited_usdc || 0);
+      const bonusNote = Number(res.referral_bonus_usdc || 0) > 0
+        ? ` (+${formatUsd(res.referral_bonus_usdc)} first-deposit referral bonus)`
+        : '';
+      say(`${formatUsd(credited)} added${bonusNote}.`);
+      const intentId = isTron ? tronIntent?.id : (!useDedicated && activeAddressIntent?.id);
+      const purchaseId = intentId || res.intent_id || '';
+      if (purchaseId) {
+        trackDirectPurchase({
+          transactionId: purchaseId,
+          value: credited,
+          paymentType: isTron ? 'tron_usdt' : 'base_usdc',
+        });
+      }
+      input.value = '';
+      await refreshAll();
+      if (bonusNote) toast?.(`${formatUsd(credited)} added${bonusNote}`);
     } catch (err) {
-      sayDeposit(err?.message || 'Transaction verification failed.', true);
+      depositStep('not_found', rail);
+      say(err?.message || 'We could not find this payment.', true);
+    } finally {
+      btn.disabled = false;
     }
-    btn.disabled = false;
-  });
+  }
 
-  el('verify-tron-tx')?.addEventListener('click', async () => {
-    const txid = normalizeTronTxId(el('tron-tx-hash').value);
-    if (!txid) {
-      sayTron('Paste a valid 64-character hex Tron TxID.', true);
-      return;
-    }
-    const btn = el('verify-tron-tx');
-    btn.disabled = true;
-    try {
-      sayTron('Verifying TRC-20 USDT transfer on Tron…');
-      const res = await submitDepositTx({ rail: DEPOSIT_RAIL_TRON, txHash: txid });
-      if (res.pending) {
-        const confNote = Number.isFinite(Number(res.confirmations)) && Number.isFinite(Number(res.min_confirmations))
-          ? ` (${res.confirmations}/${res.min_confirmations} confirmations)`
-          : '';
-        sayTron(`${res.message || 'Transaction is confirming on Tron; retry shortly.'}${confNote}`);
-      } else {
-        const credited = res.credited_usdt || res.credited_usdc || '0';
-        const bonusNote = Number(res.referral_bonus_usdc || 0) > 0
-          ? ` (+${formatUsd(res.referral_bonus_usdc)} first-deposit referral bonus)`
-          : '';
-        sayTron(`Credited ${formatUsd(credited)} USDT${bonusNote}.`);
-        const tronPurchaseId = tronIntent?.id || res.intent_id || '';
-        if (tronPurchaseId) {
-          trackDirectPurchase({
-            transactionId: tronPurchaseId,
-            value: Number(credited),
-            paymentType: 'tron_usdt',
-          });
-        }
-        toast?.(`Added ${formatUsd(credited)} USDT`);
-        el('tron-tx-hash').value = '';
-        await refreshAll();
-      }
-    } catch (err) {
-      sayTron(err?.message || 'Tron transaction verification failed.', true);
-    }
-    btn.disabled = false;
-  });
+  root.querySelectorAll('[data-dep-find]').forEach((form) => form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    findDeposit(form);
+  }));
 
   el('bind-wallet')?.addEventListener('click', async () => {
     const btn = el('bind-wallet');
@@ -4578,7 +4647,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
 
   function applyKeyLock() {
     if (!currentKeyLocked) return;
-    if (!railPicked && activeDepositRail === DEPOSIT_RAIL_STRIPE) selectDepositRail(DEPOSIT_RAIL_BASE);
+    if (!railPicked && activeDepositRail === DEPOSIT_RAIL_STRIPE) selectDepositRail(DEPOSIT_RAIL_BASE, { open: false });
     repaintUnlimited();
   }
 
@@ -4903,6 +4972,47 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   const depositTimer = setInterval(checkForDeposit, 20_000);
   document.addEventListener('visibilitychange', checkForDeposit);
 
+  // After a deposit address was opened, look for the payment every 10 seconds.
+  let depositWatchBusy = false;
+  const watchOpenDeposit = async () => {
+    if (isUnlimitedMode || closed || document.hidden || depositWatchBusy || planInFlight) return;
+    if (!depositOpened || !lastBalance) return;
+    depositWatchBusy = true;
+    try {
+      balanceAsked += 1;
+      const seq = balanceAsked;
+      const b = await getBalance();
+      if (closed || !lastBalance || seq < balancePainted) return;
+      const paidChanged = b.paid != null && Number(b.paid) !== Number(lastBalance.paid);
+      if (b.account_id !== lastBalance.account_id || paidChanged || el('retry-balance')?.hidden === false) {
+        await refreshAll();
+      } else {
+        // Only the status box changes: a full repaint drops half-typed input.
+        lastBalance = { ...lastBalance, tron_trc20: b.tron_trc20 };
+        paintDepositPanels();
+      }
+    } catch { /* the next check tries again */ } finally {
+      depositWatchBusy = false;
+    }
+  };
+  const depositWatchTimer = setInterval(watchOpenDeposit, 10_000);
+  document.addEventListener('visibilitychange', watchOpenDeposit);
+
+  // Another tab signed in, switched or signed out: never leave the old
+  // account's deposit address on screen.
+  const onKeyChange = () => {
+    if (isUnlimitedMode || closed || loadKey() === balanceKey) return;
+    balanceKey = loadKey();
+    // Answers still on their way belong to the old key.
+    balancePainted = balanceAsked + 1;
+    forgetDeposits();
+    lastBalance = null;
+    paintPayStage();
+    paintDepositPanels();
+    refreshAll();
+  };
+  window.addEventListener('storage', onKeyChange);
+
   if (!isUnlimitedMode) syncPaygPromoUi();
   refreshAll();
   if (!isUnlimitedMode) loadAlert();
@@ -4913,6 +5023,9 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     window.removeEventListener('pageshow', onPageShow);
     clearInterval(depositTimer);
     document.removeEventListener('visibilitychange', checkForDeposit);
+    clearInterval(depositWatchTimer);
+    document.removeEventListener('visibilitychange', watchOpenDeposit);
+    window.removeEventListener('storage', onKeyChange);
     busyPanel?.destroy();
     autoCheckoutOverlay?.removeEventListener('click', onAutoCheckoutPromoClick);
     root.removeEventListener('click', onRootClick);

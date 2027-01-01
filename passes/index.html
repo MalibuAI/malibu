@@ -66,20 +66,25 @@
 
 <main id="main-content" class="psp" data-state="soon">
 <div class="hero wrap"><div class="panel">
-<p class="live"><i></i><span data-when="soon">Round 1 opens soon</span><span data-when="open">Round 1 is open</span><span data-when="sold full">$125 of DeepSeek for $4.99 a month</span></p>
+<p class="live"><i></i><span data-when="soon">Round 1 opens soon</span><span data-when="open">On sale now</span><span data-when="sold full sale members">$125 of DeepSeek for $4.99 a month</span><span class="sale-only" data-sale-text></span></p>
 <h1 data-when="soon open">$125 of DeepSeek. <span>$4.99 a month.</span></h1>
-<h1 data-when="sold full">Round 1 is sold out. <span>Round 2 opens soon.</span></h1>
+<h1 data-when="sold full">This round is sold out. <span>The next one opens soon.</span></h1>
+<h1 data-when="sale">The waitlist sale is on. <span>Join to buy early.</span></h1>
+<h1 data-when="members">This sale is for the waitlist. <span>The open sale comes next.</span></h1>
 <p class="lead" data-when="soon open">Use <b>DeepSeek V4.1 Flash 1214</b> in the coding agent you already have. One fixed price, one key, and seats that open in small rounds.</p>
-<p class="lead" data-when="sold">Every Round 1 seat is taken. Join the waitlist and we will email you when Round 2 opens.</p>
-<p class="lead" data-when="full">Every Round 1 seat is taken. Unlimited is open now and has no monthly cap.</p>
+<p class="lead" data-when="sold">Every seat is taken. Join the waitlist and we will email you when the next round opens.</p>
+<p class="lead" data-when="sale">People on the waitlist can buy first. Join now, and you can buy any waitlist seats that are left.</p>
+<p class="lead" data-when="members">People on the waitlist can buy now. After that, everyone can buy the seats that are left.</p>
+<p class="lead" data-when="full">Every seat is taken. Unlimited is open now and has no monthly cap.</p>
 <div class="cta">
 <a class="btn go" data-when="open soon" data-hero="pass" href="#plans">Get your Pass for $4.99</a>
 <a class="btn alt" data-when="open soon" data-hero="pass_plus" href="#plans">$260 of usage for $9.99</a>
-<a class="btn go" data-when="sold" href="#plans">Join the Round 2 waitlist</a>
-<a class="btn alt" data-when="sold full" href="/unlimited/">Start Unlimited now</a>
+<a class="btn go" data-when="sold sale" href="#plans">Join the waitlist</a>
+<a class="btn go" data-when="members" href="#plans">On the waitlist? Sign in</a>
+<a class="btn alt" data-when="sold full sale members" href="/unlimited/">Start Unlimited now</a>
 </div>
 <p class="micro">Usage valued at DeepSeek's peak API price. Cancel anytime.</p>
-<div class="board" role="group" aria-label="Seats in Round 1">
+<div class="board" role="group" aria-label="Seats in this round">
 <a class="lot" href="#plans" data-lot="pass"><div class="lothead"><div><b>Pass</b><span>$4.99 a month</span></div><div class="count"><strong data-count-num>20</strong><em data-count-label>seats</em></div></div>
 <div class="seats" data-seats aria-hidden="true"></div>
 <div class="lotgo"><span data-lot-go>See the Pass</span><i aria-hidden="true">&rarr;</i></div></a>
@@ -99,7 +104,7 @@
 <p class="price">$4.99<small>a month</small></p>
 <dl class="rows"><div class="big"><dt>Usage a month</dt><dd><b>$125</b> of DeepSeek usage at its peak price</dd></div>
 <div><dt>Requests at once</dt><dd>3</dd></div><div><dt>Requests a minute</dt><dd>30</dd></div></dl>
-<div class="buy" data-buy="pass"><p class="left"><span>Round 1</span><b data-left>20 seats</b></p>
+<div class="buy" data-buy="pass"><p class="left"><span>This round</span><b data-left>20 seats</b></p>
 <span class="btn alt" aria-disabled="true" data-cta>Opens soon</span></div>
 </article>
 <article class="plan hot">
@@ -107,11 +112,25 @@
 <p class="price">$9.99<small>a month</small></p>
 <dl class="rows"><div class="big"><dt>Usage a month</dt><dd><b>$260</b> of DeepSeek usage at its peak price</dd></div>
 <div><dt>Requests at once</dt><dd>4</dd></div><div><dt>Requests a minute</dt><dd>60</dd></div></dl>
-<div class="buy" data-buy="pass_plus"><p class="left"><span>Round 1</span><b data-left>20 seats</b></p>
+<div class="buy" data-buy="pass_plus"><p class="left"><span>This round</span><b data-left>20 seats</b></p>
 <span class="btn go" aria-disabled="true" data-cta>Opens soon</span></div>
 </article>
 </div>
 <p class="fine">Pay by card. Renews every month until you cancel. To buy, sign in with a GitHub account at least 180 days old with a verified email, or have $5 of past pay-as-you-go use with your first payment at least 14 days ago. For interactive coding, not nonstop loops, batch jobs or shared keys. Unused usage does not roll over. You can use <a href="#limits">up to 20% of your month in any 24 hours</a>.</p>
+</div></section>
+
+<section id="line" class="wrap line-only"><div class="panel">
+<h2>Get a number, move up the line</h2><p class="sub">In every sale, the waitlist can buy first. The closer you are to the front, the better your chance.</p>
+<ol class="steps"><li><b>Get your number</b>Join the waitlist with GitHub. Your number is your place in line.</li><li><b>Invite friends</b>You move up 10 places for each new friend who joins with your link, up to 5 friends.</li><li><b>Buy your seat</b>For 24 hours, the first numbers each have a seat kept for them. For the next 24 hours, everyone in line can buy what is left. Then the sale opens to everyone.</li></ol>
+<p class="fine">To get a number you need a GitHub account at least 180 days old with a verified email, or $5 of past pay-as-you-go use with your first payment at least 14 days ago. A friend counts when they are new to Malibu and pass the same check. If a friend you invited pays for Unlimited, you go to the front of the line. Friends count for one seat: once you buy a Pass, or do not take a seat kept for you, you start again at the end of the line. If the waitlist seats sell out early, the open sale starts early. We cannot promise a date or a seat.</p>
+<div class="cta" style="justify-content:flex-start;margin-bottom:0"><a class="btn go" href="#plans">Join the waitlist</a><a class="btn alt" href="/unlimited/">Start Unlimited now</a></div>
+</div></section>
+
+<section id="leaderboard" class="wrap line-only" data-board data-empty><div class="panel">
+<h2>Who brings in the most friends</h2><p class="sub board-full">The count starts again with every sale. We give everyone a made-up name. While you wait in line, the Console shows yours.</p><p class="sub board-early">The top 10 shows here as soon as 10 people have brought in a friend.</p>
+<ol class="ranks" data-board-top></ol>
+<ul class="moves" data-board-recent></ul>
+<p class="fine">A friend counts here when they join with your link and pass the check while you wait in line, also after the 5 that move you up.</p>
 </div></section>
 
 <section id="calculator" class="wrap"><div class="panel">
@@ -161,10 +180,10 @@
 <h2>Before you take a seat</h2>
 <div>
 <details open><summary>Why are seats limited?</summary><p>We open seats in small rounds so the service stays fast as we grow.</p></details>
-<details><summary>When does the next round open?</summary><p>When we are happy with how the last one runs. If a waitlist is open, join it and we will email you when seats open.</p></details>
+<details><summary>When does the next round open?</summary><p>When we are happy with how the last one runs. If a waitlist is open, join it and we will email you when seats open.<span class="line-only"> The waitlist can buy first. After that the sale opens to everyone.</span></p></details>
 <details><summary>What does "$125 of DeepSeek usage" mean?</summary><p>We count your tokens at DeepSeek's own peak API price: $0.30 for 1M input, $0.006 for 1M cached input and $1.20 for 1M output tokens. When the total reaches $125, your Pass is used up. You can turn on pay-as-you-go to continue, or wait until it renews.</p></details>
 <details id="limits"><summary>Are there hourly, daily or weekly limits?</summary><p>There are no hourly or weekly limits. There is one daily limit: you can use up to 20% of your month in any 24 hours. That is $25 of usage on Pass and $52 on Pass Plus. When you reach it, requests pause until some of that usage is more than 24 hours old. If you turned on pay-as-you-go in the Console, you can keep going on your credits.</p></details>
-<details><summary>Who can buy a Pass?</summary><p>For Round 1 you need one of these: sign in to Malibu with a GitHub account at least 180 days old with a verified email, or have $5 of past pay-as-you-go use with your first payment at least 14 days ago. Enter your card directly at checkout. Prepaid cards, Apple Pay, Google Pay and Link are not accepted yet. If the last seat sells while you pay, or your card is not accepted, we cancel the Pass and refund you automatically.</p></details>
+<details><summary>Who can buy a Pass?</summary><p>You need one of these: sign in to Malibu with a GitHub account at least 180 days old with a verified email, or have $5 of past pay-as-you-go use with your first payment at least 14 days ago. Pay by card, Apple Pay, Google Pay or Link. Prepaid cards are not accepted. If the last seat sells while you pay, or your card is not accepted, we cancel the Pass and refund you automatically.</p></details>
 <details><summary>What happens when I use it all?</summary><p>You can keep going on the same key: turn on pay-as-you-go in the Console and it uses your credits. It is off until you turn it on. Pay-as-you-go costs <span data-rate="prompt_rate_per_mtok">$0.099</span> input, <span data-rate="prompt_cache_hit_rate_per_mtok">$0.002</span> cached input and <span data-rate="completion_rate_per_mtok">$0.395</span> output per 1M tokens, and <a href="/plans/">Member Tiers</a> lower that. Your Pass fills up again when it renews.</p></details>
 <details><summary>Does my Pass renew?</summary><p>Yes, every month, with a fresh $125 or $260 of usage, until you cancel. If you cancel, you keep your Pass until the end of the month you already paid for. You can cancel in the Console at any time.</p></details>
 <details><summary>Which model version is it?</summary><p>DeepSeek V4.1 Flash 1214 at FP8 precision, with image input and a context window of 1M tokens.</p></details>
@@ -174,12 +193,12 @@
 </div></div></section>
 
 <section class="end wrap"><div class="panel">
-<h2><span data-when="soon open">Small rounds. Then the seats are gone.</span><span data-when="sold">Be first in line for Round 2.</span><span data-when="full">Round 2 opens soon.</span></h2>
-<p class="sub" style="margin-inline:auto"><span data-when="soon open">$125 of DeepSeek usage for $4.99, or $260 for $9.99.</span><span data-when="sold">Join the waitlist and we will email you when seats open.</span><span data-when="full">Unlimited is open now and has no monthly cap.</span></p>
-<div class="cta" style="margin-bottom:0"><a class="btn go" data-when="soon open" href="#plans">Take a seat</a><a class="btn go" data-when="sold" href="#plans">Join the waitlist</a><a class="btn go" data-when="full" href="/unlimited/">See Unlimited</a></div>
+<h2><span data-when="soon open">Small rounds. Then the seats are gone.</span><span data-when="sold sale">Be first in line.</span><span data-when="members">The waitlist goes first.</span><span data-when="full">The next round opens soon.</span></h2>
+<p class="sub" style="margin-inline:auto"><span data-when="soon open">$125 of DeepSeek usage for $4.99, or $260 for $9.99.</span><span data-when="sold sale">Join the waitlist and we will email you when you can buy.</span><span data-when="members">After that, everyone can buy the seats that are left.</span><span data-when="full">Unlimited is open now and has no monthly cap.</span></p>
+<div class="cta" style="margin-bottom:0"><a class="btn go" data-when="soon open" href="#plans">Take a seat</a><a class="btn go" data-when="sold sale" href="#plans">Join the waitlist</a><a class="btn go" data-when="members" href="#plans">On the waitlist? Sign in</a><a class="btn go" data-when="full" href="/unlimited/">See Unlimited</a></div>
 </div></section>
 
-<div class="stick"><span><b>From $4.99 a month</b><span data-when="soon">Round 1 opens soon</span><span data-when="open">Round 1 is open</span><span data-when="sold full">Round 2 opens soon</span></span><a class="btn go sm" data-when="soon open" href="#plans">Get a Pass</a><a class="btn go sm" data-when="sold" href="#plans">Waitlist</a><a class="btn go sm" data-when="full" href="/unlimited/">See Unlimited</a></div>
+<div class="stick"><span><b>From $4.99 a month</b><span data-when="soon">Round 1 opens soon</span><span data-when="open">On sale now</span><span data-when="sold full">Next round opens soon</span><span data-when="sale members">Waitlist sale now</span></span><a class="btn go sm" data-when="soon open" href="#plans">Get a Pass</a><a class="btn go sm" data-when="sold sale" href="#plans">Waitlist</a><a class="btn go sm" data-when="members" href="#plans">Sign in</a><a class="btn go sm" data-when="full" href="/unlimited/">See Unlimited</a></div>
 </main>
 
 <footer data-screen-label="Footer" class="site-footer">

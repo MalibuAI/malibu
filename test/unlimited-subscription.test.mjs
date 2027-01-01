@@ -1306,7 +1306,7 @@ test('dedicated Unlimited route, Pricing & Billing hierarchy, and balance/?plan=
   assert.doesNotMatch(bal, /class="billing-tabs"/);
   assert.match(bal, /root\.innerHTML = `\$\{trialUsedSlotHtml\}\$\{sharedConfirmHtml\}\$\{unlimitedSectionHtml\}\$\{renderBillingPointerCardHtml\(\)\}`;/);
   assert.ok(bal.indexOf('data-unlimited-savings') < bal.indexOf('data-unlimited-shell'), 'savings card sits above the Unlimited plan block');
-  assert.match(bal, /\$\{memberTiersHtml\}\$\{addBalanceSectionHtml\}\$\{includedRatesStripHtml\}<div data-unlimited-pointer-slot>\$\{renderUnlimitedPointerCardHtml\(\)\}<\/div>\$\{billingExtrasHtml\}/);
+  assert.match(bal, /\$\{addBalanceSectionHtml\}.*\$\{memberTiersHtml\}\$\{includedRatesStripHtml\}<div data-unlimited-pointer-slot>\$\{renderUnlimitedPointerCardHtml\(\)\}<\/div>\$\{billingExtrasHtml\}/);
   assert.match(bal, /const urlPlanId = !isUnlimitedMode && rawUrlPlanId === UNLIMITED_PLAN\.id \? '' : rawUrlPlanId;/);
 });
 
@@ -1519,7 +1519,6 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     export const requestUSDCWithdrawal = async () => ({});
     export const submitDepositTx = async () => ({});
     export const subscribePlan = async () => ({});
-    export const topUpBalance = async () => ({});
     export const updateAutoRecharge = async () => ({});
     export const getBalanceAlert = async () => { throw new Error('should not fetch alerts in unlimited mode'); };
     export const saveBalanceAlert = async () => ({});
@@ -1538,6 +1537,7 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     export const getUnlimitedBusyBehavior = async () => ({ busy_behavior: 'wait', slow_lane_overflow: false });
     export const updateUnlimitedBusyBehavior = async () => ({ busy_behavior: 'wait', slow_lane_overflow: false });
     export const getPassStatus = async () => globalThis.__pass?.status() ?? ({ active: false });
+    export const getPassWaitlist = async () => ({});
     export const createPassCheckout = async (args) => globalThis.__pass?.checkout(args) ?? ({});
     export const setPassPaygFallback = async () => ({ active: false });
     export const cancelPassSubscription = async () => ({ active: false });
@@ -1567,6 +1567,7 @@ test('balance.js mounts cleanly in unlimited mode (signed-out and signed-in) wit
     .replace("'../../src/datalayer.mjs'", abs('src/datalayer.mjs'))
     .replace("'./unlimited-subscription.mjs'", abs('console/views/unlimited-subscription.mjs'))
     .replace("'./balance-helpers.mjs'", abs('console/views/balance-helpers.mjs'))
+    .replace("'./deposit-panel.mjs'", abs('console/views/deposit-panel.mjs'))
     .replace("'./upgrade-prompt.mjs'", abs('console/views/upgrade-prompt.mjs'))
     .replace("'./unlimited-busy-behavior.mjs'", abs('console/views/unlimited-busy-behavior.mjs'))
     .replace("'./pass-panel.mjs'", abs('console/views/pass-panel.mjs'))

@@ -601,6 +601,11 @@ export function cancelPassSubscription() {
   });
 }
 
+/** The account's place in the Pass waitlist. An API that predates the route answers 405. */
+export function getPassWaitlist() {
+  return callPassApi('waitlist', { method: 'GET', fallbackMessage: 'Could not load your place in the waitlist.' });
+}
+
 /** Joins the Round 2 waitlist for tier: 'pass' | 'pass_plus'. */
 export function joinPassWaitlist({ tier, email = '' } = {}) {
   const cleanEmail = String(email || '').trim();

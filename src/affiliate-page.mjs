@@ -1,6 +1,6 @@
 import { captureFirstTouchReferral, normalizeReferralSlug } from './referral-attribution.mjs';
 import { buildAffiliateSeoSnippets, normalizeRefCode } from './affiliate-seo-kit.mjs';
-import { SHARE_POSTS, estimateUnlimitedEarnings, rememberWantedName, shareUrl } from './affiliate-share.mjs';
+import { LINK_NAMES_ON, SHARE_POSTS, estimateUnlimitedEarnings, rememberWantedName, shareUrl } from './affiliate-share.mjs';
 import {
   API_KEY_STORAGE_KEY,
   clearWalletAuthSession,
@@ -108,6 +108,7 @@ function initLinkAndPosts() {
   if (!form || !input) return;
   const btn = $('aff-claim-btn');
   const msg = $('aff-claim-msg');
+  input.readOnly = !LINK_NAMES_ON;
   let code = ''; // the signed-in account's active name
   let post = 'X';
 

@@ -469,7 +469,7 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   for (const slug of [
     'claude-opus-5.5', 'gpt-6.2-astra', 'gemini-4-neon', 'gemma-4-26b-a4b-it',
     'deepseek-v4.1-flash', 'glm-5.3', 'kimi-k3', 'qwen3-8b', 'minimax-m3.1-flash',
-    'grok-4.7', 'llama-3.2-3b-instruct', 'nemotron-3-nano-30b-a3b', 'kling-3',
+    'grok-4.7', 'llama-3.2-3b-instruct', 'nemotron-3-nano-30b-a3b', 'kling-3', 'kling-4.5-preview',
     'seedance-2.5', 'wan-3', 'mimo-v2.6-pro', 'mistral-large', 'lfm3-1.7b', 'flux-pro',
   ]) {
     const logo = modelFamilyLogo(slug);

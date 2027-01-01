@@ -13,11 +13,12 @@ export function seatRows(total) {
 
 /**
  * 'open' when at least one Pass can be bought, 'sold' when every Pass is sold out and a waitlist is open,
- * 'full' when every Pass is sold out without a waitlist, else 'soon'.
+ * 'sale' when people on the waitlist can buy and others can join it, 'members' when nobody can join, 'full' when every Pass is sold out without a waitlist, else 'soon'.
  */
 export function passPageState(catalog) {
   const tiers = catalog?.tiers || [];
   if (tiers.some((t) => t.ctaMode === 'buy')) return 'open';
+  if (tiers.some((t) => t.sale?.waitlistOnly)) return tiers.some((t) => t.ctaMode === 'waitlist') ? 'sale' : 'members';
   if (tiers.length === PASS_PLANS.length && tiers.every((t) => t.soldOut && (t.salesEnabled || t.waitlistEnabled))) {
     return tiers.some((t) => t.waitlistEnabled) ? 'sold' : 'full';
   }
@@ -32,6 +33,25 @@ function liveSeats(rawTier) {
   return { total, left: Math.min(Math.max(left, 0), total) };
 }
 
+/** Only the waitlist can buy: the seats kept for it are shown, and the way in is to join. */
+function waitlistSaleView(plan, sale, canJoin) {
+  const { waitlistSeats: total, waitlistSeatsLeft: left } = sale;
+  const chairs = Math.min(total, MAX_CHAIRS);
+  return {
+    total,
+    chairs,
+    soldOut: false,
+    waitlistOnly: true,
+    taken: total ? Math.floor(((total - left) / total) * chairs) : 0,
+    countNumber: String(left),
+    countLabel: 'waitlist seats left',
+    seatsText: `${left} of ${total} waitlist seats left`,
+    lotLabel: canJoin ? 'Join the waitlist' : 'For the waitlist',
+    ctaLabel: canJoin ? 'Join the waitlist' : 'On the waitlist? Sign in',
+    href: `/console/balance/?plan=${plan.id}&${canJoin ? 'waitlist' : 'seat'}=1`,
+  };
+}
+
 /** The most chairs drawn for one Pass; larger rounds are drawn to scale. */
 export const MAX_CHAIRS = 60;
 
@@ -43,7 +63,8 @@ export function passTierView(plan, catalog, rawCatalog) {
   const seats = tier?.salesEnabled && Array.isArray(rawTiers)
     ? liveSeats(rawTiers.find((t) => t?.tier === plan.id))
     : null;
-  const total = seats?.total || tier?.batchSeats || plan.batchSeats;
+  const total = (mode === 'buy' && tier?.sale?.seats) || seats?.total || tier?.batchSeats || plan.batchSeats;
+  if (tier?.sale?.waitlistOnly && mode !== 'buy') return waitlistSaleView(plan, tier.sale, mode === 'waitlist');
   const chairs = Math.min(total, MAX_CHAIRS);
   const left = soldOut ? 0 : seats?.left;
   const counted = Number.isInteger(left) && left > 0;

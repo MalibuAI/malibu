@@ -1,3 +1,5 @@
+import { normalizePassSale } from './pass-sale.mjs';
+
 // Malibu Plans canonical tier, rate card, and token calculator data.
 // Rates and model IDs match the published catalog and rate card.
 
@@ -805,15 +807,16 @@ export const PASS_DISCLOSURES = Object.freeze([
   'Renews every month until you cancel.',
   'Interactive coding only: no unattended 24/7 loops, batch jobs, or shared keys.',
   'Hard monthly cap with no rollover; stops at 100% unless you enable PAYG overflow.',
-  'Card only in Round 1 (no Apple Pay, Google Pay, Link, prepaid cards or crypto).',
+  'Pay by card, Apple Pay, Google Pay or Link (no prepaid cards or crypto).',
   'Peak-capacity requests may return retryable HTTP 429 or 503 with Retry-After.',
 ]);
 
 export const PASS_ERROR_MESSAGES = Object.freeze({
   pass_reputation_required: 'To buy a Malibu Pass, sign in with a GitHub account at least 180 days old with a verified email, have $5 of past pay-as-you-go use with your first payment at least 14 days ago, or enter a valid invite code.',
-  pass_sold_out: 'This Pass tier is sold out for Round 1. Join the Round 2 waitlist to be notified when seats open.',
+  pass_sold_out: 'There is no seat of this Pass to buy right now. Join the waitlist and we will email you when seats open.',
   pass_sales_closed: 'Malibu Pass sales are currently closed.',
-  pass_waitlist_closed: 'The Round 2 waitlist is currently closed.',
+  pass_email_invalid: 'Enter a valid email address.',
+  pass_waitlist_closed: 'The waitlist is closed now.',
   pass_already_active: 'Your account already has an active Malibu Pass subscription.',
   pass_invite_invalid: 'That invite code is invalid, expired, or already used.',
   plan_not_renewed: 'Malibu does not renew this plan for your account, so it cannot be bought again. Pay as you go still works.',
@@ -840,7 +843,7 @@ export function getPassTierById(tierId) {
  * Never exposes buy buttons for sold-out or disabled tiers.
  */
 export function normalizePassCatalog(rawCatalog) {
-  const empty = { visible: false, model: '', durationDays: 30, salesEnabled: false, waitlistEnabled: false, tiers: [] };
+  const empty = { visible: false, model: '', durationDays: 30, salesEnabled: false, waitlistEnabled: false, waitlistLine: false, tiers: [] };
   if (!rawCatalog || rawCatalog.unavailable) return empty;
   const p = rawCatalog.pass;
   if (!p || typeof p !== 'object') return empty;
@@ -857,10 +860,13 @@ export function normalizePassCatalog(rawCatalog) {
       || (Number.isInteger(match.seats_left) && match.seats_left <= 0 && match.seats_total > 0);
     const priceCents = Number(match.price_cents);
     const priceUsd = Number.isFinite(priceCents) && priceCents > 0 ? Math.round(priceCents) / 100 : spec.priceUsd;
+    const sale = p.waitlist_line === true && salesEnabled ? normalizePassSale(match.sale) : null;
     let ctaMode = 'hidden';
     if (salesEnabled && !soldOut) ctaMode = 'buy';
     else if (soldOut && waitlistEnabled) ctaMode = 'waitlist';
     else if (!salesEnabled && waitlistEnabled) ctaMode = 'waitlist';
+    // Nobody can join the waitlist any more, but the people on it can buy.
+    else if (sale?.waitlistOnly) ctaMode = 'sale';
     tiers.push({
       ...spec,
       batchSeats: Number.isInteger(match.seats_total) && match.seats_total > 0 ? match.seats_total : spec.batchSeats,
@@ -870,6 +876,7 @@ export function normalizePassCatalog(rawCatalog) {
       waitlistEnabled,
       soldOut,
       ctaMode,
+      sale,
     });
   }
   const visible = tiers.some((t) => t.ctaMode !== 'hidden');
@@ -879,6 +886,8 @@ export function normalizePassCatalog(rawCatalog) {
     durationDays: Number.isFinite(Number(p.duration_days)) && Number(p.duration_days) > 0 ? Math.floor(Number(p.duration_days)) : 30,
     salesEnabled: salesGlobal,
     waitlistEnabled: waitlistGlobal,
+    // Inviting friends moves people up the waitlist.
+    waitlistLine: p.waitlist_line === true,
     tiers,
   };
 }

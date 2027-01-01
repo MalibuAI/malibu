@@ -21,6 +21,7 @@ import {
   resolveMemberModelDisplay,
 } from './plans-data.mjs';
 import { buildDemandRankMap, normalizeDemandKey } from './demand-rank.mjs';
+import { passSaleBadge } from './pass-sale.mjs';
 import { wirePassSignIn } from './pass-signin.mjs';
 import { loadRateCard } from './rate-card-source.mjs';
 import { appendAttributionParams } from './referral-attribution.mjs';
@@ -309,12 +310,16 @@ export function renderPassSectionCardsHtml(passCatalog) {
   if (!passCatalog?.visible) return '';
   return passCatalog.tiers.filter((t) => t.ctaMode !== 'hidden').map((t) => {
     const isPlus = t.id === 'pass_plus';
-    const badge = t.soldOut
+    const badge = passCatalog.waitlistLine
+      ? `<span class="plans-pass-badge${t.ctaMode === 'buy' ? '' : ' plans-pass-badge--sold'}">${escapeText(passSaleBadge(t))}</span>`
+      : t.soldOut
       ? '<span class="plans-pass-badge plans-pass-badge--sold">Round 1 sold out</span>'
       : `<span class="plans-pass-badge">Round 1 · ${escapeText(t.batchSeats)} seats</span>`;
     const cta = t.ctaMode === 'buy'
       ? `<a href="${escapeText(`/console/balance/?plan=${encodeURIComponent(t.id)}&go=checkout`)}" class="plans-card-cta ${isPlus ? 'plans-card-cta--primary' : 'plans-card-cta--outline'}">Get ${escapeText(t.name)}</a>`
-      : `<a href="${escapeText(`/console/balance/?plan=${encodeURIComponent(t.id)}&waitlist=1`)}" class="plans-card-cta plans-card-cta--outline">Join Round 2 waitlist</a>`;
+      : t.ctaMode === 'sale'
+      ? `<a href="${escapeText(`/console/balance/?plan=${encodeURIComponent(t.id)}&seat=1`)}" class="plans-card-cta plans-card-cta--outline">On the waitlist? Sign in</a>`
+      : `<a href="${escapeText(`/console/balance/?plan=${encodeURIComponent(t.id)}&waitlist=1`)}" class="plans-card-cta plans-card-cta--outline">${passCatalog.waitlistLine ? 'Join the waitlist' : 'Join Round 2 waitlist'}</a>`;
     return `<article class="plans-pass-card${isPlus ? ' plans-pass-card--plus' : ''}" data-pass-card="${escapeText(t.id)}">
       <div class="plans-pass-head">
         <h3 class="plans-pass-name">${escapeText(t.name)}</h3>

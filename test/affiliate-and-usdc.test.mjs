@@ -24,7 +24,7 @@ import {
   usdcToUnits,
 } from '../console/views/balance-helpers.mjs';
 import {
-  OFFER_SINCE_UTC, SHARED_CODE, SHARE_POSTS, creatorHint, estimateUnlimitedEarnings, offerStarted,
+  LINK_NAMES_ON, OFFER_SINCE_UTC, SHARED_CODE, SHARE_POSTS, creatorHint, estimateUnlimitedEarnings, offerStarted,
   readWantedName, rememberWantedName, shareUrl,
 } from '../src/affiliate-share.mjs';
 import { resolveCheckoutHref } from '../src/unlimited-config.mjs';
@@ -204,7 +204,7 @@ test('Unlimited earnings example is 22% of $24 once, then of $29', () => {
 
 test('Every ready-made post has a link that works', () => {
   assert.equal(shareUrl('Alex_99', true), `https://malibu.tech/unlimited/?ref=alex_99&promo=${SHARED_CODE}`);
-  assert.equal(shareUrl('console', true), `https://malibu.tech/unlimited/?ref=yourname&promo=${SHARED_CODE}`);
+  assert.equal(shareUrl('console', true), `https://malibu.tech/unlimited/?ref=yourcode&promo=${SHARED_CODE}`);
   for (const [name, post] of Object.entries(SHARE_POSTS)) {
     const text = post(shareUrl('alex', true));
     assert.ok(text.includes(`https://malibu.tech/unlimited/?ref=alex&promo=${SHARED_CODE}`), name);
@@ -302,7 +302,8 @@ test('Billing view is 100% Base USDC native (no Stripe/Card checkout) and /affil
   const root = resolve(import.meta.dirname, '..');
   const balanceJs = readFileSync(resolve(root, 'console/views/balance.js'), 'utf8');
   assert.ok(!/Stripe coming soon|Credit \/ Debit Card/i.test(balanceJs), 'balance.js must not include Stripe/Card UI');
-  assert.ok(balanceJs.includes('I understand. I will only send USDC on the Base network.'));
+  const depositJs = readFileSync(resolve(root, 'console/views/deposit-panel.mjs'), 'utf8');
+  assert.ok(depositJs.includes('Send only on Base. USDC sent on Ethereum, Solana or any other network'));
 
   const affHtml = readFileSync(resolve(root, 'affiliate/index.html'), 'utf8');
   assert.ok(affHtml.includes('/images/brand/hero-malibu-bay.png'), 'affiliate/index.html must use local /images/brand assets');
@@ -326,4 +327,14 @@ test('Terms state the affiliate offer, and its launch date is filled in', () => 
   // Fails on purpose until launch day, so the page cannot go live without a date.
   assert.doesNotMatch(terms, /\[launch date\]/, 'replace [launch date] in terms/index.html on launch day');
   assert.ok(Number.isFinite(Date.parse(OFFER_SINCE_UTC)), 'set OFFER_SINCE_UTC in src/affiliate-share.mjs on launch day');
+});
+
+test('link names stay hidden until every affiliate can claim one', () => {
+  const read = (p) => readFileSync(resolve(import.meta.dirname, '..', p), 'utf8');
+  const page = read('affiliate/index.html');
+  const view = read('console/views/affiliates-yearly.js');
+  assert.equal(/id="aff-name"[^>]* readonly/.test(page), !LINK_NAMES_ON);
+  assert.equal(page.includes('Pick your name'), LINK_NAMES_ON);
+  assert.match(view, /data-name-form hidden/);
+  assert.match(view, /names = d\.custom_names_left !== undefined/);
 });

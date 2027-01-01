@@ -230,7 +230,7 @@ test('passProgressMetrics and renderPassPanelHtml cover active, ramp, nudge, sol
   });
   assert.match(repHtml, /data-pass-invite-input/);
   assert.match(repHtml, /X-Malibu-Invite-Code/);
-  assert.match(repHtml, /Eligibility required for Round 1/);
+  assert.match(repHtml, /Not eligible yet/);
   assert.doesNotMatch(repHtml, /data-pass-waitlist-form/);
 
   const soldOutHtml = renderPassPanelHtml({

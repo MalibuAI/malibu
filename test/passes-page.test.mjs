@@ -151,9 +151,9 @@ test('odd seat counts: oversold is sold out, a missing Pass never reads as sold 
   assert.equal(passPageState(normalizePassCatalog(one)), 'soon');
 });
 
-test('a sold-out Round 1 says so and announces Round 2', async () => {
+test('a sold-out round says so and announces the next one', async () => {
   const html = await read('passes/index.html');
-  assert.match(html, /<h1 data-when="sold full">Round 1 is sold out\. <span>Round 2 opens soon\.<\/span><\/h1>/);
+  assert.match(html, /<h1 data-when="sold full">This round is sold out\. <span>The next one opens soon\.<\/span><\/h1>/);
   assert.match(html, /<h1 data-when="soon open">/);
-  assert.match(html, /data-when="sold" href="#plans">Join the Round 2 waitlist</);
+  assert.match(html, /data-when="sold sale" href="#plans">Join the waitlist</);
 });

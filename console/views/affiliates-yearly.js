@@ -36,7 +36,7 @@ export function mountYearly(root, { toast, navigate }, first) {
         <a class="btn ghost" href="/affiliate/#kit">Get posts and images</a>
       </div>
       <p class="hint" style="margin:8px 0 0;">Your link fills in the code ${SHARED_CODE}. People pay $${FIRST_MONTH_USD} for their first month of Unlimited by card, then $${UNLIMITED_PLAN.priceUsd} a month, and get a bonus on their first top-up. Sales count through your link, not through the code.</p>
-      <form class="vanity-row" data-name-form>
+      <form class="vanity-row" data-name-form hidden>
         <div class="field" style="margin:0;flex:1 1 260px;">
           <label for="aff-link-name">Choose your own link name</label>
           <div class="vanity-input-wrap">
@@ -97,6 +97,10 @@ export function mountYearly(root, { toast, navigate }, first) {
     const months = Number(d.new_terms_months || 12);
     el('terms').textContent = `You earn ${pct(d.unlimited_bps)} of each Unlimited payment for ${months} months per customer, and up to ${pct(d.payg_crypto_bps)} on pay-as-you-go paid by crypto or up to ${pct(d.payg_card_bps)} by card. Customers you brought before these terms keep the terms they joined with.`;
     el('share-url').textContent = link();
+    // Servers that let every affiliate choose a name say how many are left.
+    const names = d.custom_names_left !== undefined;
+    el('name-form').hidden = !names;
+    el('names-left').hidden = !names;
     const left = Number(d.custom_names_left || 0);
     el('names-left').textContent = left > 0
       ? `You can choose ${left} more ${left === 1 ? 'name' : 'names'}. Your old links keep working.`
@@ -198,7 +202,7 @@ export function mountYearly(root, { toast, navigate }, first) {
 
   paint();
   const wanted = readWantedName();
-  if (wanted && wanted !== dash.code) {
+  if (wanted && wanted !== dash.code && dash.custom_names_left !== undefined) {
     nameInput.value = wanted;
     say('name-status', 'Choose "Use this name" to turn on the name you picked.');
   }

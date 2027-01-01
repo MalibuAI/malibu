@@ -247,7 +247,7 @@ test('Console Plans & Billing, Affiliates, Limits, Keys, and /plans/ uphold UX/l
   assert.match(bal, /refreshAll\(\)\.finally/);
   assert.match(bal, /clearStripePollTimers\(/);
   assert.match(bal, /data-stripe-soon-pill hidden/);
-  assert.match(bal, /data-rail-tab="tron_trc20">[\s\S]{0,160}<strong>USDT \(Tron\)</);
+  assert.match(bal, /data-rail-tab="tron_trc20">[\s\S]{0,160}<strong>USDT on Tron</);
   assert.match(bal, /resolveConfirmBarMode\(/);
   assert.match(bal, /published PAYG rates/);
   assert.equal(bal.includes('Uncommitted qualifying deposit'), false);

@@ -193,6 +193,7 @@ export const MEDIA_MODEL_CATALOG = Object.freeze([
   { id: 'gpt-image-2', name: 'GPT Image 2', modality: 'image', summary: 'Image generation from a text prompt.' },
   { id: 'gpt-image-2-edit', name: 'GPT Image 2 Edit', modality: 'image', summary: 'Edits an uploaded image from a text prompt.' },
   { id: 'kling-3', name: 'Kling 3', modality: 'video', summary: 'Video generation from a text prompt.' },
+  { id: 'kling-4.5-preview', name: 'Kling 4.5 Preview', modality: 'video', summary: 'Video generation from a text prompt with native audio (3 to 45 seconds).' },
   { id: 'wan-3', name: 'Wan 3', modality: 'video', summary: 'Video generation from a text prompt.' },
   { id: 'seedance-2.5', name: 'Seedance 2.5', modality: 'video', summary: 'Video generation from a text prompt.' },
   { id: 'seedance-2.0', name: 'Seedance 2.0', modality: 'video', summary: 'Video generation from a text prompt.' },

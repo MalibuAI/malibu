@@ -12,10 +12,12 @@ export const SHARED_CODE = 'MALIBU5';
 export const SHARED_CODE_OFF_USD = 5;
 export const FIRST_MONTH_USD = UNLIMITED_PLAN.priceUsd - SHARED_CODE_OFF_USD;
 
-// Launch switch for pages that cannot ask the API. On launch day, set it to the
-// time in affiliate.new_terms_since_utc, for example '2027-02-01T00:00:00Z'.
-// While it is empty, no link, post or plan page shows the code.
-export const OFFER_SINCE_UTC = '';
+// Launch switch for pages that cannot ask the API: the time in
+// affiliate.new_terms_since_utc. Before it, no link, post or plan page shows the code.
+export const OFFER_SINCE_UTC = '2027-01-02T00:00:00Z';
+
+// Choosing a link name on /affiliate/. Turn it on once every affiliate can claim one.
+export const LINK_NAMES_ON = false;
 
 export function offerStarted(since = OFFER_SINCE_UTC, nowMs = Date.now()) {
   const start = Date.parse(since || '');
@@ -31,7 +33,7 @@ export function creatorHint({ referred = Boolean(readStoredReferral()), started 
 
 /** The affiliate's link. Once the offer started it opens the plan with the code filled in. */
 export function shareUrl(name, started = offerStarted()) {
-  const ref = normalizeReferralSlug(name) || 'yourname';
+  const ref = normalizeReferralSlug(name) || 'yourcode';
   return started
     ? `https://malibu.tech/unlimited/?ref=${ref}&promo=${SHARED_CODE}`
     : `https://malibu.tech/?ref=${ref}`;

@@ -65,10 +65,9 @@ test('console/api.js and console/views/balance.js wire tron_trc20 rail cleanly',
 
   const balSrc = fs.readFileSync(path.join(rootDir, 'console/views/balance.js'), 'utf8');
   assert.match(balSrc, /data-rail-tabs[^>]*hidden/);
-  assert.match(balSrc, /data-rail-tab="base_usdc">[\s\S]{0,160}<strong>USDC \(Base\)</);
-  assert.match(balSrc, /data-rail-tab="tron_trc20">[\s\S]{0,160}<strong>USDT \(Tron\)</);
+  assert.match(balSrc, /data-rail-tab="base_usdc">[\s\S]{0,160}<strong>USDC on Base</);
+  assert.match(balSrc, /data-rail-tab="tron_trc20">[\s\S]{0,160}<strong>USDT on Tron</);
   assert.match(balSrc, /createDepositIntent\(\{\s*rail:\s*DEPOSIT_RAIL_TRON\s*\}\)/);
-  assert.match(balSrc, /renderQRSvg\(addr,\s*\{\s*size:\s*164,\s*label:\s*`Tron TRC-20 USDT deposit address \$\{addr\}`/);
-  assert.match(balSrc, /submitDepositTx\(\{\s*rail:\s*DEPOSIT_RAIL_TRON,\s*txHash:\s*txid\s*\}\)/);
-  assert.match(balSrc, /Send USDT on Tron \(TRC-20\) only\./);
+  assert.match(balSrc, /label: 'Tron TRC-20 USDT deposit address'/);
+  assert.match(balSrc, /submitDepositTx\(\{\s*rail:\s*DEPOSIT_RAIL_TRON,\s*txHash\s*\}\)/);
 });

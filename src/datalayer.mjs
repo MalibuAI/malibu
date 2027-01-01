@@ -332,3 +332,15 @@ export function trackPlanActivated({
   };
   return track('plan_activated', payload, opts);
 }
+
+const DEPOSIT_STEPS = new Set([
+  'opened', 'address_shown', 'address_failed', 'copied', 'help_opened',
+  'not_found', 'other_network', 'wallet_opened', 'found', 'added',
+]);
+
+/** One step of a crypto deposit. Carries no address, amount or transaction ID. */
+export function trackDepositStep(step, rail, opts) {
+  const paymentType = { base_usdc: 'base_usdc', tron_trc20: 'tron_usdt' }[rail];
+  if (!DEPOSIT_STEPS.has(step) || !paymentType) return false;
+  return track('deposit_step', { deposit_step: step, payment_type: paymentType }, opts);
+}
