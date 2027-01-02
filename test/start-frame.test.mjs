@@ -86,3 +86,16 @@ test('buildVideoCreateForm sends a start frame alone without end_reference', () 
 test('buildVideoCreateForm returns null with no frame, so the create stays JSON', () => {
   assert.equal(buildVideoCreateForm({ model: 'm', prompt: 'p' }), null);
 });
+
+test('Video Studio frame drops are gated on the live model capability, not a stub', async () => {
+  const src = await readFile(new URL('../console/views/videos.js', import.meta.url), 'utf8');
+  // Each slot gets the real capability check...
+  assert.match(src, /frameSlot\(\$\('\[data-frame-field="start"\]'\), startFrameProblem, \(\) => frameAccepted\(\)\)/);
+  assert.match(src, /frameSlot\(\$\('\[data-frame-field="end"\]'\), endFrameProblem, \(\) => endFrameAccepted\(\)\)/);
+  // ...and no slot falls back to a constant answer.
+  assert.doesNotMatch(src, /accepts:\s*\(\)\s*=>\s*(false|true)/);
+  // The drop handlers consult it before accepting the drop.
+  const fn = src.slice(src.indexOf('function frameSlot('), src.indexOf('function frameSizeLabel('));
+  assert.match(fn, /'dragover'[\s\S]*?if \(!slot\.accepts\(\)\) return;[\s\S]*?e\.preventDefault\(\)/);
+  assert.match(fn, /'drop'[\s\S]*?if \(!slot\.accepts\(\)\) return;[\s\S]*?slot\.set\(file\)/);
+});

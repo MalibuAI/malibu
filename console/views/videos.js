@@ -188,13 +188,14 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
   const chargesBtn = $('[data-toggle-charges]');
   const framesEl = $('[data-frames]');
   // Frames stay in this tab only; they are sent with the create.
-  const startSlot = frameSlot($('[data-frame-field="start"]'), startFrameProblem);
-  const endSlot = frameSlot($('[data-frame-field="end"]'), endFrameProblem);
+  const startSlot = frameSlot($('[data-frame-field="start"]'), startFrameProblem, () => frameAccepted());
+  const endSlot = frameSlot($('[data-frame-field="end"]'), endFrameProblem, () => endFrameAccepted());
   let handoffChecked = false;
 
   // One frame picker: its file, preview and drag-and-drop. `accepts()` says
-  // whether the selected model takes this frame right now.
-  function frameSlot(fieldEl, problemFor) {
+  // whether the selected model takes this frame right now; drops are refused
+  // otherwise.
+  function frameSlot(fieldEl, problemFor, accepts) {
     const slot = {
       fieldEl,
       dropEl: fieldEl.querySelector('[data-frame-drop]'),
@@ -204,7 +205,7 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
       clearBtn: fieldEl.querySelector('[data-frame-clear]'),
       file: null,
       previewUrl: '',
-      accepts: () => false,
+      accepts,
       revoke() {
         if (slot.previewUrl) URL.revokeObjectURL(slot.previewUrl);
         slot.previewUrl = '';
