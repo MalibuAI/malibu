@@ -53,6 +53,7 @@ export function dismissPlansBanner(storage = globalThis.localStorage, id = '') {
 export function hasActiveWholesalePass(planData) {
   if (!planData || planData.unavailable) return false;
   if (planData?.unlimited?.active === true) return true;
+  if (planData?.pass?.active === true) return true;
   if (String(planData?.member?.tier || '').trim()) return true;
   const tier = String(planData?.subscription?.tier || planData?.tier || '').trim().toLowerCase();
   return Boolean(planData.active && (tier || planData.subscription));

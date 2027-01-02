@@ -1,5 +1,5 @@
 import {
-  getUsage, getBalance, getStatus, getRateCard, getMyPlan, loadKey, createPrepaidAccount,
+  getUsage, getBalance, getStatus, getRateCard, getMyPlan, getPassStatus, loadKey, createPrepaidAccount,
   listModels, listPublicModels, authMode, saveKey, isInvalidLocalCredential,
   formatTokenCount, formatMicroUsd, estimateUsageRowUsd,
   aggregateLocalUsage, inferPlan, quotaPct, fetchNetworkOverview,
@@ -9,6 +9,7 @@ import { invalidLocalKeyRecovery, clearFailedRecovery } from '../credential-stat
 import { mountPlansBanner } from '../plans-banner.mjs';
 import { mountSurveyBanner } from './survey.js';
 import { evaluateUpgradePromptState, renderUpgradePromptHtml } from './upgrade-prompt.mjs';
+import { renderPassHomeCardHtml } from './pass-panel.mjs';
 import { modelDisplayName } from '../../j/network-routability.mjs';
 import { listActiveFreeAccessModels, parseFreeAccessAccountStatus, renderDailyFreeModelsPanelHtml } from '../free-access-helpers.mjs';
 import {
@@ -258,15 +259,17 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
     }
 
     try {
-      const [usage, balance, rateCard, planData, modelsResp] = await Promise.all([
+      const [usage, balance, rateCard, planData, passStatus, modelsResp] = await Promise.all([
         getUsage(period),
         getBalance().catch(() => null),
         getRateCard().catch(() => null),
         getMyPlan().catch(() => null),
+        getPassStatus().catch(() => null),
         listModels().catch(() => null),
       ]);
       const freeModels = listActiveFreeAccessModels(modelsResp, { displayName: modelDisplayName });
       const freeAccessStatus = parseFreeAccessAccountStatus(planData);
+      const passActive = passStatus?.active === true;
 
       const models = Array.isArray(usage?.models) ? usage.models : [];
       const recent = Array.isArray(usage?.recent_requests) ? usage.recent_requests : [];
@@ -327,10 +330,12 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
         quotaPercent: pct,
         dailyTokensLimit: limit,
         planData,
+        passActive,
       });
-      if (upgradeState.show) disposeBanner.suppress();
+      if (passActive || upgradeState.show) disposeBanner.suppress();
       else disposeBanner.refresh();
       const upgradePromptHtml = renderUpgradePromptHtml(upgradeState, { surface: 'home', esc });
+      const passHomeCardHtml = passActive ? renderPassHomeCardHtml(passStatus) : '';
 
       el.className = '';
       el.innerHTML = `
@@ -339,6 +344,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
           <button type="button" class="quick-pill" data-go="balance"><strong>Member Tiers</strong><span>$9-$149 · 100% credits kept</span></button>
           <button type="button" class="quick-pill" data-go="keys"><strong>API Keys</strong><span>OpenAI &amp; Anthropic URL</span></button>
         </div>
+        ${passHomeCardHtml}
         <div class="home-hero-grid">
           <div class="console-card">
             <div class="console-card-head">
@@ -362,7 +368,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
             ${renderSvgChart(series, period, metric)}
             <p class="hint" style="margin:8px 0 0;font-size:11.5px;">${series.usedTimeseries
               ? 'Aggregates all gateway requests in your selected window (14d max retention).'
-              : 'Timeline plots the latest gateway requests (up to 20 rows, 14d max retention); model totals aggregate your full selected window.'}${dayNote ? ` ${esc(dayNote)}` : ''}</p>
+              : 'Timeline plots the latest gateway requests (up to 20 rows, 14d max retention); model totals aggregate your full selected window.'}${dayNote ? ` ${esc(dayNote)}` : ''}${passActive ? ' Pass requests are covered at $0 extra by your Pass allowance. Switch to Tokens or Req to see exact input, cached, and output token counts.' : ''}</p>
             ${renderModelSummary(models, rateCard)}
           </div>
 

@@ -16,6 +16,8 @@ import {
   passErrorMessage,
   passCheckoutDecision,
   passProgressMetrics,
+  renderPassHomeCardHtml,
+  renderPassLimitsPanelHtml,
   renderPassPanelHtml,
   renderPassFallbackHtml,
   renderPassSignedOutHtml,
@@ -420,4 +422,86 @@ test('a signed-out click on a Pass buy link opens the GitHub pop-up and comes ba
     if (prev.localStorage) Object.defineProperty(globalThis, 'localStorage', prev.localStorage);
     else delete globalThis.localStorage;
   }
+});
+
+test('Pass usage UX renders Unlimited-style KPI grid, % left meters, Peak $ equivalent, disclosure, and Home/Limits cards', async () => {
+  const status = {
+    active: true,
+    tier: 'pass',
+    status: 'active',
+    period_end_utc: '2027-01-30T00:00:00Z',
+    cancel_at_period_end: false,
+    payg_fallback: false,
+    max_concurrent_slots: 3,
+    rpm_limit: 30,
+    period_units: 12_504_000,
+    units_per_period: 104_200_000,
+    requests: 42,
+    day1_active: true,
+    day1_units: 2_084_000,
+    day1_units_cap: 10_420_000,
+    rolling_24h_units: 2_084_000,
+    rolling_24h_units_cap: 20_840_000,
+  };
+
+  const m = passProgressMetrics(status);
+  assert.equal(m.periodPct, 12);
+  assert.equal(m.periodPctLeft, 88);
+  assert.equal(m.periodRemaining, 91_696_000);
+  assert.equal(m.dailyCap, 10_420_000, 'tighter active day1 cap replaces rolling 24h cap');
+  assert.equal(m.dailyPct, 20);
+  assert.equal(m.dailyPctLeft, 80);
+  assert.equal(m.dailyRemaining, 8_336_000);
+  assert.equal(Math.round(m.peakUsedUsd), 15);
+  assert.equal(Math.round(m.peakRemainingUsd), 110);
+  assert.equal(m.requests, 42);
+
+  const panelHtml = renderPassPanelHtml({ status });
+  assert.match(panelHtml, /data-pass-kpi-grid/);
+  assert.match(panelHtml, /class="unl-sub-rows pass-kpi-grid"/);
+  assert.match(panelHtml, /Monthly remaining/);
+  assert.match(panelHtml, /91\.7M units \(88%\)/);
+  assert.match(panelHtml, /~\$110 of \$125 Peak value left/);
+  assert.match(panelHtml, /Used this period/);
+  assert.match(panelHtml, /42 req · ~\$15 Peak value used/);
+  assert.match(panelHtml, /Last 24 hours left/);
+  assert.match(panelHtml, /8\.3M units \(80%\)/);
+  assert.match(panelHtml, /88% left/);
+  assert.match(panelHtml, /80% left/);
+  assert.match(panelHtml, /class="unl-lane pass-lane"/);
+  assert.match(panelHtml, /<details class="unl-lane-details" data-pass-usage-details>/);
+  assert.match(panelHtml, /How usage is counted/);
+  assert.match(panelHtml, /0\.25x/);
+  assert.match(panelHtml, /0\.005x/);
+  assert.doesNotMatch(panelHtml, /—|–/);
+
+  // Home card and Limits panel return '' when Pass is inactive.
+  assert.equal(renderPassHomeCardHtml({ active: false }), '');
+  assert.equal(renderPassLimitsPanelHtml({ active: false }), '');
+
+  const homeHtml = renderPassHomeCardHtml(status);
+  assert.match(homeHtml, /data-pass-home-card/);
+  assert.match(homeHtml, /Malibu Pass \(\$4\.99\/mo\)/);
+  assert.match(homeHtml, /88% left/);
+  assert.match(homeHtml, /80% left/);
+  assert.match(homeHtml, /~\$110 of \$125 Peak value/);
+  assert.match(homeHtml, /42/);
+  assert.match(homeHtml, /Jan 30, 2027 UTC/);
+  assert.match(homeHtml, /href="\/console\/balance\/\?plan=pass"[^>]*>Manage Pass →<\/a>/);
+  assert.doesNotMatch(homeHtml, /—|–/);
+
+  const limitsHtml = renderPassLimitsPanelHtml({ ...status, tier: 'pass_plus', units_per_period: 216_700_000, period_units: 0, requests: 0 });
+  assert.match(limitsHtml, /data-pass-limits-panel/);
+  assert.match(limitsHtml, /Malibu Pass Plus \(\$9\.99\/mo\)/);
+  assert.match(limitsHtml, /\$260 of \$260 Peak value remaining/);
+  assert.match(limitsHtml, /100% left/);
+  assert.match(limitsHtml, /How usage is counted/);
+  assert.doesNotMatch(limitsHtml, /—|–/);
+
+  // Active Pass relocates to top slot on Billing without shifting Add Balance for non-Pass PAYG users.
+  const balanceSrc = await read('console/views/balance.js');
+  assert.match(balanceSrc, /data-pass-panel-top-slot/);
+  assert.match(balanceSrc, /const placeAtTop = !urlPassId && passState\.status\?\.active === true && Boolean\(passPanelTopSlot\);/);
+  assert.match(balanceSrc, /wirePassSlot\(passPanelSlot\);\s*wirePassSlot\(passPanelTopSlot\);/);
+  assert.match(balanceSrc, /passActive: passState\.status\?\.active === true/);
 });
