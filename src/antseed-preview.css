@@ -113,6 +113,7 @@ main.as-main .plans .rows .big b {
 
 main.as-main a.as-pool-link {
   color: inherit;
+  white-space: nowrap;
   text-decoration: underline;
   text-decoration-color: rgba(75, 184, 208, 0.55);
   text-underline-offset: 3px;
