@@ -121,6 +121,12 @@
       ]
     },
     {
+      "source": "/console/auth/callback.html",
+      "headers": [
+        { "key": "Content-Security-Policy", "value": "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" }
+      ]
+    },
+    {
       "source": "/:section(models|uncensored|vs|blog)/:file(.*\\.md)",
       "headers": [
         { "key": "X-Robots-Tag", "value": "noindex, follow" },

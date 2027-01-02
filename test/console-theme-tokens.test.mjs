@@ -68,10 +68,11 @@ test('console/tokens.css defines Direction A dark and light ramps with Geist + s
 });
 
 test('Console surfaces retire #143A45/#0C3A45 teal cards and #FFC629 text links', async () => {
-  const [css, html, callback] = await Promise.all([
+  const [css, html, callback, callbackCss] = await Promise.all([
     read('console/console.css'),
     read('console/index.html'),
     read('console/auth/callback.html'),
+    read('console/auth/callback.css'),
   ]);
   const htmlStyle = html.match(/<style>([\s\S]*?)<\/style>/)[1];
 
@@ -79,6 +80,7 @@ test('Console surfaces retire #143A45/#0C3A45 teal cards and #FFC629 text links'
     ['console/console.css', css],
     ['console/index.html <style>', htmlStyle],
     ['console/auth/callback.html', callback],
+    ['console/auth/callback.css', callbackCss],
   ]) {
     const clean = src.replace(/\/\*[\s\S]*?\*\//g, '');
     assert.equal(/#(?:143a45|0c3a45|0a2f38|103a45)/i.test(clean), false, `${name} still contains retired teal hex`);
