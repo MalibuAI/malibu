@@ -106,7 +106,7 @@ test('unlimited/index.html meets brand, funnel, and no-slop gates', () => {
   }
 
   // Required funnel sections and interactive elements on /unlimited/
-  assert.ok(unlHtml.includes('The AI coding plan that runs all day.'));
+  assert.ok(unlHtml.includes('Run your agent all day.'));
   assert.ok(unlHtml.includes('$29 a month.'));
   assert.ok(unlHtml.includes('Try a day for $1'));
   assert.ok(unlHtml.includes('The AI coding subscription, line by line.'));
