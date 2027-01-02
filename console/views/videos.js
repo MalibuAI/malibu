@@ -32,7 +32,7 @@ import {
   videoPollDelayMs,
   videoStatusLabel,
 } from '../videos-helpers.mjs';
-import { START_FRAME_TYPES, firstStartFrameModel, startFrameProblem, takeStartFrame } from '../start-frame.mjs';
+import { START_FRAME_TYPES, endFrameProblem, firstStartFrameModel, startFrameProblem, takeStartFrame } from '../start-frame.mjs';
 
 export const title = 'Videos';
 
@@ -102,16 +102,31 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
             <textarea id="vid-prompt" class="img-prompt-input" rows="5" placeholder="Describe the shot: subject, setting, camera movement, lighting…" data-prompt></textarea>
           </div>
 
-          <div class="field vid-frame-field" data-frame-field>
-            <div class="img-label-row">
-              <label for="vid-frame">Start frame <span class="img-mono-hint">optional</span></label>
-              <button type="button" class="btn ghost sm" data-frame-clear hidden>Remove</button>
+          <div class="vid-frames" data-frames>
+            <div class="vid-frames-grid">
+              <div class="field vid-frame-field" data-frame-field="start">
+                <div class="img-label-row">
+                  <label for="vid-frame">Start frame <span class="img-mono-hint">optional</span></label>
+                  <button type="button" class="btn ghost sm" data-frame-clear hidden>Remove</button>
+                </div>
+                <label class="vid-frame-drop" data-frame-drop>
+                  <input id="vid-frame" type="file" accept="${START_FRAME_TYPES.join(',')}" data-frame-input />
+                  <img data-frame-preview alt="Start frame preview" hidden />
+                  <span class="vid-frame-text" data-frame-text>Drop a PNG, JPEG or WebP image, or click to choose one. Up to 10 MB.</span>
+                </label>
+              </div>
+              <div class="field vid-frame-field" data-frame-field="end" hidden>
+                <div class="img-label-row">
+                  <label for="vid-end-frame">End frame <span class="img-mono-hint">optional</span></label>
+                  <button type="button" class="btn ghost sm" data-frame-clear hidden>Remove</button>
+                </div>
+                <label class="vid-frame-drop" data-frame-drop>
+                  <input id="vid-end-frame" type="file" accept="${START_FRAME_TYPES.join(',')}" data-frame-input />
+                  <img data-frame-preview alt="End frame preview" hidden />
+                  <span class="vid-frame-text" data-frame-text>The image the video ends on. PNG, JPEG or WebP, up to 10 MB.</span>
+                </label>
+              </div>
             </div>
-            <label class="vid-frame-drop" data-frame-drop>
-              <input id="vid-frame" type="file" accept="${START_FRAME_TYPES.join(',')}" data-frame-input />
-              <img data-frame-preview alt="Start frame preview" hidden />
-              <span class="vid-frame-text" data-frame-text>Drop a PNG, JPEG or WebP image, or click to choose one. Up to 10 MB.</span>
-            </label>
           </div>
 
           <div class="img-params-grid">
@@ -171,15 +186,72 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
   const moreRowEl = $('[data-more-row]');
   const chargesBoxEl = $('[data-charges-box]');
   const chargesBtn = $('[data-toggle-charges]');
-  const frameDropEl = $('[data-frame-drop]');
-  const frameInputEl = $('[data-frame-input]');
-  const framePreviewEl = $('[data-frame-preview]');
-  const frameTextEl = $('[data-frame-text]');
-  const frameClearBtn = $('[data-frame-clear]');
-  // The start frame stays in this tab only; it is sent with the create.
-  let startFrame = null;
-  let framePreviewUrl = '';
+  const framesEl = $('[data-frames]');
+  // Frames stay in this tab only; they are sent with the create.
+  const startSlot = frameSlot($('[data-frame-field="start"]'), startFrameProblem);
+  const endSlot = frameSlot($('[data-frame-field="end"]'), endFrameProblem);
   let handoffChecked = false;
+
+  // One frame picker: its file, preview and drag-and-drop. `accepts()` says
+  // whether the selected model takes this frame right now.
+  function frameSlot(fieldEl, problemFor) {
+    const slot = {
+      fieldEl,
+      dropEl: fieldEl.querySelector('[data-frame-drop]'),
+      inputEl: fieldEl.querySelector('[data-frame-input]'),
+      previewEl: fieldEl.querySelector('[data-frame-preview]'),
+      textEl: fieldEl.querySelector('[data-frame-text]'),
+      clearBtn: fieldEl.querySelector('[data-frame-clear]'),
+      file: null,
+      previewUrl: '',
+      accepts: () => false,
+      revoke() {
+        if (slot.previewUrl) URL.revokeObjectURL(slot.previewUrl);
+        slot.previewUrl = '';
+      },
+      set(file) {
+        slot.revoke();
+        slot.file = null;
+        if (file) {
+          const problem = problemFor(file);
+          if (problem) {
+            showError({ title: problem, detail: 'Choose another image.' });
+          } else {
+            showError(null);
+            slot.file = file;
+            slot.previewUrl = URL.createObjectURL(file);
+            slot.previewEl.src = slot.previewUrl;
+          }
+        }
+        if (!slot.file) slot.previewEl.removeAttribute('src');
+        slot.inputEl.value = '';
+        syncFrameState();
+        syncSubmitState();
+      },
+    };
+    slot.inputEl.addEventListener('change', () => slot.set(slot.inputEl.files?.[0] || null));
+    slot.clearBtn.addEventListener('click', () => slot.set(null));
+    slot.dropEl.addEventListener('dragover', (e) => {
+      if (!slot.accepts()) return;
+      e.preventDefault();
+      slot.dropEl.classList.add('is-over');
+    });
+    slot.dropEl.addEventListener('dragleave', () => slot.dropEl.classList.remove('is-over'));
+    slot.dropEl.addEventListener('drop', (e) => {
+      slot.dropEl.classList.remove('is-over');
+      if (!slot.accepts()) return;
+      e.preventDefault();
+      const file = e.dataTransfer?.files?.[0];
+      if (file) slot.set(file);
+    });
+    return slot;
+  }
+
+  function frameSizeLabel(file) {
+    return file.size < 1024 * 1024
+      ? `${Math.max(1, Math.round(file.size / 1024))} KB`
+      : `${(file.size / (1024 * 1024)).toFixed(1)} MB`;
+  }
 
   const currentModel = () => videoModels.find((m) => m.id === selectedModelId) || null;
   const signedIn = () => authMode() === 'key';
@@ -211,6 +283,8 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
     sizeEl.disabled = !m;
     secondsEl.disabled = !m;
     updateCostNote();
+    // An end frame only makes sense on a model that takes one: drop it on switch.
+    if (endSlot.file && !endFrameAccepted()) endSlot.set(null);
     syncFrameState();
   }
 
@@ -218,45 +292,47 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
     return currentModel()?.inputReference === true;
   }
 
+  function endFrameAccepted() {
+    return currentModel()?.endReference === true;
+  }
+
   function syncFrameState() {
     const accepted = frameAccepted();
+    const endAccepted = endFrameAccepted();
     const anyModel = Boolean(firstStartFrameModel(videoModels));
-    frameDropEl.classList.toggle('is-disabled', !accepted);
-    frameInputEl.disabled = !accepted || submitting;
-    frameClearBtn.hidden = !startFrame;
-    framePreviewEl.hidden = !startFrame;
+    const startFrame = startSlot.file;
+    startSlot.dropEl.classList.toggle('is-disabled', !accepted);
+    startSlot.inputEl.disabled = !accepted || submitting;
+    startSlot.clearBtn.hidden = !startFrame;
+    startSlot.previewEl.hidden = !startFrame;
     if (startFrame) {
-      frameTextEl.textContent = accepted
-        ? `${startFrame.name || 'Start frame'} · ${startFrame.size < 1024 * 1024 ? `${Math.max(1, Math.round(startFrame.size / 1024))} KB` : `${(startFrame.size / (1024 * 1024)).toFixed(1)} MB`}. The video starts from this image.`
+      startSlot.textEl.textContent = accepted
+        ? `${startFrame.name || 'Start frame'} · ${frameSizeLabel(startFrame)}. The video starts from this image.`
         : 'This model takes a text prompt only. Pick a model that accepts a start frame, or remove the image.';
     } else if (accepted) {
-      frameTextEl.textContent = 'Drop a PNG, JPEG or WebP image, or click to choose one. Up to 10 MB.';
+      startSlot.textEl.textContent = endAccepted
+        ? 'The image the video starts from. PNG, JPEG or WebP, up to 10 MB.'
+        : 'Drop a PNG, JPEG or WebP image, or click to choose one. Up to 10 MB.';
     } else {
-      frameTextEl.textContent = anyModel
+      startSlot.textEl.textContent = anyModel
         ? 'This model takes a text prompt only.'
         : 'Start frames are not available yet. Text prompts work on every model.';
     }
+
+    // The end frame picker only appears on models that take one.
+    const endFrame = endSlot.file;
+    endSlot.fieldEl.hidden = !endAccepted;
+    framesEl.classList.toggle('has-end', endAccepted);
+    endSlot.inputEl.disabled = !endAccepted || submitting;
+    endSlot.clearBtn.hidden = !endFrame;
+    endSlot.previewEl.hidden = !endFrame;
+    endSlot.textEl.textContent = endFrame
+      ? `${endFrame.name || 'End frame'} · ${frameSizeLabel(endFrame)}. The video ends on this image.`
+      : 'The image the video ends on. PNG, JPEG or WebP, up to 10 MB.';
   }
 
   function setStartFrame(file) {
-    if (framePreviewUrl) URL.revokeObjectURL(framePreviewUrl);
-    framePreviewUrl = '';
-    startFrame = null;
-    if (file) {
-      const problem = startFrameProblem(file);
-      if (problem) {
-        showError({ title: problem, detail: 'Choose another image.' });
-      } else {
-        showError(null);
-        startFrame = file;
-        framePreviewUrl = URL.createObjectURL(file);
-        framePreviewEl.src = framePreviewUrl;
-      }
-    }
-    if (!startFrame) framePreviewEl.removeAttribute('src');
-    frameInputEl.value = '';
-    syncFrameState();
-    syncSubmitState();
+    startSlot.set(file);
   }
 
   async function pickUpHandoff() {
@@ -279,7 +355,7 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
   function syncSubmitState() {
     const hasModel = !modelsError && videoModels.length > 0;
     const hasPrompt = Boolean(String(promptEl.value || '').trim());
-    const frameBlocked = Boolean(startFrame) && !frameAccepted();
+    const frameBlocked = (Boolean(startSlot.file) && !frameAccepted()) || (Boolean(endSlot.file) && !endFrameAccepted());
     submitBtn.disabled = submitting || !hasModel || !hasPrompt || frameBlocked;
     submitBtn.textContent = submitting ? 'Submitting…' : (signedIn() ? 'Create video' : 'Sign in to create');
     if (!signedIn() && hasModel) submitBtn.disabled = submitting;
@@ -587,11 +663,9 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
         size: sizeEl.value,
         seconds: secondsEl.value,
         models: videoModels,
+        startFrame: startSlot.file,
+        endFrame: endSlot.file,
       });
-      if (startFrame) {
-        if (!frameAccepted()) throw new Error('This model takes a text prompt only. Remove the start frame or pick another model.');
-        payload.startFrame = startFrame;
-      }
     } catch (err) {
       showError({ title: err.message, detail: 'Fix the highlighted option and try again.' });
       return;
@@ -728,21 +802,6 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
     syncModelOptions();
   });
   secondsEl.addEventListener('change', updateCostNote);
-  frameInputEl.addEventListener('change', () => setStartFrame(frameInputEl.files?.[0] || null));
-  frameClearBtn.addEventListener('click', () => setStartFrame(null));
-  frameDropEl.addEventListener('dragover', (e) => {
-    if (!frameAccepted()) return;
-    e.preventDefault();
-    frameDropEl.classList.add('is-over');
-  });
-  frameDropEl.addEventListener('dragleave', () => frameDropEl.classList.remove('is-over'));
-  frameDropEl.addEventListener('drop', (e) => {
-    frameDropEl.classList.remove('is-over');
-    if (!frameAccepted()) return;
-    e.preventDefault();
-    const file = e.dataTransfer?.files?.[0];
-    if (file) setStartFrame(file);
-  });
   sizeEl.addEventListener('change', updateCostNote);
   promptEl.addEventListener('input', () => {
     const len = promptBytes(promptEl.value);
@@ -799,6 +858,7 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
     window.removeEventListener('storage', onStorage);
     for (const url of blobUrls.values()) URL.revokeObjectURL(url);
     blobUrls.clear();
-    if (framePreviewUrl) URL.revokeObjectURL(framePreviewUrl);
+    startSlot.revoke();
+    endSlot.revoke();
   };
 }

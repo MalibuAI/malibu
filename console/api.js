@@ -25,6 +25,7 @@ import { adAttributionForCheckout, ensureMarketingConsentRegion } from '../src/a
 import { mediaModelsAuthHeaders } from './catalog-helpers.mjs';
 import { extractPaidAlternative } from './free-access-helpers.mjs';
 import { createSharedFetch, sessionCacheKey } from './shared-fetch.mjs';
+import { buildVideoCreateForm } from './videos-helpers.mjs';
 import { loadRateCard } from '../src/rate-card-source.mjs';
 import { loadDisplayRateCard } from '../src/member-display-prices.mjs';
 import {
@@ -1955,14 +1956,9 @@ async function videoRequest(path, { method = 'GET', body, signal, fallback } = {
   return j;
 }
 
-export async function createVideo({ model, prompt, size, seconds, startFrame, signal } = {}) {
-  if (startFrame) {
-    const form = new FormData();
-    form.append('model', model);
-    form.append('prompt', prompt);
-    if (size) form.append('size', size);
-    if (seconds !== undefined && seconds !== null && seconds !== '') form.append('seconds', String(seconds));
-    form.append('input_reference', startFrame, startFrame.name || 'start-frame');
+export async function createVideo({ model, prompt, size, seconds, startFrame, endFrame, signal } = {}) {
+  const form = buildVideoCreateForm({ model, prompt, size, seconds, startFrame, endFrame });
+  if (form) {
     const r = await fetch(`${BASE}/v1/videos`, {
       method: 'POST',
       headers: { Accept: 'application/json', ...authHeaders() },

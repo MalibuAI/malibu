@@ -105,6 +105,8 @@ export function extractVideoModels(modelsResp) {
       sizes,
       seconds,
       inputReference: caps.input_reference === true,
+      // The gateway only reports end frames where start frames work too.
+      endReference: caps.input_reference === true && caps.end_reference === true,
       pricePerSecondUsd: Number.isFinite(rawPrice) && rawPrice > 0 ? rawPrice : null,
       priceBySizeSeconds,
       perSecondBySize,
@@ -119,7 +121,7 @@ export function promptBytes(text) {
   return new TextEncoder().encode(String(text || '').trim()).length;
 }
 
-export function buildVideoCreatePayload({ model, prompt, size, seconds, models = [] } = {}) {
+export function buildVideoCreatePayload({ model, prompt, size, seconds, models = [], startFrame = null, endFrame = null } = {}) {
   const cleanModel = String(model || '').trim();
   const cleanPrompt = String(prompt || '').trim();
   if (!cleanModel) throw new Error('Select a video model.');
@@ -144,7 +146,32 @@ export function buildVideoCreatePayload({ model, prompt, size, seconds, models =
     }
     payload.seconds = n;
   }
+  if (startFrame) {
+    if (m?.inputReference !== true) throw new Error('This model takes a text prompt only. Remove the start frame or pick another model.');
+    payload.startFrame = startFrame;
+  }
+  if (endFrame) {
+    if (m?.endReference !== true) throw new Error('This model does not take an end frame. Remove it or pick another model.');
+    payload.endFrame = endFrame;
+  }
   return payload;
+}
+
+/**
+ * The multipart body for a create with a start and/or end frame, or null
+ * when there is no frame (the create is then JSON). Text fields come first:
+ * the gateway reads the model before it accepts any frame part.
+ */
+export function buildVideoCreateForm({ model, prompt, size, seconds, startFrame, endFrame } = {}) {
+  if (!startFrame && !endFrame) return null;
+  const form = new FormData();
+  form.append('model', model);
+  form.append('prompt', prompt);
+  if (size) form.append('size', size);
+  if (seconds !== undefined && seconds !== null && seconds !== '') form.append('seconds', String(seconds));
+  if (startFrame) form.append('input_reference', startFrame, startFrame.name || 'start-frame');
+  if (endFrame) form.append('end_reference', endFrame, endFrame.name || 'end-frame');
+  return form;
 }
 
 /**
@@ -276,6 +303,14 @@ export function formatVideoError(err) {
       return { ...base, title: 'Video job not found.', detail: 'It may have been removed. Refresh the list.' };
     case 'video_request_rejected':
       return { ...base, title: 'This prompt was rejected.', detail: 'Edit it and try again. You were not charged.' };
+    case 'end_reference_not_supported':
+      return { ...base, title: 'This model cannot use that end frame.', detail: 'Add a start frame as well, or remove the end frame. You were not charged.' };
+    case 'video_frame_rejected':
+      return { ...base, title: 'A frame image was rejected.', detail: 'Try a different start or end image. You were not charged.' };
+    case 'video_end_frame_unavailable':
+      return { ...base, title: 'End frames are temporarily unavailable.', detail: 'Remove the end frame to create the video now, or try again shortly. You were not charged.' };
+    case 'video_start_frame_unavailable':
+      return { ...base, title: 'Frame images are temporarily unavailable.', detail: 'Remove the start and end frames to create the video from text, or try again shortly. You were not charged.' };
     case 'video_store_unavailable':
     case 'video_upstream_error':
     case 'media_billing_unavailable':
@@ -297,6 +332,9 @@ export function formatVideoError(err) {
 const JOB_ERROR_TEXT = Object.freeze({
   video_generation_failed: 'Video generation failed. You were not charged.',
   video_request_rejected: 'This prompt was rejected, for example by content policy. You were not charged.',
+  end_reference_not_supported: 'This model cannot use that end frame on its own. Add a start frame too. You were not charged.',
+  video_frame_rejected: 'A frame image was rejected. Try a different image. You were not charged.',
+  video_end_frame_unavailable: 'End frames were temporarily unavailable. You were not charged.',
   video_timed_out: 'Video generation timed out. You were not charged.',
   video_upstream_error: 'The video job could not be started. You were not charged.',
   video_upstream_lost: 'The video expired before it could be delivered. You were not charged.',

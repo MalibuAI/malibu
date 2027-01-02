@@ -3176,6 +3176,20 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
 
 /* Console Video Studio (SPEC-006-R033): job list with in-place playback. */
 .vid-jobs { display: flex; flex-direction: column; gap: 12px; }
+/* Start and end frames: two tiles side by side when the panel has room
+   (the 400px desktop controls column, tablets), stacked on phones. */
+.vid-frames { container-type: inline-size; }
+.vid-frames-grid { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 12px; }
+.vid-frames .vid-frame-field[hidden] { display: none; }
+@container (min-width: 340px) {
+  .vid-frames.has-end .vid-frames-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vid-frames.has-end .vid-frame-drop { flex-direction: column; align-items: stretch; gap: 8px; }
+  .vid-frames.has-end .vid-frame-drop img { width: 100%; height: auto; aspect-ratio: 3 / 2; }
+  /* Keep the label row on one line so the tiles stay aligned: once a frame is
+     chosen, its Remove button takes the place of the "optional" hint. */
+  .vid-frames.has-end .img-label-row { flex-wrap: nowrap; min-height: 28px; }
+  .vid-frames.has-end .vid-frame-field:has([data-frame-clear]:not([hidden])) .img-mono-hint { display: none; }
+}
 .field .vid-frame-drop {
   position: relative; display: flex; flex-direction: row; flex-wrap: nowrap; margin-bottom: 0; align-items: center; gap: 12px; min-height: 64px; padding: 10px 12px;
   border: 1px dashed var(--color-line-strong); border-radius: 10px; cursor: pointer;
