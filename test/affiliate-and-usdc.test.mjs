@@ -196,7 +196,7 @@ test('Unlimited earnings example is 22% of $24 once, then of $29', () => {
   assert.deepEqual(estimateUnlimitedEarnings(10), { first: 52.8, monthly: 63.8, yearly: 754.6 });
   assert.deepEqual(estimateUnlimitedEarnings('x'), { first: 0, monthly: 0, yearly: 0 });
   const html = readFileSync(resolve(import.meta.dirname, '..', 'affiliate/index.html'), 'utf8');
-  for (const text of ['$5.28 for the first month and $6.38 every month after', 'id="aff-first">$52.80<', 'id="aff-monthly" class="aff-calc-big">$63.80<', 'id="aff-yearly">$754.60<']) {
+  for (const text of ['$5.28 for a first month at $24, then $6.38 a month', 'id="aff-first">$52.80<', 'id="aff-monthly" class="aff-calc-big">$63.80<', 'id="aff-yearly">$754.60<']) {
     assert.ok(html.includes(text), text);
   }
   assert.doesNotMatch(html, /lifetime|20%|coordinator/i);
@@ -370,10 +370,22 @@ test('The affiliate page shows both follower benefits above the FAQ', () => {
   }
 });
 
+test('The affiliate page shows pay-as-you-go commission above the FAQ', () => {
+  const html = readFileSync(resolve(import.meta.dirname, '..', 'affiliate/index.html'), 'utf8');
+  const sub = html.match(/class="aff-hero-sub">([^<]*)</)[1];
+  assert.match(sub, /22% of every Unlimited payment, and up to 10% of what your customers spend on pay-as-you-go/);
+  const earn = html.slice(html.indexOf('id="earn"'), html.indexOf('id="followers"'));
+  for (const text of ['10% of what they spend from crypto top-ups, 5% from card top-ups', '12 months, up to $50 per customer', 'The $50 limit does not include Unlimited']) {
+    assert.ok(earn.includes(text), text);
+  }
+});
+
 test('The pay-as-you-go commission limit reads the same on the page, in the Terms and in the docs', () => {
   for (const file of ['affiliate/index.html', 'terms/index.html', 'docs/guides/economics.mdx', 'docs/guides/payments.mdx', 'docs/network/metering-and-billing.mdx', 'public/llms.txt', 'console/views/affiliates-yearly.js', 'content/uncensored/crypto-usdc-x402-ai-api.md']) {
     const text = readFileSync(resolve(import.meta.dirname, '..', file), 'utf8');
     assert.match(text, /\$50 (in total )?(per|for each) customer/, file);
-    assert.doesNotMatch(text, /half of what we keep|up to 10% of (what|pay)/, file);
+    assert.doesNotMatch(text, /half of what we keep/, file);
+    // "up to 10%" is a short form for the affiliate page only, where the section below the hero gives both rates.
+    if (file !== 'affiliate/index.html') assert.doesNotMatch(text, /up to 10% of (what|pay)/, file);
   }
 });
