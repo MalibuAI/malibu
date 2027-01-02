@@ -93,11 +93,15 @@ test('antseed preview uses /passes/ layout with no yellow warning banner, disabl
   assert.match(previewCss, /body\.as-body \.news-banner[\s\S]*display:\s*none\s*!important/);
   assert.match(previewCss, /body\.as-body\.has-news-banner nav\[data-nav-pill\]\s*\{[\s\S]*top:\s*22px\s*!important/);
 
-  // Zero live staking deep-links or waitlist forms in page
+  // Zero live staking deep-links or waitlist forms; only the exact read-only antseedstats provider page is allowed externally
+  const ALLOWED_STATS_URL = 'https://antseedstats.com/providers/0x08016790e5887e572a7cb46e7e6c24fd5ad7f669';
   const mainHrefs = [...main.matchAll(/\bhref="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(mainHrefs.includes(ALLOWED_STATS_URL), 'expected read-only antseedstats provider link');
   for (const href of mainHrefs) {
     assert.doesNotMatch(href, /staking|app\.antseed|ants\.antseed/i, `forbidden live staking link: ${href}`);
-    assert.doesNotMatch(href, /^https?:\/\//i, `unexpected external link inside main: ${href}`);
+    if (/^https?:\/\//i.test(href)) {
+      assert.equal(href, ALLOWED_STATS_URL, `unexpected external link inside main: ${href}`);
+    }
   }
   assert.equal(html.includes('/api/waitlist'), false, 'must not include /api/waitlist');
   assert.equal(/<form\b/i.test(html), false, 'preview page must not contain a form');
@@ -130,7 +134,7 @@ test('antseed preview matches brand rules, copy hygiene, and exact offer disclos
     'Stake $ANTS on AntSeed.',
     'Unlimited DeepSeek for $0/mo.',
     '500+ $ANTS',
-    '95318',
+    '#95318',
     '52,000',
     '527+',
     'AIP-10',

@@ -87,6 +87,19 @@ main.as-main .lot .seats.as-seats .row .seat {
   color: var(--coral);
 }
 
+main.as-main a.as-pool-link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgba(75, 184, 208, 0.55);
+  text-underline-offset: 3px;
+  transition: color 160ms ease, text-decoration-color 160ms ease;
+}
+
+main.as-main a.as-pool-link:hover {
+  color: var(--sea);
+  text-decoration-color: var(--sea);
+}
+
 .as-main .end {
   margin-bottom: 48px;
 }
