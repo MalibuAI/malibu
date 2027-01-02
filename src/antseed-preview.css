@@ -87,6 +87,30 @@ main.as-main .lot .seats.as-seats .row .seat {
   color: var(--coral);
 }
 
+main.as-main .plans .rows .big dd {
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+main.as-main .plans .rows .big b {
+  font-size: 30px;
+}
+
+@media (min-width: 821px) {
+  main.as-main .plans .rows .big {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    min-height: 98px;
+  }
+}
+
+@media (max-width: 1080px) {
+  main.as-main .plans .rows .big dd {
+    white-space: normal;
+  }
+}
+
 main.as-main a.as-pool-link {
   color: inherit;
   text-decoration: underline;
