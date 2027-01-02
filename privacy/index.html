@@ -216,7 +216,7 @@
       <h3>(c) Service usage information</h3>
       <p>For buyers, we may process:</p>
       <ul>
-        <li>API keys, daily-quota consumption, usage history, prepaid USD-denominated credit balances, card, Base USDC, and Tron USDT payment history (for cards, the payment status and a card identifier from our card payment processor that we use to prevent repeat trials and fraud, never the full card number), x402 pay-per-request settlement records, and Affiliate referral and Base USDC payout records</li>
+        <li>API keys, daily-quota consumption, usage history, prepaid USD-denominated credit balances, card, Base USDC, and Tron USDT payment history (for cards, the payment status and a card identifier from our card payment processor that we use to prevent repeat trials and fraud and to enforce subscription bans, never the full card number), x402 pay-per-request settlement records, and Affiliate referral and Base USDC payout records</li>
         <li>Prompt routing metadata (such as the model requested, token counts, response latency, and provider assignment)</li>
         <li>Prompt inputs and model outputs, processed according to the route tier you select:
           <ul>
@@ -291,6 +291,7 @@
         <li>To prevent fraud, abuse, and unauthorized activity</li>
         <li>To comply with applicable legal and regulatory obligations</li>
       </ul>
+      <p id="subscription-bans"><strong>Subscription bans.</strong> If we stop offering subscriptions to a customer, we may use the card identifiers and sign-ins of their account, including a verified email address, to recognise other accounts they use and refuse new subscriptions there. We compare sign-ins as one-way keyed hashes. This check is automatic. If you think we refused you by mistake, write to <a href="mailto:team@malibu.tech">team@malibu.tech</a> and a person will review it.</p>
       <p>Malibu does not sell personal data and does not use prompts or model outputs to train models. Conversion and campaign measurement via Google Ads and Meta is described in Section 06 below.</p>
 
       <h2><span class="n">06</span>Cookies and analytics</h2>
@@ -310,6 +311,7 @@
         <li>To comply with applicable law, regulation, subpoena, or legal process.</li>
         <li>To protect the rights, safety, and integrity of Malibu, our contributors, users, or others.</li>
       </ul>
+      <p>We may give our card payment processor the card identifiers of banned accounts, so that it can refuse subscription payments made with those cards.</p>
       <p>Malibu does not sell personal data or sell prompts and model outputs. We do not send prompts, API keys, wallet addresses, or transaction hashes to advertising platforms.</p>
 
       <h2><span class="n">08</span>Data retention</h2>
@@ -336,6 +338,7 @@
       <p><strong>Guest chat in the iPhone app:</strong> an iPhone&rsquo;s record is deleted 30 days after it was last used, and its guest key is revoked. Records of iPhones blocked for abuse have no fixed deletion date, so the block holds. The anonymous guest account stays, with no working key. Daily free-message counts, the keyed hash of your IP address and records of each free message reservation are deleted after 8 days. Used app check challenges (a hash and an expiry time) are deleted when they expire, 5 minutes after they are issued.</p>
       <h3 id="after-deletion">When you delete your account</h3>
       <p>You can delete your account yourself in Console Settings after you sign in again, or write to <a href="mailto:team@malibu.tech">team@malibu.tech</a> and we will ask you to confirm that the account is yours. After that, we remove your profile, sign-in details and saved card from our active systems, normally within 30 days. If a card payment is being disputed, we remove them after the dispute ends. A partner application you sent from the account is removed with it, and so are your survey answers and links between the account and an iPhone. If you also run a Mac provider, its sign-in and payout details are handled separately: write to us about them. Logs are removed on the schedules listed above. Database backups have no fixed deletion date, so a copy can stay in them for longer. Payment, usage and staking records, including wallet addresses recorded with payments and payouts and the GitHub account number recorded with a stake, the card identifier we use to prevent repeat trials and fraud, and records of security and account actions, including the deletion itself, also have no fixed deletion date. We keep them for legal, tax, security, fraud-prevention or dispute reasons, to keep payments, earnings and stakes correct, and for statistics that do not identify you. To stop repeat use of free offers, we keep a one-way keyed hash of the sign-ins and verified email address of a deleted account for 30 days. A new account opened with one of them in that time gets no free quota, promo codes or referral credit until the 30 days are over.</p>
+      <p>While a subscription ban is in place, we keep the card identifiers and the hashed sign-ins of the banned account, even if the account is deleted. We delete this ban list entry when we lift the ban. We keep a record of the ban itself and of any accounts it matched. Other payment records are kept as described above.</p>
       <p>Public blockchain data is retained indefinitely by the applicable blockchain networks and is not subject to our retention controls.</p>
 
       <h2><span class="n">09</span>Your privacy rights</h2>
@@ -420,7 +423,7 @@
         <li>Authentication information when you sign in to the console &mdash; account information from GitHub (username, email address, avatar) or Google (name, email address) when you sign in with them, or your public wallet address and cryptographic sign-in signature via 1-click Phantom (Solana) or EVM wallet sign-in</li>
         <li>Communications and correspondence submitted to Malibu</li>
         <li>Public wallet addresses and other blockchain identifiers you connect to the Services</li>
-        <li>API keys, daily-quota consumption, usage history, prepaid USD-denominated credit balances, card, Base USDC, and Tron USDT payment history (for cards, the payment status and a card identifier from our card payment processor that we use to prevent repeat trials and fraud, never the full card number), x402 pay-per-request settlement records, and Affiliate referral and Base USDC payout records</li>
+        <li>API keys, daily-quota consumption, usage history, prepaid USD-denominated credit balances, card, Base USDC, and Tron USDT payment history (for cards, the payment status and a card identifier from our card payment processor that we use to prevent repeat trials and fraud and to enforce subscription bans, never the full card number), x402 pay-per-request settlement records, and Affiliate referral and Base USDC payout records</li>
         <li>Prompt routing metadata (model requested, token counts, response latency, provider assignment)</li>
         <li>Prompt inputs and model outputs, processed according to the route tier you select: <strong>Confidential TEE routes</strong> run inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing (backed by RFC 9458 EHBP and Confined ZDR Tier 1/2 proofs, live on Intel TDX at <code>api.malibu.tech</code> and verifiable at <a href="/verify/">malibu.tech/verify</a>); <strong>Standard / Community Apple Silicon pool routes</strong> (clearly labeled per route) process prompts in host memory (not a hardware TEE) on the serving community Mac, with opt-in <code>operator_constrained_beta_v1</code> hiding transit content from the gateway and coordinator (see Section 07); <strong>Routed models</strong> (router models without <code>-tee</code> in their ID) are sent over TLS to outside inference hosts that generate the response</li>
         <li>Node telemetry from the provider app, including hardware and OS characteristics, uptime, latency, and throughput</li>
@@ -449,10 +452,12 @@
           <tr><td>Surveys you choose to answer in the Console: storing your answers with your account ID</td><td>Legitimate interests (Art. 6(1)(f))</td><td>Deciding what to build and improve</td></tr>
           <tr><td>Emailing you if something you asked for in a survey launches, only if you give us an address for that</td><td>Consent (Art. 6(1)(a))</td><td>&mdash;</td></tr>
           <tr><td>Guest chat in the Malibu iPhone app: checking with Apple App Attest that the app is genuine, counting free messages per iPhone and stopping abuse</td><td>Legitimate interests (Art. 6(1)(f))</td><td>Offering free chat without an account while keeping it within its daily limit and preventing abuse</td></tr>
+          <tr><td>Enforcing subscription bans, including on other accounts of the same customer</td><td>Legitimate interests (Art. 6(1)(f))</td><td>Preventing fraud, abuse and breaches of our Terms</td></tr>
           <tr><td>Analytics, performance monitoring, fraud prevention, and security</td><td>Legitimate interests (Art. 6(1)(f))</td><td>Network security, fraud prevention, and service reliability</td></tr>
           <tr><td>Compliance with applicable legal obligations</td><td>Legal obligation (Art. 6(1)(c))</td><td>&mdash;</td></tr>
         </tbody>
       </table>
+      <p><strong>Subscription bans.</strong> If we stop offering subscriptions to a customer, we may use the card identifiers and sign-ins of their account, including a verified email address, to recognise other accounts they use and refuse new subscriptions there. We compare sign-ins as one-way keyed hashes. This check is automatic. If you think we refused you by mistake, write to <a href="mailto:team@malibu.tech">team@malibu.tech</a> and a person will review it.</p>
       <p>Where processing is based on consent, you may withdraw your consent at any time. Where processing is based on legitimate interests, you may object under Article 21 GDPR; we will assess objections on a case-by-case basis in line with GDPR requirements.</p>
 
       <h2><span class="n">06</span>Cookies and similar technologies</h2>
@@ -471,6 +476,7 @@
         <li>Professional advisors, including legal and accounting firms</li>
         <li>Public authorities or regulators where required by law</li>
       </ul>
+      <p>We may give our card payment processor the card identifiers of banned accounts, so that it can refuse subscription payments made with those cards.</p>
       <p>Malibu does not sell personal data and does not use prompts or model outputs to train models.</p>
 
       <h2><span class="n">08</span>International data transfers</h2>
@@ -499,6 +505,7 @@
       <p><strong>Guest chat in the iPhone app:</strong> an iPhone&rsquo;s record is deleted 30 days after it was last used, and its guest key is revoked. Records of iPhones blocked for abuse have no fixed deletion date, so the block holds. The anonymous guest account stays, with no working key. Daily free-message counts, the keyed hash of your IP address and records of each free message reservation are deleted after 8 days. Used app check challenges (a hash and an expiry time) are deleted when they expire, 5 minutes after they are issued.</p>
       <h3>When you delete your account</h3>
       <p>You can delete your account yourself in Console Settings after you sign in again, or write to <a href="mailto:team@malibu.tech">team@malibu.tech</a> and we will ask you to confirm that the account is yours. After that, we remove your profile, sign-in details and saved card from our active systems, normally within 30 days. If a card payment is being disputed, we remove them after the dispute ends. A partner application you sent from the account is removed with it, and so are your survey answers and links between the account and an iPhone. If you also run a Mac provider, its sign-in and payout details are handled separately: write to us about them. Logs are removed on the schedules listed above. Database backups have no fixed deletion date, so a copy can stay in them for longer. Payment, usage and staking records, including wallet addresses recorded with payments and payouts and the GitHub account number recorded with a stake, the card identifier we use to prevent repeat trials and fraud, and records of security and account actions, including the deletion itself, also have no fixed deletion date. We keep them for legal, tax, security, fraud-prevention or dispute reasons, to keep payments, earnings and stakes correct, and for statistics that do not identify you. To stop repeat use of free offers, we keep a one-way keyed hash of the sign-ins and verified email address of a deleted account for 30 days. A new account opened with one of them in that time gets no free quota, promo codes or referral credit until the 30 days are over.</p>
+      <p>While a subscription ban is in place, we keep the card identifiers and the hashed sign-ins of the banned account, even if the account is deleted. We delete this ban list entry when we lift the ban. We keep a record of the ban itself and of any accounts it matched. Other payment records are kept as described above.</p>
       <p>Information recorded on public blockchain networks is retained permanently by those networks and is not subject to Malibu&rsquo;s retention controls.</p>
 
       <h2><span class="n">10</span>Your GDPR rights</h2>
