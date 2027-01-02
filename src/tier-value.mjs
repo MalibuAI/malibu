@@ -66,7 +66,7 @@ export const MEMBER_RATE_CARD_SNAPSHOT = Object.freeze({
   'gpt-6-astra': Object.freeze({ in: 4.190, out: 20.950, cached: 0.420 }),
   'gpt-6.2-astra': Object.freeze({ in: 3.890, out: 19.490, cached: 0.290 }),
   'gpt-6.1-sol': Object.freeze({ in: 1.090, out: 3.790, cached: 0.100 }),
-  'gpt-6.2-sol': Object.freeze({ in: 1.150, out: 2.690, cached: 0.100 }),
+  'gpt-6.2-sol': Object.freeze({ in: 1.690, out: 8.450, cached: 0.085 }),
   'x-ai/grok-4.7': Object.freeze({ in: 2.490, out: 7.490, cached: 0.650 }),
 });
 
