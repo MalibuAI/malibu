@@ -1,5 +1,5 @@
-// Start frames for image-to-video (POST /v1/videos with a multipart
-// input_reference part) and the Image Studio to Video Studio handoff.
+// Start and end frames for image-to-video (POST /v1/videos with multipart
+// input_reference and end_reference parts) and the Image Studio to Video Studio handoff.
 //
 // The handoff passes the image itself, never a URL: Image Studio results are
 // data: URLs that only live in this tab. It keeps the Blob in memory for an
@@ -16,15 +16,28 @@ const KEY = 'start-frame';
 
 let memoryHandoff = null;
 
-/** Returns an error message for an unusable start frame, or '' when it is fine. */
-export function startFrameProblem(file) {
+/**
+ * Returns an error message for an unusable frame image, or '' when it is fine.
+ * `label` names the frame in the message ("start frame" or "end frame").
+ */
+export function frameProblem(file, label = 'start frame') {
   if (!file) return 'Choose an image.';
   const type = String(file.type || '').toLowerCase();
-  if (!START_FRAME_TYPES.includes(type)) return 'The start frame must be a PNG, JPEG or WebP image.';
+  if (!START_FRAME_TYPES.includes(type)) return `The ${label} must be a PNG, JPEG or WebP image.`;
   const size = Number(file.size);
-  if (!Number.isFinite(size) || size <= 0) return 'The start frame is empty.';
-  if (size > MAX_START_FRAME_BYTES) return 'The start frame must be at most 10 MB.';
+  if (!Number.isFinite(size) || size <= 0) return `The ${label} is empty.`;
+  if (size > MAX_START_FRAME_BYTES) return `The ${label} must be at most 10 MB.`;
   return '';
+}
+
+/** Returns an error message for an unusable start frame, or '' when it is fine. */
+export function startFrameProblem(file) {
+  return frameProblem(file, 'start frame');
+}
+
+/** Returns an error message for an unusable end frame, or '' when it is fine. */
+export function endFrameProblem(file) {
+  return frameProblem(file, 'end frame');
 }
 
 /** Converts a data: URL (Image Studio results) to a Blob without fetching. */

@@ -57,6 +57,7 @@ test('extractVideoModels reads the gateway video entry exactly', () => {
     sizes: ['720x1280', '1280x720'],
     seconds: [4, 8, 12],
     inputReference: false,
+    endReference: false,
     pricePerSecondUsd: null,
     priceBySizeSeconds: {},
     perSecondBySize: {},
@@ -100,6 +101,54 @@ test('chat catalog and chat picker skip media models', () => {
 test('console chat model merge filters media entries', async () => {
   const html = await read('console/index.html');
   assert.match(html, /const mediaKind = mediaModelKind\(rm\);\n\s+if \(mediaKind\) \{/);
+});
+
+test('extractVideoModels reports end frames only alongside start frames', () => {
+  const entry = (caps) => ({
+    id: 'acme/v', modality: 'video', output_modalities: ['video'],
+    capabilities: { video_generation: true, sizes: ['720x1280'], seconds: [5], ...caps },
+  });
+  const read1 = (caps) => extractVideoModels({ data: [entry(caps)] })[0];
+  assert.equal(read1({ input_reference: true, end_reference: true }).endReference, true);
+  assert.equal(read1({ input_reference: true, end_reference: false }).endReference, false);
+  assert.equal(read1({ input_reference: true }).endReference, false);
+  assert.equal(read1({ input_reference: false, end_reference: true }).endReference, false);
+  assert.equal(read1({ input_reference: true, end_reference: 'true' }).endReference, false);
+});
+
+test('buildVideoCreatePayload gates start and end frames on the model capabilities', () => {
+  const frame = { name: 'f.png', type: 'image/png', size: 10 };
+  const models = [
+    { id: 'text', sizes: [], seconds: [], inputReference: false, endReference: false },
+    { id: 'start', sizes: [], seconds: [], inputReference: true, endReference: false },
+    { id: 'both', sizes: [], seconds: [], inputReference: true, endReference: true },
+  ];
+  const build = (model, frames) => buildVideoCreatePayload({ model, prompt: 'x', models, ...frames });
+
+  assert.deepEqual(build('start', { startFrame: frame }), { model: 'start', prompt: 'x', startFrame: frame });
+  assert.deepEqual(build('both', { endFrame: frame }), { model: 'both', prompt: 'x', endFrame: frame });
+  assert.deepEqual(build('both', { startFrame: frame, endFrame: frame }), { model: 'both', prompt: 'x', startFrame: frame, endFrame: frame });
+  assert.deepEqual(build('text', {}), { model: 'text', prompt: 'x' });
+
+  assert.throws(() => build('text', { startFrame: frame }), /text prompt only/);
+  assert.throws(() => build('start', { endFrame: frame }), /does not take an end frame/);
+  assert.throws(() => build('start', { startFrame: frame, endFrame: frame }), /does not take an end frame/);
+  // An unknown model never carries a frame.
+  assert.throws(() => build('missing', { endFrame: frame }), /does not take an end frame/);
+});
+
+test('formatVideoError explains the frame error codes', () => {
+  const notSupported = formatVideoError({ code: 'end_reference_not_supported', status: 400 });
+  assert.match(notSupported.title, /end frame/);
+  assert.match(notSupported.detail, /Add a start frame/);
+  assert.match(formatVideoError({ code: 'video_frame_rejected', status: 400 }).title, /frame image was rejected/);
+  const endDown = formatVideoError({ code: 'video_end_frame_unavailable', status: 503 });
+  assert.match(endDown.title, /End frames are temporarily unavailable/);
+  assert.match(endDown.detail, /Remove the end frame/);
+  assert.match(formatVideoError({ code: 'video_start_frame_unavailable', status: 503 }).title, /Start and end frames/);
+  assert.match(formatVideoError({ code: 'video_start_frame_unavailable', status: 503 }).detail, /Remove the start and end frames/);
+  assert.match(videoJobErrorText({ status: 'failed', error: { code: 'end_reference_not_supported' } }), /Add a start frame/);
+  assert.match(videoJobErrorText({ status: 'failed', error: { code: 'video_frame_rejected' } }), /frame image was rejected/);
 });
 
 test('buildVideoCreatePayload validates against the model', () => {
@@ -317,4 +366,16 @@ test('formatVideoError maps routed_model_billing_unsupported to a friendly billi
   const err = formatVideoError({ status: 403, code: 'routed_model_billing_unsupported', message: 'raw error' });
   assert.equal(err.showBillingCta, true);
   assert.match(err.title, /prepaid balance/i);
+});
+
+test('Video Studio submit forwards both frames to createVideo', async () => {
+  const src = await read('console/views/videos.js');
+  const submit = src.slice(src.indexOf('payload = buildVideoCreatePayload({'), src.indexOf('const job = await createVideo('));
+  assert.match(submit, /startFrame: startSlot\.file,/);
+  assert.match(submit, /endFrame: endSlot\.file,/);
+  // The whole payload is passed on, so startFrame and endFrame both reach
+  // createVideo (and from there buildVideoCreateForm).
+  assert.match(src, /const job = await createVideo\(payload\);/);
+  const api = await read('console/api.js');
+  assert.match(api, /export async function createVideo\(\{ model, prompt, size, seconds, startFrame, endFrame, signal \} = \{\}\)/);
 });
