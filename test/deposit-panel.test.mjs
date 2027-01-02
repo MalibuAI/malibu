@@ -66,6 +66,22 @@ test('each panel warns about its own network, and only Base offers a browser wal
   assert.doesNotMatch(base + tron, /type="checkbox"/);
 });
 
+test('external quotes stay in the collapsed Base help and carry no deposit data', () => {
+  const base = renderDepositPanelHtml('base_usdc');
+  const tron = renderDepositPanelHtml('tron_trc20');
+  const help = base.match(/<details class="need-usdc-details">([\s\S]*?)<\/details>/)?.[1];
+  assert.ok(help);
+  const links = [...help.matchAll(/<a href="([^"]+)" target="_blank" rel="noopener noreferrer">/g)];
+  assert.deepEqual(links.map(([, href]) => href), [
+    'https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace',
+    'https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket',
+    'https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket',
+  ]);
+  assert.doesNotMatch(base.replace(help, '') + tron, /www\.bitpont\.com/);
+  assert.match(help, /your own Base wallet first/);
+  assert.match(help, /may charge fees/);
+});
+
 test('deposit steps carry only the step and the coin', () => {
   const win = { dataLayer: [] };
   assert.equal(trackDepositStep('copied', 'tron_trc20', { win }), true);

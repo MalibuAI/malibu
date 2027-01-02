@@ -93,7 +93,17 @@ const walletHtml = () => `
             </div>
             <div><button class="btn" type="submit" data-wallet-send>Send from your wallet</button></div>
             <p class="hint dep-say" data-deposit-status role="status"></p>
-          </form>`;
+          </form>
+          <details class="need-usdc-details">
+            <summary class="dep-link">Need USDC on Base?</summary>
+            <p class="hint">If your wallet or exchange supports withdrawals on Base, choose that network. You can also review a swap or bridge on Bitpont, a third party that may charge fees.</p>
+            <p>
+              <a href="https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace" target="_blank" rel="noopener noreferrer">Swap ETH on Base</a> ·
+              <a href="https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket" target="_blank" rel="noopener noreferrer">Bridge USDC from Ethereum</a> ·
+              <a href="https://www.bitpont.com/bridge/solana/usdc/base/usdc/#bridgeTicket" target="_blank" rel="noopener noreferrer">Bridge USDC from Solana</a>
+            </p>
+            <p class="hint">Receive USDC in your own Base wallet first. Then return here and choose <em>Pay from a browser wallet</em> or follow the deposit instructions above.</p>
+          </details>`;
 
 export function renderDepositPanelHtml(rail) {
   const c = DEPOSIT_COINS[rail];
