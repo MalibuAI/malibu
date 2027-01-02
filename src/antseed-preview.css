@@ -2,9 +2,26 @@
  * Reuses /src/styles.css and /src/passes.css directly.
  */
 
-.as-main .as-board {
-  grid-template-columns: minmax(0, 1fr);
+/* Hide the site-wide announcement/affiliate bar strictly on /antseed/ */
+body.as-body .news-banner,
+body.as-body [data-news-banner] {
+  display: none !important;
+}
+
+html:has(body.as-body.has-news-banner) {
+  scroll-padding-block-start: 110px;
+}
+
+body.as-body.has-news-banner nav[data-nav-pill] {
+  top: 22px !important;
+}
+
+/* Higher specificity than .psp .board so single lot stays centered regardless of bundle order */
+main.as-main .board.as-board {
+  grid-template-columns: minmax(0, 440px);
+  justify-content: center;
   max-width: 440px;
+  margin: 44px auto 0;
 }
 
 .as-main .as-seats {

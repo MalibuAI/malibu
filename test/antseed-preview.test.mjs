@@ -85,6 +85,12 @@ test('antseed preview uses /passes/ layout with no yellow warning banner, disabl
   const disabledCtas = main.match(/<span class="btn go" aria-disabled="true">Opens soon<\/span>/g) || [];
   assert.equal(disabledCtas.length, 3, 'expected 3 disabled Opens soon pills (hero, offer card, closing)');
 
+  // Single hero lot stays centered and site-wide announcement/affiliate banner is hidden on /antseed/
+  const previewCss = read('src/antseed-preview.css');
+  assert.match(previewCss, /main\.as-main \.board\.as-board[\s\S]*justify-content:\s*center/);
+  assert.match(previewCss, /body\.as-body \.news-banner[\s\S]*display:\s*none\s*!important/);
+  assert.match(previewCss, /body\.as-body\.has-news-banner nav\[data-nav-pill\]\s*\{[\s\S]*top:\s*22px\s*!important/);
+
   // Zero live staking deep-links or waitlist forms in page
   const mainHrefs = [...main.matchAll(/\bhref="([^"]+)"/g)].map((m) => m[1]);
   for (const href of mainHrefs) {
