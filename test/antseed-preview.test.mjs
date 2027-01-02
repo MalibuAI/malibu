@@ -85,9 +85,11 @@ test('antseed preview uses /passes/ layout with no yellow warning banner, disabl
   const disabledCtas = main.match(/<span class="btn go" aria-disabled="true">Opens soon<\/span>/g) || [];
   assert.equal(disabledCtas.length, 3, 'expected 3 disabled Opens soon pills (hero, offer card, closing)');
 
-  // Single hero lot stays centered and site-wide announcement/affiliate banner is hidden on /antseed/
+  // Single hero lot and inner 5x5 seat grid stay centered; site-wide announcement/affiliate banner is hidden on /antseed/
   const previewCss = read('src/antseed-preview.css');
   assert.match(previewCss, /main\.as-main \.board\.as-board[\s\S]*justify-content:\s*center/);
+  assert.match(previewCss, /main\.as-main \.lot \.seats\.as-seats \.row[\s\S]*repeat\(5,\s*minmax\(0,\s*1fr\)\)/);
+  assert.match(previewCss, /main\.as-main \.lot \.seats\.as-seats \.row[\s\S]*margin-inline:\s*auto/);
   assert.match(previewCss, /body\.as-body \.news-banner[\s\S]*display:\s*none\s*!important/);
   assert.match(previewCss, /body\.as-body\.has-news-banner nav\[data-nav-pill\]\s*\{[\s\S]*top:\s*22px\s*!important/);
 
@@ -124,10 +126,10 @@ test('antseed preview matches brand rules, copy hygiene, and exact offer disclos
 
   // Exact required offer terms & disclosures
   for (const required of [
-    'Round 1 opens soon · 25 seats',
-    'Unlimited DeepSeek.',
-    '$0 a month while staked.',
-    '500 ANTS',
+    'AntSeed × Malibu · 25 seats · Opens soon',
+    'Stake $ANTS on AntSeed.',
+    'Unlimited DeepSeek for $0/mo.',
+    '500+ $ANTS',
     '95318',
     '52,000',
     '527+',
