@@ -27,8 +27,9 @@ export function evaluateUpgradePromptState({
   quotaPercent = 0,
   dailyTokensLimit = 0,
   planData = null,
+  passActive = false,
 } = {}) {
-  if (hasActiveWholesalePass(planData)) {
+  if (passActive || hasActiveWholesalePass(planData)) {
     return { show: false, lowBalance: false, highQuota: false, reason: 'active_plan' };
   }
   // A deposit does not restart an unpaid Unlimited plan, so do not offer one

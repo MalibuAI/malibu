@@ -43,6 +43,20 @@ function clampPct(used, cap) {
   return Math.max(0, Math.min(100, Math.round((u / c) * 1000) / 10));
 }
 
+function formatPct(pct) {
+  const n = Math.max(0, Math.min(100, Number(pct) || 0));
+  if (n === 0 || n === 100) return String(n);
+  return Number.isInteger(n) ? String(n) : n.toFixed(1);
+}
+
+function formatPeakValue(usd, { approximate = true } = {}) {
+  const n = Number(usd || 0);
+  if (!Number.isFinite(n) || n <= 0) return '$0';
+  const prefix = approximate ? '~' : '';
+  if (n < 1) return `${prefix}$${n.toFixed(2)}`;
+  return `${prefix}$${Math.round(n).toLocaleString('en-US')}`;
+}
+
 /**
  * Extracts a structured Pass error message from a gateway Error object or code string.
  */
@@ -64,21 +78,47 @@ export function passErrorMessage(errOrCode, fallback = 'Could not complete Malib
  */
 export function passProgressMetrics(status) {
   const s = status && typeof status === 'object' ? status : {};
-  const periodPct = clampPct(s.period_units, s.units_per_period);
+  const spec = getPassTierById(s.tier);
+  const periodUsed = Math.max(0, Number(s.period_units) || 0);
+  const periodCap = Number(s.units_per_period) > 0 ? Number(s.units_per_period) : (spec.unitsPerPeriod || 0);
+  const periodPct = clampPct(periodUsed, periodCap);
+  const periodRemaining = Math.max(0, periodCap - periodUsed);
+  const periodPctLeft = periodCap > 0 ? Math.max(0, Math.min(100, Math.round((100 - periodPct) * 10) / 10)) : 0;
+
   const day1Cap = Number(s.day1_units_cap) || 0;
   const r24hCap = Number(s.rolling_24h_units_cap) || 0;
   const useDay1 = s.day1_active === true && day1Cap > 0 && (r24hCap <= 0 || day1Cap < r24hCap);
-  const dailyUnits = useDay1 ? s.day1_units : s.rolling_24h_units;
+  const dailyUnits = Math.max(0, Number(useDay1 ? s.day1_units : s.rolling_24h_units) || 0);
   const dailyCap = useDay1 ? day1Cap : r24hCap;
   const dailyPct = clampPct(dailyUnits, dailyCap);
+  const dailyRemaining = Math.max(0, dailyCap - dailyUnits);
+  const dailyPctLeft = dailyCap > 0 ? Math.max(0, Math.min(100, Math.round((100 - dailyPct) * 10) / 10)) : 0;
+
+  const peakTotalUsd = Number(spec.peakValueUsd) || 0;
+  const peakUsedUsd = periodCap > 0 ? Math.min(peakTotalUsd, peakTotalUsd * (periodUsed / periodCap)) : 0;
+  const peakRemainingUsd = Math.max(0, peakTotalUsd - peakUsedUsd);
+
+  const hasRequests = s.requests !== undefined && s.requests !== null && Number.isFinite(Number(s.requests));
+  const requests = hasRequests ? Math.max(0, Math.floor(Number(s.requests))) : null;
+
   const nudgeForMonthly = periodPct >= 70;
   const nudgeForDaily = dailyPct >= 80;
   return {
+    periodUsed,
+    periodCap,
+    periodRemaining,
     periodPct,
+    periodPctLeft,
     dailyUnits,
     dailyCap,
+    dailyRemaining,
     dailyPct,
-    dailyShare: Math.round(clampPct(dailyCap, s.units_per_period)),
+    dailyPctLeft,
+    dailyShare: Math.round(clampPct(dailyCap, periodCap)),
+    peakTotalUsd,
+    peakUsedUsd,
+    peakRemainingUsd,
+    requests,
     r1hPct: clampPct(s.rolling_1h_units, s.rolling_1h_units_cap),
     r7dPct: clampPct(s.rolling_7d_units, s.rolling_7d_units_cap),
     showUnlimitedNudge: nudgeForMonthly || nudgeForDaily,
@@ -94,18 +134,117 @@ function formatDateUtc(iso) {
 }
 
 function renderMeterHtml(label, used, cap, pct, note = '') {
-  const hasCap = Number(cap) > 0;
-  const valueText = hasCap
-    ? `${formatPassUnits(used)} / ${formatPassUnits(cap)} units (${pct}%)`
-    : `${formatPassUnits(used)} units`;
+  const numCap = Number(cap) || 0;
+  const numUsed = Math.max(0, Number(used) || 0);
+  const hasCap = numCap > 0;
+  const remaining = Math.max(0, numCap - numUsed);
+  const pctLeft = hasCap ? Math.max(0, Math.min(100, Math.round((100 - pct) * 10) / 10)) : 0;
   const fillClass = pct >= 90 ? 'is-danger' : (pct >= 70 ? 'is-warn' : '');
-  return `<div class="pass-meter">
-    <div class="pass-meter-head">
-      <span>${escapePassHtml(label)}${note ? ` <span class="hint">· ${escapePassHtml(note)}</span>` : ''}</span>
-      <span class="mono">${escapePassHtml(valueText)}</span>
+  const metaText = hasCap
+    ? `${formatPassUnits(numUsed)} / ${formatPassUnits(numCap)} units${note ? ` · ${note}` : ''}`
+    : `${formatPassUnits(numUsed)} units${note ? ` · ${note}` : ''}`;
+  const rightHtml = hasCap
+    ? `<span class="unl-lane-right"><strong>${formatPct(pctLeft)}% left</strong> <span class="unl-lane-muted">· ${escapePassHtml(formatPassUnits(remaining))} units left</span></span>`
+    : `<span class="unl-lane-right">${escapePassHtml(formatPassUnits(numUsed))} units</span>`;
+  return `<div class="unl-lane pass-lane${fillClass ? ` ${fillClass}` : ''}">
+    <div class="unl-lane-head">
+      <span class="unl-lane-left"><strong>${escapePassHtml(label)}</strong> <span class="unl-lane-muted">· ${escapePassHtml(metaText)}</span></span>
+      ${rightHtml}
     </div>
-    ${hasCap ? `<div class="pass-meter-track" role="progressbar" aria-label="${escapePassHtml(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}"><div class="pass-meter-fill ${fillClass}" style="width:${pct}%"></div></div>` : ''}
+    ${hasCap ? `<div class="unl-lane-track" role="progressbar" aria-label="${escapePassHtml(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}"><div class="unl-lane-fill ${fillClass}" style="width:${pct}%"></div></div>` : ''}
   </div>`;
+}
+
+function renderPassUsageDetailsHtml() {
+  return `<details class="unl-lane-details" data-pass-usage-details>
+    <summary>How usage is counted</summary>
+    <p>Output tokens count 1:1, fresh input is 4x cheaper (0.25x), and cached input is 200x cheaper (0.005x). Each hour of your rolling 24-hour allowance frees up 24 hours later. Check Home or Activity for exact per-request input, cached, and output token counts.</p>
+  </details>`;
+}
+
+/**
+ * Compact active-Pass summary card for Console Home.
+ * Returns '' when the account has no active Pass.
+ */
+export function renderPassHomeCardHtml(status) {
+  if (!status || status.active !== true) return '';
+  const spec = getPassTierById(status.tier);
+  const metrics = passProgressMetrics(status);
+  const periodEnd = formatDateUtc(status.period_end_utc);
+  const cancelling = status.cancel_at_period_end === true;
+  const approxLeft = metrics.periodUsed > 0 && metrics.periodRemaining > 0;
+  const peakLeftText = `${formatPeakValue(metrics.peakRemainingUsd, { approximate: approxLeft })} of $${metrics.peakTotalUsd} Peak value`;
+
+  const kpis = [
+    [
+      'Monthly remaining',
+      `${formatPct(metrics.periodPctLeft)}% left`,
+      `${formatPassUnits(metrics.periodRemaining)} units · ${peakLeftText}`,
+    ],
+    ...(metrics.dailyCap > 0
+      ? [[
+        'Last 24 hours left',
+        `${formatPct(metrics.dailyPctLeft)}% left`,
+        `${formatPassUnits(metrics.dailyRemaining)} of ${formatPassUnits(metrics.dailyCap)} units`,
+      ]]
+      : []),
+    ...(metrics.requests !== null
+      ? [[
+        'Requests this period',
+        metrics.requests.toLocaleString('en-US'),
+        'Covered at $0 extra',
+      ]]
+      : []),
+    [
+      cancelling ? 'Ends' : 'Resets',
+      periodEnd ? `${periodEnd} UTC` : '30-day cycle',
+      `${Number(status.max_concurrent_slots) || spec.maxConcurrentSlots} streams · ${Number(status.rpm_limit) || spec.rpmLimit} RPM`,
+    ],
+  ];
+
+  return `<section class="panel pass-home-card" data-pass-home-card aria-labelledby="pass-home-title">
+    <div class="billing-col-head">
+      <div>
+        <div class="pass-unlimited-kicker">Active Pass · Hard monthly cap</div>
+        <h2 id="pass-home-title" style="margin:2px 0 0;">${escapePassHtml(spec.name)} (${escapePassHtml(formatPassPriceUsd(spec.priceUsd))}/mo)</h2>
+      </div>
+      <div class="row" style="margin-top:0;gap:8px;align-items:center;">
+        <span class="badge pro">${escapePassHtml(cancelling ? 'Cancelling' : (status.status || 'active'))}</span>
+        <a href="/console/balance/?plan=${escapePassHtml(spec.id)}" class="btn ghost sm" data-pass-manage-link>Manage Pass →</a>
+      </div>
+    </div>
+    <dl class="unl-sub-rows pass-kpi-grid pass-home-kpis">
+      ${kpis.map(([k, v, sub]) => `<div><dt>${escapePassHtml(k)}</dt><dd>${escapePassHtml(v)}</dd><dd class="pass-kpi-sub">${escapePassHtml(sub)}</dd></div>`).join('')}
+    </dl>
+    ${renderMeterHtml('Monthly allowance', metrics.periodUsed, metrics.periodCap, metrics.periodPct, 'hard stop, no rollover')}
+    ${metrics.dailyCap > 0 ? renderMeterHtml('Last 24 hours', metrics.dailyUnits, metrics.dailyCap, metrics.dailyPct, metrics.dailyShare ? `up to ${metrics.dailyShare}% of your month` : '') : ''}
+  </section>`;
+}
+
+/**
+ * Concise active-Pass allowance summary for Console Limits.
+ * Returns '' when the account has no active Pass.
+ */
+export function renderPassLimitsPanelHtml(status) {
+  if (!status || status.active !== true) return '';
+  const spec = getPassTierById(status.tier);
+  const metrics = passProgressMetrics(status);
+  const periodEnd = formatDateUtc(status.period_end_utc);
+  const approxLeft = metrics.periodUsed > 0 && metrics.periodRemaining > 0;
+
+  return `<section class="panel pass-limits-panel" data-pass-limits-panel aria-labelledby="pass-limits-title">
+    <div class="billing-col-head">
+      <div>
+        <div class="pass-unlimited-kicker">Pass Allowance</div>
+        <h2 id="pass-limits-title" style="margin:2px 0 0;">${escapePassHtml(spec.name)} (${escapePassHtml(formatPassPriceUsd(spec.priceUsd))}/mo)</h2>
+      </div>
+      <a href="/console/balance/?plan=${escapePassHtml(spec.id)}" class="btn ghost sm">Manage Pass →</a>
+    </div>
+    <p class="hint" style="margin:6px 0 0;">${escapePassHtml(`${formatPeakValue(metrics.peakRemainingUsd, { approximate: approxLeft })} of $${metrics.peakTotalUsd} Peak value remaining${periodEnd ? ` · resets ${periodEnd} UTC` : ''}.`)}</p>
+    ${renderMeterHtml('Monthly allowance', metrics.periodUsed, metrics.periodCap, metrics.periodPct, 'hard stop, no rollover')}
+    ${metrics.dailyCap > 0 ? renderMeterHtml('Last 24 hours', metrics.dailyUnits, metrics.dailyCap, metrics.dailyPct, metrics.dailyShare ? `up to ${metrics.dailyShare}% of your month` : '') : ''}
+    ${renderPassUsageDetailsHtml()}
+  </section>`;
 }
 
 /** The same setup prompt as on /passes/. */
@@ -179,6 +318,41 @@ export function renderPassPanelHtml({
       ? `<span class="badge">Ends ${escapePassHtml(periodEnd || 'at period end')}</span>`
       : `<button type="button" class="btn ghost sm" data-pass-cancel ${busy ? 'disabled' : ''}>Cancel at period end</button>`;
 
+    const approx = metrics.periodUsed > 0 && metrics.periodRemaining > 0;
+    const peakLeftLabel = `${formatPeakValue(metrics.peakRemainingUsd, { approximate: approx })} of $${metrics.peakTotalUsd} Peak value left`;
+    const peakUsedLabel = `${formatPeakValue(metrics.peakUsedUsd, { approximate: approx })} Peak value used`;
+    const usedSub = metrics.requests !== null
+      ? `${metrics.requests.toLocaleString('en-US')} req · ${peakUsedLabel}`
+      : peakUsedLabel;
+    const kpiRows = [
+      [
+        'Monthly remaining',
+        `${formatPassUnits(metrics.periodRemaining)} units (${formatPct(metrics.periodPctLeft)}%)`,
+        peakLeftLabel,
+      ],
+      [
+        'Used this period',
+        `${formatPassUnits(metrics.periodUsed)} / ${formatPassUnits(metrics.periodCap)}`,
+        usedSub,
+      ],
+      metrics.dailyCap > 0
+        ? [
+          'Last 24 hours left',
+          `${formatPassUnits(metrics.dailyRemaining)} units (${formatPct(metrics.dailyPctLeft)}%)`,
+          `${formatPassUnits(metrics.dailyUsed)} / ${formatPassUnits(metrics.dailyCap)} used`,
+        ]
+        : [
+          'Last 24 hours left',
+          'No 24h cap',
+          'Tracked against monthly cap',
+        ],
+      [
+        'Cycle & limits',
+        periodEnd ? `${periodEnd} UTC` : '30-day cycle',
+        `${slots} streams · ${rpm} RPM`,
+      ],
+    ];
+
     return `<section class="panel pass-console-panel" id="pass-section" data-pass-panel="active" aria-labelledby="pass-panel-title">
       <div class="billing-col-head">
         <div>
@@ -188,14 +362,18 @@ export function renderPassPanelHtml({
         <span class="badge pro">${escapePassHtml(cancelling ? 'Cancelling' : (status.status || 'active'))}</span>
       </div>
       <p class="hint" style="margin:6px 0 12px;">
-        ${slots} concurrent streams · ${rpm} RPM · ${escapePassHtml(periodEnd ? `Current period ends ${periodEnd} UTC` : '30-day billing cycle')}.
+        ${escapePassHtml(periodEnd ? `Current period ends ${periodEnd} UTC` : '30-day billing cycle')}.
         Included free model: ${escapePassHtml(bonusText)}.
       </p>
       ${Number(status.period_units) > 0 || unlimitedActive === true ? '' : renderPassSetupHtml()}
-      ${renderMeterHtml('Monthly weighted units', status.period_units, status.units_per_period || spec.unitsPerPeriod, metrics.periodPct, 'hard stop, no rollover')}
+      <dl class="unl-sub-rows pass-kpi-grid" data-pass-kpi-grid>
+        ${kpiRows.map(([k, v, sub]) => `<div><dt>${escapePassHtml(k)}</dt><dd>${escapePassHtml(v)}</dd><dd class="pass-kpi-sub">${escapePassHtml(sub)}</dd></div>`).join('')}
+      </dl>
+      ${renderMeterHtml('Monthly weighted units', metrics.periodUsed, metrics.periodCap, metrics.periodPct, 'hard stop, no rollover')}
       ${metrics.dailyCap > 0 ? renderMeterHtml('Last 24 hours', metrics.dailyUnits, metrics.dailyCap, metrics.dailyPct, metrics.dailyShare ? `up to ${metrics.dailyShare}% of your month` : '') : ''}
       ${Number(status.rolling_1h_units_cap) > 0 ? renderMeterHtml('Last hour', status.rolling_1h_units, status.rolling_1h_units_cap, metrics.r1hPct) : ''}
       ${Number(status.rolling_7d_units_cap) > 0 ? renderMeterHtml('Last 7 days', status.rolling_7d_units, status.rolling_7d_units_cap, metrics.r7dPct) : ''}
+      ${renderPassUsageDetailsHtml()}
       ${nudgeHtml}
       <div class="pass-toggle-row">
         <label class="pass-toggle-label">

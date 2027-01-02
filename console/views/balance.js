@@ -839,8 +839,9 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     root.innerHTML = `${trialUsedSlotHtml}${sharedConfirmHtml}${unlimitedSectionHtml}${renderBillingPointerCardHtml()}`;
   } else {
     const passSlotHtml = '<div data-pass-panel-slot></div>';
-    // Add balance comes before everything that loads later, so nothing pushes it down.
-    root.innerHTML = `${urlPassId ? passSlotHtml : ''}${trialUsedSlotHtml}${billingStatsHtml}${sharedConfirmHtml}${addBalanceSectionHtml}<p class="hint billing-payout-error" data-payout-load-error role="status"></p><div data-billing-upgrade-slot></div>${memberTiersHtml}${includedRatesStripHtml}<div data-unlimited-pointer-slot>${renderUnlimitedPointerCardHtml()}</div>${billingExtrasHtml}${urlPassId ? '' : passSlotHtml}`;
+    const passTopSlotHtml = '<div data-pass-panel-top-slot></div>';
+    // Add balance comes before everything that loads later, so nothing pushes it down for non-Pass PAYG users.
+    root.innerHTML = `${urlPassId ? passSlotHtml : ''}${urlPassId ? '' : passTopSlotHtml}${trialUsedSlotHtml}${billingStatsHtml}${sharedConfirmHtml}${addBalanceSectionHtml}<p class="hint billing-payout-error" data-payout-load-error role="status"></p><div data-billing-upgrade-slot></div>${memberTiersHtml}${includedRatesStripHtml}<div data-unlimited-pointer-slot>${renderUnlimitedPointerCardHtml()}</div>${billingExtrasHtml}${urlPassId ? '' : passSlotHtml}`;
   }
 
   const el = (name) => root.querySelector(`[data-${name}]`);
@@ -872,6 +873,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   let activePromosGen = 0;
   let promoClaimBusy = false;
   const passPanelSlot = el('pass-panel-slot');
+  const passPanelTopSlot = el('pass-panel-top-slot');
   const passState = {
     status: null,
     busy: false,
@@ -895,14 +897,24 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   };
 
   function paintPassPanel() {
-    if (!passPanelSlot || isUnlimitedMode) return;
-    passPanelSlot.innerHTML = renderPassPanelHtml({
+    if ((!passPanelSlot && !passPanelTopSlot) || isUnlimitedMode) return;
+    const html = renderPassPanelHtml({
       catalog: lastPlanCatalog,
       ...passState,
       unlimitedUnavailable: lastPlan?.unlimited?.renewal_locked === true || lastPlan?.unlimited?.subscriptions_unavailable === true,
     });
-    if (urlPassId && !passPanelSlot.innerHTML) {
-      passPanelSlot.innerHTML = renderPassFallbackHtml(urlPassId, { catalog: lastPlanCatalog, ...passState });
+    const placeAtTop = !urlPassId && passState.status?.active === true && Boolean(passPanelTopSlot);
+    if (placeAtTop) {
+      passPanelTopSlot.innerHTML = html;
+      if (passPanelSlot) passPanelSlot.innerHTML = '';
+      return;
+    }
+    if (passPanelTopSlot) passPanelTopSlot.innerHTML = '';
+    if (passPanelSlot) {
+      passPanelSlot.innerHTML = html;
+      if (urlPassId && !passPanelSlot.innerHTML) {
+        passPanelSlot.innerHTML = renderPassFallbackHtml(urlPassId, { catalog: lastPlanCatalog, ...passState });
+      }
     }
   }
 
@@ -1012,12 +1024,13 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     if (decision !== 'start' || !(await startPassCheckout(urlPassId, { auto: true }))) removeAutoCheckoutOverlay();
   }
 
-  if (passPanelSlot && !isUnlimitedMode) {
-    passPanelSlot.addEventListener('input', (e) => {
+  function wirePassSlot(slot) {
+    if (!slot) return;
+    slot.addEventListener('input', (e) => {
       if (e.target.matches('[data-pass-invite-input]')) passState.inviteCode = e.target.value;
       else if (e.target.matches('[data-pass-waitlist-email], [data-pass-line-email]')) passState.waitlistEmail = e.target.value;
     });
-    passPanelSlot.addEventListener('change', async (e) => {
+    slot.addEventListener('change', async (e) => {
       if (e.target.matches('[data-pass-waitlist-tier]')) {
         passState.waitlistTier = e.target.value;
         return;
@@ -1040,13 +1053,13 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         paintPassPanel();
       }
     });
-    passPanelSlot.addEventListener('click', async (e) => {
+    slot.addEventListener('click', async (e) => {
       const waitPick = e.target.closest('[data-pass-waitlist-pick]');
       if (waitPick) {
         passState.waitlistTier = waitPick.dataset.passWaitlistPick || 'pass';
         passState.waitlistOpen = true;
         paintPassPanel();
-        passPanelSlot.querySelector('[data-pass-waitlist-email]')?.focus?.();
+        slot.querySelector('[data-pass-waitlist-email]')?.focus?.();
         return;
       }
       const checkoutBtn = e.target.closest('[data-pass-checkout]');
@@ -1065,7 +1078,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         return;
       }
       if (e.target.closest('[data-pass-copy-invite]')) {
-        const link = passPanelSlot.querySelector('[data-pass-invite-link]');
+        const link = slot.querySelector('[data-pass-invite-link]');
         try {
           await navigator.clipboard.writeText(link.value);
           toast?.('Invite link copied.');
@@ -1099,7 +1112,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         }
       }
     });
-    passPanelSlot.addEventListener('submit', async (e) => {
+    slot.addEventListener('submit', async (e) => {
       const emailForm = e.target.closest('[data-pass-line-email-form]');
       if (emailForm) {
         e.preventDefault();
@@ -1140,6 +1153,11 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         paintPassPanel();
       }
     });
+  }
+
+  if (!isUnlimitedMode) {
+    wirePassSlot(passPanelSlot);
+    wirePassSlot(passPanelTopSlot);
   }
 
   let promoCountdownTimer = null;
@@ -2882,6 +2900,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       quotaPercent: pct,
       dailyTokensLimit: limit,
       planData: lastPlan,
+      passActive: passState.status?.active === true,
     });
     slot.innerHTML = renderUpgradePromptHtml(state, { surface: 'billing', esc });
   }
@@ -2978,6 +2997,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         passState.notice = 'Checkout complete.';
       }
       paintPassPanel();
+      paintBillingUpgradePrompt();
       refreshPassLine();
       maybeStartPassCheckout();
     }

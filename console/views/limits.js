@@ -1,11 +1,12 @@
 import {
-  getUsage, getMyPlan, listModels, listPublicModels, authMode, saveKey, isInvalidLocalCredential,
+  getUsage, getMyPlan, getPassStatus, listModels, listPublicModels, authMode, saveKey, isInvalidLocalCredential,
   formatTokenCount, quotaPct, loadSettings,
 } from '../api.js';
 import { invalidLocalKeyRecovery, clearFailedRecovery } from '../credential-state.mjs';
 import { listActiveFreeAccessModels, parseFreeAccessAccountStatus, renderDailyFreeModelsPanelHtml } from '../free-access-helpers.mjs';
 import { modelDisplayName } from '../../j/network-routability.mjs';
 import { buildLimitsCards } from './limits-helpers.mjs';
+import { renderPassLimitsPanelHtml } from './pass-panel.mjs';
 
 export const title = 'Limits';
 
@@ -48,9 +49,10 @@ export function mount(root, { navigate, esc, toast, openSignIn, openAccount, onA
     }
 
     try {
-      const [usage, myPlan, modelsResp] = await Promise.all([
+      const [usage, myPlan, passStatus, modelsResp] = await Promise.all([
         getUsage('today'),
         getMyPlan().catch(() => null),
+        getPassStatus().catch(() => null),
         listModels().catch(() => null),
       ]);
       const freeModels = listActiveFreeAccessModels(modelsResp, { displayName: modelDisplayName });
@@ -62,8 +64,9 @@ export function mount(root, { navigate, esc, toast, openSignIn, openAccount, onA
       const remaining = Math.max(0, limit - used - reserved);
       const pct = limit > 0 ? quotaPct(usage) : 0;
       const rps = q.request_rate_per_second ?? '—';
-      const cards = buildLimitsCards(usage, myPlan);
+      const cards = buildLimitsCards(usage, myPlan, passStatus);
       const resetsAt = q.resets_at ? new Date(q.resets_at).toLocaleString() : '00:00 UTC';
+      const passLimitsHtml = passStatus?.active === true ? renderPassLimitsPanelHtml(passStatus) : '';
 
       el.className = '';
       el.innerHTML = `
@@ -73,6 +76,7 @@ export function mount(root, { navigate, esc, toast, openSignIn, openAccount, onA
           <div class="card"><div class="lbl">Request rate</div><div class="val">${esc(String(rps))}${rps !== '—' ? ' req/s' : ''}</div><div class="hint">Gateway burst rate</div></div>
           <div class="card"><div class="lbl">Soft spend alert</div><div class="val">${settings.softSpendLimitUsd ? `$${Number(settings.softSpendLimitUsd).toFixed(2)}` : 'Off'}</div><div class="hint"><button type="button" class="linkish" data-go="settings">Configure in Settings</button></div></div>
         </div>
+        ${passLimitsHtml}
         <div class="panel">
           <h2>Daily Free Quota (1M/day · GLM 5.3 Flash Uncensored)</h2>
           ${limit > 0 ? `

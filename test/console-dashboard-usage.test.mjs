@@ -363,3 +363,22 @@ test('the usage note explains UTC days only where they differ from local days', 
   assert.equal(note('today', 'Europe/London', { ...today, start: Date.parse('2026-07-15T00:00:00Z') }), 'Days run on UTC, so Today starts at 01:00 your time.');
   assert.equal(note('today', 'America/New_York', { ...today, usedTimeseries: false }), '');
 });
+
+test('dashboard renders Pass Home card, chart note, and suppresses low-balance upgrade prompt when Pass is active', async () => {
+  const { evaluateUpgradePromptState } = await import('../console/views/upgrade-prompt.mjs');
+  assert.equal(
+    evaluateUpgradePromptState({ availableUsd: 0.25, quotaPercent: 95, dailyTokensLimit: 1_000_000, planData: { active: false }, passActive: true }).show,
+    false,
+    'active Pass suppresses low-balance and high-quota upgrade prompts',
+  );
+  assert.equal(
+    evaluateUpgradePromptState({ availableUsd: 0.25, quotaPercent: 95, dailyTokensLimit: 1_000_000, planData: { active: false }, passActive: false }).show,
+    true,
+    'non-Pass account still sees low-balance prompt',
+  );
+
+  const dashboardSrc = await (await import('node:fs/promises')).readFile(new URL('../console/views/dashboard.js', import.meta.url), 'utf8');
+  assert.match(dashboardSrc, /getPassStatus\(\)\.catch\(\(\) => null\)/);
+  assert.match(dashboardSrc, /if \(passActive \|\| upgradeState\.show\) disposeBanner\.suppress\(\)/);
+  assert.match(dashboardSrc, /Pass requests are covered at \$0 extra by your Pass allowance\. Switch to Tokens or Req to see exact input, cached, and output token counts\./);
+});

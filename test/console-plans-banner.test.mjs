@@ -131,6 +131,8 @@ test('each account state gets its own banner', () => {
   assert.equal(hasActiveWholesalePass({ active: true, subscription: { tier: 'builder' } }), true);
   assert.equal(hasActiveWholesalePass({ active: false, unlimited: { active: true } }), true);
   assert.equal(hasActiveWholesalePass({ active: false, member: { tier: 'starter' } }), true);
+  assert.equal(hasActiveWholesalePass({ active: false, pass: { active: true } }), true);
+  assert.equal(hasActiveWholesalePass({ active: false, pass: { active: false } }), false);
 
   // Offers.
   assert.equal(resolvePlansBanner(null, { signedIn: false }).id, 'trial');
