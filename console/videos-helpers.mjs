@@ -310,7 +310,7 @@ export function formatVideoError(err) {
     case 'video_end_frame_unavailable':
       return { ...base, title: 'End frames are temporarily unavailable.', detail: 'Remove the end frame to create the video now, or try again shortly. You were not charged.' };
     case 'video_start_frame_unavailable':
-      return { ...base, title: 'Frame images are temporarily unavailable.', detail: 'Remove the start and end frames to create the video from text, or try again shortly. You were not charged.' };
+      return { ...base, title: 'Start and end frames are temporarily unavailable.', detail: 'Remove the start and end frames to create the video from text, or try again shortly. You were not charged.' };
     case 'video_store_unavailable':
     case 'video_upstream_error':
     case 'media_billing_unavailable':

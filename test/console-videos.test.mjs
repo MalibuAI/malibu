@@ -145,6 +145,7 @@ test('formatVideoError explains the frame error codes', () => {
   const endDown = formatVideoError({ code: 'video_end_frame_unavailable', status: 503 });
   assert.match(endDown.title, /End frames are temporarily unavailable/);
   assert.match(endDown.detail, /Remove the end frame/);
+  assert.match(formatVideoError({ code: 'video_start_frame_unavailable', status: 503 }).title, /Start and end frames/);
   assert.match(formatVideoError({ code: 'video_start_frame_unavailable', status: 503 }).detail, /Remove the start and end frames/);
   assert.match(videoJobErrorText({ status: 'failed', error: { code: 'end_reference_not_supported' } }), /Add a start frame/);
   assert.match(videoJobErrorText({ status: 'failed', error: { code: 'video_frame_rejected' } }), /frame image was rejected/);
@@ -365,4 +366,16 @@ test('formatVideoError maps routed_model_billing_unsupported to a friendly billi
   const err = formatVideoError({ status: 403, code: 'routed_model_billing_unsupported', message: 'raw error' });
   assert.equal(err.showBillingCta, true);
   assert.match(err.title, /prepaid balance/i);
+});
+
+test('Video Studio submit forwards both frames to createVideo', async () => {
+  const src = await read('console/views/videos.js');
+  const submit = src.slice(src.indexOf('payload = buildVideoCreatePayload({'), src.indexOf('const job = await createVideo('));
+  assert.match(submit, /startFrame: startSlot\.file,/);
+  assert.match(submit, /endFrame: endSlot\.file,/);
+  // The whole payload is passed on, so startFrame and endFrame both reach
+  // createVideo (and from there buildVideoCreateForm).
+  assert.match(src, /const job = await createVideo\(payload\);/);
+  const api = await read('console/api.js');
+  assert.match(api, /export async function createVideo\(\{ model, prompt, size, seconds, startFrame, endFrame, signal \} = \{\}\)/);
 });
