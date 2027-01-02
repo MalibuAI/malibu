@@ -374,8 +374,8 @@ test('every public HTML entry in vite.config.js includes nav.js (community dock)
     }
   }
 
-  // Pages intentionally without site chrome: meta-refresh redirect & noindex private pages
-  const nonChromePages = new Set(['network/flop/index.html', 'j/index.html', 'antseed/index.html']);
+  // Pages intentionally without site chrome: meta-refresh redirect & noindex private invite page
+  const nonChromePages = new Set(['network/flop/index.html', 'j/index.html']);
 
   const uniqueEntries = [...new Set(staticEntries)];
   assert.ok(uniqueEntries.length >= 20, 'expected multi-page entries from vite.config.js');
