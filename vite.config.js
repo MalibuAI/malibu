@@ -255,6 +255,7 @@ export default defineConfig({
         passes: resolve(__dirname, 'passes/index.html'),
         plans: resolve(__dirname, 'plans/index.html'),
         unlimited: resolve(__dirname, 'unlimited/index.html'),
+        antseed: resolve(__dirname, 'antseed/index.html'),
         pilot: resolve(__dirname, 'pilot/index.html'),
         join: resolve(__dirname, 'j/index.html'),
         network: resolve(__dirname, 'network/index.html'),
